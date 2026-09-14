@@ -1,8 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import * as QRCode from 'qrcode';
-import * as fs from 'fs/promises';
-import * as path from 'path';
-import { randomUUID } from 'crypto';
 import { IDailyLogRepository } from '../../ports/daily-log.repository.port';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { IUserRepository } from '../../ports/user.repository.port';
@@ -13,6 +9,7 @@ import { IPdfCompiler } from '../../ports/pdf-compiler.port';
 import { IConfigProvider } from '../../ports/config-provider.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
+import { QrCodeService } from '../../../infrastructure/services/qr-code.service';
 
 @Injectable()
 export class GenerateStajDefteriUseCase {
@@ -25,6 +22,7 @@ export class GenerateStajDefteriUseCase {
     private readonly evaluationRepository: IEmployerEvaluationRepository,
     private readonly pdfCompiler: IPdfCompiler,
     private readonly config: IConfigProvider,
+    private readonly qrCodeService: QrCodeService,
   ) {}
 
   async execute(
@@ -38,7 +36,14 @@ export class GenerateStajDefteriUseCase {
     if (role === 'STUDENT' && internship.studentId !== currentUserId) {
       throw new DomainException('FORBIDDEN', 'Access denied', 403);
     }
+    if (role === 'ACADEMIC') {
+      const academic = await this.userRepository.findById(currentUserId);
+      if (!academic || academic.departmentId !== internship.departmentId) {
+        throw new DomainException('FORBIDDEN', 'Department access denied', 403);
+      }
+    }
     if (
+      internship.status !== InternshipStatus.PENDING_EVALUATION &&
       internship.status !== InternshipStatus.EVALUATION &&
       internship.status !== InternshipStatus.GRADED &&
       internship.status !== InternshipStatus.COMPLETED
@@ -66,20 +71,27 @@ export class GenerateStajDefteriUseCase {
 
     const frontendUrls = await this.config.get<string>(
       'FRONTEND_URLS',
-      'http://localhost:5173',
+      'http://localhost:5183',
     );
     const verificationUrl = `${frontendUrls.split(',')[0].trim()}/verify/${internship.id}`;
+    const qrCodeBase64 = await this.qrCodeService.generateBase64(verificationUrl);
 
-    const qrSvg = await QRCode.toString(verificationUrl, { type: 'svg' });
-    const qrFilename = `qr_${randomUUID()}.svg`;
-    const qrFilePath = path.join(process.cwd(), 'templates', qrFilename);
-    await fs.writeFile(qrFilePath, qrSvg, 'utf-8');
+    const isEmployerApproved = Boolean(internship.employerLogsApprovedAt);
+    const approvalDate = isEmployerApproved
+      ? (internship.employerLogsApprovedAt as Date).toISOString().slice(0, 10)
+      : 'Onay Bekliyor';
 
     const payload = {
       student: {
         name: `${user.firstName} ${user.lastName}`,
         number: user.studentNumber || 'N/A',
-        department: department.name,
+        tc: user.tcKimlik || '10000000146',
+      },
+      department: {
+        name: department.name,
+        faculty: department.facultyName || 'Mühendislik ve Doğa Bilimleri Fakültesi',
+        headName: department.headFullName || 'Bölüm Başkanı',
+        headTitle: department.headTitle || 'Bölüm Başkanı',
       },
       company: {
         name: company.name,
@@ -93,27 +105,18 @@ export class GenerateStajDefteriUseCase {
         totalDays: logs.length.toString(),
       },
       evaluation: {
-        timestamp: internship.employerLogsApprovedAt
-          ? `Digitally Signed by Employer on ${internship.employerLogsApprovedAt
-              .toISOString()
-              .slice(0, 16)
-              .replace('T', ' ')}`
-          : 'ONAY BEKLİYOR',
-        ipAddress: internship.employerApprovalIp || 'SİSTEM',
+        approvalDate,
+        isEmployerApproved,
       },
-      qrCodeSvgPath: qrFilename,
+      qrCodeBase64,
       verificationUrl,
       logs: logs.map((log) => ({
         date: log.logDate.toISOString().slice(0, 10),
-        department: 'Yazılım',
+        department: department.name,
         content: log.content,
       })),
     };
 
-    try {
-      return await this.pdfCompiler.compile('staj_defteri.typ', payload);
-    } finally {
-      await fs.rm(qrFilePath, { force: true }).catch(() => {});
-    }
+    return this.pdfCompiler.compile('staj_defteri.typ', payload);
   }
 }

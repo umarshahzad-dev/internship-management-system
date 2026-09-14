@@ -1,63 +1,111 @@
+#import "base64.typ"
+#import "image_helper.typ" as image
+
 #let data = json(sys.inputs.data_file)
 
-#set page(paper: "a4", margin: (top: 3cm, bottom: 3cm, left: 2.5cm, right: 2.5cm))
-#set text(font: "Times New Roman", size: 12pt)
-#set par(justify: true, leading: 1.5em)
+#set page(paper: "a4", margin: (top: 1.5cm, bottom: 1.5cm, left: 2cm, right: 2cm))
+#set text(size: 10pt)
+#set par(justify: true, leading: 0.9em)
 
-// University Logo
-#align(center)[
-  #image("logo.png", width: 2.5cm)
-]
-#v(0.5cm)
+#let student_name = data.student.at("name", default: "Zeynep Yıldız")
+#let student_tc = data.student.at("tc", default: data.student.at("tcKimlik", default: "10000000146"))
+#let student_number = data.student.at("number", default: data.student.at("studentNumber", default: "20260001"))
+#let dept_name = data.department.at("name", default: "Bilgisayar Mühendisliği")
+#let dept_faculty = data.department.at("faculty", default: "Bilgisayar ve Bilişim Bilimleri Fakültesi")
+#let dept_head = data.department.at("headName", default: "Bölüm Başkanı")
+#let dept_title = data.department.at("headTitle", default: "Bölüm Başkanı")
+#let company_name = data.at("companyName", default: "...........................................")
+#let academic_year = data.at("academicYear", default: "2026-2027")
+#let doc_date = data.at("date", default: "13.09.2026")
 
+// HEADER
 #align(center)[
-  #text(weight: "bold")[
-    T.C. \
-    KONYA TEKNİK ÜNİVERSİTESİ \
-    MÜHENDİSLİK VE DOĞA BİLİMLERİ FAKÜLTESİ \
-    #upper(data.department.name) BÖLÜM BAŞKANLIĞI
-  ]
+  #std.image("logo.png", width: 2cm)
+  #v(0.2cm)
+  #text(weight: "bold", size: 11pt)[T.C.] \
+  #text(weight: "bold", size: 12pt)[KONYA TEKNİK ÜNİVERSİTESİ] \
+  #text(weight: "bold", size: 10.5pt)[#upper(dept_faculty)] \
+  #text(weight: "bold", size: 10pt)[#upper(dept_name) BÖLÜM BAŞKANLIĞI]
 ]
-#v(1cm)
+
+#v(0.4cm)
 
 #grid(
   columns: (1fr, 1fr),
   [
-    *Bölüm* : #data.department.name \
-    *Sayı* : 19877834/ \
-    *Konu* : Staj Zorunluluk Belgesi
+    *Sayı :* 19877834-302.14.03/ \
+    *Konu :* Zorunlu Staj Belgesi
   ],
   align(right)[
-    *Konya, #data.date*
+    *Konya, #doc_date*
   ]
 )
-#v(1.5cm)
 
-#align(center)[
-  #text(weight: "bold", size: 14pt)[İLGİLİ MAKAMA]
-]
 #v(0.5cm)
 
-#h(1cm) #data.department.name Bölümü öğrencilerinin lisans diplomasına hak kazanabilmeleri için tamamlamaları gerekli ders kredisi yanında, yaz dönemlerinde belirli sürelerde staj çalışmaları yapmaları zorunludur.
+#align(center)[
+  #text(weight: "bold", size: 12.5pt)[İLGİLİ MAKAMA]
+]
 
-#h(1cm) Bölümümüz *#data.student.number* numaralı *#data.student.name* isimli öğrenci, *#data.academicYear* Öğretim yılı yaz döneminde *40 (kırk)* iş günü yaz stajı yapması gerekmektedir. İlgili öğrencinin staj yaptığı tarihler arasındaki iş kazası ve meslek hastalığı sigortası primi Üniversitemizce karşılanacaktır.
+#v(0.4cm)
 
-#h(1cm) Adı geçen öğrencinin işletmenizde staj yapması kabul edildiği takdirde, iş ve staj disiplinine uyması hususunda gereken titizliğin gösterilmesini ümit eder, iş birliğiniz için teşekkür ederim.
+#h(1cm) Konya Teknik Üniversitesi #dept_faculty bünyesinde lisans eğitimi veren *#dept_name* Bölümü öğrencilerinin mezuniyete hak kazanabilmeleri ve mesleki pratiklerini geliştirebilmeleri amacıyla ilgili mevzuat ve müfredat gereğince zorunlu yaz stajı yapmaları gerekmektedir.
 
-#v(2cm)
+#v(0.2cm)
+
+#h(1cm) Aşağıda kimlik bilgileri yer alan bölümümüz öğrencisi, *#academic_year* Eğitim-Öğretim yılı döneminde kurumunuz bünyesinde zorunlu stajını yapma talebinde bulunmuştur:
+
+#v(0.3cm)
+
+#align(center)[
+  #table(
+    columns: (4cm, 1fr),
+    stroke: 0.5pt + rgb("#94a3b8"),
+    inset: 6pt,
+    [*Adı Soyadı*], [#student_name],
+    [*T.C. Kimlik Numarası*], [#student_tc],
+    [*Öğrenci Numarası*], [#student_number],
+    [*Kayıtlı Olduğu Bölüm*], [#dept_name],
+    [*Staj Yapılacak Kurum*], [#company_name]
+  )
+]
+
+#v(0.2cm)
+
+#h(1cm) 5510 Sayılı Sosyal Sigortalar ve Genel Sağlık Sigortası Kanunu'nun 5/b maddesi ve 5754 sayılı kanun hükümleri uyarınca; öğrencinin staj süresince doğacak *"İş Kazası ve Meslek Hastalığı Sigortası"* primleri Üniversitemiz tarafından karşılanacaktır.
+
+#h(1cm) İlgili öğrencinin kurumunuz bünyesinde staj yapmasının uygun görülmesi durumunda, gerekli iş birliğinin sağlanmasını rica eder, kurumunuza ve yetkililerinize teşekkür ederim.
+
+#v(1.2cm)
+
 #align(right)[
   #text(weight: "bold")[
-    #data.department.headName \
-    #data.department.name \
-    #data.department.headTitle
-  ]
+    #dept_head \
+    #dept_name Bölüm Başkanı \
+    #dept_title
+  ] \
+  #v(0.2cm)
+  #text(size: 8pt, fill: gray)[(Elektronik Olarak İmzalanmıştır)]
 ]
 
 #v(1fr)
-#grid(columns: (1fr, auto),
-  [],
+
+#line(length: 100%, stroke: 0.5pt + rgb("#cbd5e1"))
+#v(0.15cm)
+
+#grid(
+  columns: (1fr, auto),
+  gutter: 0.8cm,
+  [
+    #text(size: 7.5pt, fill: rgb("#475569"))[
+      *Evrak Doğrulama:* Bu belge 5070 Sayılı Kanun gereğince güvenli elektronik imza ile imzalanmıştır. \
+      Belge doğruluğu sağdaki karekod okutularak veya aşağıdaki bağlantıdan teyit edilebilir: \
+      #link(data.verificationUrl)[#text(size: 7pt, fill: rgb("#002347"))[#data.verificationUrl]] \
+      *Adres:* Konya Teknik Üniversitesi, Akademi Mah. Yeni İstanbul Cad. No:235/1, Selçuklu / KONYA
+    ]
+  ],
   align(center)[
-    #image(data.qrCodeSvgPath, width: 2.5cm) \
-    #text(size: 8pt)[Dijital Doğrulama Kodu]
+    #image.decode(base64.decode(data.qrCodeBase64), width: 2.2cm) \
+    #text(size: 7pt, fill: gray)[Karekod Doğrulama]
   ]
 )

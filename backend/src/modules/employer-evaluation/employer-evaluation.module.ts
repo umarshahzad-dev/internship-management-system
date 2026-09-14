@@ -12,7 +12,7 @@ import { EmployerEvaluationRepository } from '../../infrastructure/repositories/
 import { IEmployerTokenRepository } from '../../application/ports/employer-token.repository.port';
 import { IEmployerEvaluationRepository } from '../../application/ports/employer-evaluation.repository.port';
 import { IFileStorage } from '../../application/ports/file-storage.port';
-import { LocalFileStorageService } from '../../infrastructure/services/local-file-storage.service';
+import { MinioFileStorageService } from '../../infrastructure/services/minio-file-storage.service';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
 import { GenerateEvaluationLinkUseCase } from '../../application/use-cases/employer-evaluation/generate-evaluation-link.use-case';
@@ -47,7 +47,7 @@ import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cas
       provide: IEmployerEvaluationRepository,
       useClass: EmployerEvaluationRepository,
     },
-    { provide: IFileStorage, useClass: LocalFileStorageService },
+    { provide: IFileStorage, useClass: MinioFileStorageService },
     { provide: IDateProvider, useClass: SystemDateProvider },
     { provide: IDailyLogRepository, useClass: DailyLogRepository },
     GenerateEvaluationLinkUseCase,

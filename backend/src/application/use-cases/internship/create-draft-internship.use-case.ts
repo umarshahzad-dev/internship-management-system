@@ -46,6 +46,14 @@ export class CreateDraftInternshipUseCase {
       );
     }
 
+    if (new Date(input.startDate) >= new Date(input.endDate)) {
+      throw new DomainException(
+        'VALIDATION_ERROR',
+        'Bitiş tarihi başlangıç tarihinden sonra olmalıdır',
+        400,
+      );
+    }
+
     const now = this.dateProvider.now();
     const internship = new Internship(
       randomUUID(),

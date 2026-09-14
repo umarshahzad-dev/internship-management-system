@@ -1,16 +1,19 @@
+#import "base64.typ"
+#import "image_helper.typ" as image
+
 #let data = json(sys.inputs.data_file)
 #set page(paper: "a4", margin: 1.5cm)
-#set text(font: "Times New Roman", size: 10pt)
+#set text(font: ("Liberation Serif", "DejaVu Serif", "Times New Roman", "serif"), size: 10pt)
 
 // Header with Logo
 #grid(
   columns: (auto, 1fr, auto),
-  align(left)[#image("logo.png", width: 2.5cm)],
+  align(left)[#std.image("logo.png", width: 2.5cm)],
   align(center)[
     #text(weight: "bold", size: 12pt)[
       T.C. \
       KONYA TEKNİK ÜNİVERSİTESİ \
-      MÜHENDİSLİK VE DOĞA BİLİMLERİ FAKÜLTESİ \
+      #upper(data.department.faculty) \
       DEKANLIĞI
     ] \
     #v(0.5cm)
@@ -28,7 +31,7 @@
   stroke: 0.5pt,
   inset: 6pt, 
   
-  [*ADI SOYADI*], [#data.student.name], [*BÖLÜMÜ*], [#data.student.department],
+  [*ADI SOYADI*], [#data.student.name], [*BÖLÜMÜ*], [#data.department.name],
   [*OKUL NO*], [#data.student.number], [*SINIFI*], [#data.student.classYear],
   [*DOĞUM YILI*], [#data.student.birthYear], [*D. YERİ*], [#data.student.birthPlace],
   
@@ -78,12 +81,12 @@
     #align(left)[
       *İsim:* #data.company.supervisorName \
       *Tarih:* #data.evaluation.timestamp \
-      *IP Onayı:* #data.evaluation.ipAddress
+      *Dijital onay kaydı:* #data.audit.uuid
     ]
   ],
   rect(width: 100%, height: 3.5cm, stroke: none)[
     #align(center + horizon)[
-      #image(data.qrCodeSvgPath, width: 2.2cm) \
+      #image.decode(base64.decode(data.qrCodeBase64), width: 2.2cm) \
       #text(size: 8pt)[Dijital Doğrulama Kodu]
     ]
   ]

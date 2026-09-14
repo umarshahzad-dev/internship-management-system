@@ -10,6 +10,11 @@ export class DailyLogMapper {
       entity.content,
       entity.createdAt,
       entity.updatedAt,
+      entity.revisionRequested ?? false,
+      entity.department ?? null,
+      entity.attachmentStorageKey ?? null,
+      entity.revisionFlagged ?? false,
+      entity.revisionNote ?? null,
     );
   }
 
@@ -19,6 +24,11 @@ export class DailyLogMapper {
     entity.internshipId = domain.internshipId;
     entity.logDate = domain.logDate;
     entity.content = domain.content;
+    entity.department = domain.department;
+    entity.attachmentStorageKey = domain.attachmentStorageKey;
+    entity.revisionFlagged = domain.revisionFlagged;
+    entity.revisionNote = domain.revisionNote;
+    entity.revisionRequested = domain.revisionRequested ?? false;
     entity.createdAt = domain.createdAt;
     entity.updatedAt = domain.updatedAt;
     return entity;

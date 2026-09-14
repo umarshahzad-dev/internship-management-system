@@ -7,11 +7,19 @@ import { OutboxProcessorCron } from '../../infrastructure/workers/outbox-process
 import { IEmailSender } from '../../application/ports/email-sender.port';
 import { IConfigProvider } from '../../application/ports/config-provider.port';
 import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service';
+import { NotificationController } from './notification.controller';
+import { NotificationService } from './notification.service';
+import { AuthModule } from '../auth/auth.module';
 
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([NotificationOutboxEntity])],
+  imports: [
+    AuthModule,
+    TypeOrmModule.forFeature([NotificationOutboxEntity]),
+  ],
+  controllers: [NotificationController],
   providers: [
+    NotificationService,
     {
       provide: IEmailSender,
       useClass: OutboxEmailSenderService,
@@ -23,6 +31,6 @@ import { EnvConfigProvider } from '../../infrastructure/services/env-config-prov
     SmtpMailerService,
     OutboxProcessorCron,
   ],
-  exports: [IEmailSender],
+  exports: [IEmailSender, NotificationService],
 })
 export class NotificationModule {}

@@ -10,7 +10,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastRecord[]>([])
   const addToast = useCallback((toast: ToastInput) => {
     const id = Date.now() + Math.random()
-    setToasts((current) => [...current, { ...toast, id }])
+    setToasts((current) => {
+      const next = [...current, { ...toast, id }]
+      if (next.length > 5) {
+        return next.slice(next.length - 5)
+      }
+      return next
+    })
     return id
   }, [])
   const dismissToast = useCallback((id: number) => {

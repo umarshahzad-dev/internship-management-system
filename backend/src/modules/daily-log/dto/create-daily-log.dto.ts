@@ -1,10 +1,10 @@
-import { IsDateString, IsString, MinLength } from 'class-validator';
+import { IsDateString, IsNotEmpty, IsString } from 'class-validator';
 
 export class CreateDailyLogDto {
   @IsDateString()
   logDate: string;
 
   @IsString()
-  @MinLength(10, { message: 'Content must be at least 10 characters' })
+  @IsNotEmpty({ message: 'Content is required' })
   content: string;
 }

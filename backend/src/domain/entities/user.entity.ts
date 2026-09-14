@@ -13,6 +13,10 @@ export class User {
   private _profilePhotoPath: string | null;
   private _isActive: boolean;
   private _lastLogin: Date | null;
+  private _mustChangePassword: boolean;
+  private _tcKimlik: string | null;
+  private _phone: string | null;
+  private _address: string | null;
   private readonly _createdAt: Date;
   private readonly _updatedAt: Date;
 
@@ -30,6 +34,10 @@ export class User {
     lastLogin: Date | null,
     createdAt: Date,
     updatedAt: Date,
+    mustChangePassword: boolean = false,
+    tcKimlik: string | null = null,
+    phone: string | null = null,
+    address: string | null = null,
   ) {
     if (!id) throw new Error('User id is required');
     if (!email) throw new Error('Email is required');
@@ -63,6 +71,20 @@ export class User {
     this._lastLogin = lastLogin;
     this._createdAt = createdAt;
     this._updatedAt = updatedAt;
+    this._mustChangePassword = mustChangePassword;
+    this._tcKimlik = tcKimlik;
+    this._phone = phone;
+    this._address = address;
+  }
+
+  get tcKimlik(): string | null {
+    return this._tcKimlik;
+  }
+  get phone(): string | null {
+    return this._phone;
+  }
+  get address(): string | null {
+    return this._address;
   }
 
   get id(): string {
@@ -115,6 +137,18 @@ export class User {
 
   updateProfilePhoto(path: string): void {
     this._profilePhotoPath = path;
+  }
+
+  get mustChangePassword(): boolean {
+    return this._mustChangePassword;
+  }
+
+  clearMustChangePassword(): void {
+    this._mustChangePassword = false;
+  }
+
+  setMustChangePassword(val: boolean): void {
+    this._mustChangePassword = val;
   }
 
   deactivate(): void {

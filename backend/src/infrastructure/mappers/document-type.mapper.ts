@@ -16,6 +16,7 @@ export class DocumentTypeMapper {
       entity.templatePath,
       entity.createdAt,
       entity.updatedAt,
+      entity.displayOrder ?? 0,
     );
   }
 
@@ -30,6 +31,7 @@ export class DocumentTypeMapper {
     entity.allowedFileTypes = domain.allowedFileTypes;
     entity.maxFileSize = domain.maxFileSize;
     entity.templatePath = domain.templatePath;
+    entity.displayOrder = domain.displayOrder ?? 0;
     entity.createdAt = domain.createdAt;
     entity.updatedAt = domain.updatedAt;
     return entity;

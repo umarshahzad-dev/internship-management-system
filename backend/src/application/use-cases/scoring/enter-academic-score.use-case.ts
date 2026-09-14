@@ -27,6 +27,18 @@ export interface EnterAcademicScoreResult {
   letterGrade: string;
 }
 
+interface GradingDataConfig {
+  academic_criteria?: {
+    log_quality?: number;
+    report?: number;
+  };
+  weights?: {
+    employer?: number;
+    academic?: number;
+  };
+  letter_grade_scale?: Record<string, [number, number]>;
+}
+
 @Injectable()
 export class EnterAcademicScoreUseCase {
   constructor(
@@ -86,10 +98,13 @@ export class EnterAcademicScoreUseCase {
         409,
       );
 
-    const gradingData = internship.gradingData;
+    const gradingData = internship.gradingData as GradingDataConfig;
     let logWeight = 0.7;
     let reportWeight = 0.3;
-    if (gradingData?.academic_criteria) {
+    if (
+      gradingData?.academic_criteria?.log_quality !== undefined &&
+      gradingData?.academic_criteria?.report !== undefined
+    ) {
       logWeight = gradingData.academic_criteria.log_quality / 100;
       reportWeight = gradingData.academic_criteria.report / 100;
     }
@@ -99,7 +114,10 @@ export class EnterAcademicScoreUseCase {
     const employerScore = evaluation.calculateEmployerScore();
     let employerWeight = 0.4;
     let academicWeight = 0.6;
-    if (gradingData?.weights) {
+    if (
+      gradingData?.weights?.employer !== undefined &&
+      gradingData?.weights?.academic !== undefined
+    ) {
       employerWeight = gradingData.weights.employer;
       academicWeight = gradingData.weights.academic;
     }

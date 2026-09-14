@@ -10,4 +10,12 @@ export class UpdateOwnProfileDto {
   @IsString()
   @MinLength(1)
   lastName?: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
+  address?: string;
 }

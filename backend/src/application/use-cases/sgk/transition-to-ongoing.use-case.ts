@@ -41,6 +41,9 @@ export class TransitionToOngoingUseCase {
     }
 
     if (internship.status !== InternshipStatus.APPROVED_PENDING_SGK) {
+      if (internship.status === InternshipStatus.ONGOING) {
+        return;
+      }
       throw new DomainException(
         'INVALID_STATE_TRANSITION',
         'Only approved internships pending SGK can transition to ongoing',

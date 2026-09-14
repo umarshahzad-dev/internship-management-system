@@ -2,22 +2,32 @@ import { Injectable } from '@nestjs/common';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { IUserRepository } from '../../ports/user.repository.port';
 import { ICompanyRepository } from '../../ports/company.repository.port';
+import { IDepartmentRepository } from '../../ports/department.repository.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
+import { PublicVerificationMapper } from '../../../infrastructure/mappers/public-verification.mapper';
 
-export interface VerifySignatureResult {
-  internshipId: string;
-  studentName: string;
-  studentNumber: string | null;
-  companyName: string;
-  status: InternshipStatus;
-  startDate: string;
-  endDate: string;
-  employerApprovalIp: string | null;
-  employerApprovalTimestamp: string | null;
-  commissionApprovalTimestamp: string | null;
-  employerLogsApprovedAt: string | null;
-  isValid: boolean;
+export interface VerifySignatureResponse {
+  valid: boolean;
+  university: string;
+  faculty: string;
+  department: string;
+  student: {
+    name: string;
+    number: string;
+  };
+  internship: {
+    company: string;
+    startDate: string;
+    endDate: string;
+  };
+  audit: {
+    uuid: string;
+    studentDeclarationAt: string | null;
+    employerApprovalAt: string | null;
+    commissionApprovalAt: string | null;
+    finalizationAt: string | null;
+  };
 }
 
 @Injectable()
@@ -26,57 +36,38 @@ export class VerifyInternshipSignatureUseCase {
     private readonly internshipRepository: IInternshipRepository,
     private readonly userRepository: IUserRepository,
     private readonly companyRepository: ICompanyRepository,
+    private readonly departmentRepository: IDepartmentRepository,
   ) {}
 
-  async execute(internshipId: string): Promise<VerifySignatureResult> {
+  async execute(internshipId: string): Promise<VerifySignatureResponse> {
     const internship = await this.internshipRepository.findById(internshipId);
-    if (!internship)
+    if (!internship) {
       throw new DomainException(
         'NOT_FOUND',
         'Internship record not found',
         404,
       );
+    }
 
-    const [student, company] = await Promise.all([
+    const [student, company, department] = await Promise.all([
       this.userRepository.findById(internship.studentId),
       this.companyRepository.findById(internship.companyId),
+      this.departmentRepository.findById(internship.departmentId),
     ]);
 
-    if (!student || !company)
+    if (!student || !company) {
       throw new DomainException(
         'INTERNAL_ERROR',
         'Data integrity failure',
         500,
       );
+    }
 
-    const isApproved = [
-      InternshipStatus.APPROVED,
-      InternshipStatus.APPROVED_PENDING_SGK,
-      InternshipStatus.ONGOING,
-      InternshipStatus.EVALUATION,
-      InternshipStatus.GRADED,
-      InternshipStatus.COMPLETED,
-    ].includes(internship.status);
-
-    return {
-      internshipId: internship.id,
-      studentName: `${student.firstName} ${student.lastName}`,
-      studentNumber: student.studentNumber,
-      companyName: company.name,
-      status: internship.status,
-      startDate: internship.startDate.toISOString().slice(0, 10),
-      endDate: internship.endDate.toISOString().slice(0, 10),
-      employerApprovalIp: internship.employerApprovalIp,
-      employerApprovalTimestamp: internship.employerApprovalTimestamp
-        ? internship.employerApprovalTimestamp.toISOString()
-        : null,
-      commissionApprovalTimestamp: internship.commissionApprovalTimestamp
-        ? internship.commissionApprovalTimestamp.toISOString()
-        : null,
-      employerLogsApprovedAt: internship.employerLogsApprovedAt
-        ? internship.employerLogsApprovedAt.toISOString()
-        : null,
-      isValid: isApproved,
-    };
+    return PublicVerificationMapper.toResponse({
+      internship,
+      student,
+      company,
+      department,
+    });
   }
 }

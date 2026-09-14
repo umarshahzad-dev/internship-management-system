@@ -1,3 +1,3 @@
 export abstract class IPdfCompiler {
-  abstract compile(templateName: string, data: any): Promise<Buffer>;
+  abstract compile(templateName: string, data: Record<string, unknown>): Promise<Buffer>;
 }

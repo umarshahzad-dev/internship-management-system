@@ -52,6 +52,9 @@ export class DocumentTypeEntity {
   @Column({ name: 'template_path', length: 500, nullable: true })
   templatePath: string | null;
 
+  @Column({ name: 'display_order', type: 'int', default: 0 })
+  displayOrder: number;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 

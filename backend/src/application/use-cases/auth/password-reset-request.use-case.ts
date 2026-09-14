@@ -51,10 +51,10 @@ export class PasswordResetRequestUseCase {
     );
     await this.passwordResetTokenRepository.create(resetToken);
 
-    const frontendUrl = await this.config.get<string>(
-      'FRONTEND_URL',
-      'http://localhost:5173',
-    );
+    const rawFrontendUrl =
+      (await this.config.get<string>('FRONTEND_URL', '')) ||
+      (await this.config.get<string>('FRONTEND_URLS', 'http://localhost:5183'));
+    const frontendUrl = rawFrontendUrl.split(',')[0].trim() || 'http://localhost:5183';
     const resetLink = `${frontendUrl}/reset-password?token=${plainToken}`;
 
     try {

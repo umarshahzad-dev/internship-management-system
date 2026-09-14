@@ -13,16 +13,26 @@ const execAsync = promisify(exec);
 export class TypstCompilerService implements IPdfCompiler {
   private readonly logger = new Logger(TypstCompilerService.name);
 
-  async compile(templateName: string, data: any): Promise<Buffer> {
+  async compile(templateName: string, data: Record<string, unknown>): Promise<Buffer> {
     const tempId = randomUUID();
     // Use the templates directory directly to satisfy Typst's security sandbox
     const tempDir = path.join(process.cwd(), 'templates');
     const dataPath = path.join(tempDir, `${tempId}.json`);
     const pdfPath = path.join(tempDir, `${tempId}.pdf`);
+    let photoTempFile: string | null = null;
 
     try {
       // Ensure the templates directory exists
       await fs.mkdir(tempDir, { recursive: true });
+
+      if (data.photoBase64 && typeof data.photoBase64 === 'string') {
+        const ext = data.photoBase64.startsWith('data:image/png') || data.photoBase64.includes('png') ? 'png' : 'jpg';
+        photoTempFile = `${tempId}_photo.${ext}`;
+        const base64Data = data.photoBase64.replace(/^data:image\/\w+;base64,/, '');
+        await fs.writeFile(path.join(tempDir, photoTempFile), Buffer.from(base64Data, 'base64'));
+        data.photoFile = photoTempFile;
+      }
+
       await fs.writeFile(dataPath, JSON.stringify(data), 'utf-8');
 
       // Execute Typst directly inside the templates directory using flat filenames
@@ -45,6 +55,9 @@ export class TypstCompilerService implements IPdfCompiler {
       );
     } finally {
       // Clean up the flat files
+      if (photoTempFile) {
+        await fs.rm(path.join(tempDir, photoTempFile), { force: true }).catch(() => {});
+      }
       await fs.rm(dataPath, { force: true }).catch(() => {});
       await fs.rm(pdfPath, { force: true }).catch(() => {});
     }

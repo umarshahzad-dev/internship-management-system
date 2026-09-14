@@ -11,6 +11,10 @@ import { IJwtService } from '../../../application/ports/jwt.service.port';
 import { IDateProvider } from '../../../application/ports/date-provider.port';
 import { IConfigProvider } from '../../../application/ports/config-provider.port';
 
+import { Reflector } from '@nestjs/core';
+import { Optional } from '@nestjs/common';
+import { IS_PUBLIC_KEY } from '../../../common/decorators/public.decorator';
+
 export interface AuthenticatedRequest extends Request {
   user?: {
     id: string;
@@ -35,6 +39,7 @@ export class AuthGuard implements CanActivate {
     private readonly jwtService: IJwtService,
     private readonly dateProvider: IDateProvider,
     private readonly config: IConfigProvider,
+    @Optional() private readonly reflector?: Reflector,
   ) {}
 
   private getCookieFromRequest(
@@ -83,6 +88,16 @@ export class AuthGuard implements CanActivate {
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    if (this.reflector) {
+      const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+      if (isPublic) {
+        return true;
+      }
+    }
+
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const sessionCookie = this.getCookieFromRequest(request, 'imas_session');
     if (sessionCookie) {

@@ -33,18 +33,33 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         message = res;
         code = this.mapHttpStatusToCode(status);
       } else if (typeof res === 'object' && res !== null) {
-        message = (res as any).message || message;
-        code = (res as any).error || code;
+        const errorObj = res as Record<string, unknown>;
+        message = (errorObj.message as string) || message;
+        code = (errorObj.error as string) || code;
       }
     } else if (exception instanceof Error) {
       this.logger.error(exception.message, exception.stack);
+      if (
+        exception.name === 'QueryFailedError' ||
+        exception.name === 'TypeORMError' ||
+        'driverError' in (exception as unknown as Record<string, unknown>)
+      ) {
+        status = HttpStatus.INTERNAL_SERVER_ERROR;
+        code = 'INTERNAL_ERROR';
+        message = 'Internal server error';
+      } else {
+        status = HttpStatus.BAD_REQUEST;
+        code = 'VALIDATION_ERROR';
+        message = exception.message;
+      }
     }
 
+    const reqWithId = request as unknown as { id?: string };
     response.status(status).json({
       error: {
         code,
         message,
-        correlationId: (request as any).id || undefined,
+        correlationId: reqWithId?.id || undefined,
       },
     });
   }

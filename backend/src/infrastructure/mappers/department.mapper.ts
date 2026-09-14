@@ -9,6 +9,10 @@ export class DepartmentMapper {
       entity.facultyName,
       entity.createdAt,
       entity.updatedAt,
+      entity.headFullName,
+      entity.headTitle,
+      entity.minInternshipDays,
+      entity.maxInternshipDays,
     );
   }
 
@@ -17,6 +21,10 @@ export class DepartmentMapper {
     entity.id = domain.id;
     entity.name = domain.name;
     entity.facultyName = domain.facultyName;
+    entity.headFullName = domain.headFullName;
+    entity.headTitle = domain.headTitle;
+    entity.minInternshipDays = domain.minInternshipDays;
+    entity.maxInternshipDays = domain.maxInternshipDays;
     entity.createdAt = domain.createdAt;
     entity.updatedAt = domain.updatedAt;
     return entity;

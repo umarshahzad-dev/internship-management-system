@@ -42,20 +42,63 @@ export class ImportCompaniesUseCase {
           row[key] = String(value).trim();
         }
 
-        const name = row['name'];
-        const taxNumber = row['taxnumber'] || row['tax_number'];
-        const sgkNumber = row['sgknumber'] || row['sgk_number'] || null;
+        const name =
+          row['name'] ||
+          row['firma adı'] ||
+          row['firma adi'] ||
+          row['firma'];
+        const taxNumber =
+          row['taxnumber'] ||
+          row['tax_number'] ||
+          row['vergi numarası'] ||
+          row['vergi numarasi'] ||
+          row['vergi no'];
+        const sgkNumber =
+          row['sgknumber'] ||
+          row['sgk_number'] ||
+          row['sgk numarası'] ||
+          row['sgk numarasi'] ||
+          row['sgk no'] ||
+          null;
         const iban = row['iban'] || null;
-        const city = row['city'] || null;
-        const industry = row['industry'] || null;
-        const address = row['address'] || null;
-        const website = row['website'] || null;
+        const city =
+          row['city'] ||
+          row['şehir'] ||
+          row['sehir'] ||
+          null;
+        const industry =
+          row['industry'] ||
+          row['sektör'] ||
+          row['sektor'] ||
+          null;
+        const address =
+          row['address'] ||
+          row['adres'] ||
+          null;
+        const website =
+          row['website'] ||
+          row['web sitesi'] ||
+          row['web'] ||
+          null;
         const contactPerson =
-          row['contactperson'] || row['contact_person'] || null;
+          row['contactperson'] ||
+          row['contact_person'] ||
+          row['irtibat kişisi'] ||
+          row['irtibat kisisi'] ||
+          null;
         const contactEmail =
-          row['contactemail'] || row['contact_email'] || null;
+          row['contactemail'] ||
+          row['contact_email'] ||
+          row['irtibat e-postası'] ||
+          row['irtibat e-postasi'] ||
+          row['irtibat e-posta'] ||
+          null;
         const contactPhone =
-          row['contactphone'] || row['contact_phone'] || null;
+          row['contactphone'] ||
+          row['contact_phone'] ||
+          row['irtibat telefonu'] ||
+          row['irtibat telefon'] ||
+          null;
 
         if (!name) throw new Error('Missing name');
         if (!taxNumber) throw new Error('Missing tax number');

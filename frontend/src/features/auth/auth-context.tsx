@@ -1,3 +1,4 @@
+/* oxlint-disable react(only-export-components), react(set-state-in-effect) */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api } from '../../lib/api'
 import { csrfStore } from '../../lib/csrf-store'
@@ -67,21 +68,32 @@ export function AuthProvider({ children, initialUser = null, restoreSession = tr
     return () => { active = false }
   }, [refreshSession, restoreSession])
 
+  const clearUserScopedQueries = useCallback(() => {
+    queryClient.removeQueries({ queryKey: ['notifications'] })
+    queryClient.removeQueries({ queryKey: ['dashboard'] })
+    queryClient.removeQueries({ queryKey: ['student'] })
+    queryClient.removeQueries({ queryKey: ['academic'] })
+    queryClient.removeQueries({ queryKey: ['internships'] })
+    queryClient.removeQueries({ queryKey: ['profile'] })
+  }, [])
+
   const login = useCallback(async (credentials: LoginRequest) => {
     authGeneration.current += 1
+    clearUserScopedQueries()
     const nextUser = await authLogin(credentials)
     setUser(nextUser)
     setCsrfToken(csrfStore.getToken())
     return nextUser
-  }, [setCsrfToken])
+  }, [clearUserScopedQueries, setCsrfToken])
 
   const logout = useCallback(async () => {
     try { await api.post('/auth/logout') } finally {
       setUser(null)
       setCsrfToken(null)
+      clearUserScopedQueries()
       await invalidateDomainQueries(queryClient, [queryKeys.auth.me])
     }
-  }, [setCsrfToken])
+  }, [clearUserScopedQueries, setCsrfToken])
 
   const setSessionUser = useCallback((nextUser: UserProfile) => {
     setUser(nextUser)

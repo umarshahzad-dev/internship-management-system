@@ -98,4 +98,8 @@ export class ApplicationDocumentRepository extends IApplicationDocumentRepositor
     });
     return updated ? ApplicationDocumentMapper.toDomain(updated) : document;
   }
+
+  async delete(id: string): Promise<void> {
+    await this.documentRepository.delete({ id });
+  }
 }

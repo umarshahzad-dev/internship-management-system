@@ -12,6 +12,7 @@ import { LogoutUseCase } from '../../application/use-cases/auth/logout.use-case'
 import { GetMeUseCase } from '../../application/use-cases/auth/get-me.use-case';
 import { PasswordResetRequestUseCase } from '../../application/use-cases/auth/password-reset-request.use-case';
 import { PasswordResetConfirmUseCase } from '../../application/use-cases/auth/password-reset-confirm.use-case';
+import { ChangePasswordUseCase } from '../../application/use-cases/auth/change-password.use-case';
 
 // Repositories
 import { UserRepository } from '../../infrastructure/repositories/user.repository';
@@ -34,6 +35,8 @@ import { RefreshTokenEntity } from '../../infrastructure/database/entities/refre
 import { PasswordResetTokenEntity } from '../../infrastructure/database/entities/password-reset-token.entity';
 import { UserSecurityStateEntity } from '../../infrastructure/database/entities/user-security-state.entity';
 
+import { DepartmentEntity } from '../../infrastructure/database/entities/department.entity';
+
 // Ports
 import { IUserRepository } from '../../application/ports/user.repository.port';
 import { ISessionRepository } from '../../application/ports/session.repository.port';
@@ -50,6 +53,7 @@ import { IConfigProvider } from '../../application/ports/config-provider.port';
   imports: [
     TypeOrmModule.forFeature([
       UserEntity,
+      DepartmentEntity,
       SessionEntity,
       RefreshTokenEntity,
       PasswordResetTokenEntity,
@@ -81,6 +85,7 @@ import { IConfigProvider } from '../../application/ports/config-provider.port';
     GetMeUseCase,
     PasswordResetRequestUseCase,
     PasswordResetConfirmUseCase,
+    ChangePasswordUseCase,
     AuthGuard,
     CsrfGuard,
   ],

@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsEmail,
   IsOptional,
   IsString,
@@ -8,6 +9,9 @@ import {
 } from 'class-validator';
 
 export class UpdateCompanyDto {
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
   @IsOptional()
   @IsString()
   @MinLength(1)

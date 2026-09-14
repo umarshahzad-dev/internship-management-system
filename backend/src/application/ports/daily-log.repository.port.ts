@@ -5,4 +5,5 @@ export abstract class IDailyLogRepository {
   abstract findByInternship(internshipId: string): Promise<DailyLog[]>;
   abstract create(log: DailyLog): Promise<DailyLog>;
   abstract update(log: DailyLog): Promise<DailyLog>;
+  abstract delete(id: string): Promise<void>;
 }

@@ -42,4 +42,8 @@ export class DailyLogRepository extends IDailyLogRepository {
     });
     return updated ? DailyLogMapper.toDomain(updated) : log;
   }
+
+  async delete(id: string): Promise<void> {
+    await this.dailyLogRepository.delete({ id });
+  }
 }

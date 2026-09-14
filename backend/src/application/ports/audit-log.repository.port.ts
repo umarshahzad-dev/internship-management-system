@@ -3,7 +3,7 @@ export interface CreateAuditLogDto {
   userRole: string | null;
   method: string;
   path: string;
-  payload: any;
+  payload: Record<string, unknown> | null;
   ipAddress: string;
   statusCode: number;
 }

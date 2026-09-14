@@ -9,7 +9,7 @@ export class Internship {
   private _status: InternshipStatus;
   private readonly _startDate: Date;
   private readonly _endDate: Date;
-  private readonly _gradingData: Record<string, any>;
+  private readonly _gradingData: Record<string, unknown>;
   private _locked: boolean;
   private _approvedAt: Date | null;
   private _approvedBy: string | null;
@@ -18,8 +18,16 @@ export class Internship {
   private _commissionApprovalUserId: string | null;
   private _commissionApprovalTimestamp: Date | null;
   private _employerLogsApprovedAt: Date | null;
+  private _academicFinalizedAt: Date | null;
+  private _academicFinalizedBy: string | null;
   private readonly _createdAt: Date;
   private readonly _updatedAt: Date;
+
+  private _isRemote: boolean;
+  private _scope: string[] | null;
+  private _scopeOtherNote: string | null;
+  private _supervisor: { fullName: string; branch: string; title: string; email: string } | null;
+  private _academicNote: string | null;
 
   constructor(
     id: string,
@@ -29,7 +37,7 @@ export class Internship {
     status: InternshipStatus,
     startDate: Date,
     endDate: Date,
-    gradingData: Record<string, any>,
+    gradingData: Record<string, unknown>,
     locked: boolean,
     approvedAt: Date | null,
     approvedBy: string | null,
@@ -40,6 +48,13 @@ export class Internship {
     commissionApprovalUserId: string | null = null,
     commissionApprovalTimestamp: Date | null = null,
     employerLogsApprovedAt: Date | null = null,
+    academicFinalizedAt: Date | null = null,
+    academicFinalizedBy: string | null = null,
+    isRemote = false,
+    scope: string[] | null = null,
+    scopeOtherNote: string | null = null,
+    supervisor: { fullName: string; branch: string; title: string; email: string } | null = null,
+    academicNote: string | null = null,
   ) {
     if (!id) throw new Error('Internship id is required');
     if (!departmentId) throw new Error('Department id is required');
@@ -68,6 +83,13 @@ export class Internship {
     this._commissionApprovalUserId = commissionApprovalUserId;
     this._commissionApprovalTimestamp = commissionApprovalTimestamp;
     this._employerLogsApprovedAt = employerLogsApprovedAt;
+    this._academicFinalizedAt = academicFinalizedAt;
+    this._academicFinalizedBy = academicFinalizedBy;
+    this._isRemote = isRemote;
+    this._scope = scope;
+    this._scopeOtherNote = scopeOtherNote;
+    this._supervisor = supervisor;
+    this._academicNote = academicNote;
     this._createdAt = createdAt;
     this._updatedAt = updatedAt;
   }
@@ -93,7 +115,7 @@ export class Internship {
   get endDate(): Date {
     return this._endDate;
   }
-  get gradingData(): Record<string, any> {
+  get gradingData(): Record<string, unknown> {
     return this._gradingData;
   }
   get locked(): boolean {
@@ -120,11 +142,47 @@ export class Internship {
   get employerLogsApprovedAt(): Date | null {
     return this._employerLogsApprovedAt;
   }
+  get academicFinalizedAt(): Date | null {
+    return this._academicFinalizedAt;
+  }
+  get academicFinalizedBy(): string | null {
+    return this._academicFinalizedBy;
+  }
+  get isRemote(): boolean {
+    return this._isRemote;
+  }
+  get scope(): string[] | null {
+    return this._scope;
+  }
+  get scopeOtherNote(): string | null {
+    return this._scopeOtherNote;
+  }
+  get supervisor(): { fullName: string; branch: string; title: string; email: string } | null {
+    return this._supervisor;
+  }
+  get academicNote(): string | null {
+    return this._academicNote;
+  }
   get createdAt(): Date {
     return this._createdAt;
   }
   get updatedAt(): Date {
     return this._updatedAt;
+  }
+
+  finalizeEvaluation(
+    result: 'PASS' | 'FAIL',
+    academicId: string,
+    timestamp: Date,
+  ): void {
+    if (result === 'PASS') {
+      this._status = InternshipStatus.COMPLETED;
+    } else {
+      this._status = InternshipStatus.REJECTED;
+    }
+    this._academicFinalizedAt = timestamp;
+    this._academicFinalizedBy = academicId;
+    this._locked = true;
   }
 
   submitToEmployer(): void {
@@ -190,11 +248,14 @@ export class Internship {
         409,
       );
     }
-    this._status = InternshipStatus.EVALUATION;
+    this._status = InternshipStatus.PENDING_EVALUATION;
   }
 
   markAsGraded(now: Date): void {
-    if (this._status !== InternshipStatus.EVALUATION) {
+    if (
+      this._status !== InternshipStatus.EVALUATION &&
+      this._status !== InternshipStatus.PENDING_EVALUATION
+    ) {
       throw new DomainException(
         'INVALID_STATE_TRANSITION',
         'Only EVALUATION internships can be graded',

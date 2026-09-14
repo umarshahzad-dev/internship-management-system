@@ -7,12 +7,16 @@ import { IDateProvider } from '../../ports/date-provider.port';
 export interface CreateDepartmentInput {
   name: string;
   facultyName: string;
+  minInternshipDays?: number;
+  maxInternshipDays?: number;
 }
 
 export interface CreateDepartmentResult {
   id: string;
   name: string;
   facultyName: string;
+  minInternshipDays: number;
+  maxInternshipDays: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -32,6 +36,10 @@ export class CreateDepartmentUseCase {
       input.facultyName,
       now,
       now,
+      null,
+      null,
+      input.minInternshipDays ?? 20,
+      input.maxInternshipDays ?? 60,
     );
 
     const saved = await this.departmentRepository.create(department);
@@ -39,8 +47,11 @@ export class CreateDepartmentUseCase {
       id: saved.id,
       name: saved.name,
       facultyName: saved.facultyName,
+      minInternshipDays: saved.minInternshipDays,
+      maxInternshipDays: saved.maxInternshipDays,
       createdAt: saved.createdAt.toISOString(),
       updatedAt: saved.updatedAt.toISOString(),
     };
   }
 }
+

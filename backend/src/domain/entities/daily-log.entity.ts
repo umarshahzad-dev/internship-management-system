@@ -3,8 +3,14 @@ export class DailyLog {
   private readonly _internshipId: string;
   private readonly _logDate: Date;
   private readonly _content: string;
+  private readonly _revisionRequested: boolean;
   private readonly _createdAt: Date;
   private readonly _updatedAt: Date;
+
+  private readonly _department: string | null;
+  private readonly _attachmentStorageKey: string | null;
+  private readonly _revisionFlagged: boolean;
+  private readonly _revisionNote: string | null;
 
   constructor(
     id: string,
@@ -13,12 +19,17 @@ export class DailyLog {
     content: string,
     createdAt: Date,
     updatedAt: Date,
+    revisionRequested = false,
+    department: string | null = null,
+    attachmentStorageKey: string | null = null,
+    revisionFlagged = false,
+    revisionNote: string | null = null,
   ) {
     if (!id) throw new Error('Daily log id is required');
     if (!internshipId) throw new Error('Internship id is required');
     if (!logDate) throw new Error('Log date is required');
-    if (!content || content.trim().length < 10) {
-      throw new Error('Content must be at least 10 characters');
+    if (!content || !content.trim()) {
+      throw new Error('Content is required');
     }
     if (!createdAt || !updatedAt) throw new Error('Timestamps are required');
 
@@ -26,6 +37,11 @@ export class DailyLog {
     this._internshipId = internshipId;
     this._logDate = logDate;
     this._content = content.trim();
+    this._revisionRequested = revisionRequested;
+    this._department = department;
+    this._attachmentStorageKey = attachmentStorageKey;
+    this._revisionFlagged = revisionFlagged || revisionRequested;
+    this._revisionNote = revisionNote;
     this._createdAt = createdAt;
     this._updatedAt = updatedAt;
   }
@@ -41,6 +57,21 @@ export class DailyLog {
   }
   get content(): string {
     return this._content;
+  }
+  get department(): string | null {
+    return this._department;
+  }
+  get attachmentStorageKey(): string | null {
+    return this._attachmentStorageKey;
+  }
+  get revisionFlagged(): boolean {
+    return this._revisionFlagged;
+  }
+  get revisionNote(): string | null {
+    return this._revisionNote;
+  }
+  get revisionRequested(): boolean {
+    return this._revisionRequested;
   }
   get createdAt(): Date {
     return this._createdAt;

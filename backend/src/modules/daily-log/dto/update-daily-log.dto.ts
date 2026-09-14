@@ -1,4 +1,4 @@
-import { IsDateString, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsDateString, IsOptional, IsString } from 'class-validator';
 
 export class UpdateDailyLogDto {
   @IsOptional()
@@ -7,6 +7,5 @@ export class UpdateDailyLogDto {
 
   @IsOptional()
   @IsString()
-  @MinLength(10, { message: 'Content must be at least 10 characters' })
   content?: string;
 }

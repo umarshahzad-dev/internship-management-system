@@ -79,4 +79,34 @@ describe('AuthGuard', () => {
       UnauthorizedException,
     );
   });
+
+  it('should return true and bypass authentication when route is marked with @Public()', async () => {
+    const mockReflector: any = {
+      getAllAndOverride: vi.fn().mockReturnValue(true),
+    };
+    const guardWithReflector = new AuthGuard(
+      sessionRepository,
+      userRepository,
+      jwtService,
+      dateProvider,
+      config,
+      mockReflector,
+    );
+
+    const publicContext: any = {
+      getHandler: () => 'someHandler',
+      getClass: () => 'someClass',
+      switchToHttp: () => ({
+        getRequest: () => ({ cookies: {}, headers: {} }),
+      }),
+    };
+
+    const result = await guardWithReflector.canActivate(publicContext);
+    expect(result).toBe(true);
+    expect(mockReflector.getAllAndOverride).toHaveBeenCalledWith('isPublic', [
+      'someHandler',
+      'someClass',
+    ]);
+  });
 });
+

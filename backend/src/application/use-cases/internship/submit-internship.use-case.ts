@@ -11,6 +11,10 @@ import { IConfigProvider } from '../../ports/config-provider.port';
 import { IDateProvider } from '../../ports/date-provider.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 
+import { IDocumentTypeRepository } from '../../ports/document-type.repository.port';
+import { IApplicationDocumentRepository } from '../../ports/application-document.repository.port';
+import { DocumentSource } from '../../../domain/enums/document-source.enum';
+
 export interface SubmitInternshipInput {
   internshipId: string;
   currentUserId: string;
@@ -24,6 +28,8 @@ export class SubmitInternshipUseCase {
     private readonly internshipRepository: IInternshipRepository,
     private readonly employerTokenRepository: IEmployerTokenRepository,
     private readonly companyRepository: ICompanyRepository,
+    private readonly documentTypeRepository: IDocumentTypeRepository,
+    private readonly applicationDocumentRepository: IApplicationDocumentRepository,
     private readonly tokenGenerator: ITokenGenerator,
     private readonly emailSender: IEmailSender,
     private readonly config: IConfigProvider,
@@ -39,6 +45,28 @@ export class SubmitInternshipUseCase {
     }
     if (internship.studentId !== input.currentUserId) {
       throw new DomainException('FORBIDDEN', 'Access denied', 403);
+    }
+
+    // Enforce required EXTERNAL_UPLOAD document types for the department
+    const requiredDocTypes = (
+      await this.documentTypeRepository.findByDepartment(internship.departmentId)
+    ).filter((dt) => dt.source === DocumentSource.EXTERNAL_UPLOAD && dt.isRequired);
+
+    if (requiredDocTypes.length > 0) {
+      const uploadedDocs =
+        await this.applicationDocumentRepository.findLatestByInternship(
+          internship.id,
+        );
+      const uploadedTypeIds = new Set(uploadedDocs.map((d) => d.documentTypeId));
+      for (const reqDoc of requiredDocTypes) {
+        if (!uploadedTypeIds.has(reqDoc.id)) {
+          throw new DomainException(
+            'VALIDATION_ERROR',
+            `Zorunlu belge eksik: ${reqDoc.name}`,
+            400,
+          );
+        }
+      }
     }
 
     // 1. Advance state using domain method

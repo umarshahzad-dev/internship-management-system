@@ -8,6 +8,7 @@ export interface UserProfile {
   role: UserRole
   departmentId: string | null
   profilePhotoPath: string | null
+  mustChangePassword?: boolean
 }
 
 export interface LoginRequest { email: string; password: string }

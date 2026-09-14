@@ -5,11 +5,14 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryColumn,
+  Index,
 } from 'typeorm';
 import { InternshipEntity } from './internship.entity';
 import { EmployerTokenType } from '../../../domain/enums/employer-token-type.enum';
 
 @Entity('employer_tokens')
+@Index('idx_employer_tokens_internship_id', ['internshipId'])
+@Index('idx_employer_tokens_token_hash', ['tokenHash'])
 export class EmployerTokenEntity {
   @PrimaryColumn({ name: 'token_hash', type: 'char', length: 64 })
   tokenHash: string;
@@ -36,6 +39,9 @@ export class EmployerTokenEntity {
 
   @Column({ name: 'used_at', type: 'timestamptz', nullable: true })
   usedAt: Date | null;
+
+  @Column({ name: 'consumed_at', type: 'timestamptz', nullable: true })
+  consumedAt: Date | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

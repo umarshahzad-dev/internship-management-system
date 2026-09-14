@@ -11,6 +11,7 @@ import {
 import { InternshipEntity } from './internship.entity';
 import { UserEntity } from './user.entity';
 import { EvaluationMethod } from '../../../domain/enums/evaluation-method.enum';
+import { CriterionGrade } from '../../../domain/entities/employer-evaluation.entity';
 
 @Entity('employer_evaluations')
 @Unique('uq_employer_evaluation_internship', ['internshipId'])
@@ -39,7 +40,7 @@ export class EmployerEvaluationEntity {
   academic: UserEntity | null;
 
   @Column({ name: 'grades', type: 'jsonb' })
-  grades: Record<string, any>;
+  grades: Record<string, CriterionGrade>;
 
   @Column({ type: 'text', nullable: true })
   comments: string | null;

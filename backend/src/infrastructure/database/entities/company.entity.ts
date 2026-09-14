@@ -2,11 +2,13 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 
 @Entity('companies')
+@Index('idx_companies_verified_city', ['isVerified', 'city'])
 export class CompanyEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -46,6 +48,9 @@ export class CompanyEntity {
 
   @Column({ name: 'is_verified', default: false })
   isVerified: boolean;
+
+  @Column({ name: 'created_by_student_id', type: 'uuid', nullable: true })
+  createdByStudentId: string | null;
 
   @Column({ name: 'is_active', default: true })
   isActive: boolean;

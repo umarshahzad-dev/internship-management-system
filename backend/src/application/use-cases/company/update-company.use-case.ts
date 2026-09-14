@@ -17,6 +17,7 @@ export interface UpdateCompanyInput {
   contactPerson?: string | null;
   contactEmail?: string | null;
   contactPhone?: string | null;
+  isActive?: boolean;
 }
 
 export interface UpdateCompanyResult {
@@ -75,7 +76,7 @@ export class UpdateCompanyUseCase {
         ? input.contactPhone
         : existing.contactPhone,
       existing.isVerified,
-      existing.isActive,
+      input.isActive !== undefined ? input.isActive : existing.isActive,
       existing.createdAt,
       now,
     );

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { ForbiddenPage } from './pages'
 import type { UserRole } from '../features/auth/auth.types'
 import { LoadingState } from '../components/ui/LoadingState'
+import { useAuth } from '../features/auth/auth-context'
 
 export interface AuthGuardProps {
   isAuthenticated: boolean
@@ -11,8 +12,12 @@ export interface AuthGuardProps {
 
 export function AuthGuard({ isAuthenticated, isLoading = false }: AuthGuardProps) {
   const location = useLocation()
+  const auth = useAuth()
   if (isLoading) return <LoadingState label="Oturum doğrulanıyor" />
   if (!isAuthenticated) return <Navigate to="/login" replace state={{ from: location }} />
+  if (auth.user?.mustChangePassword && location.pathname !== '/change-password') {
+    return <Navigate to="/change-password" replace />
+  }
   return <Outlet />
 }
 

@@ -19,13 +19,23 @@ import { UploadSgkDocumentUseCase } from '../../application/use-cases/sgk/upload
 import { UpdateSgkStatusUseCase } from '../../application/use-cases/sgk/update-sgk-status.use-case';
 import { GetSgkHistoryUseCase } from '../../application/use-cases/sgk/get-sgk-history.use-case';
 import { TransitionToOngoingUseCase } from '../../application/use-cases/sgk/transition-to-ongoing.use-case';
+import { DownloadSgkDocumentUseCase } from '../../application/use-cases/sgk/download-sgk-document.use-case';
+import { ExportSgkRecordsUseCase } from '../../application/use-cases/sgk/export-sgk-records.use-case';
 import { RolesGuard } from '../user/guards/roles.guard';
+
+import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
+import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
 
 @Module({
   imports: [
     AuthModule,
     InternshipModule,
-    TypeOrmModule.forFeature([SgkTrackingEntity, SgkStatusHistoryEntity]),
+    TypeOrmModule.forFeature([
+      SgkTrackingEntity,
+      SgkStatusHistoryEntity,
+      InternshipEntity,
+      InternshipStatusHistoryEntity,
+    ]),
   ],
   controllers: [SgkController],
   providers: [
@@ -42,6 +52,8 @@ import { RolesGuard } from '../user/guards/roles.guard';
     UpdateSgkStatusUseCase,
     GetSgkHistoryUseCase,
     TransitionToOngoingUseCase,
+    DownloadSgkDocumentUseCase,
+    ExportSgkRecordsUseCase,
     RolesGuard,
   ],
   exports: [ISgkTrackingRepository, ISgkStatusHistoryRepository],

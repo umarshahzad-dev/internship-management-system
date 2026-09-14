@@ -20,6 +20,10 @@ import { SystemDateProvider } from '../../infrastructure/services/system-date-pr
 import { IConfigProvider } from '../../application/ports/config-provider.port';
 import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service';
 import { RolesGuard } from '../user/guards/roles.guard';
+import { QrCodeService } from '../../infrastructure/services/qr-code.service';
+
+import { IFileStorage } from '../../application/ports/file-storage.port';
+import { MinioFileStorageService } from '../../infrastructure/services/minio-file-storage.service';
 
 @Module({
   imports: [
@@ -32,7 +36,9 @@ import { RolesGuard } from '../user/guards/roles.guard';
   ],
   controllers: [DailyLogController],
   providers: [
+    QrCodeService,
     { provide: IDailyLogRepository, useClass: DailyLogRepository },
+    { provide: IFileStorage, useClass: MinioFileStorageService },
     { provide: IPdfCompiler, useClass: TypstCompilerService },
     { provide: IDateProvider, useClass: SystemDateProvider },
     { provide: IConfigProvider, useClass: EnvConfigProvider },

@@ -42,11 +42,23 @@ export class UserEntity {
   @Column({ name: 'student_number', length: 20, nullable: true })
   studentNumber: string | null;
 
+  @Column({ length: 30, nullable: true })
+  phone: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  address: string | null;
+
+  @Column({ name: 'tc_kimlik', length: 11, nullable: true })
+  tcKimlik: string | null;
+
   @Column({ name: 'profile_photo_path', length: 500, nullable: true })
   profilePhotoPath: string | null;
 
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
+
+  @Column({ name: 'must_change_password', type: 'boolean', default: false })
+  mustChangePassword: boolean;
 
   @Column({ name: 'last_login', type: 'timestamptz', nullable: true })
   lastLogin: Date | null;

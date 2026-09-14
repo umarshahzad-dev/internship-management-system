@@ -1,5 +1,5 @@
 import { CheckCircle2, X, XCircle } from 'lucide-react'
-import { useId, type ReactNode } from 'react'
+import { useEffect, useId, type ReactNode } from 'react'
 
 type ToastVariant = 'success' | 'error'
 
@@ -7,12 +7,21 @@ export interface ToastProps {
   variant: ToastVariant
   title: string
   message?: ReactNode
+  persistent?: boolean
   onDismiss?: () => void
 }
 
-export function Toast({ variant, title, message, onDismiss }: ToastProps) {
+export function Toast({ variant, title, message, persistent, onDismiss }: ToastProps) {
   const isError = variant === 'error'
   const titleId = useId()
+
+  useEffect(() => {
+    if (persistent || !onDismiss) return
+    const timer = setTimeout(() => {
+      onDismiss()
+    }, 5000)
+    return () => clearTimeout(timer)
+  }, [persistent, onDismiss])
 
   return (
     <div

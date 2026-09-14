@@ -81,7 +81,7 @@ export class UpdateDailyLogUseCase {
         typeof error === 'object' &&
         error !== null &&
         'code' in error &&
-        (error as any).code === '23505'
+        (error as { code?: string }).code === '23505'
       ) {
         throw new DomainException(
           'CONFLICT',

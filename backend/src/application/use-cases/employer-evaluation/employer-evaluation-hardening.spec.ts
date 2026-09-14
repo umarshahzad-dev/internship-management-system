@@ -48,8 +48,8 @@ describe('employer evaluation hardening', () => {
     const useCase = new ValidateEmployerTokenUseCase(
       tokenRepository,
       internshipRepository,
-      { findById: vi.fn() },
-      { findById: vi.fn() },
+      { findById: vi.fn() } as any,
+      { findById: vi.fn() } as any,
     );
 
     await expect(useCase.execute({ plainToken: token })).rejects.toMatchObject({

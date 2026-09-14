@@ -21,6 +21,10 @@ export class UserMapper {
       entity.lastLogin,
       entity.createdAt,
       entity.updatedAt,
+      entity.mustChangePassword ?? false,
+      entity.tcKimlik ?? null,
+      entity.phone ?? null,
+      entity.address ?? null,
     );
   }
 
@@ -35,7 +39,11 @@ export class UserMapper {
     entity.lastName = domain.lastName;
     entity.studentNumber = domain.studentNumber;
     entity.profilePhotoPath = domain.profilePhotoPath;
+    entity.tcKimlik = domain.tcKimlik;
+    entity.phone = domain.phone;
+    entity.address = domain.address;
     entity.isActive = domain.isActive;
+    entity.mustChangePassword = domain.mustChangePassword;
     entity.lastLogin = domain.lastLogin;
     entity.createdAt = domain.createdAt;
     entity.updatedAt = domain.updatedAt;

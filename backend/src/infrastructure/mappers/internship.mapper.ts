@@ -22,6 +22,13 @@ export class InternshipMapper {
       entity.commissionApprovalUserId,
       entity.commissionApprovalTimestamp,
       entity.employerLogsApprovedAt,
+      entity.academicFinalizedAt,
+      entity.academicFinalizedBy,
+      entity.isRemote ?? false,
+      entity.scope ?? null,
+      entity.scopeOtherNote ?? null,
+      entity.supervisor ?? null,
+      entity.academicNote ?? null,
     );
   }
 
@@ -34,6 +41,12 @@ export class InternshipMapper {
     entity.status = domain.status;
     entity.startDate = domain.startDate;
     entity.endDate = domain.endDate;
+    entity.isRemote = domain.isRemote;
+    entity.scope = domain.scope;
+    entity.scopeOtherNote = domain.scopeOtherNote;
+    entity.supervisor = domain.supervisor;
+    entity.supervisorEmail = domain.supervisor?.email || null;
+    entity.academicNote = domain.academicNote;
     entity.gradingData = domain.gradingData;
     entity.locked = domain.locked;
     entity.approvedAt = domain.approvedAt;
@@ -43,6 +56,8 @@ export class InternshipMapper {
     entity.commissionApprovalUserId = domain.commissionApprovalUserId;
     entity.commissionApprovalTimestamp = domain.commissionApprovalTimestamp;
     entity.employerLogsApprovedAt = domain.employerLogsApprovedAt;
+    entity.academicFinalizedAt = domain.academicFinalizedAt;
+    entity.academicFinalizedBy = domain.academicFinalizedBy;
     entity.createdAt = domain.createdAt;
     entity.updatedAt = domain.updatedAt;
     return entity;

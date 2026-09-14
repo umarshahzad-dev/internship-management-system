@@ -11,6 +11,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Response } from 'express';
+import * as path from 'path';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
@@ -22,6 +23,9 @@ import { GenerateStajDefteriUseCase } from '../../application/use-cases/daily-lo
 import { CreateDailyLogDto } from './dto/create-daily-log.dto';
 import { UpdateDailyLogDto } from './dto/update-daily-log.dto';
 import { UserRole } from '../../domain/value-objects/role.vo';
+import { DomainException } from '../../common/exceptions/domain.exception';
+import { IFileStorage } from '../../application/ports/file-storage.port';
+import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
 
 @Controller()
 @UseGuards(AuthGuard)
@@ -31,6 +35,8 @@ export class DailyLogController {
     private readonly listDailyLogsUseCase: ListDailyLogsUseCase,
     private readonly updateDailyLogUseCase: UpdateDailyLogUseCase,
     private readonly generateStajDefteriUseCase: GenerateStajDefteriUseCase,
+    private readonly dailyLogRepository: IDailyLogRepository,
+    private readonly fileStorage: IFileStorage,
   ) {}
 
   @Post('internships/:id/daily-logs')
@@ -50,6 +56,8 @@ export class DailyLogController {
   }
 
   @Get('internships/:id/daily-logs')
+  @Roles(UserRole.STUDENT, UserRole.ACADEMIC)
+  @UseGuards(RolesGuard)
   async list(
     @Param('id', new ParseUUIDPipe()) internshipId: string,
     @Req() req: AuthenticatedRequest,
@@ -78,8 +86,39 @@ export class DailyLogController {
     });
   }
 
+  @Get('daily-logs/:id/attachment')
+  @Roles(UserRole.STUDENT, UserRole.ACADEMIC, UserRole.ADMINISTRATIVE, UserRole.ADMIN)
+  @UseGuards(RolesGuard)
+  async downloadAttachment(
+    @Param('id', new ParseUUIDPipe()) logId: string,
+    @Res() res: Response,
+  ) {
+    const log = await this.dailyLogRepository.findById(logId);
+    if (!log || !log.attachmentStorageKey) {
+      throw new DomainException('NOT_FOUND', 'Ek dosya bulunamadı', 404);
+    }
+    const buffer = await this.fileStorage.get(log.attachmentStorageKey);
+    const ext = path.extname(log.attachmentStorageKey).toLowerCase();
+    const mimeTypes: Record<string, string> = {
+      '.pdf': 'application/pdf',
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.doc': 'application/msword',
+      '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    };
+    const contentType = mimeTypes[ext] || 'application/octet-stream';
+    const filename = `gunluk_ek_${log.logDate.toISOString().slice(0, 10)}${ext || '.pdf'}`;
+    res.set({
+      'Content-Type': contentType,
+      'Content-Disposition': `inline; filename="${encodeURIComponent(filename)}"`,
+      'Content-Length': buffer.length.toString(),
+    });
+    res.send(buffer);
+  }
+
   @Get('internships/:id/staj-defteri')
-  @Roles(UserRole.STUDENT)
+  @Roles(UserRole.STUDENT, UserRole.ACADEMIC)
   @UseGuards(RolesGuard)
   async generateDefter(
     @Param('id', new ParseUUIDPipe()) internshipId: string,

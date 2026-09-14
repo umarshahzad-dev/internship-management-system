@@ -6,6 +6,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Req,
   Res,
   UseGuards,
@@ -30,12 +31,14 @@ import { FinalizeInternshipUseCase } from '../../application/use-cases/internshi
 import { GenerateApplicationFormUseCase } from '../../application/use-cases/internship/generate-application-form.use-case';
 import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/generate-zorunlu-staj-belgesi.use-case';
 import { GenerateSicilFisiUseCase } from '../../application/use-cases/internship/generate-sicil-fisi.use-case';
+import { DownloadApplicationDocumentUseCase } from '../../application/use-cases/application-document/download-application-document.use-case';
 import { CreateDraftInternshipDto } from './dto/create-draft-internship.dto';
 import { UpdateDraftInternshipDto } from './dto/update-draft-internship.dto';
 import { RejectInternshipDto } from './dto/reject-internship.dto';
 import { RequestRevisionInternshipDto } from './dto/request-revision-internship.dto';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { DomainException } from '../../common/exceptions/domain.exception';
+import { paginate } from '../../common/pagination/paginate';
 
 @Controller('internships')
 @UseGuards(AuthGuard)
@@ -56,6 +59,7 @@ export class InternshipController {
     private readonly generateApplicationFormUseCase: GenerateApplicationFormUseCase,
     private readonly generateZorunluStajBelgesiUseCase: GenerateZorunluStajBelgesiUseCase,
     private readonly generateSicilFisiUseCase: GenerateSicilFisiUseCase,
+    private readonly downloadApplicationDocumentUseCase: DownloadApplicationDocumentUseCase,
   ) {}
 
   private getDepartmentId(req: AuthenticatedRequest): string {
@@ -77,7 +81,9 @@ export class InternshipController {
   }
 
   @Get()
-  async list(@Req() req: AuthenticatedRequest) {
+  @Roles(UserRole.STUDENT, UserRole.ACADEMIC)
+  @UseGuards(RolesGuard)
+  async list(@Req() req: AuthenticatedRequest, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
     const role = req.user!.role;
     const userId = req.user!.id;
     const departmentId =
@@ -85,7 +91,7 @@ export class InternshipController {
         ? req.user!.departmentId
         : this.getDepartmentId(req);
 
-    return this.listInternshipsUseCase.execute({ role, userId, departmentId });
+    return paginate(await this.listInternshipsUseCase.execute({ role, userId, departmentId }), page, pageSize);
   }
 
   @Post()
@@ -106,14 +112,20 @@ export class InternshipController {
   }
 
   @Get('documents/zorunlu-staj-belgesi')
-  @Roles(UserRole.STUDENT)
+  @Roles(UserRole.STUDENT, UserRole.ACADEMIC, UserRole.ADMIN)
   @UseGuards(RolesGuard)
   async getZorunluStajBelgesi(
     @Req() req: AuthenticatedRequest,
+    @Query('studentId') studentId: string | undefined,
     @Res() res: Response,
   ) {
+    const targetStudentId = req.user!.role === UserRole.STUDENT ? req.user!.id : studentId;
+    if (!targetStudentId) {
+      throw new DomainException('VALIDATION_ERROR', 'studentId query is required for staff access', 400);
+    }
     const pdfBuffer = await this.generateZorunluStajBelgesiUseCase.execute(
-      req.user!.id,
+      targetStudentId,
+      { role: req.user!.role, departmentId: req.user!.departmentId },
     );
     res.set({
       'Content-Type': 'application/pdf',
@@ -124,6 +136,8 @@ export class InternshipController {
   }
 
   @Get(':id')
+  @Roles(UserRole.STUDENT, UserRole.ACADEMIC)
+  @UseGuards(RolesGuard)
   async getById(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Req() req: AuthenticatedRequest,
@@ -233,7 +247,7 @@ export class InternshipController {
   }
 
   @Post(':id/finalize')
-  @Roles(UserRole.ACADEMIC, UserRole.ADMINISTRATIVE)
+  @Roles(UserRole.ACADEMIC)
   @UseGuards(RolesGuard, CsrfGuard)
   async finalize(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -248,18 +262,46 @@ export class InternshipController {
     return { success: true };
   }
 
-  @Get(':id/sicil-fisi')
+  @Get(':id/documents/:documentId/download')
   @Roles(UserRole.ACADEMIC, UserRole.ADMINISTRATIVE, UserRole.ADMIN)
+  @UseGuards(RolesGuard)
+  async downloadDocument(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('documentId', new ParseUUIDPipe()) documentId: string,
+    @Req() req: AuthenticatedRequest,
+    @Res() res: Response,
+  ) {
+    const result = await this.downloadApplicationDocumentUseCase.execute({
+      internshipId: id,
+      documentId,
+      userRole: req.user!.role,
+      userDepartmentId: req.user!.departmentId,
+      userId: req.user!.id,
+    });
+
+    res.set({
+      'Content-Type': result.mimeType,
+      'Content-Disposition': `attachment; filename="${encodeURIComponent(result.filename)}"`,
+      'Content-Length': result.buffer.length.toString(),
+    });
+    res.end(result.buffer);
+  }
+
+  @Get(':id/sicil-fisi')
+  @Roles(UserRole.ACADEMIC, UserRole.STUDENT)
   @UseGuards(RolesGuard)
   async getSicilFisi(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Req() req: AuthenticatedRequest,
     @Res() res: Response,
   ) {
-    const departmentId = this.getDepartmentId(req);
+    const departmentIdOrUserId =
+      req.user!.role === UserRole.STUDENT
+        ? req.user!.id
+        : this.getDepartmentId(req);
     const pdfBuffer = await this.generateSicilFisiUseCase.execute(
       id,
-      departmentId,
+      departmentIdOrUserId,
       req.user!.role,
     );
     res.set({
@@ -271,6 +313,8 @@ export class InternshipController {
   }
 
   @Get(':id/history')
+  @Roles(UserRole.STUDENT, UserRole.ACADEMIC)
+  @UseGuards(RolesGuard)
   async history(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Req() req: AuthenticatedRequest,
@@ -288,7 +332,6 @@ export class InternshipController {
     UserRole.STUDENT,
     UserRole.ACADEMIC,
     UserRole.ADMINISTRATIVE,
-    UserRole.ADMIN,
   )
   @UseGuards(RolesGuard)
   async getApplicationForm(
@@ -300,6 +343,7 @@ export class InternshipController {
       id,
       req.user!.id,
       req.user!.role,
+      req.user!.departmentId,
     );
     res.set({
       'Content-Type': 'application/pdf',

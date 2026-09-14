@@ -10,6 +10,7 @@ export class DocumentType {
   private _allowedFileTypes: string[];
   private _maxFileSize: number;
   private _templatePath: string | null;
+  private _displayOrder: number;
   private readonly _createdAt: Date;
   private readonly _updatedAt: Date;
 
@@ -25,6 +26,7 @@ export class DocumentType {
     templatePath: string | null,
     createdAt: Date,
     updatedAt: Date,
+    displayOrder = 0,
   ) {
     if (!id) throw new Error('Document type id is required');
     if (!departmentId) throw new Error('Department id is required');
@@ -46,6 +48,7 @@ export class DocumentType {
     this._allowedFileTypes = [...allowedFileTypes];
     this._maxFileSize = maxFileSize;
     this._templatePath = templatePath?.trim() || null;
+    this._displayOrder = displayOrder;
     this._createdAt = createdAt;
     this._updatedAt = updatedAt;
   }
@@ -76,6 +79,9 @@ export class DocumentType {
   }
   get templatePath(): string | null {
     return this._templatePath;
+  }
+  get displayOrder(): number {
+    return this._displayOrder;
   }
   get createdAt(): Date {
     return this._createdAt;

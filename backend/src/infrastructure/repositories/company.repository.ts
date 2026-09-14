@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, ILike } from 'typeorm';
+import { Repository, ILike, FindOptionsWhere } from 'typeorm';
 import { Company } from '../../domain/entities/company.entity';
 import {
   ICompanyRepository,
@@ -24,7 +24,7 @@ export class CompanyRepository extends ICompanyRepository {
   }
 
   async findAll(filters?: CompanyFilters): Promise<Company[]> {
-    const where: any = {};
+    const where: FindOptionsWhere<CompanyEntity> = {};
     if (filters?.search) {
       where.name = ILike(`%${filters.search}%`);
     }

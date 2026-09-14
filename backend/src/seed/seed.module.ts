@@ -18,6 +18,10 @@ import { FinalGradeEntity } from '../infrastructure/database/entities/final-grad
 import { EmployerTokenEntity } from '../infrastructure/database/entities/employer-token.entity';
 import { AuditLogEntity } from '../infrastructure/database/entities/audit-log.entity';
 import { NotificationOutboxEntity } from '../infrastructure/database/entities/notification-outbox.entity';
+import { AnnouncementEntity } from '../infrastructure/database/entities/announcement.entity';
+
+import { IFileStorage } from '../application/ports/file-storage.port';
+import { MinioFileStorageService } from '../infrastructure/services/minio-file-storage.service';
 
 @Module({
   imports: [
@@ -39,8 +43,12 @@ import { NotificationOutboxEntity } from '../infrastructure/database/entities/no
       EmployerTokenEntity,
       AuditLogEntity,
       NotificationOutboxEntity,
+      AnnouncementEntity,
     ]),
   ],
-  providers: [SeedService],
+  providers: [
+    SeedService,
+    { provide: IFileStorage, useClass: MinioFileStorageService },
+  ],
 })
 export class SeedModule {}

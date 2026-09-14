@@ -31,6 +31,7 @@ export interface LoginResult {
     role: UserRole;
     departmentId: string | null;
     profilePhotoPath: string | null; // <-- added
+    mustChangePassword: boolean;
   };
   sessionId?: string;
   csrfToken?: string;
@@ -144,6 +145,7 @@ export class LoginUseCase {
       role: user.role.getValue(),
       departmentId: user.departmentId,
       profilePhotoPath: user.profilePhotoPath, // <-- added
+      mustChangePassword: user.mustChangePassword,
     };
 
     if (input.isBrowser) {

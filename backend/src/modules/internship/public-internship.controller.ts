@@ -7,12 +7,15 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
 import { EmployerApproveApplicationUseCase } from '../../application/use-cases/internship/employer-approve-application.use-case';
 import { VerifyInternshipSignatureUseCase } from '../../application/use-cases/internship/verify-internship-signature.use-case';
 import { EmployerApproveApplicationDto } from './dto/employer-approve-application.dto';
 import { VerifyZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/verify-zorunlu-staj-belgesi.use-case';
+import { Public } from '../../common/decorators/public.decorator';
 
+@Public()
 @Controller('public/internship')
 export class PublicInternshipController {
   constructor(
@@ -22,6 +25,7 @@ export class PublicInternshipController {
   ) {}
 
   @Post('employer-approve')
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   async approve(
     @Body() body: EmployerApproveApplicationDto,
     @Req() req: Request,
@@ -36,7 +40,9 @@ export class PublicInternshipController {
     return { success: true };
   }
 
+  @Public()
   @Get(':id/verify')
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
   async verifySignature(@Param('id', ParseUUIDPipe) id: string) {
     return this.verifyInternshipSignatureUseCase.execute(id);
   }

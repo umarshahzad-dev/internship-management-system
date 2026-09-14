@@ -21,4 +21,5 @@ export abstract class IApplicationDocumentRepository {
   ): Promise<ApplicationDocument[]>;
   abstract create(document: ApplicationDocument): Promise<ApplicationDocument>;
   abstract update(document: ApplicationDocument): Promise<ApplicationDocument>;
+  abstract delete(id: string): Promise<void>;
 }

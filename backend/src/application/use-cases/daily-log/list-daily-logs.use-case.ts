@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { IDailyLogRepository } from '../../ports/daily-log.repository.port';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
+import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
 
 export interface ListDailyLogsInput {
   internshipId: string;
@@ -15,6 +16,8 @@ export interface DailyLogListItem {
   internshipId: string;
   logDate: string;
   content: string;
+  attachmentUrl?: string | null;
+  hasAttachment?: boolean;
 }
 
 @Injectable()
@@ -47,6 +50,19 @@ export class ListDailyLogsUseCase {
           403,
         );
       }
+      if (
+        ![
+          InternshipStatus.EVALUATION,
+          InternshipStatus.GRADED,
+          InternshipStatus.COMPLETED,
+        ].includes(internship.status)
+      ) {
+        throw new DomainException(
+          'FORBIDDEN',
+          'Daily logs are available to academic staff after evaluation begins',
+          403,
+        );
+      }
     } else {
       // Admin access is removed per requirement
       throw new DomainException(
@@ -64,6 +80,10 @@ export class ListDailyLogsUseCase {
       internshipId: log.internshipId,
       logDate: log.logDate.toISOString().slice(0, 10),
       content: log.content,
+      attachmentUrl: log.attachmentStorageKey
+        ? `/api/v1/daily-logs/${log.id}/attachment`
+        : null,
+      hasAttachment: !!log.attachmentStorageKey,
     }));
   }
 }

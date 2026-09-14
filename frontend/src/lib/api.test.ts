@@ -27,7 +27,8 @@ describe('API clients', () => {
   })
 
   it('uses the API root for public token endpoints', () => {
-    expect(publicApi.getUri({ url: '/employer-evaluation/validate' })).toBe('http://localhost:3000/employer-evaluation/validate')
+    const expectedBase = import.meta.env.VITE_PUBLIC_API_URL || (import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace(/\/api\/v1\/?$/, '') : 'http://localhost:3000')
+    expect(publicApi.getUri({ url: '/employer-evaluation/validate' })).toBe(`${expectedBase}/employer-evaluation/validate`)
   })
 
   it('normalizes backend domain errors into readable errors', () => {

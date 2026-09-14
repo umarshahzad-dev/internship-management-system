@@ -20,11 +20,13 @@ import { LogoutUseCase } from '../../application/use-cases/auth/logout.use-case'
 import { GetMeUseCase } from '../../application/use-cases/auth/get-me.use-case';
 import { PasswordResetRequestUseCase } from '../../application/use-cases/auth/password-reset-request.use-case';
 import { PasswordResetConfirmUseCase } from '../../application/use-cases/auth/password-reset-confirm.use-case';
+import { ChangePasswordUseCase } from '../../application/use-cases/auth/change-password.use-case';
 import { IConfigProvider } from '../../application/ports/config-provider.port';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { PasswordResetRequestDto } from './dto/password-reset-request.dto';
 import { PasswordResetConfirmDto } from './dto/password-reset-confirm.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -35,10 +37,11 @@ export class AuthController {
     private readonly getMeUseCase: GetMeUseCase,
     private readonly passwordResetRequestUseCase: PasswordResetRequestUseCase,
     private readonly passwordResetConfirmUseCase: PasswordResetConfirmUseCase,
+    private readonly changePasswordUseCase: ChangePasswordUseCase,
     private readonly config: IConfigProvider,
   ) {}
 
-  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Throttle({ default: { limit: 50, ttl: 60000 } })
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(
@@ -117,9 +120,24 @@ export class AuthController {
     return { message: 'Password updated.' };
   }
 
+  @UseGuards(AuthGuard, CsrfGuard)
+  @Post('change-password')
+  @HttpCode(HttpStatus.OK)
+  async changePassword(
+    @CurrentUser() user: { id: string },
+    @Body() dto: ChangePasswordDto,
+  ) {
+    await this.changePasswordUseCase.execute({
+      userId: user.id,
+      currentPassword: dto.currentPassword,
+      newPassword: dto.newPassword,
+    });
+    return { message: 'Şifre başarıyla güncellendi.' };
+  }
+
   @UseGuards(AuthGuard)
   @Get('me')
-  async me(@CurrentUser() user: any) {
+  async me(@CurrentUser() user: { id: string }) {
     return this.getMeUseCase.execute({ userId: user.id });
   }
 }
