@@ -1,0 +1,462 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { AcademicService } from './academic.service';
+import { InternshipStatus } from '../../domain/enums/internship-status.enum';
+import { DomainException } from '../../common/exceptions/domain.exception';
+
+describe('AcademicService Unit Tests', () => {
+  let service: AcademicService;
+  let mockDataSource: any;
+  let mockAcademicRepo: any;
+  let mockFileStorage: any;
+  let mockConfig: any;
+  let mockDateProvider: any;
+  let mockInternshipRepo: any;
+  let mockHistoryRepo: any;
+  let mockDocumentRepo: any;
+  let mockDocumentTypeRepo: any;
+  let mockDailyLogRepo: any;
+  let mockEvaluationRepo: any;
+  let mockTokenRepo: any;
+  let mockResourceRepo: any;
+  let mockAuditLogRepo: any;
+  let mockOutboxRepo: any;
+  let mockUserRepo: any;
+  let mockCompanyRepo: any;
+
+  const deptA = '11111111-1111-1111-1111-111111111111';
+  const deptB = '22222222-2222-2222-2222-222222222222';
+  const academicId = '33333333-3333-3333-3333-333333333333';
+  const internshipId = '44444444-4444-4444-4444-444444444444';
+
+  beforeEach(() => {
+    mockDataSource = {
+      transaction: vi.fn().mockImplementation(async (cb: any) => {
+        const fakeManager = {
+          save: vi.fn().mockImplementation((entity) => Promise.resolve({ id: 'saved-id', ...entity })),
+          create: vi.fn().mockImplementation((cls, data) => ({ ...data })),
+          findOne: vi.fn().mockResolvedValue(null),
+          find: vi.fn().mockResolvedValue([]),
+          createQueryBuilder: vi.fn().mockReturnValue({
+            update: vi.fn().mockReturnThis(),
+            set: vi.fn().mockReturnThis(),
+            where: vi.fn().mockReturnThis(),
+            execute: vi.fn().mockResolvedValue({ affected: 1 }),
+          }),
+        };
+        return cb(fakeManager);
+      }),
+    };
+
+    mockAcademicRepo = {
+      getDashboardStats: vi.fn().mockResolvedValue({
+        pendingApplications: 5,
+        pendingEvaluations: 3,
+        revisionRequested: 1,
+        activeInternships: 8,
+      }),
+      findApplications: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 20, totalPages: 0 }),
+      findEvaluations: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 20, totalPages: 0 }),
+      findStudentsRoster: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 20, totalPages: 0 }),
+      findCompanies: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 20, totalPages: 0 }),
+    };
+
+    mockFileStorage = {
+      save: vi.fn().mockResolvedValue('resources/test.pdf'),
+      get: vi.fn().mockResolvedValue(Buffer.from('dummy content')),
+      delete: vi.fn().mockResolvedValue(undefined),
+    };
+
+    mockConfig = {
+      get: vi.fn().mockResolvedValue('http://localhost:5183'),
+    };
+
+    mockDateProvider = {
+      now: vi.fn().mockReturnValue(new Date('2026-09-11T12:00:00Z')),
+    };
+
+    mockInternshipRepo = {
+      findOne: vi.fn(),
+      find: vi.fn(),
+      save: vi.fn(),
+    };
+
+    mockHistoryRepo = {
+      find: vi.fn().mockResolvedValue([]),
+    };
+
+    mockDocumentRepo = {
+      find: vi.fn().mockResolvedValue([]),
+    };
+
+    mockDocumentTypeRepo = {
+      find: vi.fn().mockResolvedValue([]),
+      findOne: vi.fn(),
+      create: vi.fn().mockImplementation((d) => ({ ...d })),
+      save: vi.fn().mockImplementation((d) => Promise.resolve({ id: 'doc-type-id', ...d })),
+      delete: vi.fn().mockResolvedValue({ affected: 1 }),
+    };
+
+    mockDailyLogRepo = {
+      find: vi.fn().mockResolvedValue([]),
+    };
+
+    mockEvaluationRepo = {
+      findOne: vi.fn(),
+    };
+
+    mockTokenRepo = {
+      count: vi.fn().mockResolvedValue(0),
+    };
+
+    mockResourceRepo = {
+      find: vi.fn().mockResolvedValue([]),
+      findOne: vi.fn(),
+      create: vi.fn().mockImplementation((d) => ({ ...d })),
+      save: vi.fn().mockImplementation((d) => Promise.resolve({ id: 'res-id', ...d })),
+      delete: vi.fn().mockResolvedValue({ affected: 1 }),
+    };
+
+    mockAuditLogRepo = {};
+    mockOutboxRepo = {};
+    mockUserRepo = {
+      findOne: vi.fn(),
+    };
+    mockCompanyRepo = {};
+
+    service = new AcademicService(
+      mockDataSource,
+      mockAcademicRepo,
+      mockFileStorage,
+      mockConfig,
+      mockDateProvider,
+      mockInternshipRepo,
+      mockHistoryRepo,
+      mockDocumentRepo,
+      mockDocumentTypeRepo,
+      mockDailyLogRepo,
+      mockEvaluationRepo,
+      mockTokenRepo,
+      mockResourceRepo,
+      mockAuditLogRepo,
+      mockOutboxRepo,
+      mockUserRepo,
+      mockCompanyRepo,
+    );
+  });
+
+  describe('Dashboard', () => {
+    it('returns stats scoped to the department', async () => {
+      const stats = await service.getDashboard(deptA);
+      expect(mockAcademicRepo.getDashboardStats).toHaveBeenCalledWith(deptA);
+      expect(stats.pendingApplications).toBe(5);
+      expect(stats.activeInternships).toBe(8);
+    });
+  });
+
+  describe('Applications Queue & Approval Flow', () => {
+    it('approves application successfully when pending commission', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({
+        id: internshipId,
+        departmentId: deptA,
+        status: InternshipStatus.PENDING_COMMISSION,
+        student: { id: 's-1', firstName: 'Ali', lastName: 'Yılmaz', email: 'ali@ktun.edu.tr' },
+        company: { name: 'Aselsan' },
+      });
+
+      await expect(service.approveApplication(internshipId, deptA, academicId)).resolves.not.toThrow();
+      expect(mockDataSource.transaction).toHaveBeenCalled();
+    });
+
+    it('rejects cross-department approval with 403 FORBIDDEN', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({
+        id: internshipId,
+        departmentId: deptB,
+        status: InternshipStatus.PENDING_COMMISSION,
+      });
+
+      await expect(service.approveApplication(internshipId, deptA, academicId)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        statusCode: 403,
+      });
+    });
+
+    it('fails to approve when status is not PENDING_COMMISSION (409 INVALID_STATE)', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({
+        id: internshipId,
+        departmentId: deptA,
+        status: InternshipStatus.APPROVED_PENDING_SGK,
+      });
+
+      await expect(service.approveApplication(internshipId, deptA, academicId)).rejects.toMatchObject({
+        code: 'INVALID_STATE',
+        statusCode: 409,
+      });
+    });
+
+    it('fails to approve missing internship with 404 NOT_FOUND', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue(null);
+      await expect(service.approveApplication(internshipId, deptA, academicId)).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+        statusCode: 404,
+      });
+    });
+
+    it('rejects application with valid reason', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({
+        id: internshipId,
+        departmentId: deptA,
+        status: InternshipStatus.PENDING_COMMISSION,
+        student: { email: 'student@example.com' },
+      });
+
+      await expect(
+        service.rejectApplication(internshipId, deptA, academicId, 'Eksik staj evrakları ve uygunsuz firma alanı.'),
+      ).resolves.not.toThrow();
+    });
+
+    it('rejects application with short reason (<10 chars) with 400 VALIDATION_ERROR', async () => {
+      await expect(
+        service.rejectApplication(internshipId, deptA, academicId, 'kısa'),
+      ).rejects.toMatchObject({
+        code: 'VALIDATION_ERROR',
+        statusCode: 400,
+      });
+    });
+
+    it('requests revision with valid reason and unlocks draft', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({
+        id: internshipId,
+        departmentId: deptA,
+        status: InternshipStatus.PENDING_COMMISSION,
+        student: { email: 'student@example.com' },
+      });
+
+      await expect(
+        service.requestRevisionApplication(
+          internshipId,
+          deptA,
+          academicId,
+          'Lütfen müstehaklık belgesini güncel tarihli olarak tekrar yükleyiniz.',
+        ),
+      ).resolves.not.toThrow();
+    });
+  });
+
+  describe('Evaluations (Logbook grading)', () => {
+    it('finalizes evaluation with PASS outcome', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({
+        id: internshipId,
+        departmentId: deptA,
+        status: InternshipStatus.PENDING_EVALUATION,
+        student: { email: 'student@example.com' },
+      });
+      mockEvaluationRepo.findOne.mockResolvedValue({
+        id: 'eval-id',
+        internshipId,
+        evaluationMethod: 'DIGITAL',
+      });
+
+      await expect(
+        service.finalizeEvaluation(internshipId, deptA, academicId, { result: 'PASS', note: 'Başarılı staj' }),
+      ).resolves.not.toThrow();
+    });
+
+    it('finalizes evaluation with FAIL outcome', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({
+        id: internshipId,
+        departmentId: deptA,
+        status: InternshipStatus.PENDING_EVALUATION,
+        student: { email: 'student@example.com' },
+      });
+      mockEvaluationRepo.findOne.mockResolvedValue({
+        id: 'eval-id',
+        internshipId,
+        evaluationMethod: 'DIGITAL',
+      });
+
+      await expect(
+        service.finalizeEvaluation(internshipId, deptA, academicId, { result: 'FAIL', note: 'Devamsızlık yetersiz' }),
+      ).resolves.not.toThrow();
+    });
+
+    it('blocks finalization when employer evaluation is missing (C-006)', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({
+        id: internshipId,
+        departmentId: deptA,
+        status: InternshipStatus.PENDING_EVALUATION,
+        student: { email: 'student@example.com' },
+      });
+      mockEvaluationRepo.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.finalizeEvaluation(internshipId, deptA, academicId, { result: 'PASS', note: 'Başarılı staj' }),
+      ).rejects.toThrow(DomainException);
+    });
+
+    it('requests revision for daily logs and unlocks them', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({
+        id: internshipId,
+        departmentId: deptA,
+        status: InternshipStatus.PENDING_EVALUATION,
+        student: { email: 'student@example.com' },
+      });
+
+      await expect(
+        service.requestRevisionEvaluation(
+          internshipId,
+          deptA,
+          academicId,
+          'Günlük defter raporlarındaki 3. ve 4. gün detayları yetersizdir.',
+        ),
+      ).resolves.not.toThrow();
+    });
+
+    it('resends employer magic link with rate limit under 3', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({
+        id: internshipId,
+        departmentId: deptA,
+        company: { name: 'Test A.Ş.', contactEmail: 'hr@test.com' },
+      });
+      mockTokenRepo.count.mockResolvedValue(1);
+
+      const res = await service.resendEmployerLink(internshipId, deptA);
+      expect(res.success).toBe(true);
+    });
+
+    it('blocks employer resend link if rate limit exceeded (>=3 in 1 hour)', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({
+        id: internshipId,
+        departmentId: deptA,
+        company: { name: 'Test A.Ş.', contactEmail: 'hr@test.com' },
+      });
+      mockTokenRepo.count.mockResolvedValue(3);
+
+      await expect(service.resendEmployerLink(internshipId, deptA)).rejects.toMatchObject({
+        code: 'TOO_MANY_REQUESTS',
+        statusCode: 429,
+      });
+    });
+
+    it('submits manual evaluation with scanned PDF to MinIO storage', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({
+        id: internshipId,
+        departmentId: deptA,
+        company: { name: 'Test A.Ş.' },
+      });
+
+      const dto = {
+        employerName: 'Mühendis Mehmet',
+        grades: {
+          attendance: { letter: 'A' as const },
+          effort: { letter: 'B' as const },
+          timeliness: { letter: 'A' as const },
+          conduct: { letter: 'A' as const },
+          teamwork: { letter: 'B' as const },
+          ethics: { letter: 'A' as const },
+          self_improvement: { letter: 'A' as const },
+        },
+        scannedPdfBase64: Buffer.from('%PDF-1.4 test').toString('base64'),
+      };
+
+      const res = await service.manualEvaluation(internshipId, deptA, academicId, dto);
+      expect(res).toBeDefined();
+      expect(mockFileStorage.save).toHaveBeenCalled();
+    });
+  });
+
+  describe('Document Types CRUD (Department-Locked)', () => {
+    it('creates document type with departmentId auto-injected', async () => {
+      const dto = {
+        name: 'Ek Staj Belgesi',
+        description: 'Bölüme özel zorunlu belge',
+        source: 'EXTERNAL_UPLOAD' as const,
+        allowedFormats: ['pdf'],
+        maxSizeMb: 5,
+        isRequired: true,
+        displayOrder: 2,
+      };
+
+      const created = await service.createDocumentType(deptA, dto);
+      expect(created.departmentId).toBe(deptA);
+      expect(created.name).toBe('Ek Staj Belgesi');
+    });
+
+    it('updates document type in own department', async () => {
+      mockDocumentTypeRepo.findOne.mockResolvedValue({
+        id: 'doc-type-1',
+        departmentId: deptA,
+        name: 'Eski Ad',
+      });
+
+      const updated = await service.updateDocumentType('doc-type-1', deptA, { name: 'Yeni Ad' });
+      expect(updated.name).toBe('Yeni Ad');
+    });
+
+    it('fails to update document type of another department (404 NOT_FOUND)', async () => {
+      mockDocumentTypeRepo.findOne.mockResolvedValue(null);
+      await expect(
+        service.updateDocumentType('doc-type-1', deptB, { name: 'Yeni Ad' }),
+      ).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+        statusCode: 404,
+      });
+    });
+
+    it('deletes document type in own department', async () => {
+      mockDocumentTypeRepo.findOne.mockResolvedValue({
+        id: 'doc-type-1',
+        departmentId: deptA,
+      });
+
+      await expect(service.deleteDocumentType('doc-type-1', deptA)).resolves.not.toThrow();
+    });
+  });
+
+  describe('Academic Resources Drive', () => {
+    it('uploads file to MinIO and saves entity', async () => {
+      const mockFile = {
+        originalname: 'staj_yonergesi.pdf',
+        buffer: Buffer.from('PDF_CONTENT'),
+        mimetype: 'application/pdf',
+        size: 1024,
+      } as Express.Multer.File;
+
+      const res = await service.uploadResource(
+        deptA,
+        academicId,
+        'Staj Yönergesi 2026',
+        'Staj kuralları kılavuzu',
+        mockFile,
+      );
+
+      expect(mockFileStorage.save).toHaveBeenCalled();
+      expect(res.departmentId).toBe(deptA);
+      expect(res.title).toBe('Staj Yönergesi 2026');
+    });
+
+    it('deletes resource from storage and database', async () => {
+      mockResourceRepo.findOne.mockResolvedValue({
+        id: 'res-1',
+        departmentId: deptA,
+        filePath: 'resources/test.pdf',
+      });
+
+      await expect(service.deleteResource('res-1', deptA)).resolves.not.toThrow();
+      expect(mockFileStorage.delete).toHaveBeenCalledWith('resources/test.pdf');
+    });
+
+    it('downloads resource content', async () => {
+      mockResourceRepo.findOne.mockResolvedValue({
+        id: 'res-1',
+        departmentId: deptA,
+        filePath: 'resources/test.pdf',
+        mimeType: 'application/pdf',
+        title: 'staj_yonergesi.pdf',
+      });
+
+      const dl = await service.downloadResource('res-1', deptA);
+      expect(dl.mimeType).toBe('application/pdf');
+      expect(dl.filename).toBe('staj_yonergesi.pdf');
+    });
+  });
+});

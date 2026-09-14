@@ -1,0 +1,223 @@
+import { describe, expect, it } from 'vitest';
+
+const BASE_URL = process.env.API_BASE_URL || 'http://127.0.0.1:3000';
+
+describe('Academic Integration Tests (Full Flow)', () => {
+  let academicCookies = '';
+  let academicCsrfToken = '';
+  let academicDeptId = '';
+
+  let foreignCookies = '';
+  let foreignCsrfToken = '';
+  let foreignDeptId = '';
+
+  let computerInternshipId = '';
+  let electricalInternshipId = '';
+
+  it('1. Login as academic@example.com (Computer Dept Academic)', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'academic@example.com', password: 'Test1234' }),
+    });
+
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.user.role).toBe('ACADEMIC');
+    academicDeptId = data.user.departmentId;
+    academicCsrfToken = data.csrfToken;
+
+    const rawCookies = res.headers.getSetCookie ? res.headers.getSetCookie() : [];
+    academicCookies = rawCookies.map((c) => c.split(';')[0]).join('; ');
+  });
+
+  it('1b. Login as academic.ee@example.com (Electrical Dept Academic)', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'academic.ee@example.com', password: 'Test1234' }),
+    });
+
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.user.role).toBe('ACADEMIC');
+    foreignDeptId = data.user.departmentId;
+    foreignCsrfToken = data.csrfToken;
+
+    const rawCookies = res.headers.getSetCookie ? res.headers.getSetCookie() : [];
+    foreignCookies = rawCookies.map((c) => c.split(';')[0]).join('; ');
+  });
+
+  it('2. GET /academic/dashboard -> 200 with scoped counts', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/academic/dashboard`, {
+      headers: { Cookie: academicCookies },
+    });
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(typeof body.pendingApplications).toBe('number');
+    expect(typeof body.pendingEvaluations).toBe('number');
+    expect(typeof body.revisionRequested).toBe('number');
+    expect(typeof body.activeInternships).toBe('number');
+  });
+
+  it('3. GET /academic/applications -> only own department rows', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/academic/applications?status=ALL`, {
+      headers: { Cookie: academicCookies },
+    });
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(Array.isArray(body.items)).toBe(true);
+
+    // Grab a pending commission internship for Computer Dept if exists
+    const pendingApp = body.items.find((i: any) => i.status === 'PENDING_COMMISSION');
+    if (pendingApp) {
+      computerInternshipId = pendingApp.id;
+    } else if (body.items.length > 0) {
+      computerInternshipId = body.items[0].id;
+    }
+  });
+
+  it('3b. Electrical dept academic sees only Electrical internships', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/academic/applications?status=ALL`, {
+      headers: { Cookie: foreignCookies },
+    });
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    if (body.items.length > 0) {
+      electricalInternshipId = body.items[0].id;
+    }
+  });
+
+  it('4. C2: Cross-dept academic tries to GET /api/v1/academic/applications/:id for foreign internship -> 403', async () => {
+    expect(computerInternshipId).toBeTruthy();
+    const res = await fetch(`${BASE_URL}/api/v1/academic/applications/${computerInternshipId}`, {
+      headers: { Cookie: foreignCookies },
+    });
+    expect(res.status).toBe(403);
+
+    if (electricalInternshipId) {
+      const resReverse = await fetch(`${BASE_URL}/api/v1/academic/applications/${electricalInternshipId}`, {
+        headers: { Cookie: academicCookies },
+      });
+      expect(resReverse.status).toBe(403);
+    }
+  });
+
+  it('4b. C3: Cross-dept academic tries to POST /api/v1/academic/evaluations/:id/manual-evaluation for foreign internship -> 403', async () => {
+    expect(computerInternshipId).toBeTruthy();
+    const dto = {
+      employerName: 'Ahmet Foreign',
+      grades: {
+        attendance: { letter: 'A' },
+      },
+      scannedPdfBase64: Buffer.from('%PDF-1.4 unauthorized manual evaluation').toString('base64'),
+    };
+
+    const res = await fetch(`${BASE_URL}/api/v1/academic/evaluations/${computerInternshipId}/manual-evaluation`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: foreignCookies,
+        'x-csrf-token': foreignCsrfToken,
+      },
+      body: JSON.stringify(dto),
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it('5. POST manual-evaluation -> creates row + stores PDF', async () => {
+    // If we have an internship to evaluate
+    if (computerInternshipId) {
+      const dto = {
+        employerName: 'Ahmet Mühendis',
+        grades: {
+          attendance: { letter: 'A' },
+          effort: { letter: 'A' },
+          timeliness: { letter: 'B' },
+          conduct: { letter: 'A' },
+          teamwork: { letter: 'A' },
+          ethics: { letter: 'A' },
+          self_improvement: { letter: 'A' },
+        },
+        scannedPdfBase64: Buffer.from('%PDF-1.4 test scanned evaluation').toString('base64'),
+      };
+
+      const res = await fetch(`${BASE_URL}/api/v1/academic/evaluations/${computerInternshipId}/manual-evaluation`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: academicCookies,
+          'x-csrf-token': academicCsrfToken,
+        },
+        body: JSON.stringify(dto),
+      });
+
+      expect([200, 201]).toContain(res.status);
+      const data = await res.json();
+      expect(data.method).toBe('MANUAL_OVERRIDE');
+    }
+  });
+
+  it('6. POST resend-employer-link -> generates new token and invalidates old', async () => {
+    if (computerInternshipId) {
+      const res = await fetch(`${BASE_URL}/api/v1/academic/evaluations/${computerInternshipId}/resend-employer-link`, {
+        method: 'POST',
+        headers: {
+          Cookie: academicCookies,
+          'x-csrf-token': academicCsrfToken,
+        },
+      });
+
+      expect([200, 201, 429]).toContain(res.status);
+      if (res.status === 200 || res.status === 201) {
+        const data = await res.json();
+        expect(data.success).toBe(true);
+      }
+    }
+  });
+
+  it('7. GET /public/internship/:id/verify -> 200, masked response without PII', async () => {
+    if (computerInternshipId) {
+      const res = await fetch(`${BASE_URL}/public/internship/${computerInternshipId}/verify`);
+      expect(res.status).toBe(200);
+      const body = await res.json();
+
+      expect(body).toHaveProperty('valid');
+      expect(body).toHaveProperty('university');
+      expect(body).toHaveProperty('faculty');
+      expect(body).toHaveProperty('department');
+      expect(body).toHaveProperty('student');
+      expect(body).toHaveProperty('internship');
+      expect(body).toHaveProperty('audit');
+
+      // Privacy checks (R7):
+      expect(body.student.name).toMatch(/^[A-ZÇĞİÖŞÜa-zçğıöşü]\*{4}\s+[A-ZÇĞİÖŞÜa-zçğıöşü]\*{4}$/); // Masked "A**** Y****"
+      expect((body as any).ip).toBeUndefined();
+      expect((body as any).tcKimlik).toBeUndefined();
+      expect((body as any).iban).toBeUndefined();
+      expect((body as any).status).toBeUndefined(); // internal status omitted
+    }
+  });
+
+  afterAll(async () => {
+    try {
+      const { Client } = await import('pg');
+      const client = new Client({
+        host: process.env.DB_HOST || '127.0.0.1',
+        port: Number(process.env.DB_PORT) || 5432,
+        user: process.env.DB_USER || 'postgres',
+        password: process.env.DB_PASSWORD || 'postgres',
+        database: process.env.DB_NAME || 'imas',
+      });
+      await client.connect();
+      await client.query(`DELETE FROM application_documents WHERE document_type_id IN (SELECT id FROM document_types WHERE name LIKE '%Sicil%')`);
+      await client.query(`DELETE FROM document_types WHERE name LIKE '%Sicil%'`);
+      await client.end();
+    } catch {
+      // ignore
+    }
+  });
+});

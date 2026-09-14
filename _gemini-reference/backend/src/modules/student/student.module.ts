@@ -1,0 +1,110 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+
+import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
+import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
+import { CompanyEntity } from '../../infrastructure/database/entities/company.entity';
+import { UserEntity } from '../../infrastructure/database/entities/user.entity';
+import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
+import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
+import { AcademicCalendarEntity } from '../../infrastructure/database/entities/academic-calendar.entity';
+import { HolidayEntity } from '../../infrastructure/database/entities/holiday.entity';
+import { AcademicResourceEntity } from '../../infrastructure/database/entities/academic-resource.entity';
+import { NotificationOutboxEntity } from '../../infrastructure/database/entities/notification-outbox.entity';
+import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity';
+import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
+import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
+import { AnnouncementEntity } from '../../infrastructure/database/entities/announcement.entity';
+import { DepartmentEntity } from '../../infrastructure/database/entities/department.entity';
+
+import { AuthModule } from '../auth/auth.module';
+import { StudentController } from './student.controller';
+import { StudentService } from './student.service';
+
+import { WorkingDaysCalculator } from '../../application/services/working-days.calculator';
+import { IFileStorage } from '../../application/ports/file-storage.port';
+import { MinioFileStorageService } from '../../infrastructure/services/minio-file-storage.service';
+import { ITokenGenerator } from '../../application/ports/token-generator.port';
+import { CryptoTokenGeneratorService } from '../../infrastructure/services/crypto-token-generator.service';
+import { IDateProvider } from '../../application/ports/date-provider.port';
+import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
+import { IConfigProvider } from '../../application/ports/config-provider.port';
+import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service';
+import { IPdfCompiler } from '../../application/ports/pdf-compiler.port';
+import { TypstCompilerService } from '../../infrastructure/services/typst-compiler.service';
+import { QrCodeService } from '../../infrastructure/services/qr-code.service';
+
+import { IInternshipRepository } from '../../application/ports/internship.repository.port';
+import { InternshipRepository } from '../../infrastructure/repositories/internship.repository';
+import { IUserRepository } from '../../application/ports/user.repository.port';
+import { UserRepository } from '../../infrastructure/repositories/user.repository';
+import { ICompanyRepository } from '../../application/ports/company.repository.port';
+import { CompanyRepository } from '../../infrastructure/repositories/company.repository';
+import { IDepartmentRepository } from '../../application/ports/department.repository.port';
+import { DepartmentRepository } from '../../infrastructure/repositories/department.repository';
+import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
+import { DailyLogRepository } from '../../infrastructure/repositories/daily-log.repository';
+import { IEmployerEvaluationRepository } from '../../application/ports/employer-evaluation.repository.port';
+import { EmployerEvaluationRepository } from '../../infrastructure/repositories/employer-evaluation.repository';
+import { IEmployerTokenRepository } from '../../application/ports/employer-token.repository.port';
+import { EmployerTokenRepository } from '../../infrastructure/repositories/employer-token.repository';
+import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port';
+import { InternshipStatusHistoryRepository } from '../../infrastructure/repositories/internship-status-history.repository';
+import { IEmailSender } from '../../application/ports/email-sender.port';
+import { OutboxEmailSenderService } from '../../infrastructure/services/outbox-email-sender.service';
+
+import { CompleteInternshipUseCase } from '../../application/use-cases/internship/complete-internship.use-case';
+import { GenerateApplicationFormUseCase } from '../../application/use-cases/internship/generate-application-form.use-case';
+import { GenerateStajDefteriUseCase } from '../../application/use-cases/daily-log/generate-staj-defteri.use-case';
+import { GenerateSicilFisiUseCase } from '../../application/use-cases/internship/generate-sicil-fisi.use-case';
+import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/generate-zorunlu-staj-belgesi.use-case';
+
+@Module({
+  imports: [
+    AuthModule,
+    TypeOrmModule.forFeature([
+      InternshipEntity,
+      DailyLogEntity,
+      CompanyEntity,
+      UserEntity,
+      ApplicationDocumentEntity,
+      DocumentTypeEntity,
+      AcademicCalendarEntity,
+      HolidayEntity,
+      AcademicResourceEntity,
+      NotificationOutboxEntity,
+      EmployerTokenEntity,
+      EmployerEvaluationEntity,
+      InternshipStatusHistoryEntity,
+      AnnouncementEntity,
+      DepartmentEntity,
+    ]),
+  ],
+  controllers: [StudentController],
+  providers: [
+    StudentService,
+    WorkingDaysCalculator,
+    CompleteInternshipUseCase,
+    GenerateApplicationFormUseCase,
+    GenerateStajDefteriUseCase,
+    GenerateSicilFisiUseCase,
+    GenerateZorunluStajBelgesiUseCase,
+    QrCodeService,
+    { provide: IFileStorage, useClass: MinioFileStorageService },
+    { provide: ITokenGenerator, useClass: CryptoTokenGeneratorService },
+    { provide: IDateProvider, useClass: SystemDateProvider },
+    { provide: IConfigProvider, useClass: EnvConfigProvider },
+    { provide: IPdfCompiler, useClass: TypstCompilerService },
+    { provide: IInternshipRepository, useClass: InternshipRepository },
+    { provide: IUserRepository, useClass: UserRepository },
+    { provide: ICompanyRepository, useClass: CompanyRepository },
+    { provide: IDepartmentRepository, useClass: DepartmentRepository },
+    { provide: IDailyLogRepository, useClass: DailyLogRepository },
+    { provide: IEmployerEvaluationRepository, useClass: EmployerEvaluationRepository },
+    { provide: IEmployerTokenRepository, useClass: EmployerTokenRepository },
+    { provide: IInternshipStatusHistoryRepository, useClass: InternshipStatusHistoryRepository },
+    { provide: IEmailSender, useClass: OutboxEmailSenderService },
+  ],
+  exports: [StudentService],
+})
+export class StudentModule {}

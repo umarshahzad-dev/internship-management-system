@@ -1,0 +1,512 @@
+import { describe, expect, it, beforeAll, afterAll } from 'vitest';
+import { Client } from 'pg';
+
+const BASE_URL = process.env.API_BASE_URL || 'http://127.0.0.1:3000';
+
+describe('Student Portal Integration Tests', () => {
+  let dbClient: Client;
+
+  let studentCookies = '';
+  let studentCsrfToken = '';
+  let studentId = '';
+
+  let foreignStudentCookies = '';
+  let foreignStudentCsrfToken = '';
+
+  let withdrawStudentCookies = '';
+  let withdrawStudentCsrfToken = '';
+
+  let academicCookies = '';
+
+  let draftInternshipId = '';
+  let testDocTypeId = '';
+  let uploadedDocId = '';
+
+  beforeAll(async () => {
+    // 0. Connect DB client
+    dbClient = new Client({
+      host: process.env.DB_HOST || 'db',
+      port: Number(process.env.DB_PORT) || 5432,
+      user: process.env.DB_USER || 'postgres',
+      password: process.env.DB_PASSWORD || 'secure_postgres_password',
+      database: process.env.DB_NAME || 'imas',
+    });
+    await dbClient.connect();
+
+    // 1. Login as primary student
+    const studentRes = await fetch(`${BASE_URL}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'student@example.com', password: 'Test1234' }),
+    });
+    expect(studentRes.status).toBe(200);
+    const studentData = await studentRes.json();
+    expect(studentData.user.role).toBe('STUDENT');
+    studentId = studentData.user.id;
+    studentCsrfToken = studentData.csrfToken;
+    const rawStudentCookies = studentRes.headers.getSetCookie ? studentRes.headers.getSetCookie() : [];
+    studentCookies = rawStudentCookies.map((c) => c.split(';')[0]).join('; ');
+
+    // 2. Clear active internships for foreign student so it can test draft creation cleanly
+    const foreignUserRow = await dbClient.query(`SELECT id, password_hash, department_id FROM users WHERE email = 'student.ee1@example.com'`);
+    if (foreignUserRow.rows.length > 0) {
+      await dbClient.query(
+        `UPDATE internships SET status = 'COMPLETED' WHERE student_id = $1 AND status IN ('DRAFT', 'PENDING_COMMISSION', 'APPROVED_PENDING_SGK', 'ONGOING', 'PENDING_EVALUATION', 'REVISION_REQUESTED', 'REVISION', 'APPLIED')`,
+        [foreignUserRow.rows[0].id],
+      );
+
+      // Create or ensure a separate student for the withdraw test
+      const existingWithdraw = await dbClient.query(`SELECT id FROM users WHERE email = 'student.withdraw@example.com'`);
+      if (existingWithdraw.rows.length === 0) {
+        await dbClient.query(
+          `INSERT INTO users (id, email, password_hash, role, first_name, last_name, department_id, student_number, is_active, created_at, updated_at)
+           VALUES (gen_random_uuid(), 'student.withdraw@example.com', $1, 'STUDENT', 'Deneme', 'Öğrenci', $2, '20269999', true, NOW(), NOW())`,
+          [foreignUserRow.rows[0].password_hash, foreignUserRow.rows[0].department_id],
+        );
+      } else {
+        await dbClient.query(
+          `UPDATE users SET student_number = '20269999' WHERE email = 'student.withdraw@example.com'`,
+        );
+      }
+
+      await dbClient.query(
+        `UPDATE internships SET status = 'COMPLETED' WHERE student_id IN (SELECT id FROM users WHERE email = 'student.withdraw@example.com') AND status IN ('DRAFT', 'PENDING_COMMISSION', 'APPROVED_PENDING_SGK', 'ONGOING', 'PENDING_EVALUATION', 'REVISION_REQUESTED', 'REVISION', 'APPLIED')`,
+      );
+    }
+
+    // Login as foreign student
+    const foreignRes = await fetch(`${BASE_URL}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'student.ee1@example.com', password: 'Test1234' }),
+    });
+    expect(foreignRes.status).toBe(200);
+    const foreignData = await foreignRes.json();
+    foreignStudentCsrfToken = foreignData.csrfToken;
+    const rawForeignCookies = foreignRes.headers.getSetCookie ? foreignRes.headers.getSetCookie() : [];
+    foreignStudentCookies = rawForeignCookies.map((c) => c.split(';')[0]).join('; ');
+
+    // Login as withdraw student
+    const withdrawRes = await fetch(`${BASE_URL}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'student.withdraw@example.com', password: 'Test1234' }),
+    });
+    expect(withdrawRes.status).toBe(200);
+    const withdrawData = await withdrawRes.json();
+    withdrawStudentCsrfToken = withdrawData.csrfToken;
+    const rawWithdrawCookies = withdrawRes.headers.getSetCookie ? withdrawRes.headers.getSetCookie() : [];
+    withdrawStudentCookies = rawWithdrawCookies.map((c) => c.split(';')[0]).join('; ');
+
+    // 3. Login as academic
+    const academicRes = await fetch(`${BASE_URL}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'academic@example.com', password: 'Test1234' }),
+    });
+    expect(academicRes.status).toBe(200);
+    const rawAcademicCookies = academicRes.headers.getSetCookie ? academicRes.headers.getSetCookie() : [];
+    academicCookies = rawAcademicCookies.map((c) => c.split(';')[0]).join('; ');
+  });
+
+  afterAll(async () => {
+    if (dbClient) {
+      if (draftInternshipId) {
+        await dbClient.query(`DELETE FROM application_documents WHERE internship_id = $1`, [draftInternshipId]);
+        await dbClient.query(`DELETE FROM daily_logs WHERE internship_id = $1`, [draftInternshipId]);
+        await dbClient.query(`DELETE FROM internships WHERE id = $1`, [draftInternshipId]);
+      }
+      await dbClient.query(`DELETE FROM application_documents WHERE internship_id IN (SELECT id FROM internships WHERE student_id IN (SELECT id FROM users WHERE email = 'student.withdraw@example.com'))`);
+      await dbClient.query(`DELETE FROM daily_logs WHERE internship_id IN (SELECT id FROM internships WHERE student_id IN (SELECT id FROM users WHERE email = 'student.withdraw@example.com'))`);
+      await dbClient.query(`DELETE FROM internships WHERE student_id IN (SELECT id FROM users WHERE email = 'student.withdraw@example.com')`);
+      await dbClient.query(`DELETE FROM user_security_state WHERE user_id IN (SELECT id FROM users WHERE email = 'student.withdraw@example.com')`);
+      await dbClient.query(`DELETE FROM users WHERE email = 'student.withdraw@example.com'`);
+      // Restore student.ee1 internship status to CANCELLED
+      await dbClient.query(`UPDATE internships SET status = 'CANCELLED' WHERE student_id IN (SELECT id FROM users WHERE email = 'student.ee1@example.com')`);
+      await dbClient.query(`DELETE FROM companies WHERE tax_number IN ('1112223334', '9988776655', '4455667788')`);
+      await dbClient.end();
+    }
+  });
+
+  // -------------------------------------------------------------
+  // SECURITY & ROLE ISOLATION
+  // -------------------------------------------------------------
+  it('R3: Academic cannot access student endpoints (403 FORBIDDEN)', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/student/dashboard`, {
+      headers: { Cookie: academicCookies },
+    });
+    expect(res.status).toBe(403);
+  });
+
+  // -------------------------------------------------------------
+  // PRE-APPLICATION DOWNLOAD
+  // -------------------------------------------------------------
+  it('Q3: Zorunlu Staj Belgesi is downloadable before any internship exists', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/student/documents/zorunlu-staj-belgesi`, {
+      headers: { Cookie: studentCookies },
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('application/pdf');
+    const buffer = await res.arrayBuffer();
+    expect(buffer.byteLength).toBeGreaterThan(500);
+  });
+
+  // -------------------------------------------------------------
+  // DASHBOARD
+  // -------------------------------------------------------------
+  it('4.1.1: Student dashboard summary returns structured response', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/student/dashboard`, {
+      headers: { Cookie: studentCookies },
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toHaveProperty('activeInternship');
+    expect(body).toHaveProperty('history');
+    expect(body).toHaveProperty('announcements');
+    expect(body).toHaveProperty('upcomingCalendar');
+    expect(Array.isArray(body.announcements)).toBe(true);
+  });
+
+  // -------------------------------------------------------------
+  // CATALOGS
+  // -------------------------------------------------------------
+  it('4.1.6: Student can view verified companies and resources', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/student/companies?limit=10`, {
+      headers: { Cookie: studentCookies },
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(Array.isArray(body.data)).toBe(true);
+
+    const res2 = await fetch(`${BASE_URL}/api/v1/student/resources`, {
+      headers: { Cookie: studentCookies },
+    });
+    expect(res2.status).toBe(200);
+    const resources = await res2.json();
+    expect(Array.isArray(resources)).toBe(true);
+  });
+
+  // -------------------------------------------------------------
+  // PROFILE
+  // -------------------------------------------------------------
+  it('4.1.7 / Q11: Profile endpoint returns read-only institutional info and allows phone/address update', async () => {
+    const getRes = await fetch(`${BASE_URL}/api/v1/student/profile`, {
+      headers: { Cookie: studentCookies },
+    });
+    expect(getRes.status).toBe(200);
+    const profile = await getRes.json();
+    expect(profile.id).toBe(studentId);
+    expect(profile).toHaveProperty('studentNumber');
+    expect(profile).toHaveProperty('department');
+
+    // Update phone & address
+    const patchRes = await fetch(`${BASE_URL}/api/v1/student/profile`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: studentCookies,
+        'x-csrf-token': studentCsrfToken,
+      },
+      body: JSON.stringify({
+        phone: '05551234567',
+        address: 'Konya Teknik Kampüsü',
+      }),
+    });
+    expect(patchRes.status).toBe(200);
+    const updated = await patchRes.json();
+    expect(updated.phone).toBe('05551234567');
+    expect(updated.address).toBe('Konya Teknik Kampüsü');
+
+    // Trying to alter forbidden field (e.g. email or role)
+    const badRes = await fetch(`${BASE_URL}/api/v1/student/profile`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: studentCookies,
+        'x-csrf-token': studentCsrfToken,
+      },
+      body: JSON.stringify({ email: 'hacked@example.com' }),
+    });
+    expect(badRes.status).toBe(400);
+  });
+
+  // -------------------------------------------------------------
+  // APPLICATION WIZARD & WORKING DAYS VALIDATION
+  // -------------------------------------------------------------
+  it('4.1.3: Creating draft with < 40 working days is rejected with 400 VALIDATION_ERROR', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/student/internships/draft`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: foreignStudentCookies,
+        'x-csrf-token': foreignStudentCsrfToken,
+      },
+      body: JSON.stringify({
+        newCompany: {
+          name: 'Kısa Staj A.Ş.',
+          taxNumber: '1112223334',
+          city: 'Konya',
+          address: 'Selçuklu',
+          industry: 'Yazılım',
+          contactEmail: 'info@kisa.example',
+        },
+        supervisor: {
+          fullName: 'Ali Veli',
+          branch: 'Yazılım',
+          title: 'Mühendis',
+          email: 'ali@kisa.example',
+        },
+        startDate: '2027-07-01',
+        endDate: '2027-07-15', // Only ~11 working days
+        scope: ['SOFTWARE'],
+        isRemote: false,
+      }),
+    });
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    const errMsg = body.message || body.error?.message || '';
+    expect(errMsg).toMatch(/en az (20|40) iş günü/i);
+  });
+
+  it('4.1.3: Creating draft with >= 40 working days succeeds', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/student/internships/draft`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: foreignStudentCookies,
+        'x-csrf-token': foreignStudentCsrfToken,
+      },
+      body: JSON.stringify({
+        newCompany: {
+          name: 'Teknoloji A.Ş.',
+          taxNumber: '9988776655',
+          city: 'Konya',
+          address: 'Teknokent B Blok',
+          industry: 'Bilişim',
+          contactEmail: 'contact@teknoloji.example',
+        },
+        supervisor: {
+          fullName: 'Hasan Yılmaz',
+          branch: 'Bilgisayar',
+          title: 'Kıdemli Yazılım Mimarı',
+          email: 'hasan@teknoloji.example',
+        },
+        // 2027-07-01 to 2027-08-31 (~44 working days)
+        startDate: '2027-07-01',
+        endDate: '2027-08-31',
+        scope: ['SOFTWARE', 'PROJECT'],
+        isRemote: true,
+      }),
+    });
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.status).toBe('DRAFT');
+    expect(body.isRemote).toBe(true);
+    expect(body.totalWorkingDays).toBeGreaterThanOrEqual(40);
+    draftInternshipId = body.id;
+  });
+
+  it('Q1: Creating a second active internship while one exists returns 409 CONFLICT', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/student/internships/draft`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: foreignStudentCookies,
+        'x-csrf-token': foreignStudentCsrfToken,
+      },
+      body: JSON.stringify({
+        newCompany: {
+          name: 'İkinci Staj Ltd.',
+          taxNumber: '1231231234',
+          city: 'Konya',
+          address: 'Meram',
+          industry: 'Yazılım',
+          contactEmail: 'ikinci@staj.example',
+        },
+        supervisor: {
+          fullName: 'Mehmet Öz',
+          branch: 'Yazılım',
+          title: 'Yönetici',
+          email: 'mehmet@staj.example',
+        },
+        startDate: '2027-07-01',
+        endDate: '2027-08-31',
+        scope: ['SOFTWARE'],
+        isRemote: false,
+      }),
+    });
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    const errMsg = body.message || body.error?.message || '';
+    expect(errMsg).toMatch(/aktif bir staj/i);
+  });
+
+  // -------------------------------------------------------------
+  // CROSS-STUDENT ACCESS
+  // -------------------------------------------------------------
+  it('R2: Cross-student access returns 403 FORBIDDEN', async () => {
+    // Student 1 tries to access Student 2's draft internship
+    const res = await fetch(`${BASE_URL}/api/v1/student/internships/${draftInternshipId}`, {
+      headers: { Cookie: studentCookies },
+    });
+    expect(res.status).toBe(403);
+  });
+
+  // -------------------------------------------------------------
+  // DOCUMENT UPLOAD & DELETE
+  // -------------------------------------------------------------
+  it('4.1.3: Student can upload and delete document on draft internship', async () => {
+    // Get document types
+    const docTypesRes = await fetch(`${BASE_URL}/api/v1/academic/document-types`, {
+      headers: { Cookie: academicCookies },
+    });
+    expect(docTypesRes.status).toBe(200);
+    const docTypes = await docTypesRes.json();
+    const targetType = docTypes.find((dt: { source: string }) => dt.source === 'EXTERNAL_UPLOAD') || docTypes[0];
+    testDocTypeId = targetType.id;
+
+    // Multipart upload
+    const boundary = '----WebKitFormBoundaryTestStudent123';
+    const fileContent = '%PDF-1.4 Mock PDF content for test';
+    const postData = [
+      `--${boundary}`,
+      `Content-Disposition: form-data; name="documentTypeId"`,
+      '',
+      testDocTypeId,
+      `--${boundary}`,
+      `Content-Disposition: form-data; name="file"; filename="staj_kabul.pdf"`,
+      `Content-Type: application/pdf`,
+      '',
+      fileContent,
+      `--${boundary}--`,
+      '',
+    ].join('\r\n');
+
+    const uploadRes = await fetch(`${BASE_URL}/api/v1/student/internships/${draftInternshipId}/documents`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': `multipart/form-data; boundary=${boundary}`,
+        Cookie: foreignStudentCookies,
+        'x-csrf-token': foreignStudentCsrfToken,
+      },
+      body: postData,
+    });
+    expect(uploadRes.status).toBe(201);
+    const uploaded = await uploadRes.json();
+    expect(uploaded).toHaveProperty('id');
+    expect(uploaded.originalFilename).toBe('staj_kabul.pdf');
+    uploadedDocId = uploaded.id;
+
+    // Delete document
+    const deleteRes = await fetch(`${BASE_URL}/api/v1/student/internships/${draftInternshipId}/documents/${uploadedDocId}`, {
+      method: 'DELETE',
+      headers: {
+        Cookie: foreignStudentCookies,
+        'x-csrf-token': foreignStudentCsrfToken,
+      },
+    });
+    expect(deleteRes.status).toBe(200);
+
+    // Re-upload document so submit has required document
+    const reUploadRes = await fetch(`${BASE_URL}/api/v1/student/internships/${draftInternshipId}/documents`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': `multipart/form-data; boundary=${boundary}`,
+        Cookie: foreignStudentCookies,
+        'x-csrf-token': foreignStudentCsrfToken,
+      },
+      body: postData,
+    });
+    expect(reUploadRes.status).toBe(201);
+  });
+
+  // -------------------------------------------------------------
+  // WITHDRAW / SUBMIT APPLICATION
+  // -------------------------------------------------------------
+  it('4.1.3: Student can withdraw a draft or pending commission application', async () => {
+    // Create a temporary draft to test withdraw
+    const tempDraftRes = await fetch(`${BASE_URL}/api/v1/student/internships/draft`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: withdrawStudentCookies,
+        'x-csrf-token': withdrawStudentCsrfToken,
+      },
+      body: JSON.stringify({
+        newCompany: {
+          name: 'Geri Çekilecek Firma A.Ş.',
+          taxNumber: '4455667788',
+          city: 'Konya',
+          address: 'Karatay',
+          industry: 'Elektrik',
+          contactEmail: 'cekil@example.com',
+        },
+        supervisor: {
+          fullName: 'Kemal Güneş',
+          branch: 'Elektronik',
+          title: 'Tekniker',
+          email: 'kemal@cekil.example',
+        },
+        startDate: '2027-07-01',
+        endDate: '2027-08-31',
+        scope: ['HARDWARE'],
+        isRemote: false,
+      }),
+    });
+    expect(tempDraftRes.status).toBe(201);
+    const tempDraft = await tempDraftRes.json();
+
+    const withdrawRes = await fetch(`${BASE_URL}/api/v1/student/internships/${tempDraft.id}/withdraw`, {
+      method: 'POST',
+      headers: {
+        Cookie: withdrawStudentCookies,
+        'x-csrf-token': withdrawStudentCsrfToken,
+      },
+    });
+    expect(withdrawRes.status).toBe(201);
+    const body = await withdrawRes.json();
+    expect(body.status).toBe('CANCELLED');
+  });
+
+  // -------------------------------------------------------------
+  // DAILY LOGS EXPECTED GRID
+  // -------------------------------------------------------------
+  it('4.1.4: Student can query expected working days grid for internship', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/student/internships/${draftInternshipId}/daily-logs`, {
+      headers: { Cookie: foreignStudentCookies },
+    });
+    expect(res.status).toBe(200);
+    const days = await res.json();
+    expect(Array.isArray(days)).toBe(true);
+    expect(days.length).toBeGreaterThanOrEqual(40);
+    expect(days[0]).toHaveProperty('dayNumber');
+    expect(days[0]).toHaveProperty('date');
+    expect(days[0]).toHaveProperty('isFilled');
+  });
+
+  // -------------------------------------------------------------
+  // IN-APP NOTIFICATIONS
+  // -------------------------------------------------------------
+  it('5.9: Student can query in-app notifications and mark them as read', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/student/notifications`, {
+      headers: { Cookie: studentCookies },
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toHaveProperty('notifications');
+    expect(body).toHaveProperty('unreadCount');
+    expect(Array.isArray(body.notifications)).toBe(true);
+
+    if (body.notifications.length > 0) {
+      const notifId = body.notifications[0].id;
+      const readRes = await fetch(`${BASE_URL}/api/v1/student/notifications/${notifId}/read`, {
+        method: 'POST',
+        headers: {
+          Cookie: studentCookies,
+          'x-csrf-token': studentCsrfToken,
+        },
+      });
+      expect(readRes.status).toBe(201);
+    }
+  });
+});

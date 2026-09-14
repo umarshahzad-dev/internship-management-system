@@ -1,0 +1,45 @@
+[
+  {
+    "faculty": "Bilgisayar ve Bilişim Bilimleri Fakültesi",
+    "departments": [
+      "Bilgisayar Mühendisliği",
+      "Yazılım Mühendisliği",
+      "Yapay Zeka ve Veri Mühendisliği"
+    ]
+  },
+  {
+    "faculty": "Mühendislik ve Doğa Bilimleri Fakültesi",
+    "departments": [
+      "Çevre Mühendisliği",
+      "Elektrik-Elektronik Mühendisliği",
+      "Endüstri Mühendisliği",
+      "Harita Mühendisliği",
+      "İnşaat Mühendisliği",
+      "Jeoloji Mühendisliği",
+      "Kimya Mühendisliği",
+      "Maden Mühendisliği",
+      "Makine Mühendisliği",
+      "Metalurji ve Malzeme Mühendisliği"
+    ]
+  },
+  {
+    "faculty": "Mimarlık ve Tasarım Fakültesi",
+    "departments": [
+      "Mimarlık",
+      "Şehir ve Bölge Planlama",
+      "İç Mimarlık"
+    ]
+  },
+  {
+    "faculty": "Teknik Bilimler Meslek Yüksekokulu",
+    "departments": [
+      "Bilgisayar Programcılığı",
+      "Elektrik",
+      "Elektronik Teknolojisi",
+      "Makine",
+      "İnşaat Teknolojisi",
+      "Harita ve Kadastro",
+      "Mekatronik"
+    ]
+  }
+]

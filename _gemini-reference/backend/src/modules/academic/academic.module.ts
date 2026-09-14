@@ -1,0 +1,60 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthModule } from '../auth/auth.module';
+import { AcademicController } from './academic.controller';
+import { StudentResourceController } from './student-resource.controller';
+import { AcademicService } from './academic.service';
+import { IAcademicRepository } from '../../application/ports/academic.repository.port';
+import { AcademicRepository } from '../../infrastructure/repositories/academic.repository';
+import { IFileStorage } from '../../application/ports/file-storage.port';
+import { MinioFileStorageService } from '../../infrastructure/services/minio-file-storage.service';
+import { IConfigProvider } from '../../application/ports/config-provider.port';
+import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service';
+import { IDateProvider } from '../../application/ports/date-provider.port';
+import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
+import { RolesGuard } from '../user/guards/roles.guard';
+import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
+import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
+import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
+import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
+import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
+import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
+import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity';
+import { AcademicResourceEntity } from '../../infrastructure/database/entities/academic-resource.entity';
+import { AuditLogEntity } from '../../infrastructure/database/entities/audit-log.entity';
+import { NotificationOutboxEntity } from '../../infrastructure/database/entities/notification-outbox.entity';
+import { UserEntity } from '../../infrastructure/database/entities/user.entity';
+import { CompanyEntity } from '../../infrastructure/database/entities/company.entity';
+import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tracking.entity';
+
+@Module({
+  imports: [
+    AuthModule,
+    TypeOrmModule.forFeature([
+      InternshipEntity,
+      InternshipStatusHistoryEntity,
+      ApplicationDocumentEntity,
+      DocumentTypeEntity,
+      DailyLogEntity,
+      EmployerEvaluationEntity,
+      EmployerTokenEntity,
+      AcademicResourceEntity,
+      AuditLogEntity,
+      NotificationOutboxEntity,
+      UserEntity,
+      CompanyEntity,
+      SgkTrackingEntity,
+    ]),
+  ],
+  controllers: [AcademicController, StudentResourceController],
+  providers: [
+    AcademicService,
+    { provide: IAcademicRepository, useClass: AcademicRepository },
+    { provide: IFileStorage, useClass: MinioFileStorageService },
+    { provide: IConfigProvider, useClass: EnvConfigProvider },
+    { provide: IDateProvider, useClass: SystemDateProvider },
+    RolesGuard,
+  ],
+  exports: [AcademicService, IAcademicRepository],
+})
+export class AcademicModule {}

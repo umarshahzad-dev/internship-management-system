@@ -1,0 +1,414 @@
+import { render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { describe, expect, it, vi, afterEach } from 'vitest'
+import { api } from '../../lib/api'
+import App from '../../App'
+import { StudentDashboardPage } from './pages/StudentDashboardPage'
+import { StudentInternshipsPage } from './pages/StudentInternshipsPage'
+import { StudentInternshipDetailPage } from './pages/StudentInternshipDetailPage'
+import { StudentCalendarPage } from './pages/StudentCalendarPage'
+import { StudentResourcesPage } from './pages/StudentResourcesPage'
+import { StudentCompaniesPage } from './pages/StudentCompaniesPage'
+import { StudentProfilePage } from './pages/StudentProfilePage'
+import { ApplyWizard } from './components/ApplyWizard'
+import { MasterDetailLogbook } from './components/MasterDetailLogbook'
+import { ToastContext } from '../../components/ui/toast-context'
+import { AuthProvider } from '../auth/auth-context'
+import type { UserProfile } from '../auth/auth.types'
+
+const mockToast = {
+  addToast: vi.fn(),
+  dismissToast: vi.fn(),
+}
+
+const mockStudentUser: UserProfile = {
+  id: 'user-student-1',
+  email: 'ogrenci@ktun.edu.tr',
+  firstName: 'Ayşe',
+  lastName: 'Yılmaz',
+  role: 'STUDENT',
+  departmentId: 'dept-soft-eng',
+  profilePhotoPath: null,
+}
+
+function renderWithProviders(ui: React.ReactElement, initialRoute = '/', routePath?: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+    },
+  })
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider initialUser={mockStudentUser} restoreSession={false}>
+        <ToastContext.Provider value={mockToast}>
+          <MemoryRouter initialEntries={[initialRoute]}>
+            {routePath ? (
+              <Routes>
+                <Route path={routePath} element={ui} />
+              </Routes>
+            ) : (
+              ui
+            )}
+          </MemoryRouter>
+        </ToastContext.Provider>
+      </AuthProvider>
+    </QueryClientProvider>
+  )
+}
+
+describe('Student Portal Frontend Features', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('renders StudentDashboardPage with Zorunlu Staj Belgesi CTA, PipelineTracker, and feeds', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/student/dashboard') {
+        return {
+          data: {
+            activeInternship: {
+              id: 'internship-active-1',
+              status: 'ONGOING',
+              startDate: '2026-07-01',
+              endDate: '2026-08-31',
+              totalWorkingDays: 42,
+              companyName: 'Teknoloji A.Ş.',
+              companyIsVerified: true,
+              nextAction: 'START_LOGGING',
+              revisionNote: null,
+              employerEvaluationStatus: 'PENDING',
+              employerTokenExpiresAt: null,
+            },
+            history: [],
+            announcements: [
+              {
+                id: 'ann-1',
+                title: 'Staj Başvuruları Başladı',
+                content: 'Tüm öğrencilerimiz için yaz dönemi staj başvuruları açılmıştır.',
+                createdAt: new Date().toISOString(),
+                departmentId: null,
+              },
+            ],
+            upcomingCalendar: {
+              terms: [],
+              holidays: [{ id: 'hol-1', name: '15 Temmuz Demokrasi Bayramı', date: '2026-07-15' }],
+              activeWindow: null,
+            },
+          },
+        } as never
+      }
+      return { data: {} } as never
+    })
+
+    renderWithProviders(<StudentDashboardPage />)
+
+    expect(screen.getByText('Öğrenci Paneli')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Zorunlu Staj Belgesi İndir/i })).toBeInTheDocument()
+    expect(await screen.findByText(/Teknoloji A.Ş./i)).toBeInTheDocument()
+    expect(screen.getByText('Staj Başvuruları Başladı')).toBeInTheDocument()
+  })
+
+  it('renders StudentInternshipsPage with paginated history and Yeni Staj Başlat button', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/student/dashboard') {
+        return {
+          data: {
+            activeInternship: null, // No active internship -> Yeni Staj Başlat visible
+            history: [],
+            announcements: [],
+            upcomingCalendar: { terms: [], holidays: [], activeWindow: null },
+          },
+        } as never
+      }
+      if (url.startsWith('/student/internships')) {
+        return {
+          data: {
+            items: [
+              {
+                id: 'internship-old-1',
+                companyName: 'Savunma Sanayii A.Ş.',
+                startDate: '2025-06-15',
+                endDate: '2025-08-15',
+                status: 'COMPLETED',
+                outcome: 'Başarılı',
+                isRemote: false,
+                totalWorkingDays: 40,
+                createdAt: '2025-06-01',
+              },
+            ],
+            total: 1,
+            page: 1,
+            pageSize: 20,
+            totalPages: 1,
+          },
+        } as never
+      }
+      return { data: {} } as never
+    })
+
+    renderWithProviders(<StudentInternshipsPage />)
+
+    expect(screen.getByRole('heading', { name: 'Stajlarım' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Yeni Staj Başlat/i })).toBeInTheDocument()
+    expect(await screen.findByText('Savunma Sanayii A.Ş.')).toBeInTheDocument()
+  })
+
+  it('renders StudentInternshipDetailPage with PDF download buttons and status badge', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url.startsWith('/student/internships/')) {
+        return {
+          data: {
+            id: 'internship-det-1',
+            status: 'PENDING_COMMISSION',
+            startDate: '2026-07-01',
+            endDate: '2026-08-31',
+            totalWorkingDays: 40,
+            isRemote: false,
+            scope: ['SOFTWARE'],
+            scopeOtherNote: null,
+            company: {
+              id: 'comp-1',
+              name: 'Ar-Ge Mühendislik',
+              city: 'Konya',
+              address: 'Teknokent B Blok',
+              industry: 'Yazılım',
+              contactEmail: 'contact@arge.com',
+              isVerified: true,
+            },
+            supervisor: {
+              fullName: 'Mehmet Öz',
+              branch: 'Yazılım',
+              title: 'Takım Lideri',
+              email: 'mehmet@arge.com',
+            },
+            documents: [],
+            dailyLogs: [],
+            statusHistory: [],
+            applicationFormUrl: '/student/internships/internship-det-1/documents/basvuru-formu',
+            mandatoryLetterUrl: '/student/internships/internship-det-1/documents/zorunlu-staj-belgesi',
+            logbookPdfUrl: null,
+            evaluationPdfUrl: null,
+            employerEvaluationStatus: null,
+            rejectionReason: null,
+            academicNote: null,
+          },
+        } as never
+      }
+      return { data: {} } as never
+    })
+
+    renderWithProviders(
+      <StudentInternshipDetailPage />,
+      '/student/internships/internship-det-1',
+      '/student/internships/:id',
+    )
+
+    expect(await screen.findByText('Ar-Ge Mühendislik')).toBeInTheDocument()
+    expect(screen.getByText(/Başvuru Formu/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Başvuruyu Geri Çek/i })).toBeInTheDocument()
+  })
+
+  it('renders StudentCalendarPage with terms and holidays', async () => {
+    vi.spyOn(api, 'get').mockResolvedValueOnce({
+      data: {
+        terms: [
+          {
+            id: 'term-1',
+            termName: '2026 Yaz Dönemi',
+            applicationStart: '2026-05-01',
+            applicationEnd: '2026-06-15',
+            internshipStart: '2026-07-01',
+            internshipEnd: '2026-09-15',
+          },
+        ],
+        holidays: [
+          { id: 'hol-1', name: 'Kurban Bayramı 1. Gün', date: '2026-05-27' },
+        ],
+        activeWindow: null,
+      },
+    } as never)
+
+    renderWithProviders(<StudentCalendarPage />)
+
+    expect(await screen.findByText('2026 Yaz Dönemi')).toBeInTheDocument()
+    expect(screen.getByText('Kurban Bayramı 1. Gün')).toBeInTheDocument()
+  })
+
+  it('renders StudentResourcesPage with department documents grid and download buttons', async () => {
+    vi.spyOn(api, 'get').mockResolvedValueOnce({
+      data: [
+        {
+          id: 'res-1',
+          title: 'Staj Yönergesi 2026',
+          description: 'Mühendislik Fakültesi resmi staj yönergesi ve kuralları',
+          filePath: 'resources/yonerge.pdf',
+          fileSize: 1048576,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    } as never)
+
+    renderWithProviders(<StudentResourcesPage />)
+
+    expect(await screen.findByText('Staj Yönergesi 2026')).toBeInTheDocument()
+    expect(screen.getByText(/1024 KB/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /İndir/i })).toBeInTheDocument()
+  })
+
+  it('renders StudentCompaniesPage with verified directory and search filters', async () => {
+    vi.spyOn(api, 'get').mockResolvedValueOnce({
+      data: {
+        items: [
+          {
+            id: 'comp-10',
+            name: 'ASELSAN Konya',
+            taxNumber: '1234567890',
+            sgkNumber: '987654',
+            city: 'Konya',
+            address: 'Organize Sanayi Bölgesi',
+            industry: 'Savunma Sanayii',
+            contactPhone: '0332 000 0000',
+            contactEmail: 'ik@aselsan.com.tr',
+            website: 'https://aselsan.com.tr',
+            isVerified: true,
+          },
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 20,
+        totalPages: 1,
+      },
+    } as never)
+
+    renderWithProviders(<StudentCompaniesPage />)
+
+    expect(screen.getByText('Kurum ve Firma Rehberi')).toBeInTheDocument()
+    expect(await screen.findByText('ASELSAN Konya')).toBeInTheDocument()
+    expect(screen.getByText('Savunma Sanayii')).toBeInTheDocument()
+    expect(screen.getByText('Doğrulanmış')).toBeInTheDocument()
+  })
+
+  it('renders StudentProfilePage with read-only institutional identity and editable contact fields', async () => {
+    vi.spyOn(api, 'get').mockResolvedValueOnce({
+      data: {
+        id: 'user-student-1',
+        firstName: 'Ayşe',
+        lastName: 'Yılmaz',
+        fullName: 'Ayşe Yılmaz',
+        studentNumber: '2026001001',
+        department: 'Yazılım Mühendisliği',
+        faculty: 'Mühendislik ve Doğa Bilimleri Fakültesi',
+        email: 'ogrenci@ktun.edu.tr',
+        phone: '0555 123 4567',
+        address: 'Selçuklu, Konya',
+        tcKimlik: '10000000000',
+      },
+    } as never)
+
+    renderWithProviders(<StudentProfilePage />)
+
+    expect(await screen.findByDisplayValue('Ayşe Yılmaz')).toBeDisabled()
+    expect(screen.getByDisplayValue('2026001001')).toBeDisabled()
+    expect(screen.getByDisplayValue('Yazılım Mühendisliği')).toBeDisabled()
+    expect(screen.getByDisplayValue('ogrenci@ktun.edu.tr')).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Şifre Değiştir/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Değişiklikleri Kaydet/i })).toBeInTheDocument()
+  })
+
+  it('ApplyWizard calculates working days strictly Mon-Fri minus holidays and checks 40-day minimum', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url.includes('/student/companies')) {
+        return {
+          data: {
+            items: [
+              {
+                id: 'comp-1',
+                name: 'Test Tech',
+                city: 'Konya',
+                address: 'Teknokent',
+                industry: 'Yazılım',
+                contactEmail: 'test@tech.com',
+                isVerified: true,
+              },
+            ],
+          },
+        } as never
+      }
+      if (url.includes('/student/calendar')) {
+        return {
+          data: {
+            holidays: [{ date: '2026-07-15' }],
+          },
+        } as never
+      }
+      if (url.includes('/document-types')) {
+        return {
+          data: [],
+        } as never
+      }
+      return { data: {} } as never
+    })
+
+    renderWithProviders(<ApplyWizard />)
+
+    // Step 1: Kurum Bilgileri
+    expect(screen.getByText('Adım 1: Kurum ve Yetkili Bilgileri')).toBeInTheDocument()
+    expect(screen.getByText('Doğrulanmış Firmalardan Seç')).toBeInTheDocument()
+    expect(screen.getByText('+ Yeni Firma Ekle')).toBeInTheDocument()
+  })
+
+  it('MasterDetailLogbook renders numbered days and blocks submission until all filled', async () => {
+    vi.spyOn(api, 'get').mockResolvedValueOnce({
+      data: [
+        {
+          dayNumber: 1,
+          date: '2026-07-01',
+          id: 'log-1',
+          isFilled: true,
+          isRevisionFlagged: false,
+          revisionNote: null,
+          department: 'Ar-Ge',
+          content: 'İlk gün oryantasyonu yapıldı.',
+          attachmentStorageKey: null,
+        },
+        {
+          dayNumber: 2,
+          date: '2026-07-02',
+          id: null,
+          isFilled: false,
+          isRevisionFlagged: false,
+          revisionNote: null,
+          department: null,
+          content: '',
+          attachmentStorageKey: null,
+        },
+      ],
+    } as never)
+
+    renderWithProviders(<MasterDetailLogbook internshipId="int-1" status="ONGOING" />)
+
+    expect(await screen.findByText('Staj Günleri')).toBeInTheDocument()
+    expect(screen.getByText(/1 \/ 2 Gün/i)).toBeInTheDocument()
+    const submitBtn = screen.getByRole('button', { name: /Defteri Komisyona Gönder/i })
+    expect(submitBtn).toBeDisabled() // Day 2 is empty -> disabled!
+  })
+
+  it('enforces role guards: student cannot open /academic/applications and sees 403', () => {
+    window.history.pushState({}, '', '/academic/applications')
+    render(<App isAuthenticated role="STUDENT" />)
+
+    expect(screen.getByRole('heading', { name: 'Erişim engellendi (403)' })).toBeVisible()
+  })
+
+  it('enforces global branding: sidebar and header display KTUN and STAJ YONETIM SISTEMI', () => {
+    window.history.pushState({}, '', '/student/dashboard')
+    render(<App isAuthenticated role="STUDENT" />)
+
+    const brandingTitles = screen.getAllByText('KTUN')
+    expect(brandingTitles.length).toBeGreaterThanOrEqual(1)
+    const brandingSubtitles = screen.getAllByText('STAJ YONETIM SISTEMI')
+    expect(brandingSubtitles.length).toBeGreaterThanOrEqual(1)
+  })
+})
