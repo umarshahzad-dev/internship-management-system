@@ -854,8 +854,16 @@ export class SeedService implements OnApplicationBootstrap {
     };
     internship.academicNote = academicNote || null;
 
+    // Keep seeded historical timelines internally consistent for public verification.
+    // The internship creation timestamp represents the student's declaration.
+    if (endDate.getTime() < this.date('2026-09-15').getTime()) {
+      internship.createdAt = new Date(startDate.getTime() - 30 * 24 * 60 * 60 * 1000);
+      internship.employerApprovalTimestamp = new Date(startDate.getTime() - 20 * 24 * 60 * 60 * 1000);
+      internship.commissionApprovalTimestamp = new Date(startDate.getTime() - 15 * 24 * 60 * 60 * 1000);
+    }
+
     if (status === InternshipStatus.COMPLETED) {
-      internship.academicFinalizedAt = endDate;
+      internship.academicFinalizedAt = new Date(endDate.getTime() + 5 * 24 * 60 * 60 * 1000);
       internship.academicFinalizedBy = academic?.id || null;
     }
 
@@ -1022,6 +1030,7 @@ export class SeedService implements OnApplicationBootstrap {
           self_improvement: { letter: 'A', score: 5 },
         },
       });
+      evalRow.submittedAt = new Date(internship.endDate.getTime() + 2 * 24 * 60 * 60 * 1000);
       await this.evaluationRepository.save(evalRow);
     }
 

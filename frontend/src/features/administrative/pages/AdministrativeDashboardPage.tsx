@@ -32,7 +32,7 @@ export function AdministrativeDashboardPage() {
   const pendingCount = pendingRows.length
 
   // 2. Aktif Stajlar: ongoing / active records
-  const activeCount = rows.filter((r) => r.status === 'ACTIVE' || r.internshipStatus === 'ONGOING').length
+  const activeCount = rows.filter((r) => r.internshipStatus === 'ONGOING').length
 
   // 3. Yaklaşan Bitişler: records where endDate is within the next 14 days
   const now = new Date()
@@ -124,7 +124,7 @@ export function AdministrativeDashboardPage() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {/* KPI 1: SGK Bekleyen */}
             <Link
-              to="/admin-staff/sgk-queue"
+              to="/admin-staff/sgk-queue?status=PENDING"
               className={`block rounded-md border bg-white p-4 shadow-sm transition hover:shadow-md hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-navy ${
                 pendingCount > 0 ? 'border-l-4 border-l-red border-red/30' : 'border-gray-200'
               }`}
@@ -152,7 +152,7 @@ export function AdministrativeDashboardPage() {
 
             {/* KPI 3: Yaklaşan Bitişler */}
             <Link
-              to="/admin-staff/internships?status=ONGOING"
+              to="/admin-staff/internships?endingWithin=14"
               className="block rounded-md border border-gray-200 bg-white p-4 shadow-sm transition hover:shadow-md hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-navy"
             >
               <div className="flex items-center justify-between">

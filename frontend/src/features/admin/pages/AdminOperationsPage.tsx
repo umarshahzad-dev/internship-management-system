@@ -78,7 +78,7 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
 
   const role = String(form.role ?? 'STUDENT')
   const requiredFields = isUsers
-    ? ['firstName', 'lastName', 'email', ...(role !== 'ADMIN' ? ['departmentId'] : []), ...(role === 'STUDENT' ? ['studentNumber', 'tcKimlik'] : [])]
+    ? ['firstName', 'lastName', 'email', ...(role !== 'ADMIN' ? ['departmentId'] : []), ...(role === 'STUDENT' ? ['studentNumber'] : []), ...(role === 'STUDENT' && modal === 'create' ? ['tcKimlik'] : [])]
     : ['name', 'facultyName']
 
   const validate = () => {
@@ -112,17 +112,25 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
     mutationFn: async (): Promise<unknown> => {
       setError('')
       if (!validate()) throw new Error('Lütfen zorunlu alanları doldurun.')
-      if (modal === 'edit') {
-        const { email: _email, ...restForm } = form as { email?: string; [k: string]: unknown }
+      if (modal === "edit") {
         const payload = isUsers
-          ? { ...restForm, departmentId: restForm.departmentId || null, studentNumber: restForm.studentNumber || null }
+          ? {
+              firstName: String(form.firstName ?? "").trim() || undefined,
+              lastName: String(form.lastName ?? "").trim() || undefined,
+              role: form.role,
+              isActive: form.isActive !== false,
+              studentNumber: String(form.studentNumber ?? "").trim() || null,
+              departmentId: form.departmentId
+                ? String(form.departmentId)
+                : null,
+            }
           : {
-              name: String(form.name ?? '').trim(),
-              facultyName: String(form.facultyName ?? '').trim(),
+              name: String(form.name ?? "").trim(),
+              facultyName: String(form.facultyName ?? "").trim(),
               minInternshipDays: Number(form.minInternshipDays) || 20,
               maxInternshipDays: Number(form.maxInternshipDays) || 60,
-            }
-        return api.patch(`/${mode}/${String(editing?.id)}`, payload)
+            };
+        return api.patch(`/${mode}/${String(editing?.id)}`, payload);
       }
       const payload = isUsers
         ? {
@@ -218,7 +226,7 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
     setModal('create')
   }
 
-  const openEdit = (row: Row) => {
+  const openEdit = async (row: Row) => {
     setEditing(row)
     setForm(
       isUsers
@@ -242,6 +250,14 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
     setError('')
     setFieldErrors({})
     setModal('edit')
+    if (isUsers && row.id) {
+      try {
+        const response = await api.get<Row>(`/users/${String(row.id)}`)
+        setForm((current) => ({ ...current, ...response.data, tcKimlik: response.data.tcKimlik ?? '' }))
+      } catch {
+        // Keep the list projection if the detail request is unavailable.
+      }
+    }
   }
 
   const setField = (key: string, value: unknown) => {
@@ -424,10 +440,10 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
               {role === 'STUDENT' ? (
                 <>
                   <Input label="Öğrenci numarası" value={String(form.studentNumber ?? '')} error={fieldErrors.studentNumber} onChange={(e) => setField('studentNumber', e.target.value)} />
-                  <Input label="T.C. Kimlik Numarası" maxLength={11} value={String(form.tcKimlik ?? '')} error={fieldErrors.tcKimlik} onChange={(e) => setField('tcKimlik', e.target.value)} placeholder="11 haneli T.C. Kimlik No" />
+                  <Input label="T.C. Kimlik Numarası" maxLength={11} value={String(form.tcKimlik ?? '')} error={fieldErrors.tcKimlik} onChange={modal === 'edit' ? undefined : (e) => setField('tcKimlik', e.target.value)} disabled={modal === 'edit'} helperText={modal === 'edit' ? 'TC Kimlik numarası değiştirilemez' : undefined} placeholder="11 haneli T.C. Kimlik No" />
                 </>
               ) : (
-                <Input label="T.C. Kimlik Numarası (İsteğe bağlı)" maxLength={11} value={String(form.tcKimlik ?? '')} error={fieldErrors.tcKimlik} onChange={(e) => setField('tcKimlik', e.target.value)} placeholder="11 haneli T.C. Kimlik No" />
+                <Input label="T.C. Kimlik Numarası (İsteğe bağlı)" maxLength={11} value={String(form.tcKimlik ?? '')} error={fieldErrors.tcKimlik} onChange={modal === 'edit' ? undefined : (e) => setField('tcKimlik', e.target.value)} disabled={modal === 'edit'} helperText={modal === 'edit' ? 'TC Kimlik numarası değiştirilemez' : undefined} placeholder="11 haneli T.C. Kimlik No" />
               )}
               {modal === 'edit' ? (
                 <label className="flex items-center gap-2 text-sm">

@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { api } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
-import { useToast } from '../../../components/ui'
+import { DocumentPreviewModal, useToast } from '../../../components/ui'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
 import { PipelineTracker } from '../components/PipelineTracker'
 import { MasterDetailLogbook } from '../components/MasterDetailLogbook'
@@ -25,6 +25,7 @@ export function StudentInternshipDetailPage() {
   const queryClient = useQueryClient()
 
   const [showWithdrawConfirm, setShowWithdrawConfirm] = useState(false)
+  const [previewDocument, setPreviewDocument] = useState<{ endpoint: string; filename: string } | null>(null)
 
   const { data: internship, isLoading, isError, error, refetch } = useQuery<StudentInternshipDetail>({
     queryKey: ['student', 'internship', id],
@@ -203,6 +204,7 @@ export function StudentInternshipDetailPage() {
               <FileDown className="h-3.5 w-3.5" />
               Başvuru Formu
             </button>
+            <button type="button" onClick={() => setPreviewDocument({ endpoint: `/student/internships/${internship.id}/documents/basvuru-formu`, filename: 'basvuru-formu.pdf' })} className="inline-flex items-center rounded-xl border border-navy/20 px-2 py-2 text-[11px] font-bold text-navy hover:bg-navy/5">Görüntüle</button>
 
             <button
               type="button"
@@ -218,9 +220,11 @@ export function StudentInternshipDetailPage() {
               <FileDown className="h-3.5 w-3.5" />
               Zorunlu Staj Belgesi
             </button>
+            <button type="button" onClick={() => setPreviewDocument({ endpoint: `/student/internships/${internship.id}/documents/zorunlu-staj-belgesi`, filename: 'zorunlu-staj-belgesi.pdf' })} className="inline-flex items-center rounded-xl border border-navy/20 px-2 py-2 text-[11px] font-bold text-navy hover:bg-navy/5">Görüntüle</button>
 
             {(isPendingEvaluation || isCompleted) && (
-              <button
+              <>
+                <button
                 type="button"
                 id="download-staj-defteri-btn"
                 onClick={() =>
@@ -233,11 +237,14 @@ export function StudentInternshipDetailPage() {
               >
                 <FileDown className="h-3.5 w-3.5 text-emerald-700" />
                 Staj Defteri PDF
-              </button>
+                </button>
+                <button type="button" onClick={() => setPreviewDocument({ endpoint: `/student/internships/${internship.id}/documents/staj-defteri`, filename: 'staj-defteri.pdf' })} className="inline-flex items-center rounded-xl border border-emerald-300 px-2 py-2 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100">Görüntüle</button>
+              </>
             )}
 
             {isCompleted && (
-              <button
+              <>
+                <button
                 type="button"
                 id="download-sicil-fisi-btn"
                 onClick={() =>
@@ -250,7 +257,9 @@ export function StudentInternshipDetailPage() {
               >
                 <FileDown className="h-3.5 w-3.5 text-blue-700" />
                 Sicil Fişi PDF
-              </button>
+                </button>
+                <button type="button" onClick={() => setPreviewDocument({ endpoint: `/student/internships/${internship.id}/documents/sicil-fisi`, filename: 'sicil-fisi.pdf' })} className="inline-flex items-center rounded-xl border border-blue-300 px-2 py-2 text-[11px] font-bold text-blue-900 hover:bg-blue-100">Görüntüle</button>
+              </>
             )}
           </div>
         </div>
@@ -285,6 +294,13 @@ export function StudentInternshipDetailPage() {
           </div>
         </div>
       </div>
+      <DocumentPreviewModal
+        open={Boolean(previewDocument)}
+        onClose={() => setPreviewDocument(null)}
+        documentUrl={previewDocument?.endpoint || ''}
+        filename={previewDocument?.filename || 'belge'}
+        mimeType="application/pdf"
+      />
 
       {/* Pipeline Tracker */}
       <PipelineTracker status={internship.status} />

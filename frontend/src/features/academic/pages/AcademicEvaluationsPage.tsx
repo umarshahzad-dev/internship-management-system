@@ -31,6 +31,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  DocumentPreviewModal,
 } from '../../../components/ui'
 import { useToast } from '../../../components/ui/useToast'
 
@@ -139,6 +140,7 @@ export function AcademicEvaluationsPage() {
 
   // Active view: list vs master-detail
   const [selectedInternshipId, setSelectedInternshipId] = useState<string | null>(null)
+  const [previewDocument, setPreviewDocument] = useState<{ url: string; filename: string } | null>(null)
   const [expandedLogs, setExpandedLogs] = useState<Record<number, boolean>>({ 0: true })
 
   const toggleLog = (index: number) => {
@@ -433,9 +435,11 @@ export function AcademicEvaluationsPage() {
                 <FileText className="h-3.5 w-3.5" />
                 <span>Staj Defteri PDF</span>
               </button>
+              <button type="button" onClick={() => setPreviewDocument({ url: `/internships/${selectedInternshipId}/staj-defteri`, filename: `staj-defteri-${detail?.student.number || 'belge'}.pdf` })} className="inline-flex items-center gap-1.5 rounded-lg border border-navy/30 bg-white px-3 py-1.5 text-xs font-semibold text-navy hover:bg-navy/5 shadow-sm transition">Görüntüle</button>
 
               {detail?.internship.status === 'COMPLETED' ? (
-                <button
+                <>
+                  <button
                   type="button"
                   id="btn-download-sicil-fisi"
                   onClick={() => void handleDownloadDoc(`/internships/${selectedInternshipId}/sicil-fisi`, `sicil-fisi-${detail?.student.number || 'belge'}.pdf`)}
@@ -443,7 +447,9 @@ export function AcademicEvaluationsPage() {
                 >
                   <FileSignature className="h-3.5 w-3.5" />
                   <span>Sicil Fişi PDF</span>
-                </button>
+                  </button>
+                  <button type="button" onClick={() => setPreviewDocument({ url: `/internships/${selectedInternshipId}/sicil-fisi`, filename: `sicil-fisi-${detail?.student.number || 'belge'}.pdf` })} className="inline-flex items-center gap-1.5 rounded-lg border border-purple-300 bg-purple-50 px-3 py-1.5 text-xs font-semibold text-purple-800 hover:bg-purple-100 shadow-sm transition">Görüntüle</button>
+                </>
               ) : (
                 <span title="Staj tamamlanmadan indirilemez">
                   <button
@@ -831,6 +837,13 @@ export function AcademicEvaluationsPage() {
             </div>
           </div>
         </Modal>
+        <DocumentPreviewModal
+          open={Boolean(previewDocument)}
+          onClose={() => setPreviewDocument(null)}
+          documentUrl={previewDocument?.url || ''}
+          filename={previewDocument?.filename || 'belge'}
+          mimeType="application/pdf"
+        />
       </>
     )
   }

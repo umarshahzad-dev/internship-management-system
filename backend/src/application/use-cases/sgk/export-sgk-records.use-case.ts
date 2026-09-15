@@ -14,11 +14,12 @@ export class ExportSgkRecordsUseCase {
     const headers = [
       'Öğrenci Adı',
       'Öğrenci Numarası',
-      'Staj Başlangıç',
-      'Staj Bitiş',
+      'T.C. Kimlik No',
       'Firma',
       'Vergi No',
       'SGK No',
+      'Staj Başlangıç',
+      'Staj Bitiş',
       'Durum',
     ];
 
@@ -36,11 +37,12 @@ export class ExportSgkRecordsUseCase {
       sheet.addRow([
         row.studentName ?? '—',
         row.studentNumber ?? '—',
-        row.startDate ?? '—',
-        row.endDate ?? '—',
+        row.tcKimlik ?? '—',
         row.companyName ?? '—',
         row.taxNumber ?? '—',
         row.sgkNumber ?? '—',
+        row.startDate ?? '—',
+        row.endDate ?? '—',
         statusLabels[row.record.status] ?? row.record.status,
       ]);
     });
@@ -52,11 +54,12 @@ export class ExportSgkRecordsUseCase {
           const vals = [
             p.studentName,
             p.studentNumber,
-            p.startDate,
-            p.endDate,
+            p.tcKimlik,
             p.companyName,
             p.taxNumber,
             p.sgkNumber,
+            p.startDate,
+            p.endDate,
             statusLabels[p.record.status] ?? p.record.status,
           ];
           return String(vals[index] ?? '').length;

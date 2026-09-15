@@ -5,8 +5,10 @@ import { api } from '../../../lib/api'
 export interface SgkItemContext {
   id: string
   internshipId: string
+  studentId?: string | null
   studentName?: string
   studentNumber?: string | null
+  tcKimlik?: string | null
   startDate?: string
   endDate?: string
   companyName?: string
@@ -102,6 +104,10 @@ export function SgkProcessingModal({ open, row, onClose, onSuccess }: SgkProcess
             <div>
               <span className="font-semibold text-gray-500">Öğrenci No:</span>{' '}
               <span className="tabular-nums text-navy">{row?.studentNumber || '—'}</span>
+            </div>
+            <div>
+              <span className="font-semibold text-gray-500">T.C. Kimlik No:</span>{' '}
+              <span className="tabular-nums text-navy">{row?.tcKimlik || '—'}</span>
             </div>
             <div>
               <span className="font-semibold text-gray-500">Staj Tarihleri:</span>{' '}

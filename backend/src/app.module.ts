@@ -29,6 +29,7 @@ import { AnnouncementModule } from './modules/announcement/announcement.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AcademicModule } from './modules/academic/academic.module';
 import { StudentModule } from './modules/student/student.module';
+import { StudentFileModule } from './modules/student-file/student-file.module';
 import { MaintenanceModeMiddleware } from './common/middleware/maintenance-mode.middleware';
 import { SessionEntity } from './infrastructure/database/entities/session.entity';
 import { UserEntity } from './infrastructure/database/entities/user.entity';
@@ -78,6 +79,7 @@ import { SystemConfigEntity } from './infrastructure/database/entities/system-co
     AdminModule,
     AcademicModule,
     StudentModule,
+    StudentFileModule,
     TypeOrmModule.forFeature([SessionEntity, UserEntity, SystemConfigEntity]),
   ],
   controllers: [AppController],

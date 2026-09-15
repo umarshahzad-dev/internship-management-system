@@ -29,6 +29,7 @@ import {
   ErrorState,
   LoadingState,
   Tabs,
+  DocumentPreviewModal,
 } from '../../../components/ui'
 import { useToast } from '../../../components/ui/useToast'
 
@@ -94,6 +95,7 @@ export function AcademicApplicationsPage() {
 
   // Modals state
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null)
+  const [previewDocument, setPreviewDocument] = useState<{ url: string; filename: string } | null>(null)
   const [reasonModal, setReasonModal] = useState<{
     open: boolean
     type: 'REJECT' | 'REVISION'
@@ -436,14 +438,17 @@ export function AcademicApplicationsPage() {
                           <p className="text-[11px] text-red-600 mt-0.5">Revizyon gerekçesi: {doc.rejectionReason}</p>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleDownloadDoc(doc.downloadUrl, doc.originalFilename)}
-                        className="inline-flex items-center gap-1 rounded border border-gray-300 px-2.5 py-1 text-xs font-semibold text-navy hover:bg-gray-50 transition"
-                      >
-                        <Download className="h-3 w-3" />
-                        <span>İndir</span>
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button type="button" onClick={() => setPreviewDocument({ url: doc.downloadUrl, filename: doc.originalFilename })} className="inline-flex items-center gap-1 rounded border border-navy/30 px-2.5 py-1 text-xs font-semibold text-navy hover:bg-navy/5 transition">Görüntüle</button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDownloadDoc(doc.downloadUrl, doc.originalFilename)}
+                          className="inline-flex items-center gap-1 rounded border border-gray-300 px-2.5 py-1 text-xs font-semibold text-navy hover:bg-gray-50 transition"
+                        >
+                          <Download className="h-3 w-3" />
+                          <span>İndir</span>
+                        </button>
+                      </div>
                     </div>
                   ))
                 )}
@@ -538,6 +543,12 @@ export function AcademicApplicationsPage() {
           </div>
         </div>
       </Modal>
+      <DocumentPreviewModal
+        open={Boolean(previewDocument)}
+        onClose={() => setPreviewDocument(null)}
+        documentUrl={previewDocument?.url || ''}
+        filename={previewDocument?.filename || 'belge'}
+      />
     </>
   )
 }

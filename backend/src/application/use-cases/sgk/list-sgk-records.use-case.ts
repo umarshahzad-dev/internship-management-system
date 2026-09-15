@@ -6,10 +6,12 @@ import { SgkTracking } from '../../../domain/entities/sgk-tracking.entity';
 export interface SgkRecordListItem {
   id: string;
   internshipId: string;
+  studentId: string | null;
   status: SgkStatus;
   documentPath: string | null;
   studentName?: string;
   studentNumber?: string | null;
+  tcKimlik?: string | null;
   companyName?: string;
   taxNumber?: string;
   sgkNumber?: string | null;
@@ -26,8 +28,10 @@ export class ListSgkRecordsUseCase {
   async execute(academicDepartmentId: string): Promise<SgkRecordListItem[]> {
     const projections: Array<{
       record: SgkTracking;
+      studentId?: string | null;
       studentName?: string;
       studentNumber?: string | null;
+      tcKimlik?: string | null;
       companyName?: string;
       taxNumber?: string;
       sgkNumber?: string | null;
@@ -36,22 +40,46 @@ export class ListSgkRecordsUseCase {
       endDate?: string;
       internshipStatus?: string;
     }> = this.sgkTrackingRepository.findAllByDepartmentWithProjection
-      ? await this.sgkTrackingRepository.findAllByDepartmentWithProjection(academicDepartmentId)
-      : (await this.sgkTrackingRepository.findAllByDepartment(academicDepartmentId)).map((record) => ({ record }));
-    return projections.map(({ record, studentName, studentNumber, companyName, taxNumber, sgkNumber, city, startDate, endDate, internshipStatus }) => ({
-      id: record.id,
-      internshipId: record.internshipId,
-      status: record.status,
-      documentPath: record.documentPath,
-      studentName,
-      studentNumber,
-      companyName,
-      taxNumber,
-      sgkNumber,
-      city,
-      startDate,
-      endDate,
-      internshipStatus,
-    }));
+      ? await this.sgkTrackingRepository.findAllByDepartmentWithProjection(
+          academicDepartmentId,
+        )
+      : (
+          await this.sgkTrackingRepository.findAllByDepartment(
+            academicDepartmentId,
+          )
+        ).map((record) => ({ record }));
+
+    return projections.map(
+      ({
+        record,
+        studentId,
+        studentName,
+        studentNumber,
+        tcKimlik,
+        companyName,
+        taxNumber,
+        sgkNumber,
+        city,
+        startDate,
+        endDate,
+        internshipStatus,
+      }) => ({
+        id: record.id,
+        internshipId: record.internshipId,
+        studentId: studentId ?? null,
+        status: record.status,
+        documentPath: record.documentPath,
+        studentName,
+        studentNumber,
+        tcKimlik,
+        companyName,
+        taxNumber,
+        sgkNumber,
+        city,
+        startDate,
+        endDate,
+        internshipStatus,
+      }),
+    );
   }
 }

@@ -34,6 +34,7 @@ import { AcademicEvaluationsPage } from '../features/academic/pages/AcademicEval
 import { AcademicDocumentTypesPage } from '../features/academic/pages/AcademicDocumentTypesPage'
 import { AcademicResourcesPage } from '../features/academic/pages/AcademicResourcesPage'
 import { AcademicStudentsPage } from '../features/academic/pages/AcademicStudentsPage'
+import { StudentFilePage } from '../features/shared/pages/StudentFilePage'
 import { AcademicAnnouncementsPage } from '../features/academic/pages/AcademicAnnouncementsPage'
 import { AcademicCompaniesPage } from '../features/academic/pages/AcademicCompaniesPage'
 import { AcademicProfilePage } from '../features/academic/pages/AcademicProfilePage'
@@ -115,6 +116,7 @@ export function AppRoutes({ isAuthenticated, role }: AppRoutesProps) {
       <Route path="/academic/applications" element={permitted(effectiveRole, 'academicApplications', <AcademicApplicationsPage />)} />
       <Route path="/academic/evaluations" element={permitted(effectiveRole, 'academicEvaluations', <AcademicEvaluationsPage />)} />
       <Route path="/academic/students" element={permitted(effectiveRole, 'academicStudents', <AcademicStudentsPage />)} />
+      <Route path="/academic/students/:id/file" element={permitted(effectiveRole, 'academicStudentFile', <StudentFilePage audience="academic" />)} />
       <Route path="/academic/document-types" element={permitted(effectiveRole, 'academicDocumentTypes', <AcademicDocumentTypesPage />)} />
       <Route path="/academic/resources" element={permitted(effectiveRole, 'academicResources', <AcademicResourcesPage />)} />
       <Route path="/academic/announcements" element={permitted(effectiveRole, 'academicAnnouncements', <AcademicAnnouncementsPage />)} />
@@ -124,6 +126,7 @@ export function AppRoutes({ isAuthenticated, role }: AppRoutesProps) {
       <Route path="/admin-staff/dashboard" element={permitted(effectiveRole, 'adminStaffDashboard', <AdministrativeDashboardPage />)} />
       <Route path="/admin-staff/sgk-queue" element={permitted(effectiveRole, 'adminStaffSgkQueue', <AdministrativeSgkQueuePage />)} />
       <Route path="/admin-staff/internships" element={permitted(effectiveRole, 'adminStaffInternships', <AdministrativeInternshipsPage />)} />
+      <Route path="/admin-staff/students/:id/file" element={permitted(effectiveRole, 'adminStaffStudentFile', <StudentFilePage audience="admin-staff" />)} />
       <Route path="/admin-staff/companies" element={permitted(effectiveRole, 'adminStaffCompanies', <AdministrativeCompaniesPage />)} />
       <Route path="/admin-staff/announcements" element={permitted(effectiveRole, 'adminStaffAnnouncements', <AdministrativeAnnouncementsPage />)} />
       <Route path="/admin/dashboard" element={permitted(effectiveRole, 'adminDashboard', <AdminDashboardPage />)} />

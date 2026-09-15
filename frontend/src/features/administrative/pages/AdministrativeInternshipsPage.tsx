@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Eye, FileDown } from 'lucide-react'
 import { Badge, Button, DataToolbar, EmptyState, ErrorState, LoadingState, Modal, PageHeader, Panel, Pagination, Select, Table } from '../../../components/ui'
@@ -10,6 +11,7 @@ import { DocumentTitle } from '../../../routes/pages'
 interface InternshipArchiveItem {
   id: string
   internshipId: string
+  studentId?: string | null
   studentName?: string
   studentNumber?: string | null
   companyName?: string
@@ -65,6 +67,7 @@ const statusLabel = (status?: string): string => {
 export function AdministrativeInternshipsPage() {
   const [searchParams] = useSearchParams()
   const initialStatus = searchParams.get('status') || ''
+  const endingWithin = Number(searchParams.get('endingWithin') || 0)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState(initialStatus)
   const [termFilter, setTermFilter] = useState('')
@@ -95,8 +98,18 @@ export function AdministrativeInternshipsPage() {
     const rowStatus = row.internshipStatus || row.status || ''
     const matchesStatus = !statusFilter || rowStatus === statusFilter
     const matchesTerm = !termFilter || (row.startDate?.startsWith(termFilter) ?? false)
+    const matchesEndingWindow = !endingWithin || (() => {
+      if (rowStatus !== 'ONGOING' || !row.endDate) return false
+      const today = new Date()
+      today.setHours(0, 0, 0, 0)
+      const deadline = new Date(today)
+      deadline.setDate(deadline.getDate() + endingWithin)
+      const end = new Date(row.endDate)
+      end.setHours(0, 0, 0, 0)
+      return end >= today && end <= deadline
+    })()
 
-    return matchesSearch && matchesStatus && matchesTerm
+    return matchesSearch && matchesStatus && matchesTerm && matchesEndingWindow
   })
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize))
@@ -114,46 +127,58 @@ export function AdministrativeInternshipsPage() {
 
   const columns = [
     {
-      key: 'studentName',
-      header: 'ÖĞRENCİ ADI',
-      render: (row: InternshipArchiveItem) => (
-        <span className="font-semibold text-navy">{row.studentName || '—'}</span>
-      ),
+      key: "studentName",
+      header: "ÖĞRENCİ ADI",
+      render: (row: InternshipArchiveItem) =>
+        row.studentName && row.studentId ? (
+          <Link
+            to={`/admin-staff/students/${row.studentId}/file`}
+            className="font-semibold text-navy underline hover:text-red"
+          >
+            {row.studentName}
+          </Link>
+        ) : (
+          <span>{row.studentName || "—"}</span>
+        ),
     },
     {
-      key: 'studentNumber',
-      header: 'ÖĞRENCİ NUMARASI',
+      key: "studentNumber",
+      header: "ÖĞRENCİ NUMARASI",
       render: (row: InternshipArchiveItem) => (
-        <span className="tabular-nums text-gray-700">{row.studentNumber || '—'}</span>
-      ),
-    },
-    {
-      key: 'companyName',
-      header: 'FİRMA',
-      render: (row: InternshipArchiveItem) => (
-        <span className="font-medium text-gray-800">{row.companyName || '—'}</span>
-      ),
-    },
-    {
-      key: 'dates',
-      header: 'STAJ (BAŞLANGIÇ-BİTİŞ)',
-      render: (row: InternshipArchiveItem) => (
-        <span className="tabular-nums text-gray-600">
-          {row.startDate ? `${row.startDate} — ${row.endDate}` : '—'}
+        <span className="tabular-nums text-gray-700">
+          {row.studentNumber || "—"}
         </span>
       ),
     },
     {
-      key: 'status',
-      header: 'DURUM',
+      key: "companyName",
+      header: "FİRMA",
+      render: (row: InternshipArchiveItem) => (
+        <span className="font-medium text-gray-800">
+          {row.companyName || "—"}
+        </span>
+      ),
+    },
+    {
+      key: "dates",
+      header: "STAJ (BAŞLANGIÇ-BİTİŞ)",
+      render: (row: InternshipArchiveItem) => (
+        <span className="tabular-nums text-gray-600">
+          {row.startDate ? `${row.startDate} — ${row.endDate}` : "—"}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      header: "DURUM",
       render: (row: InternshipArchiveItem) => {
-        const s = row.internshipStatus || row.status
-        return <Badge variant={statusBadgeVariant(s)}>{statusLabel(s)}</Badge>
+        const s = row.internshipStatus || row.status;
+        return <Badge variant={statusBadgeVariant(s)}>{statusLabel(s)}</Badge>;
       },
     },
     {
-      key: 'actions',
-      header: 'İŞLEMLER',
+      key: "actions",
+      header: "İŞLEMLER",
       render: (row: InternshipArchiveItem) => (
         <Button
           variant="secondary"
@@ -165,7 +190,7 @@ export function AdministrativeInternshipsPage() {
         </Button>
       ),
     },
-  ]
+  ];
 
   return (
     <>

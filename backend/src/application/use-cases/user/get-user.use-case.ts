@@ -34,6 +34,7 @@ export class GetUserUseCase {
       role: user.role.getValue(),
       departmentId: user.departmentId,
       studentNumber: user.studentNumber,
+      tcKimlik: user.tcKimlik,
       isActive: user.isActive,
       profilePhotoPath: user.profilePhotoPath, // <-- added
     };

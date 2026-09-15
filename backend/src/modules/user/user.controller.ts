@@ -97,8 +97,6 @@ export class UserController {
   ) {
     return this.updateUserUseCase.execute({
       userId: req.user!.id,
-      firstName: dto.firstName,
-      lastName: dto.lastName,
       phone: dto.phone,
       address: dto.address,
     });

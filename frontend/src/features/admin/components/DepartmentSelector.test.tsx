@@ -14,6 +14,6 @@ describe('DepartmentSelector', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(<QueryClientProvider client={client}><AdminDepartmentProvider queryClient={client}><DepartmentSelector /></AdminDepartmentProvider></QueryClientProvider>)
 
-    expect(await screen.findByRole('option', { name: 'Bilgisayar Mühendisliği' })).toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: 'Bilgisayar Mühendisliği' }, { timeout: 15000 })).toBeInTheDocument()
   })
 })

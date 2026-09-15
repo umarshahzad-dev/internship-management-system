@@ -111,8 +111,6 @@ export function ProfilePage() {
   const mutation = useMutation({
     mutationFn: () =>
       api.patch('/users/me', {
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
         phone: phone.trim() || null,
         address: address.trim() || null,
       }),
@@ -267,12 +265,13 @@ export function ProfilePage() {
                   <Input
                     label="Ad"
                     value={firstName}
-                    onChange={(event) => setFirstName(event.target.value)}
+                    disabled
+                    helperText="Ad ve soyad kurumsal kayıtlardan gelir, değiştirilemez."
                   />
                   <Input
                     label="Soyad"
                     value={lastName}
-                    onChange={(event) => setLastName(event.target.value)}
+                    disabled
                   />
                 </div>
 

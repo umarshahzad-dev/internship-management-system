@@ -10,6 +10,7 @@ export abstract class ISgkTrackingRepository {
     record: SgkTracking;
     studentName: string;
     studentNumber: string | null;
+    tcKimlik: string | null;
     companyName: string;
     taxNumber?: string;
     sgkNumber?: string | null;

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   History,
   Building2,
@@ -178,14 +178,17 @@ export function AcademicStudentsPage() {
       key: 'actions',
       header: 'İŞLEMLER',
       render: (row: StudentListItem) => (
-        <Button
-          variant="outline"
-          onClick={() => setSelectedStudentId(row.id)}
-          className="flex items-center gap-1 text-xs"
-        >
-          <History className="h-3.5 w-3.5" />
-          <span>Staj Geçmişi</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setSelectedStudentId(row.id)}
+            className="flex items-center gap-1 text-xs"
+          >
+            <History className="h-3.5 w-3.5" />
+            <span>Staj Geçmişi</span>
+          </Button>
+          <Link to={`/academic/students/${row.id}/file`} className="inline-flex items-center gap-1 rounded border border-navy/20 px-2 py-1 text-xs font-semibold text-navy hover:bg-navy/5">Öğrenci Dosyası</Link>
+        </div>
       ),
     },
   ]

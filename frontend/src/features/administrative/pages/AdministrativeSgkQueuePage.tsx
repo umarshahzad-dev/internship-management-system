@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, FileDown } from 'lucide-react'
-import { Badge, Button, DataToolbar, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Select, Table } from '../../../components/ui'
+import { Badge, Button, DataToolbar, DocumentPreviewModal, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Select, Table } from '../../../components/ui'
 import { api, unwrapPaginated } from '../../../lib/api'
 import { downloadBlob } from '../../../lib/download-blob'
 import { DocumentTitle } from '../../../routes/pages'
@@ -21,13 +23,15 @@ const statusOptions = [
 
 export function AdministrativeSgkQueuePage() {
   const queryClient = useQueryClient()
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [search, setSearch] = useState(() => searchParams.get('q') || '')
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || 'PENDING')
   const [page, setPage] = useState(1)
   const pageSize = 15
   const [downloading, setDownloading] = useState(false)
   const [selectedRow, setSelectedRow] = useState<SgkQueueItem | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
+  const [previewRow, setPreviewRow] = useState<SgkQueueItem | null>(null)
 
   const query = useQuery({
     queryKey: ['sgk', 'administrative', 'queue'],
@@ -89,54 +93,72 @@ export function AdministrativeSgkQueuePage() {
 
   const columns = [
     {
-      key: 'studentName',
-      header: 'ÖĞRENCİ ADI',
-      render: (row: SgkQueueItem) => <span className="font-semibold text-navy">{row.studentName || '—'}</span>,
+      key: "studentName",
+      header: "ÖĞRENCİ ADI",
+      render: (row: SgkQueueItem) =>
+        row.studentName && row.studentId ? (
+          <Link
+            to={`/admin-staff/students/${row.studentId}/file`}
+            className="font-semibold text-navy underline hover:text-red"
+          >
+            {row.studentName}
+          </Link>
+        ) : (
+          <span>{row.studentName || "—"}</span>
+        ),
     },
     {
-      key: 'studentNumber',
-      header: 'ÖĞRENCİ NUMARASI',
-      render: (row: SgkQueueItem) => <span className="tabular-nums text-gray-700">{row.studentNumber || '—'}</span>,
-    },
-    {
-      key: 'dates',
-      header: 'STAJ (BAŞLANGIÇ-BİTİŞ)',
+      key: "studentNumber",
+      header: "ÖĞRENCİ NUMARASI",
       render: (row: SgkQueueItem) => (
-        <span className="tabular-nums text-gray-600">
-          {row.startDate ? `${row.startDate} — ${row.endDate}` : '—'}
+        <span className="tabular-nums text-gray-700">
+          {row.studentNumber || "—"}
         </span>
       ),
     },
     {
-      key: 'companyName',
-      header: 'FİRMA',
-      render: (row: SgkQueueItem) => <span className="font-medium text-gray-800">{row.companyName || '—'}</span>,
+      key: "dates",
+      header: "STAJ (BAŞLANGIÇ-BİTİŞ)",
+      render: (row: SgkQueueItem) => (
+        <span className="tabular-nums text-gray-600">
+          {row.startDate ? `${row.startDate} — ${row.endDate}` : "—"}
+        </span>
+      ),
     },
     {
-      key: 'status',
-      header: 'SGK DURUMU',
+      key: "companyName",
+      header: "FİRMA",
+      render: (row: SgkQueueItem) => (
+        <span className="font-medium text-gray-800">
+          {row.companyName || "—"}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      header: "SGK DURUMU",
       render: (row: SgkQueueItem) => {
         const variant =
-          row.status === 'ACTIVE'
-            ? 'success'
-            : row.status === 'SUBMITTED'
-              ? 'warning'
-              : 'danger'
+          row.status === "ACTIVE"
+            ? "success"
+            : row.status === "SUBMITTED"
+              ? "warning"
+              : "danger";
         const label =
-          row.status === 'ACTIVE'
-            ? 'Aktif'
-            : row.status === 'SUBMITTED'
-              ? 'Gönderildi'
-              : 'Bekliyor'
-        return <Badge variant={variant}>{label}</Badge>
+          row.status === "ACTIVE"
+            ? "Aktif"
+            : row.status === "SUBMITTED"
+              ? "Gönderildi"
+              : "Bekliyor";
+        return <Badge variant={variant}>{label}</Badge>;
       },
     },
     {
-      key: 'actions',
-      header: 'İŞLEMLER',
+      key: "actions",
+      header: "İŞLEMLER",
       render: (row: SgkQueueItem) => (
         <div className="flex items-center gap-2">
-          {row.status !== 'ACTIVE' ? (
+          {row.status !== "ACTIVE" ? (
             <Button
               variant="primary"
               className="text-xs"
@@ -145,23 +167,36 @@ export function AdministrativeSgkQueuePage() {
               SGK Kaydını Tamamla
             </Button>
           ) : (
-            <span className="text-xs text-emerald-700 font-semibold">Tamamlandı</span>
+            <span className="text-xs text-emerald-700 font-semibold">
+              Tamamlandı
+            </span>
           )}
           {row.documentPath ? (
-            <button
-              type="button"
-              onClick={() => void handleDownloadDocument(row.id, row.studentName)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-navy underline hover:text-red transition"
-              title="SGK İşe Giriş Bildirgesini İndir"
-            >
-              <FileDown className="h-4 w-4" aria-hidden="true" />
-              <span>Belgeyi İndir</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setPreviewRow(row)}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-navy underline hover:text-red transition"
+              >
+                Görüntüle
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void handleDownloadDocument(row.id, row.studentName)
+                }
+                className="inline-flex items-center gap-1 text-xs font-semibold text-navy underline hover:text-red transition"
+                title="SGK İşe Giriş Bildirgesini İndir"
+              >
+                <FileDown className="h-4 w-4" aria-hidden="true" />
+                <span>Belgeyi İndir</span>
+              </button>
+            </>
           ) : null}
         </div>
       ),
     },
-  ]
+  ];
 
   return (
     <>
@@ -191,6 +226,10 @@ export function AdministrativeSgkQueuePage() {
             onChange: (val) => {
               setSearch(val)
               setPage(1)
+              const next = new URLSearchParams(searchParams)
+              if (val) next.set('q', val); else next.delete('q')
+              next.set('page', '1')
+              setSearchParams(next)
             },
             placeholder: 'Öğrenci adı, no veya firma ara…',
           }}
@@ -202,6 +241,10 @@ export function AdministrativeSgkQueuePage() {
                 onChange={(e) => {
                   setStatusFilter(e.target.value)
                   setPage(1)
+                  const next = new URLSearchParams(searchParams)
+                  if (e.target.value) next.set('status', e.target.value); else next.delete('status')
+                  next.set('page', '1')
+                  setSearchParams(next)
                 }}
                 options={statusOptions}
               />
@@ -247,6 +290,13 @@ export function AdministrativeSgkQueuePage() {
         row={selectedRow}
         onClose={() => setModalOpen(false)}
         onSuccess={handleRefresh}
+      />
+      <DocumentPreviewModal
+        open={Boolean(previewRow)}
+        onClose={() => setPreviewRow(null)}
+        documentUrl={previewRow ? `/sgk/${previewRow.id}/document` : ''}
+        filename={previewRow ? `SGK_Ise_Giris_${previewRow.studentName || 'ogrenci'}.pdf` : 'sgk.pdf'}
+        mimeType="application/pdf"
       />
     </>
   )

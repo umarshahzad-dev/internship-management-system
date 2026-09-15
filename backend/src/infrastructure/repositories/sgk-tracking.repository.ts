@@ -78,8 +78,10 @@ export class SgkTrackingRepository extends ISgkTrackingRepository {
       .getMany();
     return entities.map((entity) => ({
       record: SgkTrackingMapper.toDomain(entity),
+      studentId: entity.internship?.studentId || null,
       studentName: `${entity.internship?.student?.firstName || ''} ${entity.internship?.student?.lastName || ''}`.trim(),
       studentNumber: entity.internship?.student?.studentNumber || null,
+      tcKimlik: entity.internship?.student?.tcKimlik || null,
       companyName: entity.internship?.company?.name || '',
       taxNumber: entity.internship?.company?.taxNumber || '',
       sgkNumber: entity.internship?.company?.sgkNumber || null,
