@@ -12,3 +12,17 @@ export type {
   ApplicationListItem,
   ApplicationListParams,
 } from './applications'
+export {
+  downloadEvaluationDocument,
+  fetchEvaluation,
+  fetchEvaluations,
+  finalizeEvaluation,
+  requestEvaluationRevision,
+  resendEmployerEvaluationLink,
+  submitManualEvaluation,
+} from './evaluations'
+export type {
+  EvaluationDetail,
+  EvaluationListItem,
+  ManualEvaluationInput,
+} from './evaluations'

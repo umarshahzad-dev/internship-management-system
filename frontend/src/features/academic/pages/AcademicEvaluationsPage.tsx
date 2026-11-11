@@ -14,8 +14,17 @@ import {
   ChevronUp,
   Paperclip,
 } from 'lucide-react'
-import { api } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
+import {
+  downloadEvaluationDocument,
+  fetchEvaluation,
+  fetchEvaluations,
+  finalizeEvaluation,
+  requestEvaluationRevision,
+  resendEmployerEvaluationLink,
+  submitManualEvaluation,
+} from '../api'
+import type { EvaluationListItem } from '../api'
 import {
   PageHeader,
   Panel,
@@ -34,55 +43,6 @@ import {
   DocumentPreviewModal,
 } from '../../../components/ui'
 import { useToast } from '../../../components/ui/useToast'
-
-interface EvaluationListItem {
-  internshipId: string
-  studentName: string
-  studentNumber: string
-  companyName: string
-  endDate: string
-  employerEvaluationStatus: 'SUBMITTED' | 'PENDING' | 'MANUAL'
-  submittedAt: string | null
-}
-
-interface EvaluationDetail {
-  internship: {
-    id: string
-    startDate: string
-    endDate: string
-    totalDays: number
-    status: string
-  }
-  student: {
-    name: string
-    number: string
-    department: string
-  }
-  company: {
-    name: string
-    supervisorName: string
-  }
-  logs: Array<{
-    id: string
-    date: string
-    department: string
-    content: string
-    attachmentUrl: string | null
-    revisionRequested: boolean
-  }>
-  evaluation: {
-    method: string
-    employerName: string
-    grades: Record<string, { letter: string; score: number }>
-    submittedAt: string | null
-    ipAddress?: string | null
-  } | null
-  documents: {
-    basvuruFormuUrl: string
-    stajDefteriUrl: string
-    sicilFisiUrl: string | null
-  }
-}
 
 const CRITERIA_LABELS: Record<string, string> = {
   attendance: '1. Devam Durumu',
@@ -177,21 +137,11 @@ export function AcademicEvaluationsPage() {
   // Query evaluations list
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['academic', 'evaluations', activeTab, search, page],
-    queryFn: async () => {
-      const res = await api.get<{
-        items: EvaluationListItem[]
-        total: number
-        page: number
-        limit: number
-      }>('/academic/evaluations', {
-        params: {
-          status: activeTab === 'ALL' ? undefined : activeTab,
-          page,
-          limit: pageSize,
-        },
-      })
-      return res.data
-    },
+    queryFn: () => fetchEvaluations(
+      activeTab === 'ALL' ? undefined : activeTab,
+      page,
+      pageSize,
+    ),
   })
 
   // Query evaluation detail
@@ -199,8 +149,7 @@ export function AcademicEvaluationsPage() {
     queryKey: ['academic', 'evaluation-detail', selectedInternshipId],
     queryFn: async () => {
       if (!selectedInternshipId) return null
-      const res = await api.get<EvaluationDetail>(`/academic/evaluations/${selectedInternshipId}`)
-      return res.data
+      return fetchEvaluation(selectedInternshipId)
     },
     enabled: Boolean(selectedInternshipId),
   })
@@ -208,8 +157,8 @@ export function AcademicEvaluationsPage() {
   // Document download handler
   const handleDownloadDoc = async (url: string, filename: string) => {
     try {
-      const res = await api.get(url, { responseType: 'blob' })
-      const blobUrl = window.URL.createObjectURL(new Blob([res.data]))
+      const data = await downloadEvaluationDocument(url)
+      const blobUrl = window.URL.createObjectURL(new Blob([data]))
       const link = document.createElement('a')
       link.href = blobUrl
       link.setAttribute('download', filename)
@@ -226,7 +175,7 @@ export function AcademicEvaluationsPage() {
   const finalizeMutation = useMutation({
     mutationFn: async ({ result, note }: { result: 'PASS' | 'FAIL'; note?: string }) => {
       if (!selectedInternshipId) return
-      await api.post(`/academic/evaluations/${selectedInternshipId}/finalize`, { result, note })
+      await finalizeEvaluation(selectedInternshipId, result, note)
     },
     onSuccess: (_, vars) => {
       addToast({
@@ -248,7 +197,7 @@ export function AcademicEvaluationsPage() {
   const revisionMutation = useMutation({
     mutationFn: async (reason: string) => {
       if (!selectedInternshipId) return
-      await api.post(`/academic/evaluations/${selectedInternshipId}/request-revision`, { reason })
+      await requestEvaluationRevision(selectedInternshipId, reason)
     },
     onSuccess: () => {
       addToast({
@@ -271,10 +220,7 @@ export function AcademicEvaluationsPage() {
   const resendLinkMutation = useMutation({
     mutationFn: async () => {
       if (!selectedInternshipId) return
-      const res = await api.post<{ success: boolean; message: string }>(
-        `/academic/evaluations/${selectedInternshipId}/resend-employer-link`,
-      )
-      return res.data
+      return resendEmployerEvaluationLink(selectedInternshipId)
     },
     onSuccess: (res) => {
       addToast({ title: 'Bağlantı Gönderildi', message: res?.message || 'İşveren değerlendirme linki yenilendi.', variant: 'success' })
@@ -292,7 +238,7 @@ export function AcademicEvaluationsPage() {
         formattedGrades[k] = { letter: v }
       }
 
-      await api.post(`/academic/evaluations/${selectedInternshipId}/manual-evaluation`, {
+      await submitManualEvaluation(selectedInternshipId, {
         employerName: manualEmployerName.trim(),
         grades: formattedGrades,
         scannedPdfBase64: manualFileBase64 || undefined,
