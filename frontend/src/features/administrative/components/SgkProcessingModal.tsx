@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, FileUpload, Modal, useToast } from '../../../components/ui'
-import { api } from '../../../lib/api'
+import { updateSgkStatus, uploadSgkDocument } from '../../domain/api/sgk'
 
 export interface SgkItemContext {
   id: string
@@ -58,11 +58,11 @@ export function SgkProcessingModal({ open, row, onClose, onSuccess }: SgkProcess
       if (file) {
         const formData = new FormData()
         formData.append('file', file)
-        await api.post(`/sgk/${row.id}/upload`, formData)
+        await uploadSgkDocument(row.id, formData)
       }
 
       // 2. Patch status to ACTIVE (atomically transitions internship to ONGOING)
-      await api.patch(`/sgk/${row.id}/status`, { status: 'ACTIVE' })
+      await updateSgkStatus(row.id, 'ACTIVE')
 
       addToast({ variant: 'success', title: 'SGK kaydı başarıyla tamamlandı' })
       setFile(null)

@@ -1,0 +1,41 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { api } from '../../../lib/api'
+import { fetchSgkDocument, fetchSgkRows, updateSgkStatus, uploadSgkDocument } from './sgk'
+
+describe('SGK API service', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('fetches and unwraps the existing SGK list response', async () => {
+    const rows = [{ id: 'sgk-1', status: 'PENDING' }]
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: { items: rows } } as never)
+
+    await expect(fetchSgkRows()).resolves.toEqual(rows)
+    expect(get).toHaveBeenCalledWith('/sgk')
+  })
+
+  it('updates status using the existing path and payload', async () => {
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: {} } as never)
+
+    await updateSgkStatus('sgk-1', 'ACTIVE')
+
+    expect(patch).toHaveBeenCalledWith('/sgk/sgk-1/status', { status: 'ACTIVE' })
+  })
+
+  it('uploads the existing multipart body unchanged', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
+    const formData = new FormData()
+    formData.append('file', new Blob(['pdf']), 'record.pdf')
+
+    await uploadSgkDocument('sgk-1', formData)
+
+    expect(post).toHaveBeenCalledWith('/sgk/sgk-1/upload', formData)
+  })
+
+  it('downloads the existing document as a blob', async () => {
+    const blob = new Blob(['pdf'], { type: 'application/pdf' })
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: blob } as never)
+
+    await expect(fetchSgkDocument('sgk-1')).resolves.toBe(blob)
+    expect(get).toHaveBeenCalledWith('/sgk/sgk-1/document', { responseType: 'blob' })
+  })
+})
