@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Eye, FileDown } from 'lucide-react'
 import { Badge, Button, DataToolbar, EmptyState, ErrorState, LoadingState, Modal, PageHeader, Panel, Pagination, Select, Table } from '../../../components/ui'
-import { api, unwrapPaginated } from '../../../lib/api'
+import { fetchAdministrativeSgkRows, fetchSgkDocument } from '../../domain/api/sgk'
 import { downloadBlob } from '../../../lib/download-blob'
 import { DocumentTitle } from '../../../routes/pages'
 
@@ -77,12 +77,7 @@ export function AdministrativeInternshipsPage() {
 
   const query = useQuery({
     queryKey: ['sgk', 'administrative', 'internships-archive'],
-    queryFn: async () => {
-      const response = await api.get<InternshipArchiveItem[] | { items: InternshipArchiveItem[] }>('/sgk', {
-        params: { pageSize: 200 },
-      })
-      return unwrapPaginated(response.data)
-    },
+    queryFn: () => fetchAdministrativeSgkRows<InternshipArchiveItem>(200),
   })
 
   const allRows = query.data ?? []
@@ -117,9 +112,9 @@ export function AdministrativeInternshipsPage() {
 
   const handleDownloadDoc = async (id: string, name?: string) => {
     try {
-      const response = await api.get<Blob>(`/sgk/${id}/document`, { responseType: 'blob' })
+      const blob = await fetchSgkDocument(id)
       const safe = (name || 'ogrenci').replace(/\s+/g, '_')
-      downloadBlob(response.data, `SGK_Ise_Giris_${safe}.pdf`)
+      downloadBlob(blob, `SGK_Ise_Giris_${safe}.pdf`)
     } catch {
       // Handle download error
     }

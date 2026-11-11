@@ -8,8 +8,12 @@ export async function fetchSgkRows(): Promise<SgkRow[]> {
 }
 
 export async function fetchAdministrativeSgkQueue<T>(): Promise<T[]> {
+  return fetchAdministrativeSgkRows<T>(200)
+}
+
+export async function fetchAdministrativeSgkRows<T>(pageSize: number): Promise<T[]> {
   const { data } = await api.get<T[] | { items: T[] }>('/sgk', {
-    params: { pageSize: 200 },
+    params: { pageSize },
   })
   return unwrapPaginated(data)
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { DataToolbar, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Table } from '../../../components/ui'
-import { api, unwrapPaginated } from '../../../lib/api'
+import { fetchAdministrativeSgkRows } from '../../domain/api/sgk'
 import { DocumentTitle } from '../../../routes/pages'
 
 interface DepartmentCompanyItem {
@@ -19,10 +19,12 @@ export function AdministrativeCompaniesPage() {
   const query = useQuery({
     queryKey: ['sgk', 'administrative', 'department-companies'],
     queryFn: async () => {
-      const response = await api.get<Array<{ companyName?: string; taxNumber?: string; sgkNumber?: string | null; city?: string | null }>>('/sgk', {
-        params: { pageSize: 300 },
-      })
-      const items = unwrapPaginated(response.data)
+      const items = await fetchAdministrativeSgkRows<{
+        companyName?: string
+        taxNumber?: string
+        sgkNumber?: string | null
+        city?: string | null
+      }>(300)
       const uniqueMap = new Map<string, DepartmentCompanyItem>()
       items.forEach((item) => {
         const key = item.taxNumber || item.companyName || ''

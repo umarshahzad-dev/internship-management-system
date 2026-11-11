@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, BriefcaseBusiness, CalendarClock, ShieldAlert } from 'lucide-react'
 import { Button, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Table } from '../../../components/ui'
-import { api, unwrapPaginated } from '../../../lib/api'
+import { fetchAdministrativeSgkRows } from '../../domain/api/sgk'
 import { DocumentTitle } from '../../../routes/pages'
 import { SgkProcessingModal, type SgkItemContext } from '../components/SgkProcessingModal'
 
@@ -19,10 +19,7 @@ export function AdministrativeDashboardPage() {
 
   const query = useQuery({
     queryKey: ['sgk', 'administrative', 'dashboard'],
-    queryFn: async () => {
-      const response = await api.get<SgkRow[] | { items: SgkRow[] }>('/sgk', { params: { pageSize: 100 } })
-      return unwrapPaginated(response.data)
-    },
+    queryFn: () => fetchAdministrativeSgkRows<SgkRow>(100),
   })
 
   const rows = query.data ?? []

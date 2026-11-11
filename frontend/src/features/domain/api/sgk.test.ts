@@ -3,6 +3,7 @@ import { api } from '../../../lib/api'
 import {
   exportAdministrativeSgkQueue,
   fetchAdministrativeSgkQueue,
+  fetchAdministrativeSgkRows,
   fetchSgkDocument,
   fetchSgkRows,
   updateSgkStatus,
@@ -52,6 +53,14 @@ describe('SGK API service', () => {
 
     await expect(fetchAdministrativeSgkQueue()).resolves.toEqual(rows)
     expect(get).toHaveBeenCalledWith('/sgk', { params: { pageSize: 200 } })
+  })
+
+  it('fetches administrative SGK rows using the requested page size', async () => {
+    const rows = [{ id: 'sgk-1', status: 'PENDING' }]
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: { items: rows } } as never)
+
+    await expect(fetchAdministrativeSgkRows(100)).resolves.toEqual(rows)
+    expect(get).toHaveBeenCalledWith('/sgk', { params: { pageSize: 100 } })
   })
 
   it('exports the administrative queue as an existing blob endpoint', async () => {
