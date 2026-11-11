@@ -1,1 +1,1 @@
-export { SgkPage as AdministrativeSgkPage } from '../../domain/SgkPage'
+export { SgkPage as AdministrativeSgkPage } from '../../sgk/pages/SgkPage'

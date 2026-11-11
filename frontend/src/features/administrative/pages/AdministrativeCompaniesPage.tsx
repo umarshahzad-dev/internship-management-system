@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { DataToolbar, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Table } from '../../../components/ui'
-import { fetchAdministrativeSgkRows } from '../../domain/api/sgk'
+import { fetchAdministrativeSgkRows } from '../../sgk/api/sgk'
 import { DocumentTitle } from '../../../routes/pages'
 
 interface DepartmentCompanyItem {

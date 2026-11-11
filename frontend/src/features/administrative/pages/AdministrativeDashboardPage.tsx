@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, BriefcaseBusiness, CalendarClock, ShieldAlert } from 'lucide-react'
 import { Button, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Table } from '../../../components/ui'
-import { fetchAdministrativeSgkRows } from '../../domain/api/sgk'
+import { fetchAdministrativeSgkRows } from '../../sgk/api/sgk'
 import { DocumentTitle } from '../../../routes/pages'
 import { SgkProcessingModal, type SgkItemContext } from '../components/SgkProcessingModal'
 

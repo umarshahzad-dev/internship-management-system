@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, FileUpload, Modal, useToast } from '../../../components/ui'
-import { updateSgkStatus, uploadSgkDocument } from '../../domain/api/sgk'
+import { updateSgkStatus, uploadSgkDocument } from '../../sgk/api/sgk'
 
 export interface SgkItemContext {
   id: string
