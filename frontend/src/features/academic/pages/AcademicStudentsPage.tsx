@@ -6,8 +6,12 @@ import {
   Building2,
   Calendar,
 } from 'lucide-react'
-import { api } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
+import {
+  fetchAcademicStudentHistory,
+  fetchAcademicStudents,
+} from '../api/students'
+import type { AcademicStudentListItem } from '../api/students'
 import {
   PageHeader,
   Panel,
@@ -22,33 +26,6 @@ import {
   LoadingState,
   Select,
 } from '../../../components/ui'
-
-interface StudentListItem {
-  id: string
-  studentNumber: string
-  fullName: string
-  classYear: string
-  currentInternshipStatus: string | null
-  lastInternshipAt: string | null
-}
-
-interface StudentHistoryResponse {
-  student: {
-    id: string
-    fullName: string
-    studentNumber: string
-    email: string
-  }
-  internships: Array<{
-    id: string
-    companyName: string
-    startDate: string
-    endDate: string
-    status: string
-    academicFinalizedAt: string | null
-    createdAt: string
-  }>
-}
 
 export function AcademicStudentsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -78,34 +55,13 @@ export function AcademicStudentsPage() {
   // Query roster
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['academic', 'students', search, page, filterStatus],
-    queryFn: async () => {
-      const res = await api.get<{
-        items: StudentListItem[]
-        total: number
-        page: number
-        limit: number
-      }>('/academic/students', {
-        params: {
-          search: search.trim() || undefined,
-          status: filterStatus || undefined,
-          page,
-          limit: pageSize,
-        },
-      })
-      return res.data
-    },
+    queryFn: () => fetchAcademicStudents(search, filterStatus, page, pageSize),
   })
 
   // Query student history
   const historyQuery = useQuery({
     queryKey: ['academic', 'student-history', selectedStudentId],
-    queryFn: async () => {
-      if (!selectedStudentId) return null
-      const res = await api.get<StudentHistoryResponse>(
-        `/academic/students/${selectedStudentId}/history`,
-      )
-      return res.data
-    },
+    queryFn: () => selectedStudentId ? fetchAcademicStudentHistory(selectedStudentId) : null,
     enabled: Boolean(selectedStudentId),
   })
 
@@ -142,33 +98,33 @@ export function AcademicStudentsPage() {
     {
       key: 'studentNumber',
       header: 'ÖĞRENCİ NO',
-      render: (row: StudentListItem) => (
+      render: (row: AcademicStudentListItem) => (
         <span className="font-mono text-sm font-semibold text-navy">{row.studentNumber}</span>
       ),
     },
     {
       key: 'fullName',
       header: 'AD SOYAD',
-      render: (row: StudentListItem) => (
+      render: (row: AcademicStudentListItem) => (
         <span className="font-semibold text-gray-900">{row.fullName}</span>
       ),
     },
     {
       key: 'classYear',
       header: 'SINIF',
-      render: (row: StudentListItem) => (
+      render: (row: AcademicStudentListItem) => (
         <span className="text-xs text-gray-600">{row.classYear}</span>
       ),
     },
     {
       key: 'status',
       header: 'GÜNCEL STAJ DURUMU',
-      render: (row: StudentListItem) => statusBadge(row.currentInternshipStatus),
+      render: (row: AcademicStudentListItem) => statusBadge(row.currentInternshipStatus),
     },
     {
       key: 'lastDate',
       header: 'SON İŞLEM',
-      render: (row: StudentListItem) => (
+      render: (row: AcademicStudentListItem) => (
         <span className="text-xs text-gray-500 tabular-nums">
           {row.lastInternshipAt ? new Date(row.lastInternshipAt).toLocaleDateString('tr-TR') : '—'}
         </span>
@@ -177,7 +133,7 @@ export function AcademicStudentsPage() {
     {
       key: 'actions',
       header: 'İŞLEMLER',
-      render: (row: StudentListItem) => (
+      render: (row: AcademicStudentListItem) => (
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
