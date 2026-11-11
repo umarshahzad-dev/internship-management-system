@@ -4,31 +4,10 @@ import { IUserRepository } from '../../ports/user.repository.port';
 import { ICompanyRepository } from '../../ports/company.repository.port';
 import { IDepartmentRepository } from '../../ports/department.repository.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
-import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
-import { PublicVerificationMapper } from '../../../infrastructure/mappers/public-verification.mapper';
-
-export interface VerifySignatureResponse {
-  valid: boolean;
-  university: string;
-  faculty: string;
-  department: string;
-  student: {
-    name: string;
-    number: string;
-  };
-  internship: {
-    company: string;
-    startDate: string;
-    endDate: string;
-  };
-  audit: {
-    uuid: string;
-    studentDeclarationAt: string | null;
-    employerApprovalAt: string | null;
-    commissionApprovalAt: string | null;
-    finalizationAt: string | null;
-  };
-}
+import {
+  PublicVerificationMapper,
+  VerifySignatureResponse,
+} from '../../mappers/public-verification.mapper';
 
 @Injectable()
 export class VerifyInternshipSignatureUseCase {

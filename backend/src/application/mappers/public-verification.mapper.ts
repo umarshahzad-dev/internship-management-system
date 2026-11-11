@@ -1,9 +1,31 @@
-import { VerifySignatureResponse } from '../../application/use-cases/internship/verify-internship-signature.use-case';
 import { Internship } from '../../domain/entities/internship.entity';
 import { User } from '../../domain/entities/user.entity';
 import { Company } from '../../domain/entities/company.entity';
 import { Department } from '../../domain/entities/department.entity';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
+
+export interface VerifySignatureResponse {
+  valid: boolean;
+  university: string;
+  faculty: string;
+  department: string;
+  student: {
+    name: string;
+    number: string;
+  };
+  internship: {
+    company: string;
+    startDate: string;
+    endDate: string;
+  };
+  audit: {
+    uuid: string;
+    studentDeclarationAt: string | null;
+    employerApprovalAt: string | null;
+    commissionApprovalAt: string | null;
+    finalizationAt: string | null;
+  };
+}
 
 export interface VerificationInputFixture {
   internship: {
