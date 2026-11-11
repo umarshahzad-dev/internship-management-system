@@ -34,6 +34,8 @@ import { IPdfCompiler } from '../../application/ports/pdf-compiler.port';
 import { TypstCompilerService } from '../../infrastructure/services/typst-compiler.service';
 import { QrCodeService } from '../../infrastructure/services/qr-code.service';
 import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port';
+import { ILocalFileReader } from '../../application/ports/local-file-reader.port';
+import { NodeLocalFileReader } from '../../infrastructure/services/node-local-file-reader.service';
 
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { InternshipRepository } from '../../infrastructure/repositories/internship.repository';
@@ -91,6 +93,7 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     GenerateSicilFisiUseCase,
     GenerateZorunluStajBelgesiUseCase,
     { provide: IQrCodeGenerator, useClass: QrCodeService },
+    { provide: ILocalFileReader, useClass: NodeLocalFileReader },
     { provide: IFileStorage, useClass: MinioFileStorageService },
     { provide: ITokenGenerator, useClass: CryptoTokenGeneratorService },
     { provide: IDateProvider, useClass: SystemDateProvider },

@@ -62,6 +62,8 @@ import { DownloadApplicationDocumentUseCase } from '../../application/use-cases/
 import { DepartmentModule } from '../department/department.module';
 import { QrCodeService } from '../../infrastructure/services/qr-code.service';
 import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port';
+import { ILocalFileReader } from '../../application/ports/local-file-reader.port';
+import { NodeLocalFileReader } from '../../infrastructure/services/node-local-file-reader.service';
 
 @Module({
   imports: [
@@ -82,6 +84,7 @@ import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port
   controllers: [InternshipController, PublicInternshipController],
   providers: [
     { provide: IQrCodeGenerator, useClass: QrCodeService },
+    { provide: ILocalFileReader, useClass: NodeLocalFileReader },
     { provide: IInternshipRepository, useClass: InternshipRepository },
     {
       provide: IInternshipStatusHistoryRepository,

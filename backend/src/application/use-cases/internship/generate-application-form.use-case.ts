@@ -6,6 +6,7 @@ import { IDepartmentRepository } from '../../ports/department.repository.port';
 import { IPdfCompiler } from '../../ports/pdf-compiler.port';
 import { IConfigProvider } from '../../ports/config-provider.port';
 import { IFileStorage } from '../../ports/file-storage.port';
+import { ILocalFileReader } from '../../ports/local-file-reader.port';
 import { IQrCodeGenerator } from '../../ports/qr-code-generator.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
@@ -20,6 +21,7 @@ export class GenerateApplicationFormUseCase {
     private readonly pdfCompiler: IPdfCompiler,
     private readonly config: IConfigProvider,
     private readonly qrCodeService: IQrCodeGenerator,
+    private readonly localFileReader: ILocalFileReader,
     @Optional() private readonly fileStorage?: IFileStorage,
   ) {}
 
@@ -81,8 +83,7 @@ export class GenerateApplicationFormUseCase {
           const buf = await this.fileStorage.get(student.profilePhotoPath);
           photoBase64 = buf.toString('base64');
         } else {
-          const fs = await import('fs/promises');
-          const buf = await fs.readFile(student.profilePhotoPath);
+          const buf = await this.localFileReader.read(student.profilePhotoPath);
           photoBase64 = buf.toString('base64');
         }
       } catch {
