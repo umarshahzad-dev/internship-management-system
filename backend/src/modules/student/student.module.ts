@@ -57,6 +57,8 @@ import { IEmailSender } from '../../application/ports/email-sender.port';
 import { OutboxEmailSenderService } from '../../infrastructure/services/outbox-email-sender.service';
 
 import { CompleteInternshipUseCase } from '../../application/use-cases/internship/complete-internship.use-case';
+import { IInternshipCompletionPersistence } from '../../application/ports/internship-completion-persistence.port';
+import { TypeOrmInternshipCompletionPersistence } from '../../infrastructure/repositories/typeorm-internship-completion-persistence';
 import { GenerateApplicationFormUseCase } from '../../application/use-cases/internship/generate-application-form.use-case';
 import { GenerateStajDefteriUseCase } from '../../application/use-cases/daily-log/generate-staj-defteri.use-case';
 import { GenerateSicilFisiUseCase } from '../../application/use-cases/internship/generate-sicil-fisi.use-case';
@@ -88,6 +90,10 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     StudentService,
     WorkingDaysCalculator,
     CompleteInternshipUseCase,
+    {
+      provide: IInternshipCompletionPersistence,
+      useClass: TypeOrmInternshipCompletionPersistence,
+    },
     GenerateApplicationFormUseCase,
     GenerateStajDefteriUseCase,
     GenerateSicilFisiUseCase,

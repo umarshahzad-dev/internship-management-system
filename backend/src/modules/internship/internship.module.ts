@@ -44,6 +44,8 @@ import { RequestRevisionInternshipUseCase } from '../../application/use-cases/in
 import { GetInternshipHistoryUseCase } from '../../application/use-cases/internship/get-internship-history.use-case';
 import { EmployerApproveApplicationUseCase } from '../../application/use-cases/internship/employer-approve-application.use-case';
 import { CompleteInternshipUseCase } from '../../application/use-cases/internship/complete-internship.use-case';
+import { IInternshipCompletionPersistence } from '../../application/ports/internship-completion-persistence.port';
+import { TypeOrmInternshipCompletionPersistence } from '../../infrastructure/repositories/typeorm-internship-completion-persistence';
 import { FinalizeInternshipUseCase } from '../../application/use-cases/internship/finalize-internship.use-case';
 import { VerifyInternshipSignatureUseCase } from '../../application/use-cases/internship/verify-internship-signature.use-case';
 import { GenerateApplicationFormUseCase } from '../../application/use-cases/internship/generate-application-form.use-case';
@@ -105,6 +107,10 @@ import { NodeLocalFileReader } from '../../infrastructure/services/node-local-fi
     { provide: ITokenGenerator, useClass: CryptoTokenGeneratorService },
     { provide: IConfigProvider, useClass: EnvConfigProvider },
     { provide: IDateProvider, useClass: SystemDateProvider },
+    {
+      provide: IInternshipCompletionPersistence,
+      useClass: TypeOrmInternshipCompletionPersistence,
+    },
     { provide: IFileStorage, useClass: MinioFileStorageService },
     { provide: IPdfCompiler, useClass: TypstCompilerService },
     DownloadApplicationDocumentUseCase,

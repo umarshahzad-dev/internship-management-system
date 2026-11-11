@@ -2,13 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { CompleteInternshipUseCase } from './complete-internship.use-case';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
 import { Internship } from '../../../domain/entities/internship.entity';
-import { EmployerTokenEntity } from '../../../infrastructure/database/entities/employer-token.entity';
-import {
-  NotificationOutboxEntity,
-  OutboxStatus,
-} from '../../../infrastructure/database/entities/notification-outbox.entity';
-import { InternshipEntity } from '../../../infrastructure/database/entities/internship.entity';
-import { InternshipStatusHistoryEntity } from '../../../infrastructure/database/entities/internship-status-history.entity';
 
 describe('CompleteInternshipUseCase Unit Test (B1)', () => {
   let useCase: CompleteInternshipUseCase;
@@ -20,20 +13,13 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
   let mockEmailSender: any;
   let mockConfig: any;
   let mockDateProvider: any;
-  let mockDataSource: any;
-  let savedEntities: any[];
-  let updatedCalls: any[];
-  let transactionEvents: string[];
+  let mockCompletionPersistence: any;
 
   const studentId = 'student-uuid-1';
   const internshipId = 'internship-uuid-1';
   const companyId = 'company-uuid-1';
 
   beforeEach(() => {
-    savedEntities = [];
-    updatedCalls = [];
-    transactionEvents = [];
-
     const dummyInternship = new Internship(
       internshipId,
       'dept-uuid-1',
@@ -77,22 +63,8 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
       now: vi.fn().mockReturnValue(new Date('2026-08-01T10:00:00Z')),
     };
 
-    const fakeManager = {
-      update: vi.fn().mockImplementation(async (target, criteria, partial) => {
-        updatedCalls.push({ target, criteria, partial });
-        transactionEvents.push('invalidate-tokens');
-        return { affected: 1 };
-      }),
-      create: vi.fn().mockImplementation((target, data) => ({ ...data })),
-      save: vi.fn().mockImplementation(async (target, entity) => {
-        savedEntities.push({ target, entity });
-        transactionEvents.push(target.name);
-        return entity;
-      }),
-    };
-
-    mockDataSource = {
-      transaction: vi.fn().mockImplementation(async (cb: any) => cb(fakeManager)),
+    mockCompletionPersistence = {
+      persistTransaction: vi.fn().mockResolvedValue(undefined),
     };
 
     useCase = new CompleteInternshipUseCase(
@@ -104,7 +76,7 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
       mockEmailSender,
       mockConfig,
       mockDateProvider,
-      mockDataSource,
+      mockCompletionPersistence,
     );
   });
 
@@ -117,48 +89,19 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
       new Date('2026-08-01T10:00:00Z').getTime() + 15 * 24 * 60 * 60 * 1000,
     );
 
-    // Assert transaction was invoked
-    expect(mockDataSource.transaction).toHaveBeenCalled();
-
-    // 1. Invalidation of prior tokens
-    const tokenUpdate = updatedCalls.find((c) => c.target === EmployerTokenEntity);
-    expect(tokenUpdate).toBeDefined();
-    expect(tokenUpdate.criteria).toEqual({ internshipId, isUsed: false });
-    expect(tokenUpdate.partial.isUsed).toBe(true);
-
-    // 2. Fresh EmployerToken row saved
-    const tokenSave = savedEntities.find((s) => s.target === EmployerTokenEntity);
-    expect(tokenSave).toBeDefined();
-    expect(tokenSave.entity.internshipId).toBe(internshipId);
-    expect(tokenSave.entity.tokenType).toBe('EVALUATION');
-    expect(tokenSave.entity.isUsed).toBe(false);
-    expect(tokenSave.entity.expiresAt).toEqual(result.expiresAt);
-
-    // 3. Internship saved with PENDING_EVALUATION
-    const internshipSave = savedEntities.find((s) => s.target === InternshipEntity);
-    expect(internshipSave).toBeDefined();
-    expect(internshipSave.entity.status).toBe(InternshipStatus.PENDING_EVALUATION);
-
-    // 4. Status history saved
-    const historySave = savedEntities.find((s) => s.target === InternshipStatusHistoryEntity);
-    expect(historySave).toBeDefined();
-    expect(historySave.entity.toStatus).toBe(InternshipStatus.PENDING_EVALUATION);
-    expect(historySave.entity.fromStatus).toBe(InternshipStatus.ONGOING);
-
-    // 5. Outbox row enqueued
-    const outboxSave = savedEntities.find((s) => s.target === NotificationOutboxEntity);
-    expect(outboxSave).toBeDefined();
-    expect(outboxSave.entity.recipientEmail).toBe('contact@acme.corp');
-    expect(outboxSave.entity.subject).toBe('Öğrenci Staj Değerlendirme Anketi');
-    expect(outboxSave.entity.body).toContain('mock-plain-token-32-chars-long');
-    expect(outboxSave.entity.status).toBe(OutboxStatus.PENDING);
-    expect(transactionEvents).toEqual([
-      'invalidate-tokens',
-      EmployerTokenEntity.name,
-      InternshipEntity.name,
-      InternshipStatusHistoryEntity.name,
-      NotificationOutboxEntity.name,
-    ]);
+    expect(mockCompletionPersistence.persistTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        internship: expect.any(Internship),
+        previousStatus: InternshipStatus.ONGOING,
+        currentUserId: studentId,
+        now: new Date('2026-08-01T10:00:00Z'),
+        expiresAt: result.expiresAt,
+        supervisorEmail: null,
+        companyContactEmail: 'contact@acme.corp',
+        evaluationLink:
+          'http://localhost:5173/employer/evaluate/mock-plain-token-32-chars-long',
+      }),
+    );
   });
 
   it('rejects a missing internship before generating tokens or writing', async () => {
@@ -172,7 +115,7 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
     expect(mockDateProvider.now).not.toHaveBeenCalled();
     expect(mockTokenGenerator.generateRandomToken).not.toHaveBeenCalled();
     expect(mockCompanyRepo.findById).not.toHaveBeenCalled();
-    expect(mockDataSource.transaction).not.toHaveBeenCalled();
+    expect(mockCompletionPersistence.persistTransaction).not.toHaveBeenCalled();
   });
 
   it('rejects a different student before generating tokens or writing', async () => {
@@ -184,7 +127,7 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
     expect(mockDateProvider.now).not.toHaveBeenCalled();
     expect(mockTokenGenerator.generateRandomToken).not.toHaveBeenCalled();
     expect(mockCompanyRepo.findById).not.toHaveBeenCalled();
-    expect(mockDataSource.transaction).not.toHaveBeenCalled();
+    expect(mockCompletionPersistence.persistTransaction).not.toHaveBeenCalled();
   });
 
   it('uses the existing repository and direct-email fallback when no DataSource is provided', async () => {
@@ -211,7 +154,7 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
       subject: 'Öğrenci Staj Değerlendirme Anketi',
       html: expect.stringContaining('/employer/evaluate/mock-plain-token-32-chars-long'),
     });
-    expect(mockDataSource.transaction).not.toHaveBeenCalled();
+    expect(mockCompletionPersistence.persistTransaction).not.toHaveBeenCalled();
   });
 
   it('retains fallback writes when direct email delivery fails afterward', async () => {
@@ -236,5 +179,6 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
     expect(mockHistoryRepo.create).toHaveBeenCalledOnce();
     expect(mockTokenRepo.create).toHaveBeenCalledOnce();
     expect(mockEmailSender.send).toHaveBeenCalledOnce();
+    expect(mockCompletionPersistence.persistTransaction).not.toHaveBeenCalled();
   });
 });
