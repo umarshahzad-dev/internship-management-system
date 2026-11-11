@@ -30,6 +30,7 @@ import { StudentDashboardService } from './student-dashboard.service';
 import { StudentInternshipQueryService } from './student-internship-query.service';
 import { StudentLogbookQueryService } from './student-logbook-query.service';
 import { StudentInternshipWithdrawalService } from './student-internship-withdrawal.service';
+import { StudentDailyLogMaintenanceService } from './student-daily-log-maintenance.service';
 
 import { WorkingDaysCalculator } from '../../application/services/working-days.calculator';
 import { IFileStorage } from '../../application/ports/file-storage.port';
@@ -108,6 +109,7 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     StudentInternshipQueryService,
     StudentLogbookQueryService,
     StudentInternshipWithdrawalService,
+    StudentDailyLogMaintenanceService,
     WorkingDaysCalculator,
     CompleteInternshipUseCase,
     {

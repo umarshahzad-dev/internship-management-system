@@ -7,6 +7,7 @@ import { StudentLogbookQueryService } from './student-logbook-query.service';
 import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
 import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
 import { StudentInternshipWithdrawalService } from './student-internship-withdrawal.service';
+import { StudentDailyLogMaintenanceService } from './student-daily-log-maintenance.service';
 
 describe('StudentService dashboard', () => {
   const studentId = 'student-1';
@@ -21,6 +22,13 @@ describe('StudentService dashboard', () => {
     const dailyLogRepo = {
       count: vi.fn().mockResolvedValue(0),
       find: vi.fn().mockResolvedValue([]),
+      findOne: vi.fn(),
+      save: vi.fn().mockImplementation(async (log) => log),
+      delete: vi.fn().mockResolvedValue({ affected: 1 }),
+    };
+    const fileStorage = {
+      save: vi.fn().mockResolvedValue('daily-logs/new-file.pdf'),
+      delete: vi.fn().mockRejectedValue(new Error('Storage unavailable')),
     };
     const evaluationRepo = { findOne: vi.fn().mockResolvedValue(null) };
     const historyRepo = { findOne: vi.fn().mockResolvedValue(null), find: vi.fn().mockResolvedValue([]) };
@@ -72,6 +80,10 @@ describe('StudentService dashboard', () => {
       internshipRepo as any,
       dateProvider as any,
     );
+    const dailyLogMaintenanceService = new StudentDailyLogMaintenanceService(
+      dailyLogRepo as any,
+      fileStorage as any,
+    );
 
     const service = new StudentService(
       internshipRepo as any,
@@ -87,7 +99,7 @@ describe('StudentService dashboard', () => {
       historyRepo as any,
       announcementRepo as any,
       workingDaysCalc as any,
-      {} as any,
+      fileStorage as any,
       {} as any,
       dateProvider as any,
       {} as any,
@@ -107,6 +119,7 @@ describe('StudentService dashboard', () => {
       internshipQueryService,
       logbookQueryService,
       withdrawalService,
+      dailyLogMaintenanceService,
     );
 
     return {
@@ -118,6 +131,7 @@ describe('StudentService dashboard', () => {
       documentRepo,
       holidayRepo,
       dailyLogRepo,
+      fileStorage,
       evaluationRepo,
       historyRepo,
       tokenRepo,
@@ -128,6 +142,7 @@ describe('StudentService dashboard', () => {
       internshipQueryService,
       logbookQueryService,
       withdrawalService,
+      dailyLogMaintenanceService,
     };
   }
 
@@ -648,4 +663,109 @@ describe('StudentService dashboard', () => {
       );
     },
   );
+
+  it('updates an owned log and clears existing revision flags', async () => {
+    const { service, dailyLogRepo, fileStorage } = createService();
+    const logDate = new Date('2026-03-03T00:00:00.000Z');
+    const log = {
+      id: 'log-2',
+      internshipId: 'internship-12',
+      logDate,
+      department: 'Old department',
+      content: 'Old content',
+      attachmentStorageKey: 'daily-logs/old.pdf',
+      revisionFlagged: true,
+      revisionRequested: false,
+      internship: { studentId, status: InternshipStatus.PENDING_EVALUATION },
+    };
+    dailyLogRepo.findOne.mockResolvedValue(log);
+
+    await expect(
+      service.updateDailyLog('log-2', studentId, {
+        content: 'Updated content',
+        department: 'New department',
+      } as any),
+    ).resolves.toEqual({
+      id: 'log-2',
+      date: '2026-03-03',
+      department: 'New department',
+      content: 'Updated content',
+      attachmentStorageKey: 'daily-logs/old.pdf',
+    });
+    expect(dailyLogRepo.findOne).toHaveBeenCalledWith({
+      where: { id: 'log-2' },
+      relations: { internship: true },
+    });
+    expect(log).toMatchObject({
+      content: 'Updated content',
+      department: 'New department',
+      revisionFlagged: false,
+      revisionRequested: false,
+    });
+    expect(fileStorage.save).not.toHaveBeenCalled();
+  });
+
+  it('deletes an owned ongoing log even when stored attachment deletion fails', async () => {
+    const { service, dailyLogRepo, fileStorage } = createService();
+    dailyLogRepo.findOne.mockResolvedValue({
+      id: 'log-3',
+      attachmentStorageKey: 'daily-logs/old.pdf',
+      internship: { studentId, status: InternshipStatus.ONGOING },
+    });
+
+    await expect(service.deleteDailyLog('log-3', studentId)).resolves.toEqual({ success: true });
+
+    expect(fileStorage.delete).toHaveBeenCalledWith('daily-logs/old.pdf');
+    expect(dailyLogRepo.delete).toHaveBeenCalledWith({ id: 'log-3' });
+  });
+
+  it('stores a replacement attachment and returns the new storage key', async () => {
+    const { service, dailyLogRepo, fileStorage } = createService();
+    const log = {
+      id: 'log-5',
+      logDate: new Date('2026-03-05T00:00:00.000Z'),
+      content: 'Existing content',
+      attachmentStorageKey: 'daily-logs/old.pdf',
+      revisionFlagged: false,
+      revisionRequested: false,
+      internship: { studentId, status: InternshipStatus.ONGOING },
+    };
+    const file = {
+      originalname: 'Updated.PDF',
+      mimetype: 'application/pdf',
+      buffer: Buffer.from('file contents'),
+    } as Express.Multer.File;
+    dailyLogRepo.findOne.mockResolvedValue(log);
+
+    await expect(service.updateDailyLog('log-5', studentId, {} as any, file)).resolves.toMatchObject({
+      id: 'log-5',
+      date: '2026-03-05',
+      attachmentStorageKey: 'daily-logs/new-file.pdf',
+    });
+    expect(fileStorage.save).toHaveBeenCalledWith(
+      file.buffer,
+      'daily-logs',
+      expect.stringMatching(/^[0-9a-f-]+\.pdf$/i),
+    );
+  });
+
+  it('rejects daily-log edits when the internship is not ongoing and no revision is flagged', async () => {
+    const { service, dailyLogRepo } = createService();
+    dailyLogRepo.findOne.mockResolvedValue({
+      id: 'log-4',
+      internship: {
+        studentId,
+        status: InternshipStatus.PENDING_EVALUATION,
+      },
+      revisionFlagged: false,
+      revisionRequested: false,
+    });
+
+    await expect(service.updateDailyLog('log-4', studentId, {} as any)).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+      statusCode: 409,
+      message: 'Bu kayıt şu anki aşamada düzenlenemez',
+    });
+    expect(dailyLogRepo.save).not.toHaveBeenCalled();
+  });
 });

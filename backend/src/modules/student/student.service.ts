@@ -48,6 +48,7 @@ import { StudentDashboardService } from './student-dashboard.service';
 import { StudentInternshipQueryService } from './student-internship-query.service';
 import { StudentLogbookQueryService } from './student-logbook-query.service';
 import { StudentInternshipWithdrawalService } from './student-internship-withdrawal.service';
+import { StudentDailyLogMaintenanceService } from './student-daily-log-maintenance.service';
 import { ACTIVE_STATUSES } from './student-active-statuses';
 import { getHolidayWhere } from './student-holiday-scope';
 
@@ -110,6 +111,7 @@ export class StudentService {
     private readonly studentInternshipQueryService: StudentInternshipQueryService,
     private readonly studentLogbookQueryService: StudentLogbookQueryService,
     private readonly studentInternshipWithdrawalService: StudentInternshipWithdrawalService,
+    private readonly studentDailyLogMaintenanceService: StudentDailyLogMaintenanceService,
   ) {}
 
   // -------------------------------------------------------------
@@ -713,85 +715,11 @@ export class StudentService {
     dto: UpdateDailyLogDto,
     file?: Express.Multer.File,
   ) {
-    const log = await this.dailyLogRepo.findOne({
-      where: { id: logId },
-      relations: { internship: true },
-    });
-    if (!log) throw new DomainException('NOT_FOUND', 'Kayıt bulunamadı', 404);
-    if (log.internship.studentId !== studentId) {
-      throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
-    }
-
-    if (
-      log.internship.status !== InternshipStatus.ONGOING &&
-      !log.revisionFlagged &&
-      !log.revisionRequested
-    ) {
-      throw new DomainException(
-        'INVALID_STATE',
-        'Bu kayıt şu anki aşamada düzenlenemez',
-        409,
-      );
-    }
-
-    if (dto.content) log.content = dto.content;
-    if (dto.department !== undefined) log.department = dto.department;
-
-    if (file) {
-      assertMimeType(file, ['application/pdf', 'image/jpeg', 'image/png']);
-      const ext = path.extname(file.originalname).slice(1).toLowerCase();
-      const filename = `${randomUUID()}.${ext}`;
-      log.attachmentStorageKey = await this.fileStorage.save(
-        file.buffer,
-        'daily-logs',
-        filename,
-      );
-    }
-
-    // If it was revision flagged, editing un-flags it
-    if (log.revisionFlagged || log.revisionRequested) {
-      log.revisionFlagged = false;
-      log.revisionRequested = false;
-    }
-
-    const saved = await this.dailyLogRepo.save(log);
-    return {
-      id: saved.id,
-      date: new Date(saved.logDate).toISOString().slice(0, 10),
-      department: saved.department,
-      content: saved.content,
-      attachmentStorageKey: saved.attachmentStorageKey,
-    };
+    return this.studentDailyLogMaintenanceService.updateDailyLog(logId, studentId, dto, file);
   }
 
   async deleteDailyLog(logId: string, studentId: string) {
-    const log = await this.dailyLogRepo.findOne({
-      where: { id: logId },
-      relations: { internship: true },
-    });
-    if (!log) throw new DomainException('NOT_FOUND', 'Kayıt bulunamadı', 404);
-    if (log.internship.studentId !== studentId) {
-      throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
-    }
-
-    if (log.internship.status !== InternshipStatus.ONGOING) {
-      throw new DomainException(
-        'INVALID_STATE',
-        'Yalnızca aktif staj esnasında kayıt silinebilir',
-        409,
-      );
-    }
-
-    if (log.attachmentStorageKey) {
-      try {
-        await this.fileStorage.delete(log.attachmentStorageKey);
-      } catch {
-        // ignore storage deletion failure
-      }
-    }
-
-    await this.dailyLogRepo.delete({ id: log.id });
-    return { success: true };
+    return this.studentDailyLogMaintenanceService.deleteDailyLog(logId, studentId);
   }
 
   async submitLogbook(internshipId: string, studentId: string) {
