@@ -7,6 +7,7 @@ import { IReportRepository } from '../../application/ports/report.repository.por
 import { ReportRepository } from '../../infrastructure/repositories/report.repository';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { ReportController } from './report.controller';
+import { ReportExportService } from './report-export.service';
 
 @Module({
   imports: [AuthModule, UserModule],
@@ -15,6 +16,7 @@ import { ReportController } from './report.controller';
     { provide: IReportRepository, useClass: ReportRepository },
     GenerateInternshipCsvUseCase,
     GetInternshipSummaryUseCase,
+    ReportExportService,
     RolesGuard,
   ],
   exports: [IReportRepository],
