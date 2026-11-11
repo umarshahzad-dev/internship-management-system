@@ -47,6 +47,7 @@ import { AcademicEvaluationReviewService } from './academic-evaluation-review.se
 import { AcademicApplicationQueryService } from './academic-application-query.service';
 import { safeDate } from './academic-formatters';
 import { AcademicEvaluationQueryService } from './academic-evaluation-query.service';
+import { AcademicManualEvaluationService } from './academic-manual-evaluation.service';
 
 @Injectable()
 export class AcademicService {
@@ -84,6 +85,7 @@ export class AcademicService {
     private readonly academicEvaluationReviewService: AcademicEvaluationReviewService,
     private readonly academicApplicationQueryService: AcademicApplicationQueryService,
     private readonly academicEvaluationQueryService: AcademicEvaluationQueryService,
+    private readonly academicManualEvaluationService: AcademicManualEvaluationService,
   ) {}
 
   // ==========================================
@@ -258,127 +260,8 @@ export class AcademicService {
     academicId: string,
     dto: ManualEvaluationDto,
   ): Promise<{ id: string; method: string }> {
-    const internship = await this.internshipRepository.findOne({
-      where: { id },
-      relations: { company: true },
-    });
-
-    if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
-    }
-    if (internship.departmentId !== departmentId) {
-      throw new DomainException('FORBIDDEN', 'Access denied to other department records', 403);
-    }
-
-    const validatedGrades: Record<string, { letter: string; score: number }> = {};
-    const criteria = [
-      'attendance',
-      'effort',
-      'timeliness',
-      'conduct',
-      'teamwork',
-      'ethics',
-      'self_improvement',
-    ];
-    const letterScores: Record<string, number> = { A: 5, B: 4, C: 3, D: 2, E: 1 };
-
-    for (const [key, val] of Object.entries(dto.grades)) {
-      const letter = val.letter?.toUpperCase();
-      if (!letterScores[letter]) {
-        throw new DomainException('VALIDATION_ERROR', `Geçersiz not: ${letter}`, 400);
-      }
-      validatedGrades[key] = { letter, score: letterScores[letter] };
-    }
-
-    // Process scanned PDF if present via MinIO S3 storage (Technical Guardrail 1)
-    let minioPath: string | null = null;
-    if (dto.scannedPdfBase64) {
-      const cleanBase64 = dto.scannedPdfBase64.replace(/^data:application\/pdf;base64,/, '').trim();
-      const buffer = Buffer.from(cleanBase64, 'base64');
-      if (buffer.length > 10 * 1024 * 1024) {
-        throw new DomainException('VALIDATION_ERROR', 'Taranmış belge en fazla 10MB olabilir', 400);
-      }
-      const filename = `sicil-fisi-scan-${id}-${Date.now()}.pdf`;
-      minioPath = await this.fileStorage.save(buffer, 'sicil-fisi', filename);
-    }
-
-    const now = this.dateProvider.now();
-
-    const result = await this.dataSource.transaction(async (manager) => {
-      let evaluation = await manager.findOne(EmployerEvaluationEntity, {
-        where: { internshipId: id },
-      });
-
-      if (evaluation) {
-        // Idempotent: audit-log the previous evaluation before overwrite
-        const audit = manager.create(AuditLogEntity, {
-          userId: academicId,
-          userRole: UserRole.ACADEMIC,
-          method: 'MANUAL_EVALUATION_OVERWRITE',
-          path: `/api/v1/academic/evaluations/${id}/manual-evaluation`,
-          payload: { previousEvaluation: evaluation },
-          ipAddress: '127.0.0.1',
-          statusCode: 200,
-        });
-        await manager.save(audit);
-
-        evaluation.method = EvaluationMethod.MANUAL_OVERRIDE;
-        evaluation.employerName = dto.employerName;
-        evaluation.enteredBy = academicId;
-        evaluation.grades = validatedGrades;
-        if (minioPath) {
-          evaluation.scannedSicilFisiPath = minioPath;
-        }
-        evaluation.submittedAt = now;
-      } else {
-        evaluation = manager.create(EmployerEvaluationEntity, {
-          internshipId: id,
-          method: EvaluationMethod.MANUAL_OVERRIDE,
-          employerName: dto.employerName,
-          enteredBy: academicId,
-          grades: validatedGrades,
-          scannedSicilFisiPath: minioPath,
-          submittedAt: now,
-        });
-      }
-      const savedEval = await manager.save(evaluation);
-
-      // Also register an ApplicationDocument record for the scan if uploaded
-      if (minioPath) {
-        let docType = await manager.findOne(DocumentTypeEntity, {
-          where: { departmentId, name: 'Staj Sicil Fişi (Taranmış)' },
-        });
-        if (!docType) {
-          docType = manager.create(DocumentTypeEntity, {
-            departmentId,
-            name: 'Staj Sicil Fişi (Taranmış)',
-            description: 'Elden teslim alınan ve komisyon tarafından taranıp yüklenen sicil fişi.',
-            source: DocumentSource.SYSTEM_GENERATED,
-            allowedFileTypes: ['pdf'],
-            maxFileSize: 10,
-            isRequired: false,
-            displayOrder: 99,
-          });
-          docType = await manager.save(docType);
-        }
-
-        const appDoc = manager.create(ApplicationDocumentEntity, {
-          internshipId: id,
-          documentTypeId: docType.id,
-          filePath: minioPath,
-          originalFilename: 'elden-teslim-sicil-fisi.pdf',
-          status: ApplicationDocumentStatus.ACCEPTED,
-          versionNumber: 1,
-        });
-        await manager.save(appDoc);
-      }
-
-      return savedEval;
-    });
-
-    return { id: result.id, method: result.method };
+    return this.academicManualEvaluationService.manualEvaluation(id, departmentId, academicId, dto);
   }
-
   async getSicilFisiScan(id: string, departmentId: string): Promise<{ buffer: Buffer; filename: string }> {
     const evaluation = await this.evaluationRepository.findOne({
       where: { internshipId: id },

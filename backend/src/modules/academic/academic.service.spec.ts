@@ -13,8 +13,16 @@ import { UserEntity } from '../../infrastructure/database/entities/user.entity';
 import { AcademicApplicationReviewService } from './academic-application-review.service';
 import { AcademicEvaluationReviewService } from './academic-evaluation-review.service';
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
+import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
+import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
+import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
+import { AuditLogEntity } from '../../infrastructure/database/entities/audit-log.entity';
+import { ApplicationDocumentStatus } from '../../domain/enums/application-document-status.enum';
+import { DocumentSource } from '../../domain/enums/document-source.enum';
+import { EvaluationMethod } from '../../domain/enums/evaluation-method.enum';
 import { AcademicApplicationQueryService } from './academic-application-query.service';
 import { AcademicEvaluationQueryService } from './academic-evaluation-query.service';
+import { AcademicManualEvaluationService } from './academic-manual-evaluation.service';
 
 describe('AcademicService Unit Tests', () => {
   let service: AcademicService;
@@ -170,6 +178,12 @@ describe('AcademicService Unit Tests', () => {
         mockDailyLogRepo,
         mockEvaluationRepo,
         mockDocumentRepo,
+      ),
+      new AcademicManualEvaluationService(
+        mockDataSource,
+        mockInternshipRepo,
+        mockFileStorage,
+        mockDateProvider,
       ),
     );
   });
@@ -837,6 +851,9 @@ describe('AcademicService Unit Tests', () => {
         departmentId: deptA,
         company: { name: 'Test A.Ş.' },
       });
+      mockTransactionManager.findOne.mockImplementation(async (entityType) =>
+        entityType === DocumentTypeEntity ? { id: 'doc-type-id' } : null,
+      );
 
       const dto = {
         employerName: 'Mühendis Mehmet',
@@ -854,7 +871,118 @@ describe('AcademicService Unit Tests', () => {
 
       const res = await service.manualEvaluation(internshipId, deptA, academicId, dto);
       expect(res).toBeDefined();
-      expect(mockFileStorage.save).toHaveBeenCalled();
+      expect(mockFileStorage.save).toHaveBeenCalledWith(
+        Buffer.from('%PDF-1.4 test'),
+        'sicil-fisi',
+        expect.stringMatching(new RegExp(`^sicil-fisi-scan-${internshipId}-\\d+\\.pdf$`)),
+      );
+      expect(mockDataSource.transaction).toHaveBeenCalledOnce();
+      expect(mockTransactionManager.create).toHaveBeenCalledWith(
+        EmployerEvaluationEntity,
+        expect.objectContaining({
+          internshipId,
+          method: EvaluationMethod.MANUAL_OVERRIDE,
+          employerName: 'Mühendis Mehmet',
+          enteredBy: academicId,
+          grades: {
+            attendance: { letter: 'A', score: 5 },
+            effort: { letter: 'B', score: 4 },
+            timeliness: { letter: 'A', score: 5 },
+            conduct: { letter: 'A', score: 5 },
+            teamwork: { letter: 'B', score: 4 },
+            ethics: { letter: 'A', score: 5 },
+            self_improvement: { letter: 'A', score: 5 },
+          },
+          scannedSicilFisiPath: 'resources/test.pdf',
+          submittedAt: mockDateProvider.now.mock.results[0].value,
+        }),
+      );
+      expect(mockTransactionManager.findOne).toHaveBeenCalledWith(DocumentTypeEntity, {
+        where: { departmentId: deptA, name: 'Staj Sicil Fişi (Taranmış)' },
+      });
+      expect(mockTransactionManager.create).toHaveBeenCalledWith(
+        ApplicationDocumentEntity,
+        expect.objectContaining({
+          internshipId,
+          documentTypeId: 'doc-type-id',
+          filePath: 'resources/test.pdf',
+          originalFilename: 'elden-teslim-sicil-fisi.pdf',
+          status: ApplicationDocumentStatus.ACCEPTED,
+          versionNumber: 1,
+        }),
+      );
+    });
+
+    it('rejects manual evaluation with a foreign department before storage or transaction', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({ id: internshipId, departmentId: deptB });
+
+      await expect(
+        service.manualEvaluation(internshipId, deptA, academicId, { grades: {} } as any),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+      expect(mockFileStorage.save).not.toHaveBeenCalled();
+      expect(mockDataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects an invalid manual grade before storage or transaction', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({ id: internshipId, departmentId: deptA });
+
+      await expect(
+        service.manualEvaluation(internshipId, deptA, academicId, {
+          grades: { attendance: { letter: 'Z' } },
+          scannedPdfBase64: Buffer.from('pdf').toString('base64'),
+        } as any),
+      ).rejects.toMatchObject({ code: 'VALIDATION_ERROR', statusCode: 400, message: 'Geçersiz not: Z' });
+      expect(mockFileStorage.save).not.toHaveBeenCalled();
+      expect(mockDataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('audits an overwritten manual evaluation and retains its scan when no replacement is uploaded', async () => {
+      const previousEvaluation = {
+        id: 'evaluation-1',
+        internshipId,
+        method: EvaluationMethod.EMPLOYER,
+        employerName: 'Previous supervisor',
+        enteredBy: null,
+        grades: { attendance: { letter: 'B', score: 4 } },
+        scannedSicilFisiPath: 'sicil-fisi/previous.pdf',
+        submittedAt: new Date('2026-08-01T00:00:00.000Z'),
+      };
+      mockInternshipRepo.findOne.mockResolvedValue({ id: internshipId, departmentId: deptA });
+      mockTransactionManager.findOne.mockResolvedValue(previousEvaluation);
+      const dto = {
+        employerName: 'Updated supervisor',
+        grades: { attendance: { letter: 'A' } },
+      };
+
+      await expect(service.manualEvaluation(internshipId, deptA, academicId, dto as any)).resolves.toEqual({
+        id: 'evaluation-1',
+        method: EvaluationMethod.MANUAL_OVERRIDE,
+      });
+      expect(mockTransactionManager.create).toHaveBeenCalledWith(
+        AuditLogEntity,
+        expect.objectContaining({
+          userId: academicId,
+          userRole: 'ACADEMIC',
+          method: 'MANUAL_EVALUATION_OVERWRITE',
+          path: `/api/v1/academic/evaluations/${internshipId}/manual-evaluation`,
+          payload: { previousEvaluation },
+          ipAddress: '127.0.0.1',
+          statusCode: 200,
+        }),
+      );
+      expect(previousEvaluation).toMatchObject({
+        method: EvaluationMethod.MANUAL_OVERRIDE,
+        employerName: 'Updated supervisor',
+        enteredBy: academicId,
+        grades: { attendance: { letter: 'A', score: 5 } },
+        scannedSicilFisiPath: 'sicil-fisi/previous.pdf',
+        submittedAt: mockDateProvider.now.mock.results[0].value,
+      });
+      expect(mockTransactionManager.save.mock.calls.map(([entity]) => entity)).toEqual([
+        expect.objectContaining({ __entityType: AuditLogEntity }),
+        previousEvaluation,
+      ]);
+      expect(mockFileStorage.save).not.toHaveBeenCalled();
     });
   });
 
