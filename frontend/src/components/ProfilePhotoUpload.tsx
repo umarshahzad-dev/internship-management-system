@@ -1,9 +1,10 @@
 import React, { useRef, useState } from 'react'
 import { Camera, Loader2, User } from 'lucide-react'
-import { api, normalizeApiError } from '../lib/api'
+import { normalizeApiError } from '../lib/api'
 import { useToast } from './ui'
 import { useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../lib/query-keys'
+import { uploadProfilePhoto } from '../features/domain/api/user-profile'
 
 export interface ProfilePhotoUploadProps {
   currentPhotoPath?: string | null
@@ -66,9 +67,7 @@ export const ProfilePhotoUpload: React.FC<ProfilePhotoUploadProps> = ({
 
     setUploading(true)
     try {
-      const res = await api.post<{ profilePhotoPath: string }>('/users/me/photo', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
+      const res = await uploadProfilePhoto(formData)
       addToast({
         variant: 'success',
         title: 'Başarılı',
