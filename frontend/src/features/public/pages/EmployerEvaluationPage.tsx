@@ -12,9 +12,14 @@ import {
   Input,
   Badge,
 } from '../../../components/ui'
-import { normalizeApiError, publicApi } from '../../../lib/api'
+import { normalizeApiError } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
 import { employerEvaluationCriteria } from '../../academic/components/EmployerEvaluationPanel'
+import {
+  fetchEmployerDailyLogs,
+  fetchEmployerEvaluationContext,
+  submitEmployerEvaluation,
+} from '../api/employer'
 import {
   ChevronDown,
   ChevronUp,
@@ -25,23 +30,6 @@ import {
   AlertCircle,
   Paperclip,
 } from 'lucide-react'
-
-interface EvaluationContext {
-  valid: true
-  internshipId: string
-  studentName: string
-  companyName: string
-  startDate: string
-  endDate: string
-}
-
-interface DailyLog {
-  id?: string
-  logDate: string
-  content: string
-  department?: string | null
-  attachmentUrl?: string | null
-}
 
 export function EmployerEvaluationPage() {
   const { token = '' } = useParams<{ token: string }>()
@@ -64,17 +52,13 @@ export function EmployerEvaluationPage() {
 
   const context = useQuery({
     queryKey: ['public-employer-evaluation', token],
-    queryFn: async () =>
-      (await publicApi.get<EvaluationContext>('/employer-evaluation/validate', { params: { token } }))
-        .data,
+    queryFn: () => fetchEmployerEvaluationContext(token),
     enabled: Boolean(token),
   })
 
   const logs = useQuery({
     queryKey: ['public-employer-daily-logs', token],
-    queryFn: async () =>
-      (await publicApi.get<DailyLog[]>('/employer-evaluation/daily-logs', { params: { token } }))
-        .data,
+    queryFn: () => fetchEmployerDailyLogs(token),
     enabled: Boolean(token),
   })
 
@@ -86,17 +70,14 @@ export function EmployerEvaluationPage() {
   async function submit() {
     setSubmitState('loading')
     try {
-      const response = await publicApi.post<{
-        employerLogsApprovedAt?: string
-        submittedAt?: string
-      }>('/employer-evaluation/submit', {
+      const response = await submitEmployerEvaluation({
         token,
         employerName: employerName.trim(),
         grades,
         comments: comments || null,
       })
       setSignedAt(
-        response.data.employerLogsApprovedAt ?? response.data.submittedAt ?? new Date().toISOString(),
+        response.employerLogsApprovedAt ?? response.submittedAt ?? new Date().toISOString(),
       )
       setSubmitState('success')
     } catch (error) {
