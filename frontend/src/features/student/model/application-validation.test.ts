@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  areApplicationDatesWithinTerm,
   areRequiredApplicationDocumentsUploaded,
   isApplicationStepOneValid,
   isApplicationStepTwoValid,
@@ -21,6 +22,17 @@ const supervisor = {
 }
 
 describe('application validation', () => {
+  it('keeps the current missing-bound and inclusive term date behavior', () => {
+    const term = { internshipStart: '2026-06-01', internshipEnd: '2026-09-01' }
+
+    expect(areApplicationDatesWithinTerm('', '', term)).toBe(true)
+    expect(areApplicationDatesWithinTerm('2026-07-01', '2026-08-31', term)).toBe(true)
+    expect(areApplicationDatesWithinTerm(term.internshipStart, term.internshipEnd, term)).toBe(true)
+    expect(areApplicationDatesWithinTerm('2026-05-31', '2026-08-31', term)).toBe(false)
+    expect(areApplicationDatesWithinTerm('2026-07-01', '2026-09-02', term)).toBe(false)
+    expect(areApplicationDatesWithinTerm('2026-07-01', '2026-08-31', null)).toBe(true)
+  })
+
   it('requires an existing company selection and the current supervisor fields', () => {
     expect(isApplicationStepOneValid({
       companyMode: 'SELECT',

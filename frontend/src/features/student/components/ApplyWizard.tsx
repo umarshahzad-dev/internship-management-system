@@ -36,6 +36,7 @@ import {
 import { calculateApplicationWorkingDays } from '../model/application-working-days'
 import { isRequiredApplicationDocument } from '../model/application-documents'
 import {
+  areApplicationDatesWithinTerm,
   areRequiredApplicationDocumentsUploaded,
   isApplicationStepOneValid,
   isApplicationStepTwoValid,
@@ -340,12 +341,7 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
   const activeTerm =
     calendarData?.activeWindow || (calendarData?.terms && calendarData.terms[0])
 
-  const isDateWithinTerm = useMemo(() => {
-    if (!startDate || !endDate || !activeTerm?.internshipStart || !activeTerm?.internshipEnd) {
-      return true
-    }
-    return startDate >= activeTerm.internshipStart && endDate <= activeTerm.internshipEnd
-  }, [startDate, endDate, activeTerm])
+  const isDateWithinTerm = areApplicationDatesWithinTerm(startDate, endDate, activeTerm)
 
   const isStep2Valid = isApplicationStepTwoValid({
     startDate,

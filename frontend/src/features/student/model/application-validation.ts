@@ -28,6 +28,22 @@ interface ValidateApplicationStepTwoInput {
   scopes: string[]
 }
 
+interface ApplicationTermDateBounds {
+  internshipStart?: string
+  internshipEnd?: string
+}
+
+export function areApplicationDatesWithinTerm(
+  startDate: string,
+  endDate: string,
+  term: ApplicationTermDateBounds | null | undefined,
+): boolean {
+  if (!startDate || !endDate || !term?.internshipStart || !term?.internshipEnd) {
+    return true
+  }
+  return startDate >= term.internshipStart && endDate <= term.internshipEnd
+}
+
 export function isApplicationStepOneValid({
   companyMode,
   selectedCompanyId,
