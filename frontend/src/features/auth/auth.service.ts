@@ -4,6 +4,20 @@ import type { LoginRequest, LoginResponse, UserProfile } from './auth.types'
 
 interface CsrfResponse { csrfToken: string }
 
+export async function fetchCurrentUser(): Promise<UserProfile> {
+  const { data } = await api.get<UserProfile>('/auth/me')
+  return data
+}
+
+export async function fetchCsrfToken(): Promise<string> {
+  const { data } = await api.get<CsrfResponse>('/auth/csrf')
+  return data.csrfToken
+}
+
+export async function logoutRequest(): Promise<void> {
+  await api.post('/auth/logout')
+}
+
 export async function login(credentials: LoginRequest): Promise<UserProfile> {
   const { data } = await api.post<LoginResponse>('/auth/login', credentials)
   if (data.csrfToken) csrfStore.setToken(data.csrfToken)

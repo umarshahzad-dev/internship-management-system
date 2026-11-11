@@ -1,14 +1,11 @@
 /* oxlint-disable react(only-export-components), react(set-state-in-effect) */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { api } from '../../lib/api'
 import { csrfStore } from '../../lib/csrf-store'
 import { queryClient } from '../../lib/query-client'
 import { queryKeys } from '../../lib/query-keys'
 import { invalidateDomainQueries } from '../../lib/mutation-invalidation'
-import { login as authLogin } from './auth.service'
+import { fetchCsrfToken, fetchCurrentUser, login as authLogin, logoutRequest } from './auth.service'
 import type { LoginRequest, UserProfile } from './auth.types'
-
-interface CsrfResponse { csrfToken: string }
 
 export interface AuthContextValue {
   user: UserProfile | null
@@ -43,12 +40,12 @@ export function AuthProvider({ children, initialUser = null, restoreSession = tr
   const refreshSession = useCallback(async () => {
     const probeGeneration = authGeneration.current
     try {
-      const { data: nextUser } = await api.get<UserProfile>('/auth/me')
+      const nextUser = await fetchCurrentUser()
       if (probeGeneration !== authGeneration.current) return null
       setUser(nextUser)
-      const { data } = await api.get<CsrfResponse>('/auth/csrf')
+      const nextCsrfToken = await fetchCsrfToken()
       if (probeGeneration !== authGeneration.current) return null
-      setCsrfToken(data.csrfToken)
+      setCsrfToken(nextCsrfToken)
       return nextUser
     } catch {
       if (probeGeneration === authGeneration.current) {
@@ -87,7 +84,7 @@ export function AuthProvider({ children, initialUser = null, restoreSession = tr
   }, [clearUserScopedQueries, setCsrfToken])
 
   const logout = useCallback(async () => {
-    try { await api.post('/auth/logout') } finally {
+    try { await logoutRequest() } finally {
       setUser(null)
       setCsrfToken(null)
       clearUserScopedQueries()

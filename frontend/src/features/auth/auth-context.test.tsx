@@ -21,7 +21,7 @@ describe('AuthProvider session lifecycle', () => {
   afterEach(() => { vi.restoreAllMocks(); csrfStore.clear() })
 
   it('restores the cookie session and refreshes the in-memory CSRF token', async () => {
-    vi.spyOn(api, 'get').mockImplementation(async (url) => url === '/auth/me'
+    const get = vi.spyOn(api, 'get').mockImplementation(async (url) => url === '/auth/me'
       ? { data: { id: 'u1', email: 'student@ktun.edu.tr', firstName: 'Ayşe', lastName: 'Yılmaz', role: 'STUDENT', departmentId: null, profilePhotoPath: null } }
       : { data: { csrfToken: 'csrf-restored' } })
 
@@ -30,6 +30,8 @@ describe('AuthProvider session lifecycle', () => {
     expect(screen.getByTestId('user')).toHaveTextContent('student@ktun.edu.tr')
     expect(screen.getByTestId('csrf')).toHaveTextContent('csrf-restored')
     expect(csrfStore.getToken()).toBe('csrf-restored')
+    expect(get).toHaveBeenNthCalledWith(1, '/auth/me')
+    expect(get).toHaveBeenNthCalledWith(2, '/auth/csrf')
   })
 
   it('clears the session and CSRF token on logout', async () => {
