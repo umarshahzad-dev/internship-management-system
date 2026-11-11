@@ -41,6 +41,7 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
 import { StudentResourcesService } from './student-resources.service';
 import { StudentProfileService } from './student-profile.service';
 import { StudentNotificationsService } from './student-notifications.service';
+import { StudentCompanyDirectoryService } from './student-company-directory.service';
 
 import {
   CreateDraftInternshipDto,
@@ -108,6 +109,7 @@ export class StudentService {
     private readonly studentResourcesService: StudentResourcesService,
     private readonly studentProfileService: StudentProfileService,
     private readonly studentNotificationsService: StudentNotificationsService,
+    private readonly studentCompanyDirectoryService: StudentCompanyDirectoryService,
   ) {}
 
   private getHolidayWhere(departmentId?: string | null) {
@@ -1598,71 +1600,11 @@ export class StudentService {
   }
 
   async getCompanies(query: PaginationQueryDto) {
-    const page = Math.max(Number(query.page) || 1, 1);
-    const limit = Math.min(Math.max(Number(query.limit) || 20, 1), 100);
-    const skip = (page - 1) * limit;
-
-    const qb = this.companyRepo.createQueryBuilder('c');
-    qb.where('c.isActive = :isActive', { isActive: true });
-
-    if (query.search) {
-      qb.andWhere('(c.name ILIKE :search OR c.industry ILIKE :search OR c.city ILIKE :search)', {
-        search: `%${query.search}%`,
-      });
-    }
-    if (query.city) {
-      qb.andWhere('c.city ILIKE :city', { city: `%${query.city}%` });
-    }
-    if (query.industry) {
-      qb.andWhere('c.industry ILIKE :industry', { industry: `%${query.industry}%` });
-    }
-    if (query.isVerified !== undefined) {
-      qb.andWhere('c.isVerified = :verified', { verified: query.isVerified === 'true' });
-    }
-
-    qb.orderBy('c.isVerified', 'DESC').addOrderBy('c.name', 'ASC');
-    qb.skip(skip).take(limit);
-
-    const [items, total] = await qb.getManyAndCount();
-
-    return {
-      data: items.map((c) => ({
-        id: c.id,
-        name: c.name,
-        city: c.city,
-        industry: c.industry,
-        isVerified: c.isVerified,
-        address: c.address,
-        website: c.website,
-        contactEmail: c.contactEmail,
-        contactPhone: c.contactPhone,
-      })),
-      meta: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit) || 1,
-      },
-    };
+    return this.studentCompanyDirectoryService.getCompanies(query);
   }
 
   async getCompanyDetail(companyId: string) {
-    const company = await this.companyRepo.findOne({ where: { id: companyId } });
-    if (!company) throw new DomainException('NOT_FOUND', 'Firma bulunamadı', 404);
-    return {
-      id: company.id,
-      name: company.name,
-      taxNumber: company.taxNumber,
-      sgkNumber: company.sgkNumber,
-      city: company.city,
-      industry: company.industry,
-      address: company.address,
-      website: company.website,
-      contactPerson: company.contactPerson,
-      contactEmail: company.contactEmail,
-      contactPhone: company.contactPhone,
-      isVerified: company.isVerified,
-    };
+    return this.studentCompanyDirectoryService.getCompanyDetail(companyId);
   }
 
   // -------------------------------------------------------------
