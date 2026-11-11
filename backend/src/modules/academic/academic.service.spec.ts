@@ -178,6 +178,7 @@ describe('AcademicService Unit Tests', () => {
         mockDailyLogRepo,
         mockEvaluationRepo,
         mockDocumentRepo,
+        mockFileStorage,
       ),
       new AcademicManualEvaluationService(
         mockDataSource,
@@ -651,6 +652,48 @@ describe('AcademicService Unit Tests', () => {
       expect(mockDailyLogRepo.find).not.toHaveBeenCalled();
       expect(mockEvaluationRepo.findOne).not.toHaveBeenCalled();
       expect(mockDocumentRepo.find).not.toHaveBeenCalled();
+    });
+
+    it('loads a scanned sicil fişi only after confirming the internship department', async () => {
+      const scan = Buffer.from('scan contents');
+      mockEvaluationRepo.findOne.mockResolvedValue({
+        internshipId,
+        scannedSicilFisiPath: 'sicil-fisi/scan.pdf',
+      });
+      mockInternshipRepo.findOne.mockResolvedValue({ id: internshipId, departmentId: deptA });
+      mockFileStorage.get.mockResolvedValue(scan);
+
+      await expect(service.getSicilFisiScan(internshipId, deptA)).resolves.toEqual({
+        buffer: scan,
+        filename: 'sicil-fisi.pdf',
+      });
+      expect(mockEvaluationRepo.findOne).toHaveBeenCalledWith({ where: { internshipId } });
+      expect(mockInternshipRepo.findOne).toHaveBeenCalledWith({ where: { id: internshipId } });
+      expect(mockFileStorage.get).toHaveBeenCalledWith('sicil-fisi/scan.pdf');
+    });
+
+    it('does not read scanned storage for a missing scan or a foreign department', async () => {
+      mockEvaluationRepo.findOne.mockResolvedValue({
+        internshipId,
+        scannedSicilFisiPath: null,
+      });
+      await expect(service.getSicilFisiScan(internshipId, deptA)).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+        statusCode: 404,
+      });
+      expect(mockInternshipRepo.findOne).not.toHaveBeenCalled();
+      expect(mockFileStorage.get).not.toHaveBeenCalled();
+
+      mockEvaluationRepo.findOne.mockResolvedValue({
+        internshipId,
+        scannedSicilFisiPath: 'sicil-fisi/scan.pdf',
+      });
+      mockInternshipRepo.findOne.mockResolvedValue({ id: internshipId, departmentId: deptB });
+      await expect(service.getSicilFisiScan(internshipId, deptA)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        statusCode: 403,
+      });
+      expect(mockFileStorage.get).not.toHaveBeenCalled();
     });
   });
 

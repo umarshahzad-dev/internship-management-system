@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { DomainException } from '../../common/exceptions/domain.exception';
+import { IFileStorage } from '../../application/ports/file-storage.port';
 import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
 import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
@@ -20,6 +21,7 @@ export class AcademicEvaluationQueryService {
     private readonly evaluationRepository: Repository<EmployerEvaluationEntity>,
     @InjectRepository(ApplicationDocumentEntity)
     private readonly documentRepository: Repository<ApplicationDocumentEntity>,
+    private readonly fileStorage: IFileStorage,
   ) {}
 
   async getEvaluationDetail(id: string, departmentId: string) {
@@ -98,5 +100,24 @@ export class AcademicEvaluationQueryService {
             : null,
       },
     };
+  }
+
+  async getSicilFisiScan(
+    id: string,
+    departmentId: string,
+  ): Promise<{ buffer: Buffer; filename: string }> {
+    const evaluation = await this.evaluationRepository.findOne({
+      where: { internshipId: id },
+    });
+    if (!evaluation || !evaluation.scannedSicilFisiPath) {
+      throw new DomainException('NOT_FOUND', 'Taranmış sicil fişi bulunamadı', 404);
+    }
+    const internship = await this.internshipRepository.findOne({ where: { id } });
+    if (internship?.departmentId !== departmentId) {
+      throw new DomainException('FORBIDDEN', 'Access denied to other department records', 403);
+    }
+
+    const buffer = await this.fileStorage.get(evaluation.scannedSicilFisiPath);
+    return { buffer, filename: 'sicil-fisi.pdf' };
   }
 }
