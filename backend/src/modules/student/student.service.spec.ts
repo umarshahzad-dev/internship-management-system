@@ -6,6 +6,7 @@ import { StudentInternshipQueryService } from './student-internship-query.servic
 import { StudentLogbookQueryService } from './student-logbook-query.service';
 import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
 import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
+import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity';
 import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
 import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
 import { UserEntity } from '../../infrastructure/database/entities/user.entity';
@@ -15,9 +16,11 @@ import { StudentDailyLogMaintenanceService } from './student-daily-log-maintenan
 import { StudentInternshipSubmissionService } from './student-internship-submission.service';
 import { StudentApplicationDocumentService } from './student-application-document.service';
 import { StudentApplicationDraftService } from './student-application-draft.service';
+import { StudentEmployerLinkService } from './student-employer-link.service';
 import { DocumentSource } from '../../domain/enums/document-source.enum';
 import { ApplicationDocumentStatus } from '../../domain/enums/application-document-status.enum';
 import { UserRole } from '../../domain/value-objects/role.vo';
+import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
 
 describe('StudentService dashboard', () => {
   const studentId = 'student-1';
@@ -72,7 +75,7 @@ describe('StudentService dashboard', () => {
     };
     const evaluationRepo = { findOne: vi.fn().mockResolvedValue(null) };
     const historyRepo = { findOne: vi.fn().mockResolvedValue(null), find: vi.fn().mockResolvedValue([]) };
-    const tokenRepo = { findOne: vi.fn().mockResolvedValue(null) };
+    const tokenRepo = { findOne: vi.fn().mockResolvedValue(null), count: vi.fn().mockResolvedValue(0) };
     const announcementRepo = { find: vi.fn().mockResolvedValue([]) };
     const calendarRepo = { find: vi.fn().mockResolvedValue([]) };
     const workingDaysCalc = {
@@ -80,10 +83,15 @@ describe('StudentService dashboard', () => {
       validateWorkingDays: vi.fn(),
     };
     const dateProvider = { now: vi.fn().mockReturnValue(now) };
+    const tokenGenerator = { generateRandomToken: vi.fn().mockReturnValue('plain-token') };
+    const configProvider = {
+      get: vi.fn().mockResolvedValue('https://portal.example.test,https://other.example.test'),
+    };
     const transactionManager = {
       save: vi.fn().mockImplementation(async (_entityType, entity) => entity),
       create: vi.fn().mockImplementation((entityType, data) => ({ ...data, __entityType: entityType })),
       find: vi.fn().mockResolvedValue([]),
+      update: vi.fn().mockResolvedValue({ affected: 1 }),
     };
     const departmentRepo = {
       findOne: vi.fn().mockResolvedValue({ minInternshipDays: 20, maxInternshipDays: 60 }),
@@ -158,6 +166,14 @@ describe('StudentService dashboard', () => {
       workingDaysCalc as any,
       dataSource as any,
     );
+    const employerLinkService = new StudentEmployerLinkService(
+      internshipRepo as any,
+      tokenRepo as any,
+      tokenGenerator as any,
+      dateProvider as any,
+      configProvider as any,
+      dataSource as any,
+    );
 
     const service = new StudentService(
       internshipRepo as any,
@@ -168,15 +184,12 @@ describe('StudentService dashboard', () => {
       documentTypeRepo as any,
       calendarRepo as any,
       holidayRepo as any,
-      tokenRepo as any,
       evaluationRepo as any,
       historyRepo as any,
       announcementRepo as any,
       workingDaysCalc as any,
       fileStorage as any,
-      {} as any,
       dateProvider as any,
-      {} as any,
       completeInternshipUseCase as any,
       {} as any,
       generateStajDefteriUseCase as any,
@@ -197,6 +210,7 @@ describe('StudentService dashboard', () => {
       internshipSubmissionService,
       applicationDocumentService,
       applicationDraftService,
+      employerLinkService,
     );
 
     return {
@@ -217,6 +231,8 @@ describe('StudentService dashboard', () => {
       evaluationRepo,
       historyRepo,
       tokenRepo,
+      tokenGenerator,
+      configProvider,
       announcementRepo,
       calendarRepo,
       workingDaysCalc,
@@ -1281,5 +1297,85 @@ describe('StudentService dashboard', () => {
     expect(internship.scope).toEqual(['software']);
     expect(internship.scopeOtherNote).toBe('Current note');
     expect(internshipRepo.save).toHaveBeenCalledWith(internship);
+  });
+
+  it('renews an employer token, invalidates older tokens, and queues the existing email', async () => {
+    const {
+      service,
+      internshipRepo,
+      tokenRepo,
+      tokenGenerator,
+      configProvider,
+      dataSource,
+      transactionManager,
+    } = createService();
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-26',
+      studentId,
+      status: InternshipStatus.PENDING_EVALUATION,
+      supervisorEmail: null,
+      supervisor: { email: '  ' },
+      company: { contactEmail: 'company@example.test' },
+    });
+
+    await expect(service.resendEmployerLink('internship-26', studentId)).resolves.toEqual({
+      success: true,
+      expiresAt: '2026-11-26T10:00:00.000Z',
+    });
+
+    expect(tokenRepo.count).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ internshipId: 'internship-26' }) }),
+    );
+    expect(tokenGenerator.generateRandomToken).toHaveBeenCalledWith(32);
+    expect(configProvider.get).toHaveBeenCalledWith('FRONTEND_URLS', 'http://localhost:5173');
+    expect(dataSource.transaction).toHaveBeenCalledOnce();
+    expect(transactionManager.update).toHaveBeenCalledWith(
+      EmployerTokenEntity,
+      { internshipId: 'internship-26', isUsed: false },
+      { isUsed: true, usedAt: now, consumedAt: now },
+    );
+    expect(transactionManager.create).toHaveBeenCalledWith(
+      EmployerTokenEntity,
+      expect.objectContaining({
+        internshipId: 'internship-26',
+        tokenType: EmployerTokenType.EVALUATION,
+        expiresAt: new Date('2026-11-26T10:00:00.000Z'),
+        isUsed: false,
+        usedAt: null,
+        consumedAt: null,
+      }),
+    );
+    const createdToken = transactionManager.create.mock.calls.find(
+      ([entityType]) => entityType === EmployerTokenEntity,
+    )?.[1];
+    expect(createdToken.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(createdToken.tokenHash).not.toBe('plain-token');
+    expect(transactionManager.create).toHaveBeenCalledWith(
+      NotificationOutboxEntity,
+      expect.objectContaining({
+        recipientEmail: 'company@example.test',
+        status: 'PENDING',
+        body: expect.stringContaining(
+          'https://portal.example.test/employer/evaluate/plain-token',
+        ),
+      }),
+    );
+  });
+
+  it('blocks employer-link resend after the existing hourly limit', async () => {
+    const { service, internshipRepo, tokenRepo, tokenGenerator, dataSource } = createService();
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-27',
+      studentId,
+      status: InternshipStatus.EVALUATION,
+    });
+    tokenRepo.count.mockResolvedValue(3);
+
+    await expect(service.resendEmployerLink('internship-27', studentId)).rejects.toMatchObject({
+      code: 'TOO_MANY_REQUESTS',
+      statusCode: 429,
+    });
+    expect(tokenGenerator.generateRandomToken).not.toHaveBeenCalled();
+    expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 });
