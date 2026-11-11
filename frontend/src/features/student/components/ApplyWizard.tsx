@@ -32,7 +32,10 @@ import type {
   StudentApplicationDocumentType,
   StudentApplicationProfile,
 } from '../api/application'
-import { buildStudentApplicationDraftPayload } from '../model/application-payload'
+import {
+  buildFilledStudentApplicationDraftPayload,
+  buildStudentApplicationDraftPayload,
+} from '../model/application-payload'
 import { calculateApplicationWorkingDays } from '../model/application-working-days'
 
 interface ApplyWizardProps {
@@ -196,35 +199,22 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
   const isWorkingDaysValid =
     calculatedWorkingDays >= minInternshipDays && calculatedWorkingDays <= maxInternshipDays
 
-  const getFilledPayload = () => {
-    const payload: Record<string, unknown> = {
-      isRemote,
-      isPaidInternship,
-    }
-    if (supervisor.fullName || supervisor.email) {
-      payload.supervisor = supervisor
-    }
-    if (startDate) payload.startDate = startDate
-    if (endDate) payload.endDate = endDate
-    if (scopes.length > 0) {
-      payload.scope = scopes
-      if (scopes.includes('OTHER') && scopeOtherNote) {
-        payload.scopeOtherNote = scopeOtherNote
-      }
-    }
-    if (companyMode === 'SELECT' && selectedCompanyId) {
-      payload.companyId = selectedCompanyId
-    } else if (companyMode === 'NEW' && newCompany.name && newCompany.taxNumber) {
-      payload.newCompany = newCompany
-    }
-    return payload
-  }
-
   // Create / Update Draft Mutation (sends only currently filled fields)
   const saveDraftMutation = useMutation({
     mutationFn: async () => {
       setSubmitError(null)
-      const payload = getFilledPayload()
+      const payload = buildFilledStudentApplicationDraftPayload({
+        supervisor,
+        startDate,
+        endDate,
+        scopes,
+        scopeOtherNote,
+        isRemote,
+        isPaidInternship,
+        companyMode,
+        selectedCompanyId,
+        newCompany,
+      })
       return saveStudentApplicationDraft(internshipId, payload)
     },
     onSuccess: (data) => {

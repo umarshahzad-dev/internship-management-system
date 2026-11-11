@@ -30,6 +30,47 @@ interface BuildStudentApplicationDraftPayloadInput {
   newCompany: NewCompanyDraftDetails
 }
 
+interface BuildFilledStudentApplicationDraftPayloadInput extends BuildStudentApplicationDraftPayloadInput {
+  isPaidInternship: boolean
+}
+
+export function buildFilledStudentApplicationDraftPayload({
+  supervisor,
+  startDate,
+  endDate,
+  scopes,
+  scopeOtherNote,
+  isRemote,
+  isPaidInternship,
+  companyMode,
+  selectedCompanyId,
+  newCompany,
+}: BuildFilledStudentApplicationDraftPayloadInput): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    isRemote,
+    isPaidInternship,
+  }
+
+  if (supervisor.fullName || supervisor.email) {
+    payload.supervisor = supervisor
+  }
+  if (startDate) payload.startDate = startDate
+  if (endDate) payload.endDate = endDate
+  if (scopes.length > 0) {
+    payload.scope = scopes
+    if (scopes.includes('OTHER') && scopeOtherNote) {
+      payload.scopeOtherNote = scopeOtherNote
+    }
+  }
+  if (companyMode === 'SELECT' && selectedCompanyId) {
+    payload.companyId = selectedCompanyId
+  } else if (companyMode === 'NEW' && newCompany.name && newCompany.taxNumber) {
+    payload.newCompany = newCompany
+  }
+
+  return payload
+}
+
 export function buildStudentApplicationDraftPayload({
   supervisor,
   startDate,

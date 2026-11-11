@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { buildStudentApplicationDraftPayload } from './application-payload'
+import {
+  buildFilledStudentApplicationDraftPayload,
+  buildStudentApplicationDraftPayload,
+} from './application-payload'
 
 const supervisor = { fullName: 'Ada Yılmaz', branch: 'Yazılım', title: 'Engineer', email: 'ada@example.com' }
 const newCompany = {
@@ -58,5 +61,89 @@ describe('buildStudentApplicationDraftPayload', () => {
       isRemote: true,
       newCompany,
     })
+  })
+})
+
+describe('buildFilledStudentApplicationDraftPayload', () => {
+  it('keeps base flags and omits empty optional values', () => {
+    expect(buildFilledStudentApplicationDraftPayload({
+      supervisor: { fullName: '', branch: 'Yazılım', title: '', email: '' },
+      startDate: '',
+      endDate: '',
+      scopes: [],
+      scopeOtherNote: '',
+      isRemote: false,
+      isPaidInternship: true,
+      companyMode: 'SELECT',
+      selectedCompanyId: '',
+      newCompany,
+    })).toEqual({ isRemote: false, isPaidInternship: true })
+  })
+
+  it('preserves partial supervisor, date, scope, and selected-company fields', () => {
+    const partialSupervisor = { fullName: 'Ada', branch: '', title: '', email: '' }
+    const scopes = ['SOFTWARE', 'OTHER']
+    const payload = buildFilledStudentApplicationDraftPayload({
+      supervisor: partialSupervisor,
+      startDate: '2026-07-01',
+      endDate: '',
+      scopes,
+      scopeOtherNote: '',
+      isRemote: true,
+      isPaidInternship: false,
+      companyMode: 'SELECT',
+      selectedCompanyId: 'company-1',
+      newCompany,
+    })
+
+    expect(payload).toEqual({
+      isRemote: true,
+      isPaidInternship: false,
+      supervisor: partialSupervisor,
+      startDate: '2026-07-01',
+      scope: scopes,
+      companyId: 'company-1',
+    })
+    expect(payload.supervisor).toBe(partialSupervisor)
+    expect(payload.scope).toBe(scopes)
+  })
+
+  it('includes a new company only when both name and tax number are filled', () => {
+    const partialCompany = { ...newCompany, name: 'Example Ltd.', taxNumber: '' }
+    const baseInput = {
+      supervisor: { fullName: '', branch: '', title: '', email: '' },
+      startDate: '',
+      endDate: '',
+      scopes: [],
+      scopeOtherNote: '',
+      isRemote: false,
+      isPaidInternship: true,
+      companyMode: 'NEW' as const,
+      selectedCompanyId: 'unused-company-id',
+    }
+
+    expect(buildFilledStudentApplicationDraftPayload({ ...baseInput, newCompany: partialCompany }))
+      .not.toHaveProperty('newCompany')
+    expect(buildFilledStudentApplicationDraftPayload({ ...baseInput, newCompany }))
+      .toHaveProperty('newCompany', newCompany)
+  })
+
+  it('includes the OTHER scope note only when it is nonempty', () => {
+    const baseInput = {
+      supervisor: { fullName: '', branch: '', title: '', email: '' },
+      startDate: '',
+      endDate: '',
+      scopes: ['OTHER'],
+      isRemote: false,
+      isPaidInternship: true,
+      companyMode: 'SELECT' as const,
+      selectedCompanyId: '',
+      newCompany,
+    }
+
+    expect(buildFilledStudentApplicationDraftPayload({ ...baseInput, scopeOtherNote: '' }))
+      .not.toHaveProperty('scopeOtherNote')
+    expect(buildFilledStudentApplicationDraftPayload({ ...baseInput, scopeOtherNote: 'Research' }))
+      .toHaveProperty('scopeOtherNote', 'Research')
   })
 })
