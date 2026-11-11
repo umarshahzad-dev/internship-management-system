@@ -8,11 +8,7 @@ import { GetAdminDashboardSummaryUseCase } from '../../application/use-cases/adm
 import { GenerateAdminReportUseCase } from '../../application/use-cases/admin/generate-admin-report.use-case';
 import { IReportRepository } from '../../application/ports/report.repository.port';
 import { ListAdminCompaniesUseCase } from '../../application/use-cases/company/list-admin-companies.use-case';
-
-const fileSlug = (value: string) => value
-  .replace(/[ıİğĞüÜşŞöÖçÇ]/g, (character) => ({ ı: 'i', İ: 'I', ğ: 'g', Ğ: 'G', ü: 'u', Ü: 'U', ş: 's', Ş: 'S', ö: 'o', Ö: 'O', ç: 'c', Ç: 'C' }[character] ?? character))
-  .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
-  .replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+import { toAdminReportFileSlug } from './admin-report-file-slug';
 
 @Controller('admin')
 @UseGuards(AuthGuard, RolesGuard)
@@ -40,7 +36,7 @@ export class AdminController {
     const buffer = await this.report.execute(req.user!.role, departmentId);
     const summary = await this.summary.execute(req.user!.role, departmentId);
     const scope = departmentId ? 'Bolum' : 'TumUniversite';
-    const termName = fileSlug(summary.term?.name ?? 'Aktif-Donem');
+    const termName = toAdminReportFileSlug(summary.term?.name ?? 'Aktif-Donem');
     res.set({ 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="KTUN_IMAS_Rapor_${scope}_${termName}.xlsx"`, 'Content-Length': buffer.length.toString() });
     res.end(buffer);
   }
@@ -51,7 +47,7 @@ export class AdminController {
     const terms = await this.reports.getHistoricalTerms();
     if (!terms.some((term) => term.id === termId)) throw new NotFoundException('Historical term data was not found');
     const buffer = await this.report.execute(req.user!.role, undefined, termId);
-    const termName = fileSlug(terms.find((term) => term.id === termId)?.name ?? 'Arsiv');
+    const termName = toAdminReportFileSlug(terms.find((term) => term.id === termId)?.name ?? 'Arsiv');
     res.set({ 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="KTUN_IMAS_Rapor_Arsiv_${termName}.xlsx"`, 'Content-Length': buffer.length.toString() });
     res.end(buffer);
   }
