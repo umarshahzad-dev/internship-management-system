@@ -1,17 +1,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Badge, DataToolbar, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Table } from '../../../components/ui'
-import { api, unwrapPaginated } from '../../../lib/api'
+import { announcementApi, type AdministrativeAnnouncement } from '../../announcement/api/announcement.api'
 import { DocumentTitle } from '../../../routes/pages'
-
-interface AnnouncementItem {
-  id: string
-  title: string
-  content: string
-  departmentId: string | null
-  createdAt: string
-  isActive?: boolean
-}
 
 export function AdministrativeAnnouncementsPage() {
   const [search, setSearch] = useState('')
@@ -20,18 +11,7 @@ export function AdministrativeAnnouncementsPage() {
 
   const query = useQuery({
     queryKey: ['announcements', 'administrative'],
-    queryFn: async () => {
-      const response = await api.get<any>('/announcements')
-      const raw = unwrapPaginated(response.data)
-      return raw.map((item: any) => ({
-        id: item.id || item._id,
-        title: item.title || item._title || '',
-        content: item.content || item._content || '',
-        departmentId: item.departmentId !== undefined ? item.departmentId : (item._departmentId ?? null),
-        createdAt: item.createdAt || item._createdAt || '',
-        isActive: item.isActive ?? item._isActive ?? true,
-      })) as AnnouncementItem[]
-    },
+    queryFn: announcementApi.listAdministrativePortal,
   })
 
   const allItems = query.data ?? []
@@ -52,7 +32,7 @@ export function AdministrativeAnnouncementsPage() {
     {
       key: 'title',
       header: 'BAŞLIK',
-      render: (item: AnnouncementItem) => (
+      render: (item: AdministrativeAnnouncement) => (
         <div>
           <p className="font-semibold text-navy">{item.title}</p>
           <p className="mt-0.5 line-clamp-1 text-xs text-gray-500">{item.content}</p>
@@ -62,7 +42,7 @@ export function AdministrativeAnnouncementsPage() {
     {
       key: 'scope',
       header: 'KAPSAM',
-      render: (item: AnnouncementItem) => (
+      render: (item: AdministrativeAnnouncement) => (
         <Badge variant={item.departmentId ? 'warning' : 'info'}>
           {item.departmentId ? 'Bölüm Duyurusu' : 'Tüm Üniversite'}
         </Badge>
@@ -71,7 +51,7 @@ export function AdministrativeAnnouncementsPage() {
     {
       key: 'createdAt',
       header: 'YAYIN TARİHİ',
-      render: (item: AnnouncementItem) => (
+      render: (item: AdministrativeAnnouncement) => (
         <span className="tabular-nums text-xs text-gray-600">
           {item.createdAt ? new Date(item.createdAt).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'}
         </span>
