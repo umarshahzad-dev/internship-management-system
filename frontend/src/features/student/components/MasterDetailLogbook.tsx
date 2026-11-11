@@ -15,6 +15,7 @@ import {
   ChevronUp,
 } from 'lucide-react'
 import { api } from '../../../lib/api'
+import { createStudentDailyLog, submitStudentLogbook, updateStudentDailyLog } from '../api/logbook'
 import { useToast } from '../../../components/ui'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
 import type { ExpectedWorkingDay } from '../types'
@@ -104,14 +105,10 @@ export function MasterDetailLogbook({
 
       if (currentDay.id) {
         // PATCH existing log
-        await api.patch(`/student/daily-logs/${currentDay.id}`, formData, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        })
+        await updateStudentDailyLog(currentDay.id, formData)
       } else {
         // POST new log
-        await api.post(`/student/internships/${internshipId}/daily-logs`, formData, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        })
+        await createStudentDailyLog(internshipId, formData)
       }
     },
     onSuccess: async () => {
@@ -128,8 +125,7 @@ export function MasterDetailLogbook({
   // Mutation to submit complete logbook
   const submitLogbookMutation = useMutation({
     mutationFn: async () => {
-      const res = await api.post(`/student/internships/${internshipId}/submit-logbook`)
-      return res.data
+      return submitStudentLogbook(internshipId)
     },
     onSuccess: () => {
       addToast({ variant: 'success', title: 'Staj defteriniz komisyona başarıyla teslim edildi!' })
