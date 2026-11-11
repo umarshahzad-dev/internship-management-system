@@ -2,23 +2,15 @@ import { useState, useRef, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { Bell, Check, CheckCheck } from 'lucide-react'
-import { api } from '../lib/api'
 import { useAuth } from '../features/auth/auth-context'
+import {
+  fetchNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from '../features/notifications/api/notifications'
+import type { AppNotificationItem, NotificationsResponse } from '../features/notifications/api/notifications'
 
-export interface AppNotificationItem {
-  id: string
-  title: string
-  subject: string
-  body: string
-  linkRoute?: string | null
-  readAt: string | null
-  createdAt: string
-}
-
-interface NotificationsResponse {
-  notifications: AppNotificationItem[]
-  unreadCount: number
-}
+export type { AppNotificationItem } from '../features/notifications/api/notifications'
 
 export function NotificationBell() {
   const { user } = useAuth()
@@ -29,27 +21,20 @@ export function NotificationBell() {
 
   const { data } = useQuery<NotificationsResponse>({
     queryKey: ['notifications', user?.id],
-    queryFn: async () => {
-      const res = await api.get<NotificationsResponse>('/notifications')
-      return res.data
-    },
+    queryFn: fetchNotifications,
     enabled: Boolean(user),
     refetchInterval: 30_000,
   })
 
   const markReadMutation = useMutation({
-    mutationFn: async (id: string) => {
-      await api.post(`/notifications/${id}/read`)
-    },
+    mutationFn: markNotificationRead,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['notifications', user?.id] })
     },
   })
 
   const markAllReadMutation = useMutation({
-    mutationFn: async () => {
-      await api.post('/notifications/read-all')
-    },
+    mutationFn: markAllNotificationsRead,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['notifications', user?.id] })
     },
