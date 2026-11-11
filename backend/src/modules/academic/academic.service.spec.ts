@@ -14,6 +14,7 @@ import { AcademicApplicationReviewService } from './academic-application-review.
 import { AcademicEvaluationReviewService } from './academic-evaluation-review.service';
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
 import { AcademicApplicationQueryService } from './academic-application-query.service';
+import { AcademicEvaluationQueryService } from './academic-evaluation-query.service';
 
 describe('AcademicService Unit Tests', () => {
   let service: AcademicService;
@@ -164,6 +165,12 @@ describe('AcademicService Unit Tests', () => {
         mockDateProvider,
       ),
       new AcademicApplicationQueryService(mockInternshipRepo, mockDocumentRepo, mockHistoryRepo),
+      new AcademicEvaluationQueryService(
+        mockInternshipRepo,
+        mockDailyLogRepo,
+        mockEvaluationRepo,
+        mockDocumentRepo,
+      ),
     );
   });
 
@@ -528,6 +535,108 @@ describe('AcademicService Unit Tests', () => {
         expect.objectContaining({ __entityType: InternshipStatusHistoryEntity }),
         expect.objectContaining({ __entityType: NotificationOutboxEntity }),
       ]);
+    });
+  });
+
+  describe('Evaluation Detail Query', () => {
+    it('returns logs, evaluation, and document links in the existing projection', async () => {
+      const internship = {
+        id: internshipId,
+        departmentId: deptA,
+        status: InternshipStatus.PENDING_EVALUATION,
+        startDate: new Date('2026-03-01T00:00:00.000Z'),
+        endDate: new Date('2026-03-31T00:00:00.000Z'),
+        employerApprovalIp: '203.0.113.5',
+        student: { firstName: 'Ada', lastName: 'Yılmaz', studentNumber: 'S-1' },
+        company: { name: 'Example Inc' },
+        department: { name: 'Computer Engineering' },
+      };
+      const firstLogDate = new Date('2026-03-02T00:00:00.000Z');
+      const secondLogDate = new Date('2026-03-03T00:00:00.000Z');
+      const submittedAt = new Date('2026-04-01T00:00:00.000Z');
+      mockInternshipRepo.findOne.mockResolvedValue(internship);
+      mockDailyLogRepo.find.mockResolvedValue([
+        { id: 'log-1', logDate: firstLogDate, content: 'Day one', attachmentStorageKey: null, revisionRequested: false },
+        { id: 'log-2', logDate: secondLogDate, content: 'Day two', attachmentStorageKey: 'logbooks/log-2.pdf', revisionRequested: true },
+      ]);
+      mockEvaluationRepo.findOne.mockResolvedValue({
+        method: 'EMPLOYER',
+        employerName: 'Supervisor',
+        grades: { quality: 5 },
+        submittedAt,
+        scannedSicilFisiPath: null,
+      });
+      mockDocumentRepo.find.mockResolvedValue([
+        { id: 'form-1', documentType: { name: 'Başvuru Formu' } },
+        { id: 'sicil-1', documentType: { name: 'Sicil Fişi' } },
+      ]);
+
+      await expect(service.getEvaluationDetail(internshipId, deptA)).resolves.toEqual({
+        internship: {
+          id: internshipId,
+          startDate: '2026-03-01',
+          endDate: '2026-03-31',
+          totalDays: 2,
+          status: InternshipStatus.PENDING_EVALUATION,
+        },
+        student: { name: 'Ada Yılmaz', number: 'S-1', department: 'Computer Engineering' },
+        company: { name: 'Example Inc', supervisorName: 'Supervisor' },
+        logs: [
+          {
+            id: 'log-1',
+            date: '2026-03-02',
+            department: 'Computer Engineering',
+            content: 'Day one',
+            attachmentUrl: null,
+            revisionRequested: false,
+          },
+          {
+            id: 'log-2',
+            date: '2026-03-03',
+            department: 'Computer Engineering',
+            content: 'Day two',
+            attachmentUrl: '/api/v1/daily-logs/log-2/attachment',
+            revisionRequested: true,
+          },
+        ],
+        evaluation: {
+          method: 'EMPLOYER',
+          employerName: 'Supervisor',
+          grades: { quality: 5 },
+          submittedAt: '2026-04-01T00:00:00.000Z',
+          ipAddress: '203.0.113.5',
+        },
+        documents: {
+          basvuruFormuUrl: `/internships/${internshipId}/documents/application-form`,
+          stajDefteriUrl: `/internships/${internshipId}/staj-defteri`,
+          sicilFisiUrl: `/internships/${internshipId}/documents/sicil-1/download`,
+        },
+      });
+      expect(mockInternshipRepo.findOne).toHaveBeenCalledWith({
+        where: { id: internshipId },
+        relations: { student: true, company: true, department: true },
+      });
+      expect(mockDailyLogRepo.find).toHaveBeenCalledWith({
+        where: { internshipId },
+        order: { logDate: 'ASC' },
+      });
+      expect(mockEvaluationRepo.findOne).toHaveBeenCalledWith({ where: { internshipId } });
+      expect(mockDocumentRepo.find).toHaveBeenCalledWith({
+        where: { internshipId },
+        relations: { documentType: true },
+      });
+    });
+
+    it('rejects a cross-department evaluation detail before reading child records', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({ id: internshipId, departmentId: deptB });
+
+      await expect(service.getEvaluationDetail(internshipId, deptA)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        statusCode: 403,
+      });
+      expect(mockDailyLogRepo.find).not.toHaveBeenCalled();
+      expect(mockEvaluationRepo.findOne).not.toHaveBeenCalled();
+      expect(mockDocumentRepo.find).not.toHaveBeenCalled();
     });
   });
 
