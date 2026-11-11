@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { CompanyEntity } from '../../infrastructure/database/entities/company.entity';
@@ -6,7 +7,10 @@ import { PaginationQueryDto } from './dto/student.dto';
 
 @Injectable()
 export class StudentCompanyDirectoryService {
-  constructor(private readonly companyRepository: Repository<CompanyEntity>) {}
+  constructor(
+    @InjectRepository(CompanyEntity)
+    private readonly companyRepository: Repository<CompanyEntity>,
+  ) {}
 
   async getCompanies(query: PaginationQueryDto) {
     const page = Math.max(Number(query.page) || 1, 1);
