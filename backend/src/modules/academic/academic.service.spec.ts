@@ -27,6 +27,8 @@ import { AcademicEmployerLinkService } from './academic-employer-link.service';
 import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity';
 import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
 import { createHash } from 'crypto';
+import ExcelJS from 'exceljs';
+import { AcademicArchiveExcelService } from './academic-archive-excel.service';
 
 describe('AcademicService Unit Tests', () => {
   let service: AcademicService;
@@ -84,6 +86,7 @@ describe('AcademicService Unit Tests', () => {
       findEvaluations: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 20, totalPages: 0 }),
       findStudentsRoster: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 20, totalPages: 0 }),
       findCompanies: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 20, totalPages: 0 }),
+      findArchive: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 20, totalPages: 0 }),
     };
 
     mockFileStorage = {
@@ -193,6 +196,7 @@ describe('AcademicService Unit Tests', () => {
         mockConfig,
         mockDateProvider,
       ),
+      new AcademicArchiveExcelService(mockAcademicRepo),
       new AcademicEmployerLinkService(
         mockInternshipRepo,
         mockTokenRepo,
@@ -209,6 +213,93 @@ describe('AcademicService Unit Tests', () => {
       expect(mockAcademicRepo.getDashboardStats).toHaveBeenCalledWith(deptA);
       expect(stats.pendingApplications).toBe(5);
       expect(stats.activeInternships).toBe(8);
+    });
+  });
+
+  describe('Archive Excel export', () => {
+    it('preserves archive filters, spreadsheet columns, row labels, and filename format', async () => {
+      mockAcademicRepo.findArchive.mockResolvedValue({
+        items: [
+          {
+            id: 'archive-pass',
+            studentNumber: null,
+            studentName: 'Ada Yılmaz',
+            companyName: 'Example Inc',
+            startDate: '2026-03-01',
+            endDate: '2026-03-30',
+            result: 'PASS',
+            finalizedAt: '2026-04-05T10:11:12.000Z',
+            academicNote: null,
+          },
+          {
+            id: 'archive-fail',
+            studentNumber: 'S-2',
+            studentName: 'Grace Hopper',
+            companyName: 'Compiler Co',
+            startDate: '2026-04-01',
+            endDate: '2026-04-30',
+            result: 'FAIL',
+            finalizedAt: null,
+            academicNote: 'Resubmission required',
+          },
+        ],
+        total: 2,
+        page: 1,
+        limit: 10000,
+        totalPages: 1,
+      });
+
+      const exported = await service.exportArchiveExcel(deptA, {
+        search: 'Ada',
+        result: 'PASS',
+        termId: 'term-1',
+      });
+      expect(mockAcademicRepo.findArchive).toHaveBeenCalledWith(deptA, {
+        search: 'Ada',
+        result: 'PASS',
+        termId: 'term-1',
+        page: 1,
+        limit: 10000,
+      });
+      expect(exported.filename).toMatch(/^staj-arsivi-\d{8}\.xlsx$/u);
+
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(exported.buffer);
+      const sheet = workbook.getWorksheet('Staj Arşivi');
+      expect(sheet).toBeDefined();
+      expect(sheet!.getRow(1).values).toEqual([
+        undefined,
+        'Öğrenci No',
+        'Öğrenci Adı Soyadı',
+        'Firma Adı',
+        'Başlangıç Tarihi',
+        'Bitiş Tarihi',
+        'Değerlendirme Sonucu',
+        'Kesinleştirme Tarihi',
+        'Komisyon Notu',
+      ]);
+      expect(sheet!.getRow(2).values).toEqual([
+        undefined,
+        '—',
+        'Ada Yılmaz',
+        'Example Inc',
+        '2026-03-01',
+        '2026-03-30',
+        'BAŞARILI (GEÇTİ)',
+        '2026-04-05',
+        '—',
+      ]);
+      expect(sheet!.getRow(3).values).toEqual([
+        undefined,
+        'S-2',
+        'Grace Hopper',
+        'Compiler Co',
+        '2026-04-01',
+        '2026-04-30',
+        'BAŞARISIZ (KALDI)',
+        '—',
+        'Resubmission required',
+      ]);
     });
   });
 
