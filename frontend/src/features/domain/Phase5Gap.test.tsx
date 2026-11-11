@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { buildDocumentChecklist, canReviewApplicationDocument } from './InternshipDocumentsPage'
 import { getSgkStatusOptions, resolveSgkRowStatus } from './SgkPage'
@@ -12,7 +12,12 @@ import { canManageEmployerEvaluation } from '../internships/priority5'
 
 function TableStateProbe() {
   const table = useTableUrlState()
-  return <button type="button" onClick={() => table.update({ search: 'accepted', sort: 'status', pageSize: 25 })}>update {table.search} {table.sort} {table.pageSize}</button>
+  const location = useLocation()
+  return <>
+    <button type="button" aria-label="update search and sort" onClick={() => table.update({ search: 'accepted', sort: 'status', pageSize: 25 })}>update {table.search} {table.sort} {table.pageSize}</button>
+    <button type="button" aria-label="update status filter" onClick={() => table.update({ filters: { status: 'ACCEPTED' } })}>filter</button>
+    <output data-testid="location-search">{location.search}</output>
+  </>
 }
 
 describe('Phase 5 workflow coverage', () => {
@@ -59,7 +64,21 @@ describe('Phase 5 workflow coverage', () => {
   it('persists document table search, sort, and page size in URL state', async () => {
     const user = userEvent.setup()
     render(<MemoryRouter><TableStateProbe /></MemoryRouter>)
-    await user.click(screen.getByRole('button'))
-    await waitFor(() => expect(screen.getByRole('button')).toHaveTextContent('update accepted status 25'))
+    await user.click(screen.getByRole('button', { name: 'update search and sort' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'update search and sort' })).toHaveTextContent('update accepted status 25'))
+  })
+
+  it('preserves the current page when only a filter changes (existing behavior)', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter initialEntries={['/?page=4&status=PENDING&keep=1']}><TableStateProbe /></MemoryRouter>)
+
+    await user.click(screen.getByRole('button', { name: 'update status filter' }))
+
+    await waitFor(() => {
+      const params = new URLSearchParams(screen.getByTestId('location-search').textContent ?? '')
+      expect(params.get('page')).toBe('4')
+      expect(params.get('status')).toBe('ACCEPTED')
+      expect(params.get('keep')).toBe('1')
+    })
   })
 })
