@@ -14,7 +14,7 @@ import {
 } from '../../../components/ui'
 import { normalizeApiError } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
-import { employerEvaluationCriteria } from '../../academic/components/EmployerEvaluationPanel'
+import { employerEvaluationCriteria } from '../../academic/model/evaluation-criteria'
 import {
   fetchEmployerDailyLogs,
   fetchEmployerEvaluationContext,
