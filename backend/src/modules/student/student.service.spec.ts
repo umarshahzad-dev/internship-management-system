@@ -47,6 +47,8 @@ describe('StudentService dashboard', () => {
     const dataSource = {
       transaction: vi.fn().mockImplementation(async (callback) => callback(transactionManager)),
     };
+    const completeInternshipUseCase = { execute: vi.fn().mockResolvedValue(undefined) };
+    const generateStajDefteriUseCase = { execute: vi.fn().mockResolvedValue(Buffer.from('pdf')) };
     const dashboardService = new StudentDashboardService(
       userRepo as any,
       internshipRepo as any,
@@ -105,9 +107,9 @@ describe('StudentService dashboard', () => {
       {} as any,
       dateProvider as any,
       {} as any,
+      completeInternshipUseCase as any,
       {} as any,
-      {} as any,
-      {} as any,
+      generateStajDefteriUseCase as any,
       {} as any,
       {} as any,
       dataSource as any,
@@ -129,6 +131,8 @@ describe('StudentService dashboard', () => {
       userRepo,
       internshipRepo,
       dataSource,
+      completeInternshipUseCase,
+      generateStajDefteriUseCase,
       transactionManager,
       documentRepo,
       holidayRepo,
@@ -871,5 +875,100 @@ describe('StudentService dashboard', () => {
       message: 'Bu kayıt şu anki aşamada düzenlenemez',
     });
     expect(dailyLogRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('blocks logbook submission and reports the existing missing-day list', async () => {
+    const { service, internshipRepo, workingDaysCalc, dailyLogRepo, completeInternshipUseCase } = createService();
+    const workingDays = [
+      new Date('2026-03-02T00:00:00.000Z'),
+      new Date('2026-03-03T00:00:00.000Z'),
+      new Date('2026-03-04T00:00:00.000Z'),
+    ];
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-16',
+      studentId,
+      departmentId,
+      status: InternshipStatus.ONGOING,
+      startDate: '2026-03-02T00:00:00.000Z',
+      endDate: '2026-03-04T00:00:00.000Z',
+    });
+    workingDaysCalc.calculate.mockReturnValue({ workingDays, workingDaysCount: 3 });
+    dailyLogRepo.find.mockResolvedValue([{ logDate: workingDays[1] }]);
+
+    await expect(service.submitLogbook('internship-16', studentId)).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+      statusCode: 400,
+      message: 'Defter teslim edilemedi. Eksik günler var: 2026-03-02, 2026-03-04',
+    });
+    expect(completeInternshipUseCase.execute).not.toHaveBeenCalled();
+  });
+
+  it('completes logbook submission then reports whether the student PDF was generated', async () => {
+    const {
+      service,
+      internshipRepo,
+      workingDaysCalc,
+      dailyLogRepo,
+      completeInternshipUseCase,
+      generateStajDefteriUseCase,
+    } = createService();
+    const workingDays = [
+      new Date('2026-03-02T00:00:00.000Z'),
+      new Date('2026-03-03T00:00:00.000Z'),
+    ];
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-17',
+      studentId,
+      departmentId,
+      status: InternshipStatus.REVISION_REQUESTED,
+      startDate: '2026-03-02T00:00:00.000Z',
+      endDate: '2026-03-03T00:00:00.000Z',
+    });
+    workingDaysCalc.calculate.mockReturnValue({ workingDays, workingDaysCount: 2 });
+    dailyLogRepo.find.mockResolvedValue(workingDays.map((logDate) => ({ logDate })));
+
+    await expect(service.submitLogbook('internship-17', studentId)).resolves.toEqual({
+      success: true,
+      status: InternshipStatus.PENDING_EVALUATION,
+      stajDefteriGenerated: true,
+    });
+    expect(completeInternshipUseCase.execute).toHaveBeenCalledWith('internship-17', studentId);
+    expect(generateStajDefteriUseCase.execute).toHaveBeenCalledWith(
+      'internship-17',
+      studentId,
+      'STUDENT',
+    );
+    expect(completeInternshipUseCase.execute.mock.invocationCallOrder[0]).toBeLessThan(
+      generateStajDefteriUseCase.execute.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('keeps a successful completion when logbook PDF compilation fails', async () => {
+    const {
+      service,
+      internshipRepo,
+      workingDaysCalc,
+      dailyLogRepo,
+      completeInternshipUseCase,
+      generateStajDefteriUseCase,
+    } = createService();
+    const workingDay = new Date('2026-03-02T00:00:00.000Z');
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-18',
+      studentId,
+      status: InternshipStatus.ONGOING,
+      startDate: '2026-03-02T00:00:00.000Z',
+      endDate: '2026-03-02T00:00:00.000Z',
+    });
+    workingDaysCalc.calculate.mockReturnValue({ workingDays: [workingDay], workingDaysCount: 1 });
+    dailyLogRepo.find.mockResolvedValue([{ logDate: workingDay }]);
+    generateStajDefteriUseCase.execute.mockRejectedValue(new Error('PDF compiler unavailable'));
+
+    await expect(service.submitLogbook('internship-18', studentId)).resolves.toEqual({
+      success: true,
+      status: InternshipStatus.PENDING_EVALUATION,
+      stajDefteriGenerated: false,
+    });
+    expect(completeInternshipUseCase.execute).toHaveBeenCalledWith('internship-18', studentId);
   });
 });
