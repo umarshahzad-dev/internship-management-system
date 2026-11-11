@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { buildDocumentChecklist, canReviewApplicationDocument } from '../internships/pages/InternshipDocumentsPage'
-import { getSgkStatusOptions, resolveSgkRowStatus } from '../sgk/pages/SgkPage'
 import { DraftEditForm } from '../internships/InternshipListPage'
 import { employerEvaluationCriteria } from '../academic/components/EmployerEvaluationPanel'
 import { adminCrudConfigs } from '../admin/crud-config'
@@ -27,11 +26,6 @@ describe('Phase 5 workflow coverage', () => {
     expect(canReviewApplicationDocument('ADMIN', 'PENDING')).toBe(false)
   })
 
-  it('keeps SGK status options and row values independent', () => {
-    expect(getSgkStatusOptions().map((option) => option.value)).toEqual(['PENDING', 'SUBMITTED', 'ACTIVE'])
-    expect(resolveSgkRowStatus({ id: 'one', status: 'ACTIVE' }, { two: 'SUBMITTED' })).toBe('ACTIVE')
-    expect(resolveSgkRowStatus({ id: 'two', status: 'PENDING' }, { two: 'SUBMITTED' })).toBe('SUBMITTED')
-  })
   it('tracks required document status and latest version', () => {
     const checklist = buildDocumentChecklist([{ id: 'passport', name: 'Pasaport', isRequired: true, source: 'EXTERNAL_UPLOAD' }], [{ id: 'd1', documentTypeId: 'passport', status: 'REJECTED', versionNumber: 1 }, { id: 'd2', documentTypeId: 'passport', status: 'ACCEPTED', versionNumber: 2 }])
     expect(checklist[0]).toMatchObject({ status: 'ACCEPTED', versionNumber: 2 })

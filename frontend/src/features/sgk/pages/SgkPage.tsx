@@ -1,29 +1,11 @@
-/* oxlint-disable react(only-export-components) */
 import { useQuery } from '@tanstack/react-query'
 import { DocumentTitle } from '../../../routes/pages'
 import { Badge, DataToolbar, EmptyState, ErrorState, FileUpload, LoadingState, PageHeader, Panel, Pagination, Select, Table } from '../../../components/ui'
 import { useState } from 'react'
 import { queryKeys } from '../../../lib/query-keys'
 import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
+import { getSgkStatusOptions, resolveSgkRowStatus } from '../model/status'
 import { fetchSgkDocument, fetchSgkRows, updateSgkStatus, uploadSgkDocument } from '../api/sgk'
-
-// oxlint-disable-next-line react(only-export-components)
-export function getSgkStatusOptions(currentStatus?: string) {
-  const all = [
-    { value: 'PENDING', label: 'Bekliyor' },
-    { value: 'SUBMITTED', label: 'Gönderildi' },
-    { value: 'ACTIVE', label: 'Aktif' },
-  ]
-  if (currentStatus === 'PENDING') return all.slice(0, 2)
-  if (currentStatus === 'SUBMITTED') return all.slice(1)
-  if (currentStatus === 'ACTIVE') return [all[2]]
-  return all
-}
-
-// oxlint-disable-next-line react(only-export-components)
-export function resolveSgkRowStatus(row: Record<string, unknown>, overrides: Record<string, string>) {
-  return overrides[String(row.id)] ?? String(row.status ?? 'PENDING')
-}
 
 export function SgkPage() {
   const query = useQuery({ queryKey: queryKeys.sgk.all, queryFn: fetchSgkRows })
