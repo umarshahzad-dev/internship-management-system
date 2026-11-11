@@ -17,6 +17,8 @@ import { CreateSgkRecordUseCase } from '../../application/use-cases/sgk/create-s
 import { ListSgkRecordsUseCase } from '../../application/use-cases/sgk/list-sgk-records.use-case';
 import { UploadSgkDocumentUseCase } from '../../application/use-cases/sgk/upload-sgk-document.use-case';
 import { UpdateSgkStatusUseCase } from '../../application/use-cases/sgk/update-sgk-status.use-case';
+import { ISgkStatusPersistence } from '../../application/ports/sgk-status-persistence.port';
+import { TypeOrmSgkStatusPersistence } from '../../infrastructure/repositories/typeorm-sgk-status-persistence';
 import { GetSgkHistoryUseCase } from '../../application/use-cases/sgk/get-sgk-history.use-case';
 import { TransitionToOngoingUseCase } from '../../application/use-cases/sgk/transition-to-ongoing.use-case';
 import { DownloadSgkDocumentUseCase } from '../../application/use-cases/sgk/download-sgk-document.use-case';
@@ -46,6 +48,7 @@ import { InternshipStatusHistoryEntity } from '../../infrastructure/database/ent
     },
     { provide: IFileStorage, useClass: LocalFileStorageService },
     { provide: IDateProvider, useClass: SystemDateProvider },
+    { provide: ISgkStatusPersistence, useClass: TypeOrmSgkStatusPersistence },
     CreateSgkRecordUseCase,
     ListSgkRecordsUseCase,
     UploadSgkDocumentUseCase,
