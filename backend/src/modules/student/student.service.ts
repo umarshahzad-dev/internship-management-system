@@ -42,6 +42,7 @@ import { StudentResourcesService } from './student-resources.service';
 import { StudentProfileService } from './student-profile.service';
 import { StudentNotificationsService } from './student-notifications.service';
 import { StudentCompanyDirectoryService } from './student-company-directory.service';
+import { StudentCalendarService } from './student-calendar.service';
 
 import {
   CreateDraftInternshipDto,
@@ -110,6 +111,7 @@ export class StudentService {
     private readonly studentProfileService: StudentProfileService,
     private readonly studentNotificationsService: StudentNotificationsService,
     private readonly studentCompanyDirectoryService: StudentCompanyDirectoryService,
+    private readonly studentCalendarService: StudentCalendarService,
   ) {}
 
   private getHolidayWhere(departmentId?: string | null) {
@@ -1532,60 +1534,7 @@ export class StudentService {
   }
 
   async getCalendar(studentId: string) {
-    const student = await this.userRepo.findOne({ where: { id: studentId } });
-    const terms = await this.calendarRepo.find({
-      order: { applicationStart: 'ASC' },
-    });
-    const holidays = await this.holidayRepo.find({
-      where: student?.departmentId
-        ? [
-            { departmentId: student.departmentId },
-            { departmentId: IsNull() },
-          ]
-        : [{ departmentId: IsNull() }],
-      order: { holidayDate: 'ASC' },
-    });
-
-    const now = this.dateProvider.now();
-    const activeWindow = terms.find((t) => {
-      const s = new Date(t.applicationStart);
-      const e = new Date(t.applicationEnd);
-      return now >= s && now <= e;
-    });
-
-    return {
-      terms: terms.map((t) => ({
-        id: t.id,
-        termName: t.termName,
-        applicationStart: new Date(t.applicationStart).toISOString().slice(0, 10),
-        applicationEnd: new Date(t.applicationEnd).toISOString().slice(0, 10),
-        internshipStart: new Date(t.internshipStart).toISOString().slice(0, 10),
-        internshipEnd: new Date(t.internshipEnd).toISOString().slice(0, 10),
-      })),
-      holidays: holidays.map((h) => ({
-        id: h.id,
-        name: h.name,
-        date: new Date(h.holidayDate).toISOString().slice(0, 10),
-      })),
-      activeWindow: activeWindow
-        ? {
-            id: activeWindow.id,
-            termName: activeWindow.termName,
-            applicationStart: new Date(activeWindow.applicationStart)
-              .toISOString()
-              .slice(0, 10),
-            applicationEnd: new Date(activeWindow.applicationEnd)
-              .toISOString()
-              .slice(0, 10),
-            internshipStart: new Date(activeWindow.internshipStart)
-              .toISOString()
-              .slice(0, 10),
-            internshipEnd: new Date(activeWindow.internshipEnd)
-              .toISOString()
-              .slice(0, 10),
-          }
-        : null,
-    };
+    return this.studentCalendarService.getCalendar(studentId);
   }
 
   async getResources(studentId: string) {
