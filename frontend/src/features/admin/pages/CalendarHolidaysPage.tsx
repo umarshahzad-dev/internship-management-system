@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { Button, ConfirmDialog, DataToolbar, EmptyState, ErrorState, Input, LoadingState, Modal, PageHeader, Panel, Pagination, Select, Table, useToast } from '../../../components/ui'
-import { api, unwrapPaginatedResult } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
 import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
 import { DepartmentSelect } from '../../departments/components/DepartmentSelect'
 import { useDepartments } from '../../departments/hooks/useDepartments'
+import { deleteCalendarEntry, fetchCalendarRows, saveCalendarEntry } from '../api/calendar'
+import type { CalendarRow } from '../api/calendar'
 
-type Row = Record<string, unknown> & { id?: string }
+type Row = CalendarRow
 type TermForm = { termName: string; applicationStart: string; applicationEnd: string; internshipStart: string; internshipEnd: string }
 type HolidayForm = { holidayDate: string; name: string; departmentId: string }
 type TermKey = keyof TermForm
@@ -124,19 +125,13 @@ export function CalendarHolidaysPage() {
   const [holidayEditing, setHolidayEditing] = useState<Row | null>(null)
   const [deleting, setDeleting] = useState<{ id: string; type: 'term' | 'holiday' } | null>(null)
 
-  const endpoint = tab === 'terms' ? '/calendars' : '/holidays'
   const query = useQuery({
     queryKey: ['calendar', tab, table.search, table.page, table.pageSize, table.sortDir, table.filters.year],
-    queryFn: async () => unwrapPaginatedResult((await api.get<Row[] | { items: Row[]; total: number; page: number; pageSize: number }>(endpoint, { params: { search: table.search || undefined, year: table.filters.year || undefined, page: table.page, pageSize: table.pageSize, sortDir: table.sortDir } })).data)
+    queryFn: () => fetchCalendarRows({ tab, search: table.search, year: table.filters.year, page: table.page, pageSize: table.pageSize, sortDir: table.sortDir })
   })
 
   const save = useMutation({
-    mutationFn: (payload: Row) => {
-      if (payload.holidayDate) {
-        return holidayEditing ? api.patch(`/holidays/${String(holidayEditing.id)}`, payload) : api.post('/holidays', payload)
-      }
-      return termEditing ? api.patch(`/calendars/${String(termEditing.id)}`, payload) : api.post('/calendars', payload)
-    },
+    mutationFn: (payload: Row) => saveCalendarEntry(payload, holidayEditing, termEditing),
     onSuccess: async () => {
       setTermModal(false)
       setHolidayModal(false)
@@ -149,8 +144,7 @@ export function CalendarHolidaysPage() {
   })
 
   const remove = useMutation({
-    mutationFn: ({ id, type }: { id: string; type: 'term' | 'holiday' }) =>
-      type === 'term' ? api.delete(`/calendars/${id}`) : api.delete(`/holidays/${id}`),
+    mutationFn: ({ id, type }: { id: string; type: 'term' | 'holiday' }) => deleteCalendarEntry(id, type),
     onSuccess: async (_, variables) => {
       setDeleting(null)
       addToast({ variant: 'success', title: variables.type === 'term' ? 'Dönem silindi' : 'Tatil silindi' })
