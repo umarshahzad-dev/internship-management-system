@@ -1,10 +1,11 @@
 import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { api, normalizeApiError } from '../../../lib/api'
+import { normalizeApiError } from '../../../lib/api'
 import { useToast } from '../../../components/ui'
 import { ProfilePhotoUpload } from '../../../components/ProfilePhotoUpload'
 import type { StudentProfileData } from '../types'
 import { requestPasswordReset } from '../../auth/auth.service'
+import { fetchStudentProfile, updateStudentProfile } from '../api/profile'
 
 export const StudentProfilePage: React.FC = () => {
   const { addToast } = useToast()
@@ -26,10 +27,10 @@ export const StudentProfilePage: React.FC = () => {
   } = useQuery<StudentProfileData>({
     queryKey: ['student', 'profile'],
     queryFn: async () => {
-      const res = await api.get<StudentProfileData>('/student/profile')
-      setPhone(res.data.phone || '')
-      setAddress(res.data.address || '')
-      return res.data
+      const data = await fetchStudentProfile()
+      setPhone(data.phone || '')
+      setAddress(data.address || '')
+      return data
     },
   })
 
@@ -38,13 +39,13 @@ export const StudentProfilePage: React.FC = () => {
     setSaving(true)
     setToast(null)
     try {
-      const res = await api.patch<StudentProfileData>('/student/profile', {
+      const data = await updateStudentProfile({
         phone: phone.trim() || null,
         address: address.trim() || null,
       })
       await refetch()
-      setPhone(res.data.phone || '')
-      setAddress(res.data.address || '')
+      setPhone(data.phone || '')
+      setAddress(data.address || '')
       setToast({ type: 'success', message: 'Profil bilgileriniz başarıyla güncellendi.' })
       addToast({ variant: 'success', title: 'Başarılı', message: 'Profil bilgileriniz başarıyla güncellendi.' })
     } catch (err) {
