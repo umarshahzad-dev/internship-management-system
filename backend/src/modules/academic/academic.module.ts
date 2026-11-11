@@ -13,6 +13,7 @@ import { AcademicEvaluationReviewService } from './academic-evaluation-review.se
 import { AcademicApplicationQueryService } from './academic-application-query.service';
 import { AcademicEvaluationQueryService } from './academic-evaluation-query.service';
 import { AcademicManualEvaluationService } from './academic-manual-evaluation.service';
+import { AcademicEmployerLinkService } from './academic-employer-link.service';
 import { IAcademicRepository } from '../../application/ports/academic.repository.port';
 import { AcademicRepository } from '../../infrastructure/repositories/academic.repository';
 import { IFileStorage } from '../../application/ports/file-storage.port';
@@ -67,6 +68,7 @@ import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tr
     AcademicApplicationQueryService,
     AcademicEvaluationQueryService,
     AcademicManualEvaluationService,
+    AcademicEmployerLinkService,
     { provide: IAcademicRepository, useClass: AcademicRepository },
     { provide: IFileStorage, useClass: MinioFileStorageService },
     { provide: IConfigProvider, useClass: EnvConfigProvider },

@@ -23,6 +23,10 @@ import { EvaluationMethod } from '../../domain/enums/evaluation-method.enum';
 import { AcademicApplicationQueryService } from './academic-application-query.service';
 import { AcademicEvaluationQueryService } from './academic-evaluation-query.service';
 import { AcademicManualEvaluationService } from './academic-manual-evaluation.service';
+import { AcademicEmployerLinkService } from './academic-employer-link.service';
+import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity';
+import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
+import { createHash } from 'crypto';
 
 describe('AcademicService Unit Tests', () => {
   let service: AcademicService;
@@ -147,17 +151,13 @@ describe('AcademicService Unit Tests', () => {
     mockCompanyRepo = {};
 
     service = new AcademicService(
-      mockDataSource,
       mockAcademicRepo,
       mockFileStorage,
-      mockConfig,
-      mockDateProvider,
       mockInternshipRepo,
       mockHistoryRepo,
       mockDocumentRepo,
       mockDailyLogRepo,
       mockEvaluationRepo,
-      mockTokenRepo,
       mockAuditLogRepo,
       mockOutboxRepo,
       mockCompanyRepo,
@@ -184,6 +184,20 @@ describe('AcademicService Unit Tests', () => {
         mockDataSource,
         mockInternshipRepo,
         mockFileStorage,
+        mockDateProvider,
+      ),
+      new AcademicEmployerLinkService(
+        mockInternshipRepo,
+        mockTokenRepo,
+        mockDataSource,
+        mockConfig,
+        mockDateProvider,
+      ),
+      new AcademicEmployerLinkService(
+        mockInternshipRepo,
+        mockTokenRepo,
+        mockDataSource,
+        mockConfig,
         mockDateProvider,
       ),
     );
@@ -871,7 +885,70 @@ describe('AcademicService Unit Tests', () => {
       mockTokenRepo.count.mockResolvedValue(1);
 
       const res = await service.resendEmployerLink(internshipId, deptA);
-      expect(res.success).toBe(true);
+      expect(res).toEqual({
+        success: true,
+        message: 'İşveren değerlendirme bağlantısı başarıyla yeniden gönderildi.',
+      });
+      expect(mockInternshipRepo.findOne).toHaveBeenCalledWith({
+        where: { id: internshipId },
+        relations: { company: true },
+      });
+      expect(mockTokenRepo.count).toHaveBeenCalledWith({
+        where: {
+          internshipId,
+          createdAt: expect.anything(),
+        },
+      });
+      const builder = mockTransactionManager.createQueryBuilder.mock.results[0].value;
+      expect(builder.update).toHaveBeenCalledWith(EmployerTokenEntity);
+      expect(builder.set).toHaveBeenCalledWith({ isUsed: true });
+      expect(builder.where).toHaveBeenCalledWith('internship_id = :id AND is_used = false', { id: internshipId });
+      const token = mockTransactionManager.create.mock.calls.find(([type]) => type === EmployerTokenEntity)?.[1];
+      const outbox = mockTransactionManager.create.mock.calls.find(([type]) => type === NotificationOutboxEntity)?.[1];
+      expect(token).toEqual(expect.objectContaining({
+        internshipId,
+        tokenType: EmployerTokenType.EVALUATION,
+        expiresAt: new Date('2026-09-26T12:00:00.000Z'),
+        isUsed: false,
+        usedAt: null,
+      }));
+      expect(token.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+      const magicLink = outbox.body.match(/https?:\/\/[^\s]+/u)?.[0];
+      expect(magicLink).toMatch(/^http:\/\/localhost:5183\/employer\/evaluate\?token=[a-f0-9]{64}$/u);
+      const plainToken = magicLink?.split('token=')[1];
+      expect(token.tokenHash).toBe(createHash('sha256').update(plainToken!).digest('hex'));
+      expect(outbox).toEqual(expect.objectContaining({
+        recipientEmail: 'hr@test.com',
+        subject: 'Stajyer Değerlendirme Formu (Yeniden Gönderildi)',
+        status: 'PENDING',
+        retryCount: 0,
+      }));
+      expect(mockTransactionManager.save.mock.calls.map(([entity]) => entity.__entityType)).toEqual([
+        EmployerTokenEntity,
+        NotificationOutboxEntity,
+      ]);
+    });
+
+    it('checks internship existence and department ownership before counting or writing tokens', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({ id: internshipId, departmentId: deptB });
+
+      await expect(service.resendEmployerLink(internshipId, deptA)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        statusCode: 403,
+      });
+      expect(mockTokenRepo.count).not.toHaveBeenCalled();
+      expect(mockDataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('returns not found without counting tokens or opening a transaction', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue(null);
+
+      await expect(service.resendEmployerLink(internshipId, deptA)).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+        statusCode: 404,
+      });
+      expect(mockTokenRepo.count).not.toHaveBeenCalled();
+      expect(mockDataSource.transaction).not.toHaveBeenCalled();
     });
 
     it('blocks employer resend link if rate limit exceeded (>=3 in 1 hour)', async () => {
@@ -886,6 +963,39 @@ describe('AcademicService Unit Tests', () => {
         code: 'TOO_MANY_REQUESTS',
         statusCode: 429,
       });
+      expect(mockDataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('prefers the internship supervisor email over the related and company addresses', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({
+        id: internshipId,
+        departmentId: deptA,
+        supervisorEmail: '  supervisor@test.com  ',
+        supervisor: { email: 'relation@test.com' },
+        company: { contactEmail: 'company@test.com' },
+      });
+
+      await service.resendEmployerLink(internshipId, deptA);
+      const outbox = mockTransactionManager.create.mock.calls.find(([type]) => type === NotificationOutboxEntity)?.[1];
+      expect(outbox.recipientEmail).toBe('supervisor@test.com');
+    });
+
+    it('creates the employer token and returns success even when there is no email recipient', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({ id: internshipId, departmentId: deptA });
+
+      await expect(service.resendEmployerLink(internshipId, deptA)).resolves.toEqual({
+        success: true,
+        message: 'İşveren değerlendirme bağlantısı başarıyla yeniden gönderildi.',
+      });
+      expect(mockTransactionManager.create).toHaveBeenCalledWith(
+        EmployerTokenEntity,
+        expect.objectContaining({ internshipId, isUsed: false }),
+      );
+      expect(mockTransactionManager.create).not.toHaveBeenCalledWith(
+        NotificationOutboxEntity,
+        expect.anything(),
+      );
+      expect(mockTransactionManager.save).toHaveBeenCalledTimes(1);
     });
 
     it('submits manual evaluation with scanned PDF to MinIO storage', async () => {
