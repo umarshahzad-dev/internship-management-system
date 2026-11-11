@@ -32,6 +32,7 @@ import type {
   StudentApplicationDocumentType,
   StudentApplicationProfile,
 } from '../api/application'
+import { buildStudentApplicationDraftPayload } from '../model/application-payload'
 
 interface ApplyWizardProps {
   existingInternshipId?: string | null
@@ -286,19 +287,17 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
       setSubmitError(null)
       let activeId = internshipId
       if (!activeId) {
-        const payload: Record<string, unknown> = {
+        const payload = buildStudentApplicationDraftPayload({
           supervisor,
           startDate,
           endDate,
-          scope: scopes,
-          scopeOtherNote: scopes.includes('OTHER') ? scopeOtherNote : null,
+          scopes,
+          scopeOtherNote,
           isRemote,
-        }
-        if (companyMode === 'SELECT') {
-          payload.companyId = selectedCompanyId
-        } else {
-          payload.newCompany = newCompany
-        }
+          companyMode,
+          selectedCompanyId,
+          newCompany,
+        })
         const draft = await createStudentApplicationDraft(payload)
         activeId = draft.id
         setInternshipId(activeId)
@@ -324,19 +323,17 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
       setSubmitError(null)
       let activeId = internshipId
       if (!activeId) {
-        const payload: Record<string, unknown> = {
+        const payload = buildStudentApplicationDraftPayload({
           supervisor,
           startDate,
           endDate,
-          scope: scopes,
-          scopeOtherNote: scopes.includes('OTHER') ? scopeOtherNote : null,
+          scopes,
+          scopeOtherNote,
           isRemote,
-        }
-        if (companyMode === 'SELECT') {
-          payload.companyId = selectedCompanyId
-        } else {
-          payload.newCompany = newCompany
-        }
+          companyMode,
+          selectedCompanyId,
+          newCompany,
+        })
         const draft = await createStudentApplicationDraft(payload)
         activeId = draft.id
         setInternshipId(activeId)
