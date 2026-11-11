@@ -39,6 +39,7 @@ import { GenerateStajDefteriUseCase } from '../../application/use-cases/daily-lo
 import { GenerateSicilFisiUseCase } from '../../application/use-cases/internship/generate-sicil-fisi.use-case';
 import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/generate-zorunlu-staj-belgesi.use-case';
 import { StudentResourcesService } from './student-resources.service';
+import { StudentProfileService } from './student-profile.service';
 
 import {
   CreateDraftInternshipDto,
@@ -106,6 +107,7 @@ export class StudentService {
     private readonly generateZorunluStajBelgesiUseCase: GenerateZorunluStajBelgesiUseCase,
     private readonly dataSource: DataSource,
     private readonly studentResourcesService: StudentResourcesService,
+    private readonly studentProfileService: StudentProfileService,
   ) {}
 
   private getHolidayWhere(departmentId?: string | null) {
@@ -1667,39 +1669,11 @@ export class StudentService {
   // 4.1.7 PROFILE
   // -------------------------------------------------------------
   async getProfile(studentId: string) {
-    const user = await this.userRepo.findOne({
-      where: { id: studentId },
-      relations: { department: true },
-    });
-    if (!user) throw new DomainException('NOT_FOUND', 'Kullanıcı bulunamadı', 404);
-
-    return {
-      id: user.id,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      fullName: `${user.firstName} ${user.lastName}`,
-      studentNumber: user.studentNumber || 'N/A',
-      department: user.department?.name || 'Belirtilmedi',
-      faculty: user.department?.facultyName || 'Mühendislik ve Doğa Bilimleri Fakültesi',
-      minInternshipDays: user.department?.minInternshipDays ?? 20,
-      maxInternshipDays: user.department?.maxInternshipDays ?? 60,
-      email: user.email,
-      phone: user.phone,
-      address: user.address,
-      tcKimlik: user.tcKimlik || 'Belirtilmedi',
-      profilePhotoPath: user.profilePhotoPath || null,
-    };
+    return this.studentProfileService.getProfile(studentId);
   }
 
   async updateProfile(studentId: string, dto: UpdateStudentProfileDto) {
-    const user = await this.userRepo.findOne({ where: { id: studentId } });
-    if (!user) throw new DomainException('NOT_FOUND', 'Kullanıcı bulunamadı', 404);
-
-    if (dto.phone !== undefined) user.phone = dto.phone;
-    if (dto.address !== undefined) user.address = dto.address;
-
-    await this.userRepo.save(user);
-    return this.getProfile(studentId);
+    return this.studentProfileService.updateProfile(studentId, dto);
   }
 
   // -------------------------------------------------------------
