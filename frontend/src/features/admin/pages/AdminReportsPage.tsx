@@ -14,26 +14,14 @@ import {
 } from 'lucide-react'
 import { Button, ErrorState, LoadingState, PageHeader, Panel, Badge } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
-import { api, unwrapPaginated } from '../../../lib/api'
 import { downloadBlob } from '../../../lib/download-blob'
-
-interface ReportSummary {
-  totalApplications: number
-  pendingApplications: number
-  completedApplications: number
-}
-
-interface DepartmentOption {
-  id: string
-  name: string
-}
-
-interface HistoricalTerm {
-  id: string
-  name: string
-  totalApplications: number
-  archivedAt: string
-}
+import {
+  downloadHistoricalReport,
+  exportAdminReport,
+  fetchHistoricalTerms,
+  fetchReportDepartments,
+  fetchReportSummary,
+} from '../api'
 
 export function AdminReportsPage() {
   const [exportType, setExportType] = useState<'all' | 'internships' | 'users' | 'companies'>('all')
@@ -45,17 +33,17 @@ export function AdminReportsPage() {
 
   const summaryQuery = useQuery({
     queryKey: ['admin', 'reports', 'summary'],
-    queryFn: async () => (await api.get<ReportSummary>('/reports/summary')).data,
+    queryFn: fetchReportSummary,
   })
 
   const departmentsQuery = useQuery({
     queryKey: ['admin', 'departments'],
-    queryFn: async () => unwrapPaginated((await api.get('/departments')).data) as DepartmentOption[],
+    queryFn: fetchReportDepartments,
   })
 
   const historyQuery = useQuery({
     queryKey: ['admin', 'historical-terms'],
-    queryFn: async () => (await api.get<HistoricalTerm[]>('/admin/historical-terms')).data,
+    queryFn: fetchHistoricalTerms,
   })
 
   const handleExport = async () => {
@@ -70,15 +58,12 @@ export function AdminReportsPage() {
       if (status && (exportType === 'all' || exportType === 'internships')) params.status = status
       if (userRole && (exportType === 'all' || exportType === 'users')) params.role = userRole
 
-      const response = await api.get<Blob>('/reports/export', {
-        params,
-        responseType: 'blob',
-      })
+      const data = await exportAdminReport(params)
 
       const timestamp = new Date().toISOString().slice(0, 10)
       const ext = activeFormat === 'xlsx' ? 'xlsx' : 'csv'
       const filename = `KTUN_IMAS_${exportType.toUpperCase()}_Rapor_${timestamp}.${ext}`
-      downloadBlob(response.data, filename)
+      downloadBlob(data, filename)
     } catch (err) {
       console.error('Export failed', err)
     } finally {
@@ -88,10 +73,8 @@ export function AdminReportsPage() {
 
   const handleDownloadHistorical = async (termId: string, name: string) => {
     try {
-      const response = await api.get<Blob>(`/admin/reports/historical/${termId}`, {
-        responseType: 'blob',
-      })
-      downloadBlob(response.data, `KTUN_IMAS_Rapor_Arsiv_${name.replace(/\s+/g, '-')}.xlsx`)
+      const data = await downloadHistoricalReport(termId)
+      downloadBlob(data, `KTUN_IMAS_Rapor_Arsiv_${name.replace(/\s+/g, '-')}.xlsx`)
     } catch (err) {
       console.error('Historical report download failed', err)
     }
