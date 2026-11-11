@@ -53,7 +53,7 @@ import { EmployerEvaluationPage } from '../features/public/pages/EmployerEvaluat
 import { PublicVerificationPage } from '../features/public/pages/PublicVerificationPage'
 import { PublicZorunluStajVerificationPage } from '../features/public/pages/PublicZorunluStajVerificationPage'
 import { SystemConfigsPage } from '../features/admin/pages/SystemConfigsPage'
-import { ReadOnlyCatalogPage } from '../features/domain/ReadOnlyCatalogPage'
+import { ReadOnlyCatalogPage } from '../features/catalogs/pages/ReadOnlyCatalogPage'
 import { AdminAnnouncementsPage } from '../features/announcement/pages/AdminAnnouncementsPage'
 import { CalendarHolidaysPage } from '../features/admin/pages/CalendarHolidaysPage'
 import { AdminReportsPage } from '../features/admin/pages/AdminReportsPage'
