@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../../lib/api'
-import { fetchSgkDocument, fetchSgkRows, updateSgkStatus, uploadSgkDocument } from './sgk'
+import {
+  exportAdministrativeSgkQueue,
+  fetchAdministrativeSgkQueue,
+  fetchSgkDocument,
+  fetchSgkRows,
+  updateSgkStatus,
+  uploadSgkDocument,
+} from './sgk'
 
 describe('SGK API service', () => {
   afterEach(() => vi.restoreAllMocks())
@@ -37,5 +44,21 @@ describe('SGK API service', () => {
 
     await expect(fetchSgkDocument('sgk-1')).resolves.toBe(blob)
     expect(get).toHaveBeenCalledWith('/sgk/sgk-1/document', { responseType: 'blob' })
+  })
+
+  it('fetches the administrative queue with its existing page size', async () => {
+    const rows = [{ id: 'sgk-1', status: 'PENDING' }]
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: { items: rows } } as never)
+
+    await expect(fetchAdministrativeSgkQueue()).resolves.toEqual(rows)
+    expect(get).toHaveBeenCalledWith('/sgk', { params: { pageSize: 200 } })
+  })
+
+  it('exports the administrative queue as an existing blob endpoint', async () => {
+    const blob = new Blob(['xlsx'])
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: blob } as never)
+
+    await expect(exportAdministrativeSgkQueue()).resolves.toBe(blob)
+    expect(get).toHaveBeenCalledWith('/admin-staff/sgk/export', { responseType: 'blob' })
   })
 })

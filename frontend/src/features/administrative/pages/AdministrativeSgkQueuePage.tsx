@@ -4,10 +4,14 @@ import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, FileDown } from 'lucide-react'
 import { Badge, Button, DataToolbar, DocumentPreviewModal, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Select, Table } from '../../../components/ui'
-import { api, unwrapPaginated } from '../../../lib/api'
 import { downloadBlob } from '../../../lib/download-blob'
 import { DocumentTitle } from '../../../routes/pages'
 import { SgkProcessingModal, type SgkItemContext } from '../components/SgkProcessingModal'
+import {
+  exportAdministrativeSgkQueue,
+  fetchAdministrativeSgkQueue,
+  fetchSgkDocument,
+} from '../../domain/api/sgk'
 
 interface SgkQueueItem extends SgkItemContext {
   documentPath?: string | null
@@ -35,12 +39,7 @@ export function AdministrativeSgkQueuePage() {
 
   const query = useQuery({
     queryKey: ['sgk', 'administrative', 'queue'],
-    queryFn: async () => {
-      const response = await api.get<SgkQueueItem[] | { items: SgkQueueItem[] }>('/sgk', {
-        params: { pageSize: 200 },
-      })
-      return unwrapPaginated(response.data)
-    },
+    queryFn: () => fetchAdministrativeSgkQueue<SgkQueueItem>(),
   })
 
   const allRows = query.data ?? []
@@ -63,8 +62,8 @@ export function AdministrativeSgkQueuePage() {
   const handleDownloadExcel = async () => {
     setDownloading(true)
     try {
-      const response = await api.get<Blob>('/admin-staff/sgk/export', { responseType: 'blob' })
-      downloadBlob(response.data, 'KTUN_SGK_Kuyrugu.xlsx')
+      const blob = await exportAdministrativeSgkQueue()
+      downloadBlob(blob, 'KTUN_SGK_Kuyrugu.xlsx')
     } catch {
       // Handled via standard API error normalization
     } finally {
@@ -74,9 +73,9 @@ export function AdministrativeSgkQueuePage() {
 
   const handleDownloadDocument = async (id: string, studentName?: string) => {
     try {
-      const response = await api.get<Blob>(`/sgk/${id}/document`, { responseType: 'blob' })
+      const blob = await fetchSgkDocument(id)
       const safeName = (studentName || 'ogrenci').replace(/\s+/g, '_')
-      downloadBlob(response.data, `SGK_Ise_Giris_${safeName}.pdf`)
+      downloadBlob(blob, `SGK_Ise_Giris_${safeName}.pdf`)
     } catch {
       // Error downloading document
     }
