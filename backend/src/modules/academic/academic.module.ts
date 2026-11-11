@@ -7,6 +7,7 @@ import { AcademicService } from './academic.service';
 import { AcademicDocumentTypesService } from './academic-document-types.service';
 import { AcademicResourcesService } from './academic-resources.service';
 import { AcademicProfileService } from './academic-profile.service';
+import { AcademicStudentHistoryService } from './academic-student-history.service';
 import { IAcademicRepository } from '../../application/ports/academic.repository.port';
 import { AcademicRepository } from '../../infrastructure/repositories/academic.repository';
 import { IFileStorage } from '../../application/ports/file-storage.port';
@@ -55,6 +56,7 @@ import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tr
     AcademicDocumentTypesService,
     AcademicResourcesService,
     AcademicProfileService,
+    AcademicStudentHistoryService,
     { provide: IAcademicRepository, useClass: AcademicRepository },
     { provide: IFileStorage, useClass: MinioFileStorageService },
     { provide: IConfigProvider, useClass: EnvConfigProvider },

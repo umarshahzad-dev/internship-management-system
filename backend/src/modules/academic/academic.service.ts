@@ -44,6 +44,7 @@ import { ManualEvaluationDto } from './dto/manual-evaluation.dto';
 import { AcademicDocumentTypesService } from './academic-document-types.service';
 import { AcademicResourcesService } from './academic-resources.service';
 import { AcademicProfileService } from './academic-profile.service';
+import { AcademicStudentHistoryService } from './academic-student-history.service';
 
 function safeDate(val: Date | string | null | undefined): string {
   if (!val) return '';
@@ -77,13 +78,12 @@ export class AcademicService {
     private readonly auditLogRepository: Repository<AuditLogEntity>,
     @InjectRepository(NotificationOutboxEntity)
     private readonly outboxRepository: Repository<NotificationOutboxEntity>,
-    @InjectRepository(UserEntity)
-    private readonly userRepository: Repository<UserEntity>,
     @InjectRepository(CompanyEntity)
     private readonly companyRepository: Repository<CompanyEntity>,
     private readonly academicDocumentTypesService: AcademicDocumentTypesService,
     private readonly academicResourcesService: AcademicResourcesService,
     private readonly academicProfileService: AcademicProfileService,
+    private readonly academicStudentHistoryService: AcademicStudentHistoryService,
   ) {}
 
   // ==========================================
@@ -861,36 +861,7 @@ export class AcademicService {
   }
 
   async getStudentHistory(studentId: string, departmentId: string) {
-    const student = await this.userRepository.findOne({
-      where: { id: studentId, departmentId, role: UserRole.STUDENT },
-    });
-    if (!student) {
-      throw new DomainException('NOT_FOUND', 'Öğrenci bulunamadı veya bölümünüze ait değil', 404);
-    }
-
-    const internships = await this.internshipRepository.find({
-      where: { studentId },
-      relations: { company: true },
-      order: { createdAt: 'DESC' },
-    });
-
-    return {
-      student: {
-        id: student.id,
-        fullName: `${student.firstName} ${student.lastName}`.trim(),
-        studentNumber: student.studentNumber,
-        email: student.email,
-      },
-      internships: internships.map((i) => ({
-        id: i.id,
-        companyName: i.company.name,
-        startDate: safeDate(i.startDate),
-        endDate: safeDate(i.endDate),
-        status: i.status,
-        academicFinalizedAt: i.academicFinalizedAt,
-        createdAt: i.createdAt,
-      })),
-    };
+    return this.academicStudentHistoryService.getStudentHistory(studentId, departmentId);
   }
 
   // ==========================================

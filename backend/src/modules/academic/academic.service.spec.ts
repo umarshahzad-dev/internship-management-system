@@ -5,6 +5,7 @@ import { DomainException } from '../../common/exceptions/domain.exception';
 import { AcademicDocumentTypesService } from './academic-document-types.service';
 import { AcademicResourcesService } from './academic-resources.service';
 import { AcademicProfileService } from './academic-profile.service';
+import { AcademicStudentHistoryService } from './academic-student-history.service';
 
 describe('AcademicService Unit Tests', () => {
   let service: AcademicService;
@@ -141,11 +142,11 @@ describe('AcademicService Unit Tests', () => {
       mockTokenRepo,
       mockAuditLogRepo,
       mockOutboxRepo,
-      mockUserRepo,
       mockCompanyRepo,
       new AcademicDocumentTypesService(mockDocumentTypeRepo),
       new AcademicResourcesService(mockResourceRepo, mockFileStorage),
       new AcademicProfileService(mockUserRepo),
+      new AcademicStudentHistoryService(mockUserRepo, mockInternshipRepo),
     );
   });
 
