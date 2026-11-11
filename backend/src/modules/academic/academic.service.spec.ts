@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { AcademicService } from './academic.service';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { DomainException } from '../../common/exceptions/domain.exception';
+import { AcademicDocumentTypesService } from './academic-document-types.service';
 
 describe('AcademicService Unit Tests', () => {
   let service: AcademicService;
@@ -132,7 +133,6 @@ describe('AcademicService Unit Tests', () => {
       mockInternshipRepo,
       mockHistoryRepo,
       mockDocumentRepo,
-      mockDocumentTypeRepo,
       mockDailyLogRepo,
       mockEvaluationRepo,
       mockTokenRepo,
@@ -141,6 +141,7 @@ describe('AcademicService Unit Tests', () => {
       mockOutboxRepo,
       mockUserRepo,
       mockCompanyRepo,
+      new AcademicDocumentTypesService(mockDocumentTypeRepo),
     );
   });
 
@@ -409,6 +410,10 @@ describe('AcademicService Unit Tests', () => {
       });
 
       await expect(service.deleteDocumentType('doc-type-1', deptA)).resolves.not.toThrow();
+      expect(mockDocumentTypeRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 'doc-type-1', departmentId: deptA },
+      });
+      expect(mockDocumentTypeRepo.delete).toHaveBeenCalledWith({ id: 'doc-type-1' });
     });
   });
 

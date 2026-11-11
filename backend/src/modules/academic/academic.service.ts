@@ -41,6 +41,7 @@ import { UserRole } from '../../domain/value-objects/role.vo';
 import { CreateAcademicDocumentTypeDto } from './dto/create-document-type.dto';
 import { UpdateAcademicDocumentTypeDto } from './dto/update-document-type.dto';
 import { ManualEvaluationDto } from './dto/manual-evaluation.dto';
+import { AcademicDocumentTypesService } from './academic-document-types.service';
 
 function safeDate(val: Date | string | null | undefined): string {
   if (!val) return '';
@@ -64,8 +65,6 @@ export class AcademicService {
     private readonly historyRepository: Repository<InternshipStatusHistoryEntity>,
     @InjectRepository(ApplicationDocumentEntity)
     private readonly documentRepository: Repository<ApplicationDocumentEntity>,
-    @InjectRepository(DocumentTypeEntity)
-    private readonly documentTypeRepository: Repository<DocumentTypeEntity>,
     @InjectRepository(DailyLogEntity)
     private readonly dailyLogRepository: Repository<DailyLogEntity>,
     @InjectRepository(EmployerEvaluationEntity)
@@ -82,6 +81,7 @@ export class AcademicService {
     private readonly userRepository: Repository<UserEntity>,
     @InjectRepository(CompanyEntity)
     private readonly companyRepository: Repository<CompanyEntity>,
+    private readonly academicDocumentTypesService: AcademicDocumentTypesService,
   ) {}
 
   // ==========================================
@@ -792,27 +792,14 @@ export class AcademicService {
   // 4. DOCUMENT TYPES (BELGE TÜRLERİ) CRUD
   // ==========================================
   async listDocumentTypes(departmentId: string): Promise<DocumentTypeEntity[]> {
-    return this.documentTypeRepository.find({
-      where: { departmentId },
-      order: { displayOrder: 'ASC', name: 'ASC' },
-    });
+    return this.academicDocumentTypesService.listDocumentTypes(departmentId);
   }
 
   async createDocumentType(
     departmentId: string,
     dto: CreateAcademicDocumentTypeDto,
   ): Promise<DocumentTypeEntity> {
-    const docType = this.documentTypeRepository.create({
-      departmentId,
-      name: dto.name.trim(),
-      description: dto.description?.trim() || null,
-      source: dto.source as DocumentSource,
-      allowedFileTypes: dto.allowedFormats,
-      maxFileSize: dto.maxSizeMb,
-      isRequired: dto.isRequired,
-      displayOrder: dto.displayOrder,
-    });
-    return this.documentTypeRepository.save(docType);
+    return this.academicDocumentTypesService.createDocumentType(departmentId, dto);
   }
 
   async updateDocumentType(
@@ -820,32 +807,11 @@ export class AcademicService {
     departmentId: string,
     dto: UpdateAcademicDocumentTypeDto,
   ): Promise<DocumentTypeEntity> {
-    const docType = await this.documentTypeRepository.findOne({
-      where: { id, departmentId },
-    });
-    if (!docType) {
-      throw new DomainException('NOT_FOUND', 'Belge türü bulunamadı', 404);
-    }
-
-    if (dto.name !== undefined) docType.name = dto.name.trim();
-    if (dto.description !== undefined) docType.description = dto.description?.trim() || null;
-    if (dto.source !== undefined) docType.source = dto.source as DocumentSource;
-    if (dto.allowedFormats !== undefined) docType.allowedFileTypes = dto.allowedFormats;
-    if (dto.maxSizeMb !== undefined) docType.maxFileSize = dto.maxSizeMb;
-    if (dto.isRequired !== undefined) docType.isRequired = dto.isRequired;
-    if (dto.displayOrder !== undefined) docType.displayOrder = dto.displayOrder;
-
-    return this.documentTypeRepository.save(docType);
+    return this.academicDocumentTypesService.updateDocumentType(id, departmentId, dto);
   }
 
   async deleteDocumentType(id: string, departmentId: string): Promise<void> {
-    const docType = await this.documentTypeRepository.findOne({
-      where: { id, departmentId },
-    });
-    if (!docType) {
-      throw new DomainException('NOT_FOUND', 'Belge türü bulunamadı', 404);
-    }
-    await this.documentTypeRepository.delete({ id });
+    return this.academicDocumentTypesService.deleteDocumentType(id, departmentId);
   }
 
   // ==========================================

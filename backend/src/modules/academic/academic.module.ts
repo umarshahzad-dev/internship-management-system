@@ -4,6 +4,7 @@ import { AuthModule } from '../auth/auth.module';
 import { AcademicController } from './academic.controller';
 import { StudentResourceController } from './student-resource.controller';
 import { AcademicService } from './academic.service';
+import { AcademicDocumentTypesService } from './academic-document-types.service';
 import { IAcademicRepository } from '../../application/ports/academic.repository.port';
 import { AcademicRepository } from '../../infrastructure/repositories/academic.repository';
 import { IFileStorage } from '../../application/ports/file-storage.port';
@@ -49,6 +50,7 @@ import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tr
   controllers: [AcademicController, StudentResourceController],
   providers: [
     AcademicService,
+    AcademicDocumentTypesService,
     { provide: IAcademicRepository, useClass: AcademicRepository },
     { provide: IFileStorage, useClass: MinioFileStorageService },
     { provide: IConfigProvider, useClass: EnvConfigProvider },
