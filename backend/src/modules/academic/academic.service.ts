@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import {
@@ -11,15 +11,9 @@ import {
   AcademicCompanyListItem,
   AcademicArchiveListItem,
 } from '../../application/ports/academic.repository.port';
-import archiver from 'archiver';
-import { IFileStorage } from '../../application/ports/file-storage.port';
-import { DomainException } from '../../common/exceptions/domain.exception';
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
 import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
-import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
 import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
-import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
 import { AcademicResourceEntity } from '../../infrastructure/database/entities/academic-resource.entity';
 import { AuditLogEntity } from '../../infrastructure/database/entities/audit-log.entity';
 import { NotificationOutboxEntity } from '../../infrastructure/database/entities/notification-outbox.entity';
@@ -39,29 +33,20 @@ import { AcademicStudentHistoryService } from './academic-student-history.servic
 import { AcademicApplicationReviewService } from './academic-application-review.service';
 import { AcademicEvaluationReviewService } from './academic-evaluation-review.service';
 import { AcademicApplicationQueryService } from './academic-application-query.service';
-import { safeDate } from './academic-formatters';
 import { AcademicEvaluationQueryService } from './academic-evaluation-query.service';
 import { AcademicManualEvaluationService } from './academic-manual-evaluation.service';
 import { AcademicEmployerLinkService } from './academic-employer-link.service';
 import { AcademicArchiveExcelService } from './academic-archive-excel.service';
+import { AcademicArchiveZipService } from './academic-archive-zip.service';
 
 @Injectable()
 export class AcademicService {
-  private readonly logger = new Logger(AcademicService.name);
-
   constructor(
     private readonly academicRepository: IAcademicRepository,
-    private readonly fileStorage: IFileStorage,
-    @InjectRepository(InternshipEntity)
-    private readonly internshipRepository: Repository<InternshipEntity>,
     @InjectRepository(InternshipStatusHistoryEntity)
     private readonly historyRepository: Repository<InternshipStatusHistoryEntity>,
-    @InjectRepository(ApplicationDocumentEntity)
-    private readonly documentRepository: Repository<ApplicationDocumentEntity>,
     @InjectRepository(DailyLogEntity)
     private readonly dailyLogRepository: Repository<DailyLogEntity>,
-    @InjectRepository(EmployerEvaluationEntity)
-    private readonly evaluationRepository: Repository<EmployerEvaluationEntity>,
     @InjectRepository(AuditLogEntity)
     private readonly auditLogRepository: Repository<AuditLogEntity>,
     @InjectRepository(NotificationOutboxEntity)
@@ -79,6 +64,7 @@ export class AcademicService {
     private readonly academicManualEvaluationService: AcademicManualEvaluationService,
     private readonly academicEmployerLinkService: AcademicEmployerLinkService,
     private readonly academicArchiveExcelService: AcademicArchiveExcelService,
+    private readonly academicArchiveZipService: AcademicArchiveZipService,
   ) {}
 
   // ==========================================
@@ -293,121 +279,13 @@ export class AcademicService {
     id: string,
     departmentId: string,
   ): Promise<{ stream: NodeJS.ReadableStream; filename: string }> {
-    const internship = await this.internshipRepository.findOne({
-      where: { id },
-      relations: { student: true, company: true },
-    });
-    if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Staj bulunamadı', 404);
-    }
-    if (internship.departmentId !== departmentId) {
-      throw new DomainException('FORBIDDEN', 'Access denied to other department records', 403);
-    }
-
-    const archive = archiver('zip', { zlib: { level: 9 } });
-
-    // 1. Add Summary Info TXT
-    const summaryText = [
-      `STAJ ARŞİV DOSYASI`,
-      `===================`,
-      `Öğrenci: ${internship.student.firstName} ${internship.student.lastName} (${internship.student.studentNumber || '—'})`,
-      `Kurum: ${internship.company.name}`,
-      `Tarih: ${safeDate(internship.startDate)} - ${safeDate(internship.endDate)}`,
-      `Durum: ${internship.status}`,
-      `Kesinleştirilme: ${internship.academicFinalizedAt ? internship.academicFinalizedAt.toISOString() : '—'}`,
-      `Komisyon Notu: ${internship.academicNote || '—'}`,
-    ].join('\n');
-    archive.append(summaryText, { name: 'ozet.txt' });
-
-    // 2. Fetch Application Documents and append to zip
-    const docs = await this.documentRepository.find({
-      where: { internshipId: id },
-      relations: { documentType: true },
-    });
-
-    for (const doc of docs) {
-      try {
-        if (doc.filePath) {
-          const fileBuf = await this.fileStorage.get(doc.filePath);
-          if (fileBuf) {
-            const ext = doc.filePath.split('.').pop() || 'pdf';
-            const cleanName = (doc.documentType?.name || 'belge').replace(/[^a-zA-Z0-9_-]/g, '_');
-            archive.append(fileBuf, { name: `belgeler/${cleanName}.${ext}` });
-          }
-        }
-      } catch (err) {
-        this.logger.warn(`Could not add doc ${doc.id} to archive zip: ${err}`);
-      }
-    }
-
-    // 3. Add Sicil Fişi Scan if exists
-    const evaluation = await this.evaluationRepository.findOne({ where: { internshipId: id } });
-    if (evaluation?.scannedSicilFisiPath) {
-      try {
-        const sicilBuf = await this.fileStorage.get(evaluation.scannedSicilFisiPath);
-        if (sicilBuf) {
-          archive.append(sicilBuf, { name: 'sicil_fisi.pdf' });
-        }
-      } catch (err) {
-        this.logger.warn(`Could not add sicil fisi to archive zip: ${err}`);
-      }
-    }
-
-    void archive.finalize();
-
-    const studentSafe = `${internship.student.studentNumber || 'ogrenci'}_${internship.student.firstName}_${internship.student.lastName}`.replace(/[^a-zA-Z0-9_-]/g, '_');
-    return {
-      stream: archive,
-      filename: `staj-arsiv-${studentSafe}.zip`,
-    };
+    return this.academicArchiveZipService.exportInternshipZip(id, departmentId);
   }
 
   async exportArchiveBulkZip(
     departmentId: string,
     params: { search?: string; result?: string; termId?: string },
   ): Promise<{ stream: NodeJS.ReadableStream; filename: string }> {
-    const archive = archiver('zip', { zlib: { level: 6 } });
-
-    // 1. Generate Excel Summary and add to root of zip
-    const { buffer: excelBuffer } = await this.exportArchiveExcel(departmentId, params);
-    archive.append(excelBuffer, { name: 'staj-arsivi-ozet.xlsx' });
-
-    // 2. Fetch top 50 internships to bundle documents
-    const result = await this.academicRepository.findArchive(departmentId, {
-      ...params,
-      page: 1,
-      limit: 50,
-    });
-
-    for (const item of result.items) {
-      const folderName = `${item.studentNumber || 'ogrenci'}_${item.studentName}`.replace(/[^a-zA-Z0-9_-]/g, '_');
-      const txt = `Öğrenci: ${item.studentName} (${item.studentNumber})\nFirma: ${item.companyName}\nStaj: ${item.startDate} - ${item.endDate}\nSonuç: ${item.result}\nNot: ${item.academicNote || ''}`;
-      archive.append(txt, { name: `${folderName}/bilgi.txt` });
-
-      try {
-        const docs = await this.documentRepository.find({
-          where: { internshipId: item.id },
-          relations: { documentType: true },
-        });
-        for (const doc of docs) {
-          if (doc.filePath) {
-            const buf = await this.fileStorage.get(doc.filePath);
-            if (buf) {
-              const cleanName = (doc.documentType?.name || 'belge').replace(/[^a-zA-Z0-9_-]/g, '_');
-              archive.append(buf, { name: `${folderName}/${cleanName}.pdf` });
-            }
-          }
-        }
-      } catch {
-        // Continue if any document fails
-      }
-    }
-
-    void archive.finalize();
-    const dateStr = safeDate(new Date()).replace(/-/g, '');
-    return {
-      stream: archive,
-      filename: `toplu-staj-arsivi-${dateStr}.zip`,
-    };
+    return this.academicArchiveZipService.exportArchiveBulkZip(departmentId, params);
   }
 }

@@ -29,6 +29,7 @@ import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
 import { createHash } from 'crypto';
 import ExcelJS from 'exceljs';
 import { AcademicArchiveExcelService } from './academic-archive-excel.service';
+import { AcademicArchiveZipService } from './academic-archive-zip.service';
 
 describe('AcademicService Unit Tests', () => {
   let service: AcademicService;
@@ -155,12 +156,8 @@ describe('AcademicService Unit Tests', () => {
 
     service = new AcademicService(
       mockAcademicRepo,
-      mockFileStorage,
-      mockInternshipRepo,
       mockHistoryRepo,
-      mockDocumentRepo,
       mockDailyLogRepo,
-      mockEvaluationRepo,
       mockAuditLogRepo,
       mockOutboxRepo,
       mockCompanyRepo,
@@ -197,12 +194,13 @@ describe('AcademicService Unit Tests', () => {
         mockDateProvider,
       ),
       new AcademicArchiveExcelService(mockAcademicRepo),
-      new AcademicEmployerLinkService(
+      new AcademicArchiveZipService(
         mockInternshipRepo,
-        mockTokenRepo,
-        mockDataSource,
-        mockConfig,
-        mockDateProvider,
+        mockDocumentRepo,
+        mockEvaluationRepo,
+        mockAcademicRepo,
+        mockFileStorage,
+        new AcademicArchiveExcelService(mockAcademicRepo),
       ),
     );
   });
@@ -300,6 +298,98 @@ describe('AcademicService Unit Tests', () => {
         '—',
         'Resubmission required',
       ]);
+    });
+  });
+
+  describe('Archive ZIP exports', () => {
+    it('exports a department-owned internship with its summary, documents, and scanned evaluation', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({
+        id: internshipId,
+        departmentId: deptA,
+        status: InternshipStatus.COMPLETED,
+        startDate: new Date('2026-03-01T00:00:00.000Z'),
+        endDate: new Date('2026-03-30T00:00:00.000Z'),
+        academicFinalizedAt: null,
+        academicNote: null,
+        student: { firstName: 'Ada', lastName: 'Doe', studentNumber: 'S1' },
+        company: { name: 'Example Inc' },
+      });
+      mockDocumentRepo.find.mockResolvedValue([
+        {
+          id: 'document-1',
+          filePath: 'uploads/transcript.pdf',
+          documentType: { name: 'Transcript' },
+        },
+      ]);
+      mockEvaluationRepo.findOne.mockResolvedValue({
+        internshipId,
+        scannedSicilFisiPath: 'evaluations/sicil-fisi.pdf',
+      });
+
+      const exported = await service.exportInternshipZip(internshipId, deptA);
+      expect(exported.filename).toBe('staj-arsiv-S1_Ada_Doe.zip');
+      expect(mockInternshipRepo.findOne).toHaveBeenCalledWith({
+        where: { id: internshipId },
+        relations: { student: true, company: true },
+      });
+      expect(mockDocumentRepo.find).toHaveBeenCalledWith({
+        where: { internshipId },
+        relations: { documentType: true },
+      });
+      expect(mockEvaluationRepo.findOne).toHaveBeenCalledWith({ where: { internshipId } });
+      expect(mockFileStorage.get.mock.calls.map(([path]) => path)).toEqual([
+        'uploads/transcript.pdf',
+        'evaluations/sicil-fisi.pdf',
+      ]);
+
+      const chunks: Buffer[] = [];
+      await new Promise<void>((resolve, reject) => {
+        exported.stream.on('data', (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
+        exported.stream.on('end', resolve);
+        exported.stream.on('error', reject);
+      });
+      const zip = Buffer.concat(chunks);
+      expect(zip.includes(Buffer.from('ozet.txt'))).toBe(true);
+      expect(zip.includes(Buffer.from('belgeler/Transcript.pdf'))).toBe(true);
+      expect(zip.includes(Buffer.from('sicil_fisi.pdf'))).toBe(true);
+    });
+
+    it('denies single-internship archive export before reading documents or storage across departments', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({ id: internshipId, departmentId: deptB });
+
+      await expect(service.exportInternshipZip(internshipId, deptA)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        statusCode: 403,
+      });
+      expect(mockDocumentRepo.find).not.toHaveBeenCalled();
+      expect(mockEvaluationRepo.findOne).not.toHaveBeenCalled();
+      expect(mockFileStorage.get).not.toHaveBeenCalled();
+    });
+
+    it('preserves the bulk archive summary, top-50 query, and dated filename', async () => {
+      mockAcademicRepo.findArchive.mockResolvedValue({ items: [], total: 0, page: 1, limit: 50, totalPages: 0 });
+
+      const exported = await service.exportArchiveBulkZip(deptA, { result: 'PASS', termId: 'term-1' });
+      expect(exported.filename).toMatch(/^toplu-staj-arsivi-\d{8}\.zip$/u);
+      expect(mockAcademicRepo.findArchive).toHaveBeenNthCalledWith(1, deptA, {
+        result: 'PASS',
+        termId: 'term-1',
+        page: 1,
+        limit: 10000,
+      });
+      expect(mockAcademicRepo.findArchive).toHaveBeenNthCalledWith(2, deptA, {
+        result: 'PASS',
+        termId: 'term-1',
+        page: 1,
+        limit: 50,
+      });
+      const chunks: Buffer[] = [];
+      await new Promise<void>((resolve, reject) => {
+        exported.stream.on('data', (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
+        exported.stream.on('end', resolve);
+        exported.stream.on('error', reject);
+      });
+      expect(Buffer.concat(chunks).includes(Buffer.from('staj-arsivi-ozet.xlsx'))).toBe(true);
     });
   });
 
