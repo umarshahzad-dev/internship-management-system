@@ -33,6 +33,7 @@ import type {
   StudentApplicationProfile,
 } from '../api/application'
 import { buildStudentApplicationDraftPayload } from '../model/application-payload'
+import { calculateApplicationWorkingDays } from '../model/application-working-days'
 
 interface ApplyWizardProps {
   existingInternshipId?: string | null
@@ -189,29 +190,7 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
 
   // Live Working Days Calculation (Strictly Mon-Fri, minus calendar holidays)
   const calculatedWorkingDays = useMemo(() => {
-    if (!startDate || !endDate) return 0
-    const start = new Date(startDate)
-    const end = new Date(endDate)
-    if (start > end) return 0
-
-    const holidaySet = new Set(
-      (calendarData?.holidays || []).map((h) => new Date(h.date).toISOString().slice(0, 10)),
-    )
-
-    let count = 0
-    const cur = new Date(start)
-    while (cur <= end) {
-      const dayOfWeek = cur.getUTCDay()
-      // Mon=1 ... Fri=5
-      if (dayOfWeek >= 1 && dayOfWeek <= 5) {
-        const dStr = cur.toISOString().slice(0, 10)
-        if (!holidaySet.has(dStr)) {
-          count++
-        }
-      }
-      cur.setUTCDate(cur.getUTCDate() + 1)
-    }
-    return count
+    return calculateApplicationWorkingDays(startDate, endDate, calendarData?.holidays || [])
   }, [startDate, endDate, calendarData])
 
   const isWorkingDaysValid =
