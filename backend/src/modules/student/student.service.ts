@@ -47,6 +47,7 @@ import { StudentAnnouncementsService } from './student-announcements.service';
 import { StudentDashboardService } from './student-dashboard.service';
 import { StudentInternshipQueryService } from './student-internship-query.service';
 import { StudentLogbookQueryService } from './student-logbook-query.service';
+import { StudentInternshipWithdrawalService } from './student-internship-withdrawal.service';
 import { ACTIVE_STATUSES } from './student-active-statuses';
 import { getHolidayWhere } from './student-holiday-scope';
 
@@ -108,6 +109,7 @@ export class StudentService {
     private readonly studentDashboardService: StudentDashboardService,
     private readonly studentInternshipQueryService: StudentInternshipQueryService,
     private readonly studentLogbookQueryService: StudentLogbookQueryService,
+    private readonly studentInternshipWithdrawalService: StudentInternshipWithdrawalService,
   ) {}
 
   // -------------------------------------------------------------
@@ -604,46 +606,7 @@ export class StudentService {
   }
 
   async withdrawInternship(internshipId: string, studentId: string) {
-    const internship = await this.internshipRepo.findOne({
-      where: { id: internshipId },
-    });
-    if (!internship) throw new DomainException('NOT_FOUND', 'Staj bulunamadı', 404);
-    if (internship.studentId !== studentId) {
-      throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
-    }
-
-    if (
-      internship.status !== InternshipStatus.DRAFT &&
-      internship.status !== InternshipStatus.PENDING_COMMISSION
-    ) {
-      throw new DomainException(
-        'INVALID_STATE',
-        'Yalnızca taslak veya komisyon onayındaki başvurular geri çekilebilir',
-        409,
-      );
-    }
-
-    const oldStatus = internship.status;
-    const now = this.dateProvider.now();
-
-    await this.dataSource.transaction(async (manager) => {
-      internship.status = InternshipStatus.CANCELLED;
-      internship.locked = true;
-      await manager.save(InternshipEntity, internship);
-
-      const history = manager.create(InternshipStatusHistoryEntity, {
-        id: randomUUID(),
-        internshipId: internship.id,
-        fromStatus: oldStatus,
-        toStatus: InternshipStatus.CANCELLED,
-        reason: 'Başvuru öğrenci tarafından geri çekildi.',
-        changedBy: studentId,
-        changedAt: now,
-      });
-      await manager.save(InternshipStatusHistoryEntity, history);
-    });
-
-    return { success: true, status: InternshipStatus.CANCELLED };
+    return this.studentInternshipWithdrawalService.withdrawInternship(internshipId, studentId);
   }
 
   // -------------------------------------------------------------

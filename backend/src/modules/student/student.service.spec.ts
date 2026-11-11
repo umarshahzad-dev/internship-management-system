@@ -4,6 +4,9 @@ import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { StudentDashboardService } from './student-dashboard.service';
 import { StudentInternshipQueryService } from './student-internship-query.service';
 import { StudentLogbookQueryService } from './student-logbook-query.service';
+import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
+import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
+import { StudentInternshipWithdrawalService } from './student-internship-withdrawal.service';
 
 describe('StudentService dashboard', () => {
   const studentId = 'student-1';
@@ -28,6 +31,13 @@ describe('StudentService dashboard', () => {
       calculate: vi.fn().mockReturnValue({ workingDays: [], workingDaysCount: 0 }),
     };
     const dateProvider = { now: vi.fn().mockReturnValue(now) };
+    const transactionManager = {
+      save: vi.fn().mockImplementation(async (_entityType, entity) => entity),
+      create: vi.fn().mockImplementation((entityType, data) => ({ ...data, __entityType: entityType })),
+    };
+    const dataSource = {
+      transaction: vi.fn().mockImplementation(async (callback) => callback(transactionManager)),
+    };
     const dashboardService = new StudentDashboardService(
       userRepo as any,
       internshipRepo as any,
@@ -57,6 +67,11 @@ describe('StudentService dashboard', () => {
       dailyLogRepo as any,
       workingDaysCalc as any,
     );
+    const withdrawalService = new StudentInternshipWithdrawalService(
+      dataSource as any,
+      internshipRepo as any,
+      dateProvider as any,
+    );
 
     const service = new StudentService(
       internshipRepo as any,
@@ -81,7 +96,7 @@ describe('StudentService dashboard', () => {
       {} as any,
       {} as any,
       {} as any,
-      {} as any,
+      dataSource as any,
       {} as any,
       {} as any,
       {} as any,
@@ -91,12 +106,15 @@ describe('StudentService dashboard', () => {
       dashboardService,
       internshipQueryService,
       logbookQueryService,
+      withdrawalService,
     );
 
     return {
       service,
       userRepo,
       internshipRepo,
+      dataSource,
+      transactionManager,
       documentRepo,
       holidayRepo,
       dailyLogRepo,
@@ -109,6 +127,7 @@ describe('StudentService dashboard', () => {
       dashboardService,
       internshipQueryService,
       logbookQueryService,
+      withdrawalService,
     };
   }
 
@@ -558,4 +577,75 @@ describe('StudentService dashboard', () => {
       order: { logDate: 'ASC' },
     });
   });
+
+  it('rejects withdrawal when the internship does not exist or belongs to another student', async () => {
+    const { service, internshipRepo, dataSource } = createService();
+    internshipRepo.findOne.mockResolvedValue(null);
+    await expect(service.withdrawInternship('missing', studentId)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      statusCode: 404,
+    });
+
+    internshipRepo.findOne.mockResolvedValue({ id: 'foreign', studentId: 'other-student' });
+    await expect(service.withdrawInternship('foreign', studentId)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      statusCode: 403,
+    });
+    expect(dataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects withdrawal outside draft and pending-commission states before a transaction', async () => {
+    const { service, internshipRepo, dataSource } = createService();
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-10',
+      studentId,
+      status: InternshipStatus.ONGOING,
+    });
+
+    await expect(service.withdrawInternship('internship-10', studentId)).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+      statusCode: 409,
+      message: 'Yalnızca taslak veya komisyon onayındaki başvurular geri çekilebilir',
+    });
+    expect(dataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  it.each([InternshipStatus.DRAFT, InternshipStatus.PENDING_COMMISSION])(
+    'cancels a %s internship and writes the existing status history in one transaction',
+    async (oldStatus) => {
+      const { service, internshipRepo, dataSource, transactionManager } = createService();
+      const internship = {
+        id: 'internship-11',
+        studentId,
+        status: oldStatus,
+        locked: false,
+      };
+      internshipRepo.findOne.mockResolvedValue(internship);
+
+      await expect(service.withdrawInternship('internship-11', studentId)).resolves.toEqual({
+        success: true,
+        status: InternshipStatus.CANCELLED,
+      });
+
+      expect(internship).toMatchObject({ status: InternshipStatus.CANCELLED, locked: true });
+      expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+      expect(transactionManager.save).toHaveBeenNthCalledWith(1, InternshipEntity, internship);
+      expect(transactionManager.create).toHaveBeenCalledWith(
+        InternshipStatusHistoryEntity,
+        expect.objectContaining({
+          internshipId: 'internship-11',
+          fromStatus: oldStatus,
+          toStatus: InternshipStatus.CANCELLED,
+          reason: 'Başvuru öğrenci tarafından geri çekildi.',
+          changedBy: studentId,
+          changedAt: now,
+        }),
+      );
+      expect(transactionManager.save).toHaveBeenNthCalledWith(
+        2,
+        InternshipStatusHistoryEntity,
+        expect.objectContaining({ __entityType: InternshipStatusHistoryEntity }),
+      );
+    },
+  );
 });
