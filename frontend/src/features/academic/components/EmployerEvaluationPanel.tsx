@@ -5,6 +5,7 @@ import { Input } from '../../../components/ui/Input'
 import { Select } from '../../../components/ui/Select'
 import { Textarea } from '../../../components/ui/Textarea'
 import { FileUpload } from '../../../components/ui/FileUpload'
+import { requestEmployerEvaluationLink, submitManualEmployerEvaluation } from '../api/employer-evaluation-panel'
 import { employerEvaluationCriteria } from '../model/evaluation-criteria'
 
 export { employerEvaluationCriteria }
@@ -29,11 +30,7 @@ export function EmployerEvaluationPanel({ internshipId, onEvaluationSubmitted }:
   const generateLink = async () => {
     try {
       setError(null)
-      const res = await fetch(`/api/v1/academic/evaluations/${internshipId}/resend-employer-link`, {
-        method: 'POST',
-      })
-      if (!res.ok) throw new Error('Bağlantı oluşturulamadı')
-      const data = await res.json()
+      const data = await requestEmployerEvaluationLink(internshipId)
       setLink(data.link || `${window.location.origin}/employer/evaluate/${data.token || ''}`)
     } catch (e: any) {
       setError(e.message)
@@ -53,17 +50,12 @@ export function EmployerEvaluationPanel({ internshipId, onEvaluationSubmitted }:
         gradePayload[key] = { letter: grades[key] }
       }
 
-      const res = await fetch(`/api/v1/academic/evaluations/${internshipId}/manual-evaluation`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          employerName,
-          grades: gradePayload,
-          comments: comments || undefined,
-          scannedPdfBase64,
-        }),
+      await submitManualEmployerEvaluation(internshipId, {
+        employerName,
+        grades: gradePayload,
+        comments: comments || undefined,
+        scannedPdfBase64,
       })
-      if (!res.ok) throw new Error('Değerlendirme kaydedilemedi')
       onEvaluationSubmitted?.()
     } catch (e: any) {
       setError(e.message)
