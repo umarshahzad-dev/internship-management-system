@@ -12,7 +12,6 @@ import { ApplicationDocumentEntity } from '../../infrastructure/database/entitie
 import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
 import { AcademicCalendarEntity } from '../../infrastructure/database/entities/academic-calendar.entity';
 import { HolidayEntity } from '../../infrastructure/database/entities/holiday.entity';
-import { AcademicResourceEntity } from '../../infrastructure/database/entities/academic-resource.entity';
 import { NotificationOutboxEntity, OutboxStatus } from '../../infrastructure/database/entities/notification-outbox.entity';
 import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity';
 import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
@@ -39,6 +38,7 @@ import { GenerateApplicationFormUseCase } from '../../application/use-cases/inte
 import { GenerateStajDefteriUseCase } from '../../application/use-cases/daily-log/generate-staj-defteri.use-case';
 import { GenerateSicilFisiUseCase } from '../../application/use-cases/internship/generate-sicil-fisi.use-case';
 import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/generate-zorunlu-staj-belgesi.use-case';
+import { StudentResourcesService } from './student-resources.service';
 
 import {
   CreateDraftInternshipDto,
@@ -84,8 +84,6 @@ export class StudentService {
     private readonly calendarRepo: Repository<AcademicCalendarEntity>,
     @InjectRepository(HolidayEntity)
     private readonly holidayRepo: Repository<HolidayEntity>,
-    @InjectRepository(AcademicResourceEntity)
-    private readonly resourceRepo: Repository<AcademicResourceEntity>,
     @InjectRepository(NotificationOutboxEntity)
     private readonly outboxRepo: Repository<NotificationOutboxEntity>,
     @InjectRepository(EmployerTokenEntity)
@@ -107,6 +105,7 @@ export class StudentService {
     private readonly generateSicilFisiUseCase: GenerateSicilFisiUseCase,
     private readonly generateZorunluStajBelgesiUseCase: GenerateZorunluStajBelgesiUseCase,
     private readonly dataSource: DataSource,
+    private readonly studentResourcesService: StudentResourcesService,
   ) {}
 
   private getHolidayWhere(departmentId?: string | null) {
@@ -1586,43 +1585,14 @@ export class StudentService {
   }
 
   async getResources(studentId: string) {
-    const student = await this.userRepo.findOne({ where: { id: studentId } });
-    if (!student?.departmentId) return [];
-    const resources = await this.resourceRepo.find({
-      where: { departmentId: student.departmentId },
-      order: { createdAt: 'DESC' },
-    });
-    return resources.map((r) => {
-      const byteCount = r.sizeBytes != null ? Number(r.sizeBytes) : 0;
-      return {
-        ...r,
-        sizeBytes: byteCount,
-        fileSize: byteCount,
-        size: byteCount,
-      };
-    });
+    return this.studentResourcesService.getResources(studentId);
   }
 
   async downloadResource(
     id: string,
     studentId: string,
   ): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
-    const student = await this.userRepo.findOne({ where: { id: studentId } });
-    if (!student?.departmentId) {
-      throw new DomainException('FORBIDDEN', 'Öğrencinin bölüm kaydı bulunamadı', 403);
-    }
-    const resource = await this.resourceRepo.findOne({
-      where: { id, departmentId: student.departmentId },
-    });
-    if (!resource) {
-      throw new DomainException('NOT_FOUND', 'Kaynak dosya bulunamadı', 404);
-    }
-    const buffer = await this.fileStorage.get(resource.filePath);
-    return {
-      buffer,
-      mimeType: resource.mimeType,
-      filename: resource.title,
-    };
+    return this.studentResourcesService.downloadResource(id, studentId);
   }
 
   async getCompanies(query: PaginationQueryDto) {
