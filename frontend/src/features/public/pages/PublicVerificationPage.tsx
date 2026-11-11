@@ -7,33 +7,11 @@ import {
   GraduationCap,
   Clock,
 } from 'lucide-react'
-import { publicApi, normalizeApiError } from '../../../lib/api'
+import { normalizeApiError } from '../../../lib/api'
+import { fetchPublicInternshipVerification } from '../api/verification'
 import { DocumentTitle } from '../../../routes/pages'
 import { LoadingState, ErrorState } from '../../../components/ui'
 import ktunLogo from '../../../assets/ktun-icon.png'
-
-interface PublicVerificationResponse {
-  valid: boolean
-  university: string
-  faculty: string
-  department: string
-  student: {
-    name: string
-    number: string
-  }
-  internship: {
-    company: string
-    startDate: string
-    endDate: string
-  }
-  audit: {
-    uuid: string
-    studentDeclarationAt: string | null
-    employerApprovalAt: string | null
-    commissionApprovalAt: string | null
-    finalizationAt: string | null
-  }
-}
 
 export function PublicVerificationPage() {
   const params = useParams<{ internshipId?: string; id?: string }>()
@@ -41,12 +19,7 @@ export function PublicVerificationPage() {
 
   const query = useQuery({
     queryKey: ['public-verification', internshipId],
-    queryFn: async () => {
-      const res = await publicApi.get<PublicVerificationResponse>(
-        `/public/internship/${internshipId}/verify`,
-      )
-      return res.data
-    },
+    queryFn: () => fetchPublicInternshipVerification(internshipId),
     enabled: Boolean(internshipId),
   })
 
