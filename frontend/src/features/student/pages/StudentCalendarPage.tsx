@@ -1,16 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { Calendar, Clock, Sparkles } from 'lucide-react'
-import { api } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
 import type { UpcomingCalendar } from '../types'
+import { fetchStudentCalendar } from '../api/dashboard'
 
 export function StudentCalendarPage() {
   const { data: calendar, isLoading } = useQuery<UpcomingCalendar>({
     queryKey: ['student', 'calendar'],
-    queryFn: async () => {
-      const res = await api.get<UpcomingCalendar>('/student/calendar')
-      return res.data
-    },
+    queryFn: fetchStudentCalendar,
   })
 
   return (
