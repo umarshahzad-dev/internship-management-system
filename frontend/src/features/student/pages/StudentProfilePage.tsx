@@ -4,6 +4,7 @@ import { api, normalizeApiError } from '../../../lib/api'
 import { useToast } from '../../../components/ui'
 import { ProfilePhotoUpload } from '../../../components/ProfilePhotoUpload'
 import type { StudentProfileData } from '../types'
+import { requestPasswordReset } from '../../auth/auth.service'
 
 export const StudentProfilePage: React.FC = () => {
   const { addToast } = useToast()
@@ -60,7 +61,7 @@ export const StudentProfilePage: React.FC = () => {
     setResettingPassword(true)
     setResetError(null)
     try {
-      await api.post('/auth/password-reset/request', { email: profile.email })
+      await requestPasswordReset(profile.email)
       setResetSuccess(true)
       addToast({ variant: 'success', title: 'Başarılı', message: 'Şifre sıfırlama bağlantısı e-posta adresinize gönderildi.' })
     } catch (err) {
