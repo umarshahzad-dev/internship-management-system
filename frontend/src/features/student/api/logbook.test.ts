@@ -1,9 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../../lib/api'
-import { createStudentDailyLog, submitStudentLogbook, updateStudentDailyLog } from './logbook'
+import { createStudentDailyLog, fetchStudentExpectedWorkingDays, submitStudentLogbook, updateStudentDailyLog } from './logbook'
 
 describe('student logbook API service', () => {
   afterEach(() => vi.restoreAllMocks())
+
+  it('fetches expected working days from the existing student daily-log endpoint', async () => {
+    const days = [{ date: '2026-07-01', status: 'PENDING' }]
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: days } as never)
+
+    await expect(fetchStudentExpectedWorkingDays('internship-1')).resolves.toEqual(days)
+    expect(get).toHaveBeenCalledWith('/student/internships/internship-1/daily-logs')
+  })
 
   it('creates a daily log with the existing multipart body and header', async () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)

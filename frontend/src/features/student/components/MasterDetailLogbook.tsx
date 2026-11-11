@@ -14,8 +14,12 @@ import {
   ChevronRight,
   ChevronUp,
 } from 'lucide-react'
-import { api } from '../../../lib/api'
-import { createStudentDailyLog, submitStudentLogbook, updateStudentDailyLog } from '../api/logbook'
+import {
+  createStudentDailyLog,
+  fetchStudentExpectedWorkingDays,
+  submitStudentLogbook,
+  updateStudentDailyLog,
+} from '../api/logbook'
 import { useToast } from '../../../components/ui'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
 import type { ExpectedWorkingDay } from '../types'
@@ -59,12 +63,7 @@ export function MasterDetailLogbook({
     refetch,
   } = useQuery<ExpectedWorkingDay[]>({
     queryKey: ['student', 'internship', internshipId, 'daily-logs'],
-    queryFn: async () => {
-      const res = await api.get<ExpectedWorkingDay[]>(
-        `/student/internships/${internshipId}/daily-logs`,
-      )
-      return res.data
-    },
+    queryFn: () => fetchStudentExpectedWorkingDays(internshipId),
     select: (data) => {
       return data
     },

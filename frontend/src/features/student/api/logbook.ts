@@ -1,4 +1,10 @@
 import { api } from '../../../lib/api'
+import type { ExpectedWorkingDay } from '../types'
+
+export async function fetchStudentExpectedWorkingDays(internshipId: string): Promise<ExpectedWorkingDay[]> {
+  const { data } = await api.get<ExpectedWorkingDay[]>(`/student/internships/${internshipId}/daily-logs`)
+  return data
+}
 
 export function createStudentDailyLog(internshipId: string, formData: FormData) {
   return api.post(`/student/internships/${internshipId}/daily-logs`, formData, {
