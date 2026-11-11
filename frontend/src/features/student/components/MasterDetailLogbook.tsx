@@ -23,6 +23,7 @@ import {
 import { useToast } from '../../../components/ui'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
 import type { ExpectedWorkingDay } from '../types'
+import { groupLogbookDaysByWeek } from '../model/logbook-weeks'
 
 interface MasterDetailLogbookProps {
   internshipId: string
@@ -149,48 +150,7 @@ export function MasterDetailLogbook({
   const filledDaysCount = days.filter((d) => d.isFilled).length
   const allDaysFilled = totalDays > 0 && filledDaysCount === totalDays
 
-  // Group days by calendar week for clean accordion view
-  interface WeekGroup {
-    weekIndex: number
-    label: string
-    dateRange: string
-    days: { day: ExpectedWorkingDay; originalIndex: number }[]
-    filledCount: number
-    hasRevision: boolean
-  }
-
-  const weekGroups = useMemo(() => {
-    const groups: WeekGroup[] = []
-    let currentGroup: WeekGroup | null = null
-    let currentWeekNum = 0
-
-    days.forEach((day, idx) => {
-      const d = new Date(day.date)
-      const dayOfWeek = (d.getDay() + 6) % 7 // 0=Mon, 6=Sun
-      const monday = new Date(d)
-      monday.setDate(d.getDate() - dayOfWeek)
-      const weekKey = monday.toISOString().slice(0, 10)
-
-      if (!currentGroup || currentGroup.dateRange !== weekKey) {
-        currentWeekNum++
-        currentGroup = {
-          weekIndex: currentWeekNum,
-          label: `${currentWeekNum}. Hafta`,
-          dateRange: weekKey,
-          days: [],
-          filledCount: 0,
-          hasRevision: false,
-        }
-        groups.push(currentGroup)
-      }
-
-      currentGroup.days.push({ day, originalIndex: idx })
-      if (day.isFilled) currentGroup.filledCount++
-      if (day.isRevisionFlagged) currentGroup.hasRevision = true
-    })
-
-    return groups
-  }, [days])
+  const weekGroups = useMemo(() => groupLogbookDaysByWeek(days), [days])
 
   // Collapsed state for each week.
   const [collapsedWeeks, setCollapsedWeeks] = useState<Record<number, boolean>>({})
