@@ -12,27 +12,14 @@ import {
   useToast,
 } from '../../components/ui'
 import { DocumentTitle } from '../../routes/pages'
-import { api, normalizeApiError } from '../../lib/api'
+import { normalizeApiError } from '../../lib/api'
 import { invalidateDomainQueries } from '../../lib/mutation-invalidation'
 import { queryClient } from '../../lib/query-client'
 import { queryKeys } from '../../lib/query-keys'
 import { ProfilePhotoUpload } from '../../components/ProfilePhotoUpload'
 import { Building, Lock, Mail, Shield } from 'lucide-react'
 import { changePassword } from '../auth/auth.service'
-import { updateUserProfile } from './api/user-profile'
-
-interface UserProfileResponse {
-  id: string
-  email: string
-  firstName: string
-  lastName: string
-  role: string
-  departmentId: string | null
-  departmentName?: string | null
-  profilePhotoPath: string | null
-  phone?: string | null
-  address?: string | null
-}
+import { fetchCurrentUserProfile, fetchProfileDepartments, updateUserProfile } from './api/user-profile'
 
 export function formatUnitDepartment(role?: string, departmentName?: string | null): string {
   if (role === 'ADMIN') {
@@ -60,16 +47,13 @@ export function ProfilePage() {
   const { addToast } = useToast()
   const profile = useQuery({
     queryKey: queryKeys.auth.me,
-    queryFn: async () => (await api.get<UserProfileResponse>('/auth/me')).data,
+    queryFn: fetchCurrentUserProfile,
   })
 
   // Department name lookup
   const departmentsQuery = useQuery({
     queryKey: queryKeys.departments.all,
-    queryFn: async () => {
-      const res = await api.get<{ items?: Array<{ id: string; name: string }> }>('/departments')
-      return res.data.items || []
-    },
+    queryFn: fetchProfileDepartments,
     enabled: Boolean(profile.data?.departmentId && !profile.data?.departmentName),
   })
 

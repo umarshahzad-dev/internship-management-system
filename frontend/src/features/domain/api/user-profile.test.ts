@@ -1,9 +1,30 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../../lib/api'
-import { updateUserProfile, uploadProfilePhoto } from './user-profile'
+import {
+  fetchCurrentUserProfile,
+  fetchProfileDepartments,
+  updateUserProfile,
+  uploadProfilePhoto,
+} from './user-profile'
 
 describe('user profile API service', () => {
   afterEach(() => vi.restoreAllMocks())
+
+  it('fetches the existing current-user profile endpoint', async () => {
+    const result = { id: 'user-1', role: 'ACADEMIC' }
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: result } as never)
+
+    await expect(fetchCurrentUserProfile()).resolves.toBe(result)
+    expect(get).toHaveBeenCalledWith('/auth/me')
+  })
+
+  it('fetches profile department options and keeps the items fallback', async () => {
+    const result = [{ id: 'department-1', name: 'Computer Engineering' }]
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: { items: result } } as never)
+
+    await expect(fetchProfileDepartments()).resolves.toBe(result)
+    expect(get).toHaveBeenCalledWith('/departments')
+  })
 
   it('patches the current-user endpoint with the existing profile fields', async () => {
     const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: {} } as never)
