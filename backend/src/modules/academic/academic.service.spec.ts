@@ -6,10 +6,16 @@ import { AcademicDocumentTypesService } from './academic-document-types.service'
 import { AcademicResourcesService } from './academic-resources.service';
 import { AcademicProfileService } from './academic-profile.service';
 import { AcademicStudentHistoryService } from './academic-student-history.service';
+import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
+import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tracking.entity';
+import { NotificationOutboxEntity } from '../../infrastructure/database/entities/notification-outbox.entity';
+import { UserEntity } from '../../infrastructure/database/entities/user.entity';
+import { AcademicApplicationReviewService } from './academic-application-review.service';
 
 describe('AcademicService Unit Tests', () => {
   let service: AcademicService;
   let mockDataSource: any;
+  let mockTransactionManager: any;
   let mockAcademicRepo: any;
   let mockFileStorage: any;
   let mockConfig: any;
@@ -33,21 +39,21 @@ describe('AcademicService Unit Tests', () => {
   const internshipId = '44444444-4444-4444-4444-444444444444';
 
   beforeEach(() => {
+    mockTransactionManager = {
+      save: vi.fn().mockImplementation(async (entity) => entity),
+      create: vi.fn().mockImplementation((entityType, data) => ({ ...data, __entityType: entityType })),
+      findOne: vi.fn().mockResolvedValue(null),
+      find: vi.fn().mockResolvedValue([]),
+      createQueryBuilder: vi.fn().mockReturnValue({
+        update: vi.fn().mockReturnThis(),
+        set: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        execute: vi.fn().mockResolvedValue({ affected: 1 }),
+      }),
+    };
     mockDataSource = {
       transaction: vi.fn().mockImplementation(async (cb: any) => {
-        const fakeManager = {
-          save: vi.fn().mockImplementation((entity) => Promise.resolve({ id: 'saved-id', ...entity })),
-          create: vi.fn().mockImplementation((cls, data) => ({ ...data })),
-          findOne: vi.fn().mockResolvedValue(null),
-          find: vi.fn().mockResolvedValue([]),
-          createQueryBuilder: vi.fn().mockReturnValue({
-            update: vi.fn().mockReturnThis(),
-            set: vi.fn().mockReturnThis(),
-            where: vi.fn().mockReturnThis(),
-            execute: vi.fn().mockResolvedValue({ affected: 1 }),
-          }),
-        };
-        return cb(fakeManager);
+        return cb(mockTransactionManager);
       }),
     };
 
@@ -147,6 +153,7 @@ describe('AcademicService Unit Tests', () => {
       new AcademicResourcesService(mockResourceRepo, mockFileStorage),
       new AcademicProfileService(mockUserRepo),
       new AcademicStudentHistoryService(mockUserRepo, mockInternshipRepo),
+      new AcademicApplicationReviewService(mockDataSource, mockInternshipRepo, mockDateProvider),
     );
   });
 
@@ -161,16 +168,58 @@ describe('AcademicService Unit Tests', () => {
 
   describe('Applications Queue & Approval Flow', () => {
     it('approves application successfully when pending commission', async () => {
-      mockInternshipRepo.findOne.mockResolvedValue({
+      const internship = {
         id: internshipId,
         departmentId: deptA,
         status: InternshipStatus.PENDING_COMMISSION,
         student: { id: 's-1', firstName: 'Ali', lastName: 'Yılmaz', email: 'ali@ktun.edu.tr' },
         company: { name: 'Aselsan' },
-      });
+      };
+      const administrativeStaff = { id: 'admin-staff-1', email: 'admin@ktun.edu.tr' };
+      mockInternshipRepo.findOne.mockResolvedValue(internship);
+      mockTransactionManager.find.mockResolvedValue([administrativeStaff]);
 
       await expect(service.approveApplication(internshipId, deptA, academicId)).resolves.not.toThrow();
       expect(mockDataSource.transaction).toHaveBeenCalled();
+      expect(internship).toMatchObject({
+        status: InternshipStatus.APPROVED_PENDING_SGK,
+        commissionApprovalTimestamp: mockDateProvider.now.mock.results[0].value,
+        commissionApprovalUserId: academicId,
+      });
+      expect(mockTransactionManager.findOne).toHaveBeenCalledWith(SgkTrackingEntity, {
+        where: { internshipId },
+      });
+      expect(mockTransactionManager.find).toHaveBeenCalledWith(UserEntity, {
+        where: { departmentId: deptA, role: 'ADMINISTRATIVE', isActive: true },
+      });
+      expect(mockTransactionManager.create).toHaveBeenNthCalledWith(1,
+        InternshipStatusHistoryEntity,
+        expect.objectContaining({
+          internshipId,
+          fromStatus: InternshipStatus.PENDING_COMMISSION,
+          toStatus: InternshipStatus.APPROVED_PENDING_SGK,
+          changedBy: academicId,
+        }),
+      );
+      expect(mockTransactionManager.create).toHaveBeenNthCalledWith(2,
+        SgkTrackingEntity,
+        expect.objectContaining({ internshipId, status: 'PENDING' }),
+      );
+      expect(mockTransactionManager.create).toHaveBeenNthCalledWith(3,
+        NotificationOutboxEntity,
+        expect.objectContaining({
+          recipientUserId: administrativeStaff.id,
+          recipientEmail: administrativeStaff.email,
+          status: 'PENDING',
+          retryCount: 0,
+        }),
+      );
+      expect(mockTransactionManager.save.mock.calls.map(([entity]) => entity)).toEqual([
+        internship,
+        expect.objectContaining({ __entityType: InternshipStatusHistoryEntity }),
+        expect.objectContaining({ __entityType: SgkTrackingEntity }),
+        expect.objectContaining({ __entityType: NotificationOutboxEntity }),
+      ]);
     });
 
     it('rejects cross-department approval with 403 FORBIDDEN', async () => {
@@ -207,17 +256,96 @@ describe('AcademicService Unit Tests', () => {
       });
     });
 
-    it('rejects application with valid reason', async () => {
+    it('does not create another SGK tracking record when one already exists', async () => {
       mockInternshipRepo.findOne.mockResolvedValue({
         id: internshipId,
         departmentId: deptA,
         status: InternshipStatus.PENDING_COMMISSION,
-        student: { email: 'student@example.com' },
+        student: { firstName: 'Ali', lastName: 'Yılmaz' },
       });
+      mockTransactionManager.findOne.mockResolvedValue({ id: 'sgk-existing' });
+
+      await service.approveApplication(internshipId, deptA, academicId);
+
+      expect(mockTransactionManager.create).not.toHaveBeenCalledWith(
+        SgkTrackingEntity,
+        expect.anything(),
+      );
+    });
+
+    it.each(['rejectApplication', 'requestRevisionApplication'] as const)(
+      'keeps %s department ownership checks before transaction writes',
+      async (operation) => {
+        mockInternshipRepo.findOne.mockResolvedValue({
+          id: internshipId,
+          departmentId: deptB,
+          status: InternshipStatus.PENDING_COMMISSION,
+        });
+        const reason = 'Yeterince uzun bir açıklama';
+
+        const result = operation === 'rejectApplication'
+          ? service.rejectApplication(internshipId, deptA, academicId, reason)
+          : service.requestRevisionApplication(internshipId, deptA, academicId, reason);
+
+        await expect(result).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+        expect(mockDataSource.transaction).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['rejectApplication', 'requestRevisionApplication'] as const)(
+      'keeps %s source-state validation before transaction writes',
+      async (operation) => {
+        mockInternshipRepo.findOne.mockResolvedValue({
+          id: internshipId,
+          departmentId: deptA,
+          status: InternshipStatus.ONGOING,
+        });
+        const reason = 'Yeterince uzun bir açıklama';
+
+        const result = operation === 'rejectApplication'
+          ? service.rejectApplication(internshipId, deptA, academicId, reason)
+          : service.requestRevisionApplication(internshipId, deptA, academicId, reason);
+
+        await expect(result).rejects.toMatchObject({ code: 'INVALID_STATE', statusCode: 409 });
+        expect(mockDataSource.transaction).not.toHaveBeenCalled();
+      },
+    );
+
+    it('rejects application with valid reason', async () => {
+      const internship = {
+        id: internshipId,
+        departmentId: deptA,
+        status: InternshipStatus.PENDING_COMMISSION,
+        student: { email: 'student@example.com' },
+      };
+      mockInternshipRepo.findOne.mockResolvedValue(internship);
 
       await expect(
         service.rejectApplication(internshipId, deptA, academicId, 'Eksik staj evrakları ve uygunsuz firma alanı.'),
       ).resolves.not.toThrow();
+      expect(internship.status).toBe(InternshipStatus.REJECTED);
+      expect(mockTransactionManager.create).toHaveBeenNthCalledWith(1,
+        InternshipStatusHistoryEntity,
+        expect.objectContaining({
+          fromStatus: InternshipStatus.PENDING_COMMISSION,
+          toStatus: InternshipStatus.REJECTED,
+          reason: 'Eksik staj evrakları ve uygunsuz firma alanı.',
+          changedBy: academicId,
+        }),
+      );
+      expect(mockTransactionManager.create).toHaveBeenNthCalledWith(2,
+        NotificationOutboxEntity,
+        expect.objectContaining({
+          recipientEmail: 'student@example.com',
+          subject: 'Staj Başvurunuz Reddedildi',
+          status: 'PENDING',
+        }),
+      );
+      expect(mockTransactionManager.save.mock.calls.map(([entity]) => entity)).toEqual([
+        internship,
+        expect.objectContaining({ __entityType: InternshipStatusHistoryEntity }),
+        expect.objectContaining({ __entityType: NotificationOutboxEntity }),
+      ]);
     });
 
     it('rejects application with short reason (<10 chars) with 400 VALIDATION_ERROR', async () => {
@@ -229,13 +357,23 @@ describe('AcademicService Unit Tests', () => {
       });
     });
 
+    it('rejects a short revision reason before loading or writing the internship', async () => {
+      await expect(
+        service.requestRevisionApplication(internshipId, deptA, academicId, 'kısa'),
+      ).rejects.toMatchObject({ code: 'VALIDATION_ERROR', statusCode: 400 });
+      expect(mockInternshipRepo.findOne).not.toHaveBeenCalled();
+      expect(mockDataSource.transaction).not.toHaveBeenCalled();
+    });
+
     it('requests revision with valid reason and unlocks draft', async () => {
-      mockInternshipRepo.findOne.mockResolvedValue({
+      const internship = {
         id: internshipId,
         departmentId: deptA,
         status: InternshipStatus.PENDING_COMMISSION,
+        locked: true,
         student: { email: 'student@example.com' },
-      });
+      };
+      mockInternshipRepo.findOne.mockResolvedValue(internship);
 
       await expect(
         service.requestRevisionApplication(
@@ -245,6 +383,32 @@ describe('AcademicService Unit Tests', () => {
           'Lütfen müstehaklık belgesini güncel tarihli olarak tekrar yükleyiniz.',
         ),
       ).resolves.not.toThrow();
+      expect(internship).toMatchObject({
+        status: InternshipStatus.REVISION_REQUESTED,
+        locked: false,
+      });
+      expect(mockTransactionManager.create).toHaveBeenNthCalledWith(1,
+        InternshipStatusHistoryEntity,
+        expect.objectContaining({
+          fromStatus: InternshipStatus.PENDING_COMMISSION,
+          toStatus: InternshipStatus.REVISION_REQUESTED,
+          reason: 'Lütfen müstehaklık belgesini güncel tarihli olarak tekrar yükleyiniz.',
+          changedBy: academicId,
+        }),
+      );
+      expect(mockTransactionManager.create).toHaveBeenNthCalledWith(2,
+        NotificationOutboxEntity,
+        expect.objectContaining({
+          recipientEmail: 'student@example.com',
+          subject: 'Staj Başvurunuz İçin Düzeltme İstendi',
+          status: 'PENDING',
+        }),
+      );
+      expect(mockTransactionManager.save.mock.calls.map(([entity]) => entity)).toEqual([
+        internship,
+        expect.objectContaining({ __entityType: InternshipStatusHistoryEntity }),
+        expect.objectContaining({ __entityType: NotificationOutboxEntity }),
+      ]);
     });
   });
 
