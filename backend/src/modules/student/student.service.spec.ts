@@ -13,7 +13,9 @@ import { NotificationOutboxEntity } from '../../infrastructure/database/entities
 import { StudentInternshipWithdrawalService } from './student-internship-withdrawal.service';
 import { StudentDailyLogMaintenanceService } from './student-daily-log-maintenance.service';
 import { StudentInternshipSubmissionService } from './student-internship-submission.service';
+import { StudentApplicationDocumentService } from './student-application-document.service';
 import { DocumentSource } from '../../domain/enums/document-source.enum';
+import { ApplicationDocumentStatus } from '../../domain/enums/application-document-status.enum';
 import { UserRole } from '../../domain/value-objects/role.vo';
 
 describe('StudentService dashboard', () => {
@@ -24,8 +26,17 @@ describe('StudentService dashboard', () => {
   function createService() {
     const userRepo = { findOne: vi.fn() };
     const internshipRepo = { findOne: vi.fn(), find: vi.fn(), findAndCount: vi.fn() };
-    const documentRepo = { find: vi.fn().mockResolvedValue([]) };
-    const documentTypeRepo = { find: vi.fn().mockResolvedValue([]) };
+    const documentRepo = {
+      find: vi.fn().mockResolvedValue([]),
+      findOne: vi.fn(),
+      create: vi.fn().mockImplementation((document) => ({ ...document })),
+      save: vi.fn().mockImplementation(async (document) => {
+        document.id ??= 'document-1';
+        return document;
+      }),
+      delete: vi.fn().mockResolvedValue({ affected: 1 }),
+    };
+    const documentTypeRepo = { find: vi.fn().mockResolvedValue([]), findOne: vi.fn() };
     const holidayRepo = { find: vi.fn().mockResolvedValue([]) };
     const dailyLogRepo = {
       count: vi.fn().mockResolvedValue(0),
@@ -111,6 +122,13 @@ describe('StudentService dashboard', () => {
       dataSource as any,
       dateProvider as any,
     );
+    const applicationDocumentService = new StudentApplicationDocumentService(
+      internshipRepo as any,
+      documentTypeRepo as any,
+      documentRepo as any,
+      fileStorage as any,
+      dateProvider as any,
+    );
 
     const service = new StudentService(
       internshipRepo as any,
@@ -148,6 +166,7 @@ describe('StudentService dashboard', () => {
       withdrawalService,
       dailyLogMaintenanceService,
       internshipSubmissionService,
+      applicationDocumentService,
     );
 
     return {
@@ -1091,5 +1110,80 @@ describe('StudentService dashboard', () => {
       statusCode: 403,
     });
     expect(dataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  it('uploads a new versioned application document and returns the stored document details', async () => {
+    const { service, internshipRepo, documentTypeRepo, documentRepo, fileStorage } = createService();
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-22',
+      studentId,
+      status: InternshipStatus.REVISION_REQUESTED,
+    });
+    documentTypeRepo.findOne.mockResolvedValue({ id: 'document-type-1' });
+    documentRepo.findOne.mockResolvedValue({ versionNumber: 3 });
+    const file = {
+      originalname: 'transcript.PDF',
+      mimetype: 'application/pdf',
+      buffer: Buffer.from('pdf contents'),
+    } as Express.Multer.File;
+
+    await expect(service.uploadDocument('internship-22', studentId, 'document-type-1', file)).resolves.toEqual({
+      id: 'document-1',
+      filePath: 'daily-logs/new-file.pdf',
+      originalFilename: 'transcript.PDF',
+      versionNumber: 4,
+      status: ApplicationDocumentStatus.PENDING,
+    });
+    expect(fileStorage.save).toHaveBeenCalledWith(
+      file.buffer,
+      'application-documents',
+      expect.stringMatching(/^[0-9a-f-]+\.pdf$/i),
+    );
+    expect(documentRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        internshipId: 'internship-22',
+        documentTypeId: 'document-type-1',
+        filePath: 'daily-logs/new-file.pdf',
+        originalFilename: 'transcript.PDF',
+        status: ApplicationDocumentStatus.PENDING,
+        rejectionReason: null,
+        versionNumber: 4,
+        uploadedAt: now,
+      }),
+    );
+  });
+
+  it('rejects application document upload before storage when the internship state does not allow it', async () => {
+    const { service, internshipRepo, documentTypeRepo, fileStorage } = createService();
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-23',
+      studentId,
+      status: InternshipStatus.PENDING_EVALUATION,
+    });
+
+    await expect(
+      service.uploadDocument('internship-23', studentId, 'document-type-1', {} as Express.Multer.File),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE', statusCode: 409 });
+    expect(documentTypeRepo.findOne).not.toHaveBeenCalled();
+    expect(fileStorage.save).not.toHaveBeenCalled();
+  });
+
+  it('deletes the application document row even when stored-file deletion fails', async () => {
+    const { service, internshipRepo, documentRepo, fileStorage } = createService();
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-24',
+      studentId,
+      status: InternshipStatus.DRAFT,
+    });
+    documentRepo.findOne.mockResolvedValue({
+      id: 'document-24',
+      filePath: 'application-documents/document-24.pdf',
+    });
+
+    await expect(service.deleteDocument('internship-24', studentId, 'document-24')).resolves.toEqual({
+      success: true,
+    });
+    expect(fileStorage.delete).toHaveBeenCalledWith('application-documents/document-24.pdf');
+    expect(documentRepo.delete).toHaveBeenCalledWith({ id: 'document-24' });
   });
 });
