@@ -18,7 +18,7 @@ import {
   Lock,
   Shield,
 } from 'lucide-react'
-import { ProfilePhotoUpload } from '../../../components/ProfilePhotoUpload'
+import { ProfilePhotoUpload } from '../../profile/components/ProfilePhotoUpload'
 import { changePassword } from '../../auth/auth.service'
 import { fetchAcademicProfile, updateAcademicProfile } from '../api'
 import type { AcademicProfileData } from '../api'
