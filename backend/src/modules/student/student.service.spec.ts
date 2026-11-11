@@ -103,6 +103,9 @@ describe('StudentService dashboard', () => {
     };
     const completeInternshipUseCase = { execute: vi.fn().mockResolvedValue(undefined) };
     const generateStajDefteriUseCase = { execute: vi.fn().mockResolvedValue(Buffer.from('pdf')) };
+    const generateZorunluStajBelgesiUseCase = {
+      execute: vi.fn().mockResolvedValue(Buffer.from('certificate pdf')),
+    };
     const dashboardService = new StudentDashboardService(
       userRepo as any,
       internshipRepo as any,
@@ -185,11 +188,10 @@ describe('StudentService dashboard', () => {
       generateStajDefteriUseCase as any,
     );
     const service = new StudentService(
-      internshipRepo as any,
       {} as any,
       generateStajDefteriUseCase as any,
       {} as any,
-      {} as any,
+      generateZorunluStajBelgesiUseCase as any,
       {} as any,
       {} as any,
       {} as any,
@@ -215,6 +217,7 @@ describe('StudentService dashboard', () => {
       dataSource,
       completeInternshipUseCase,
       generateStajDefteriUseCase,
+      generateZorunluStajBelgesiUseCase,
       transactionManager,
       departmentRepo,
       documentRepo,
@@ -1371,5 +1374,47 @@ describe('StudentService dashboard', () => {
     });
     expect(tokenGenerator.generateRandomToken).not.toHaveBeenCalled();
     expect(dataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  it('generates the required internship certificate for the owned internship company', async () => {
+    const { service, internshipRepo, generateZorunluStajBelgesiUseCase } = createService();
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-28',
+      studentId,
+      company: { name: 'Example Company' },
+    });
+
+    await expect(service.getZorunluStajBelgesiPdf('internship-28', studentId)).resolves.toEqual(
+      Buffer.from('certificate pdf'),
+    );
+    expect(internshipRepo.findOne).toHaveBeenCalledWith({
+      where: { id: 'internship-28' },
+      relations: { company: true },
+    });
+    expect(generateZorunluStajBelgesiUseCase.execute).toHaveBeenCalledWith(
+      studentId,
+      { role: 'STUDENT' },
+      'Example Company',
+    );
+  });
+
+  it('does not generate the required internship certificate for a missing or foreign internship', async () => {
+    const { service, internshipRepo, generateZorunluStajBelgesiUseCase } = createService();
+    internshipRepo.findOne.mockResolvedValue(null);
+
+    await expect(service.getZorunluStajBelgesiPdf('internship-29', studentId)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      statusCode: 404,
+      message: 'Staj bulunamadı',
+    });
+    expect(generateZorunluStajBelgesiUseCase.execute).not.toHaveBeenCalled();
+
+    internshipRepo.findOne.mockResolvedValue({ id: 'internship-29', studentId: 'another-student' });
+    await expect(service.getZorunluStajBelgesiPdf('internship-29', studentId)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      statusCode: 403,
+      message: 'Erişim reddedildi',
+    });
+    expect(generateZorunluStajBelgesiUseCase.execute).not.toHaveBeenCalled();
   });
 });

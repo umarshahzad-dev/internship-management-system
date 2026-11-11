@@ -1,9 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-
-import { DomainException } from '../../common/exceptions/domain.exception';
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
 import { GenerateApplicationFormUseCase } from '../../application/use-cases/internship/generate-application-form.use-case';
 import { GenerateStajDefteriUseCase } from '../../application/use-cases/daily-log/generate-staj-defteri.use-case';
 import { GenerateSicilFisiUseCase } from '../../application/use-cases/internship/generate-sicil-fisi.use-case';
@@ -37,8 +32,6 @@ import {
 @Injectable()
 export class StudentService {
   constructor(
-    @InjectRepository(InternshipEntity)
-    private readonly internshipRepo: Repository<InternshipEntity>,
     private readonly generateApplicationFormUseCase: GenerateApplicationFormUseCase,
     private readonly generateStajDefteriUseCase: GenerateStajDefteriUseCase,
     private readonly generateSicilFisiUseCase: GenerateSicilFisiUseCase,
@@ -191,18 +184,14 @@ export class StudentService {
   }
 
   async getZorunluStajBelgesiPdf(internshipId: string, studentId: string) {
-    const internship = await this.internshipRepo.findOne({
-      where: { id: internshipId },
-      relations: { company: true },
-    });
-    if (!internship) throw new DomainException('NOT_FOUND', 'Staj bulunamadı', 404);
-    if (internship.studentId !== studentId) {
-      throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
-    }
+    const companyName = await this.studentInternshipQueryService.getCompanyNameForInternship(
+      internshipId,
+      studentId,
+    );
     return this.generateZorunluStajBelgesiUseCase.execute(
       studentId,
       { role: 'STUDENT' },
-      internship.company?.name,
+      companyName,
     );
   }
 

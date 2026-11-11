@@ -33,6 +33,18 @@ export class StudentInternshipQueryService {
     private readonly dateProvider: IDateProvider,
   ) {}
 
+  async getCompanyNameForInternship(internshipId: string, studentId: string): Promise<string | undefined> {
+    const internship = await this.internshipRepo.findOne({
+      where: { id: internshipId },
+      relations: { company: true },
+    });
+    if (!internship) throw new DomainException('NOT_FOUND', 'Staj bulunamadı', 404);
+    if (internship.studentId !== studentId) {
+      throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
+    }
+    return internship.company?.name;
+  }
+
   async listInternships(studentId: string, page = 1, limit = 20) {
     const take = Math.min(Math.max(Number(limit) || 20, 1), 100);
     const skip = (Math.max(Number(page) || 1, 1) - 1) * take;
