@@ -99,4 +99,133 @@ describe('employer evaluation hardening', () => {
     expect(internship.markEmployerLogsApproved).toHaveBeenCalledWith(now);
     expect(internshipRepository.update).toHaveBeenCalledWith(internship);
   });
+
+  it('creates the evaluation before approving logs and consuming the token', async () => {
+    const tokenEntity = {
+      tokenHash,
+      internshipId: 'internship-1',
+      type: EmployerTokenType.EVALUATION,
+      expiresAt: new Date('2026-09-09T10:00:00.000Z'),
+      isUsed: false,
+      createdAt: now,
+      isExpired: vi.fn().mockReturnValue(false),
+    };
+    tokenRepository.findByTokenHash.mockResolvedValue(tokenEntity);
+    const internship = {
+      id: 'internship-1',
+      markEmployerLogsApproved: vi.fn(),
+    };
+    internshipRepository.findById.mockResolvedValue(internship);
+    evaluationRepository.findByInternship.mockResolvedValue(null);
+    evaluationRepository.create.mockImplementation(async (evaluation: any) => evaluation);
+
+    const useCase = new SubmitDigitalEvaluationUseCase(
+      tokenRepository,
+      evaluationRepository,
+      internshipRepository,
+      dateProvider,
+    );
+
+    const result = await useCase.execute({
+      plainToken: token,
+      employerName: 'KTUN Employer',
+      grades: {
+        attendance: 'A',
+        effort: 'B',
+        timeliness: 'C',
+        conduct: 'D',
+        teamwork: 'E',
+        ethics: 'A',
+        self_improvement: 'B',
+      },
+      comments: 'Digital evaluation',
+    });
+
+    expect(tokenRepository.findByTokenHash).toHaveBeenCalledWith(tokenHash);
+    expect(evaluationRepository.create).toHaveBeenCalledWith(expect.objectContaining({
+      internshipId: 'internship-1',
+      method: 'DIGITAL',
+      employerName: 'KTUN Employer',
+      enteredBy: null,
+      comments: 'Digital evaluation',
+      scannedSicilFisiPath: null,
+      grades: {
+        attendance: { letter: 'A', score: 5 },
+        effort: { letter: 'B', score: 4 },
+        timeliness: { letter: 'C', score: 3 },
+        conduct: { letter: 'D', score: 2 },
+        teamwork: { letter: 'E', score: 1 },
+        ethics: { letter: 'A', score: 5 },
+        self_improvement: { letter: 'B', score: 4 },
+      },
+    }));
+    expect(internship.markEmployerLogsApproved).toHaveBeenCalledWith(now);
+    expect(internshipRepository.update).toHaveBeenCalledWith(internship);
+    expect(tokenRepository.update).toHaveBeenCalledWith(expect.objectContaining({
+      tokenHash,
+      internshipId: 'internship-1',
+      type: EmployerTokenType.EVALUATION,
+      isUsed: true,
+      usedAt: now,
+    }));
+    expect(evaluationRepository.create.mock.invocationCallOrder[0]).toBeLessThan(
+      internshipRepository.update.mock.invocationCallOrder[0],
+    );
+    expect(internshipRepository.update.mock.invocationCallOrder[0]).toBeLessThan(
+      tokenRepository.update.mock.invocationCallOrder[0],
+    );
+    expect(result).toMatchObject({
+      internshipId: 'internship-1',
+      method: 'DIGITAL',
+      submittedAt: now.toISOString(),
+      employerLogsApprovedAt: now.toISOString(),
+    });
+  });
+
+  it('rejects an invalid grade before creating an evaluation or approving logs', async () => {
+    tokenRepository.findByTokenHash.mockResolvedValue({
+      tokenHash,
+      internshipId: 'internship-1',
+      type: EmployerTokenType.EVALUATION,
+      expiresAt: new Date('2026-09-09T10:00:00.000Z'),
+      isUsed: false,
+      createdAt: now,
+      isExpired: vi.fn().mockReturnValue(false),
+    });
+    const internship = {
+      id: 'internship-1',
+      markEmployerLogsApproved: vi.fn(),
+    };
+    internshipRepository.findById.mockResolvedValue(internship);
+    evaluationRepository.findByInternship.mockResolvedValue(null);
+
+    const useCase = new SubmitDigitalEvaluationUseCase(
+      tokenRepository,
+      evaluationRepository,
+      internshipRepository,
+      dateProvider,
+    );
+
+    await expect(useCase.execute({
+      plainToken: token,
+      employerName: 'KTUN Employer',
+      grades: {
+        attendance: 'Z',
+        effort: 'A',
+        timeliness: 'A',
+        conduct: 'A',
+        teamwork: 'A',
+        ethics: 'A',
+        self_improvement: 'A',
+      },
+    })).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+      statusCode: 400,
+    });
+
+    expect(evaluationRepository.create).not.toHaveBeenCalled();
+    expect(internship.markEmployerLogsApproved).not.toHaveBeenCalled();
+    expect(internshipRepository.update).not.toHaveBeenCalled();
+    expect(tokenRepository.update).not.toHaveBeenCalled();
+  });
 });
