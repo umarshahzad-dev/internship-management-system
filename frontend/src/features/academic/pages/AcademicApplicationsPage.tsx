@@ -12,7 +12,16 @@ import {
   User,
   Calendar,
 } from 'lucide-react'
-import { api, normalizeApiError } from '../../../lib/api'
+import { normalizeApiError } from '../../../lib/api'
+import {
+  approveApplication,
+  downloadApplicationDocument,
+  fetchApplication,
+  fetchApplications,
+  rejectApplication,
+  requestApplicationRevision,
+} from '../api'
+import type { ApplicationListItem } from '../api'
 import { downloadBlob } from '../../../lib/download-blob'
 import { DocumentTitle } from '../../../routes/pages'
 import {
@@ -32,56 +41,6 @@ import {
   DocumentPreviewModal,
 } from '../../../components/ui'
 import { useToast } from '../../../components/ui/useToast'
-
-interface ApplicationListItem {
-  id: string
-  studentNumber: string
-  studentName: string
-  companyName: string
-  startDate: string
-  endDate: string
-  submittedAt: string | null
-  status: string
-}
-
-interface ApplicationDetail {
-  id: string
-  status: string
-  startDate: string
-  endDate: string
-  createdAt: string
-  updatedAt: string
-  student: {
-    id: string
-    name: string
-    studentNumber: string
-    email: string
-  }
-  company: {
-    id: string
-    name: string
-    taxNumber: string
-    sgkNumber: string | null
-    city: string
-    contactEmail: string | null
-  }
-  documents: Array<{
-    id: string
-    documentTypeId: string
-    documentTypeName: string
-    originalFilename: string
-    status: string
-    versionNumber: number
-    rejectionReason: string | null
-    downloadUrl: string
-  }>
-  statusHistory: Array<{
-    fromStatus: string
-    toStatus: string
-    reason: string | null
-    changedAt: string
-  }>
-}
 
 export function AcademicApplicationsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -111,22 +70,12 @@ export function AcademicApplicationsPage() {
   // Fetch applications list
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['academic', 'applications', activeStatus, search, page],
-    queryFn: async () => {
-      const res = await api.get<{
-        items: ApplicationListItem[]
-        total: number
-        page: number
-        limit: number
-      }>('/academic/applications', {
-        params: {
-          status: activeStatus,
-          search: search.trim() || undefined,
-          page,
-          limit: pageSize,
-        },
-      })
-      return res.data
-    },
+    queryFn: () => fetchApplications({
+      status: activeStatus,
+      search: search.trim() || undefined,
+      page,
+      limit: pageSize,
+    }),
   })
 
   // Fetch single application detail
@@ -134,8 +83,7 @@ export function AcademicApplicationsPage() {
     queryKey: ['academic', 'application', selectedAppId],
     queryFn: async () => {
       if (!selectedAppId) return null
-      const res = await api.get<ApplicationDetail>(`/academic/applications/${selectedAppId}`)
-      return res.data
+      return fetchApplication(selectedAppId)
     },
     enabled: Boolean(selectedAppId),
   })
@@ -144,9 +92,7 @@ export function AcademicApplicationsPage() {
 
   // Mutations
   const approveMutation = useMutation({
-    mutationFn: async (id: string) => {
-      await api.post(`/academic/applications/${id}/approve`)
-    },
+    mutationFn: approveApplication,
     onSuccess: () => {
       addToast({ title: 'Başvuru onaylandı', message: 'Staj SGK işlem kuyruğuna aktarıldı.', variant: 'success' })
       void queryClient.invalidateQueries({ queryKey: ['academic'] })
@@ -159,9 +105,8 @@ export function AcademicApplicationsPage() {
   })
 
   const rejectMutation = useMutation({
-    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
-      await api.post(`/academic/applications/${id}/reject`, { reason })
-    },
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      rejectApplication(id, reason),
     onSuccess: () => {
       addToast({ title: 'Başvuru reddedildi', message: 'Gerekçe öğrenciye bildirildi.', variant: 'success' })
       void queryClient.invalidateQueries({ queryKey: ['academic'] })
@@ -176,9 +121,8 @@ export function AcademicApplicationsPage() {
   })
 
   const revisionMutation = useMutation({
-    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
-      await api.post(`/academic/applications/${id}/request-revision`, { reason })
-    },
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      requestApplicationRevision(id, reason),
     onSuccess: () => {
       addToast({ title: 'Düzeltme talep edildi', message: 'Öğrencinin başvuru taslağı düzenlemeye açıldı.', variant: 'success' })
       void queryClient.invalidateQueries({ queryKey: ['academic'] })
@@ -209,9 +153,8 @@ export function AcademicApplicationsPage() {
 
   const handleDownloadDoc = async (url: string, filename: string) => {
     try {
-      const cleanUrl = url.replace(/^\/api\/v1/, '')
-      const response = await api.get<Blob>(cleanUrl, { responseType: 'blob' })
-      downloadBlob(response.data, filename)
+      const blob = await downloadApplicationDocument(url)
+      downloadBlob(blob, filename)
     } catch (err) {
       addToast({ variant: 'error', title: 'İndirme Hatası', message: normalizeApiError(err).message })
     }
