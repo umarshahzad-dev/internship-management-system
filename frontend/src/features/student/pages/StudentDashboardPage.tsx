@@ -10,22 +10,18 @@ import {
   ArrowRight,
   History,
 } from 'lucide-react'
-import { api } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
 import { PipelineTracker } from '../components/PipelineTracker'
 import { DynamicActionBanner } from '../components/DynamicActionBanner'
 import type { StudentDashboardData } from '../types'
-import { downloadRequiredInternshipDocument } from '../api'
+import { downloadRequiredInternshipDocument, fetchStudentDashboard } from '../api'
 
 export function StudentDashboardPage() {
   const navigate = useNavigate()
 
   const { data, isLoading } = useQuery<StudentDashboardData>({
     queryKey: ['student', 'dashboard'],
-    queryFn: async () => {
-      const res = await api.get<StudentDashboardData>('/student/dashboard')
-      return res.data
-    },
+    queryFn: fetchStudentDashboard,
   })
 
   const active = data?.activeInternship

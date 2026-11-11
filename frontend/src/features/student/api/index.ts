@@ -4,3 +4,4 @@ export {
   downloadStudentResource,
   fetchStudentResources,
 } from './documents'
+export { fetchStudentDashboard } from './dashboard'
