@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Button, ErrorState, PageHeader, Panel, Select } from '../../components/ui'
 import { DocumentTitle } from '../../routes/pages'
-import { api, unwrapPaginated } from '../../lib/api'
 import { downloadBlob } from '../../lib/download-blob'
+import { fetchGeneratedPdf, fetchPdfStudentOptions } from './api/pdf-download'
 
 export function PdfDownloadPage({ title, endpoint, filename, role }: { title: string; endpoint: string; filename: string; role?: string }) {
   const params = useParams<{ id: string }>()
@@ -11,14 +11,14 @@ export function PdfDownloadPage({ title, endpoint, filename, role }: { title: st
   const [loading, setLoading] = useState(false)
   const [studentId, setStudentId] = useState('')
   const [students, setStudents] = useState<Array<{ id: string; firstName: string; lastName: string }>>([])
-  useEffect(() => { if (role === 'ADMIN' && title.toLowerCase().includes('zorunlu')) void api.get<Array<{ id: string; firstName: string; lastName: string; role: string }> | { items: Array<{ id: string; firstName: string; lastName: string; role: string }> }>('/users').then((response) => setStudents(unwrapPaginated(response.data).filter((student) => student.role === 'STUDENT'))) }, [role, title])
+  useEffect(() => { if (role === 'ADMIN' && title.toLowerCase().includes('zorunlu')) void fetchPdfStudentOptions().then((users) => setStudents(users.filter((student) => student.role === 'STUDENT'))) }, [role, title])
   async function download() {
     setError(false)
     setLoading(true)
     try {
       const target = endpoint.replace(':id', params.id ?? '') + (role === 'ADMIN' && title.toLowerCase().includes('zorunlu') && studentId ? `?studentId=${encodeURIComponent(studentId)}` : '')
-      const response = await api.get<Blob>(target, { responseType: 'blob' })
-      downloadBlob(response.data, filename)
+      const blob = await fetchGeneratedPdf(target)
+      downloadBlob(blob, filename)
     } catch {
       setError(true)
     } finally {
