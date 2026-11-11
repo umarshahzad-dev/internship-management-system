@@ -16,7 +16,7 @@ import { InternshipDetailPage } from '../features/internships/InternshipDetailPa
 import { InternshipDocumentsPage } from '../features/domain/InternshipDocumentsPage'
 import { SgkPage } from '../features/domain/SgkPage'
 import { InternshipActionPage } from '../features/internships/pages/InternshipActionPage'
-import { PdfDownloadPage } from '../features/domain/PdfDownloadPage'
+import { PdfDownloadPage } from '../features/shared/pages/PdfDownloadPage'
 import { AcademicScoringPage } from '../features/academic/pages/AcademicScoringPage'
 import { ProfilePage } from '../features/domain/ProfilePage'
 import { StudentDashboardPage } from '../features/student/pages/StudentDashboardPage'

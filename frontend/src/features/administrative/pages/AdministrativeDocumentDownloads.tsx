@@ -1,1 +1,1 @@
-export { PdfDownloadPage as AdministrativeDocumentDownloads } from '../../domain/PdfDownloadPage'
+export { PdfDownloadPage as AdministrativeDocumentDownloads } from '../../shared/pages/PdfDownloadPage'
