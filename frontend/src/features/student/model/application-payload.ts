@@ -5,7 +5,7 @@ interface SupervisorDraftDetails {
   email: string
 }
 
-interface NewCompanyDraftDetails {
+export interface NewCompanyDraftDetails {
   name: string
   taxNumber: string
   sgkNumber: string

@@ -38,6 +38,7 @@ import {
 } from '../model/application-payload'
 import { calculateApplicationWorkingDays } from '../model/application-working-days'
 import { isRequiredApplicationDocument } from '../model/application-documents'
+import { ApplicationCompanySection } from './ApplicationCompanySection'
 import {
   SupervisorInformationSection,
   type SupervisorInformation,
@@ -375,12 +376,6 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
     requiredDocTypes.length === 0 ||
     requiredDocTypes.every((req) => uploadedDocTypeIds.has(req.id))
 
-  const filteredCompanies = companies.filter(
-    (c) =>
-      c.name.toLowerCase().includes(companySearch.toLowerCase()) ||
-      c.city.toLowerCase().includes(companySearch.toLowerCase()),
-  )
-
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Revision Note Banner if applicable */}
@@ -456,176 +451,17 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
             </p>
           </div>
 
-          {/* Mode Switcher */}
-          <div className="flex rounded-xl bg-gray-100 p-1 max-w-md">
-            <button
-              type="button"
-              onClick={() => setCompanyMode('SELECT')}
-              className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${
-                companyMode === 'SELECT'
-                  ? 'bg-white text-navy shadow-sm'
-                  : 'text-gray-600 hover:text-navy'
-              }`}
-            >
-              Doğrulanmış Firmalardan Seç
-            </button>
-            <button
-              type="button"
-              onClick={() => setCompanyMode('NEW')}
-              className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${
-                companyMode === 'NEW'
-                  ? 'bg-white text-navy shadow-sm'
-                  : 'text-gray-600 hover:text-navy'
-              }`}
-            >
-              + Yeni Firma Ekle
-            </button>
-          </div>
-
-          {/* Company Picker */}
-          {companyMode === 'SELECT' ? (
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
-                  Firma Ara ve Seç
-                </label>
-                <input
-                  type="text"
-                  placeholder="Firma adı veya şehir ile filtrele..."
-                  value={companySearch}
-                  onChange={(e) => setCompanySearch(e.target.value)}
-                  className="w-full rounded-xl border border-gray-300 p-3 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
-                />
-              </div>
-
-              <div className="max-h-52 overflow-y-auto divide-y divide-gray-100 border border-gray-200 rounded-xl">
-                {filteredCompanies.length === 0 ? (
-                  <div className="p-4 text-center text-xs text-gray-400">
-                    Eşleşen doğrulanmış firma bulunamadı. "Yeni Firma Ekle" sekmesini kullanabilirsiniz.
-                  </div>
-                ) : (
-                  filteredCompanies.map((c) => {
-                    const isSelected = selectedCompanyId === c.id
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => setSelectedCompanyId(c.id)}
-                        className={`w-full flex items-center justify-between p-3.5 text-left transition ${
-                          isSelected ? 'bg-navy/5 text-navy font-bold' : 'hover:bg-gray-50 text-gray-800'
-                        }`}
-                      >
-                        <div>
-                          <p className="text-sm font-semibold">{c.name}</p>
-                          <p className="text-xs text-gray-500">
-                            {c.city} · {c.industry} · Vergi No: {c.taxNumber}
-                          </p>
-                        </div>
-                        {isSelected && <Check className="h-4 w-4 text-navy shrink-0" />}
-                      </button>
-                    )
-                  })
-                )}
-              </div>
-            </div>
-          ) : (
-            /* New Company Form */
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-gray-50/50 border border-gray-200">
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-bold text-gray-700 mb-1">Firma Tam Adı *</label>
-                <input
-                  type="text"
-                  required
-                  value={newCompany.name}
-                  onChange={(e) => setNewCompany({ ...newCompany, name: e.target.value })}
-                  placeholder="Örn: Aselsan Konya Silah Sistemleri A.Ş."
-                  className="w-full rounded-xl border border-gray-300 p-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Vergi Kimlik Numarası *</label>
-                <input
-                  type="text"
-                  required
-                  value={newCompany.taxNumber}
-                  onChange={(e) => setNewCompany({ ...newCompany, taxNumber: e.target.value })}
-                  placeholder="10 haneli VKN"
-                  className="w-full rounded-xl border border-gray-300 p-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">SGK Sicil Numarası</label>
-                <input
-                  type="text"
-                  value={newCompany.sgkNumber}
-                  onChange={(e) => setNewCompany({ ...newCompany, sgkNumber: e.target.value })}
-                  placeholder="İsteğe bağlı"
-                  className="w-full rounded-xl border border-gray-300 p-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">İl / Şehir *</label>
-                <input
-                  type="text"
-                  required
-                  value={newCompany.city}
-                  onChange={(e) => setNewCompany({ ...newCompany, city: e.target.value })}
-                  placeholder="Konya"
-                  className="w-full rounded-xl border border-gray-300 p-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Sektör *</label>
-                <input
-                  type="text"
-                  required
-                  value={newCompany.industry}
-                  onChange={(e) => setNewCompany({ ...newCompany, industry: e.target.value })}
-                  placeholder="Savunma Sanayii / Bilişim"
-                  className="w-full rounded-xl border border-gray-300 p-2.5 text-sm"
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-bold text-gray-700 mb-1">Açık Adres *</label>
-                <input
-                  type="text"
-                  required
-                  value={newCompany.address}
-                  onChange={(e) => setNewCompany({ ...newCompany, address: e.target.value })}
-                  placeholder="Cadde, Mahalle, No, İlçe"
-                  className="w-full rounded-xl border border-gray-300 p-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">İletişim E-posta *</label>
-                <input
-                  type="email"
-                  required
-                  value={newCompany.contactEmail}
-                  onChange={(e) => setNewCompany({ ...newCompany, contactEmail: e.target.value })}
-                  placeholder="staj@firma.example"
-                  className="w-full rounded-xl border border-gray-300 p-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Telefon Numarası</label>
-                <input
-                  type="tel"
-                  value={newCompany.phone}
-                  onChange={(e) => setNewCompany({ ...newCompany, phone: e.target.value })}
-                  placeholder="0332..."
-                  className="w-full rounded-xl border border-gray-300 p-2.5 text-sm"
-                />
-              </div>
-            </div>
-          )}
+          <ApplicationCompanySection
+            companyMode={companyMode}
+            onCompanyModeChange={setCompanyMode}
+            companies={companies}
+            selectedCompanyId={selectedCompanyId}
+            onSelectedCompanyChange={setSelectedCompanyId}
+            companySearch={companySearch}
+            onCompanySearchChange={setCompanySearch}
+            newCompany={newCompany}
+            onNewCompanyChange={setNewCompany}
+          />
 
           <SupervisorInformationSection supervisor={supervisor} onChange={setSupervisor} />
         </div>
