@@ -20,6 +20,18 @@ function createInternship(status: InternshipStatus) {
     null,
     now,
     now,
+    '192.0.2.10',
+    now,
+    'academic-previous',
+    now,
+    now,
+    now,
+    'academic-finalizer',
+    true,
+    ['software'],
+    'Existing scope details',
+    { fullName: 'Supervisor Example', branch: 'Software', title: 'Engineer', email: 'supervisor@example.test' },
+    'Existing academic note',
   );
 }
 
@@ -57,6 +69,18 @@ describe('RequestRevisionInternshipUseCase', () => {
       id: internship.id,
       status: InternshipStatus.REVISION,
       locked: false,
+      employerApprovalIp: '192.0.2.10',
+      employerApprovalTimestamp: now,
+      commissionApprovalUserId: 'academic-previous',
+      commissionApprovalTimestamp: now,
+      employerLogsApprovedAt: now,
+      academicFinalizedAt: null,
+      academicFinalizedBy: null,
+      isRemote: false,
+      scope: null,
+      scopeOtherNote: null,
+      supervisor: null,
+      academicNote: null,
     }));
     expect(historyRepository.create).toHaveBeenCalledWith(expect.objectContaining({
       internshipId: internship.id,
