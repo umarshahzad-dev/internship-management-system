@@ -32,66 +32,15 @@ import {
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
 import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
+import {
+  adminCrudConfigs as configs,
+  type AdminCrudDomain,
+  type AdminCrudRow,
+} from '../crud-config'
 
-type Domain = 'companies' | 'document-types' | 'calendars' | 'holidays'
-type Row = Record<string, unknown>
-type Field = { key: string; label: string; type?: string }
+export { adminCrudConfigs } from '../crud-config'
 
-const configs: Record<Domain, { title: string; endpoint: string; listEndpoint?: string; fields: Field[] }> = {
-  companies: {
-    title: 'Firmalar',
-    endpoint: '/companies',
-    listEndpoint: '/admin/companies',
-    fields: [
-      { key: 'name', label: 'Firma adı' },
-      { key: 'taxNumber', label: 'Vergi numarası' },
-      { key: 'sgkNumber', label: 'SGK numarası (İsteğe bağlı)' },
-      { key: 'iban', label: 'IBAN' },
-      { key: 'city', label: 'Şehir' },
-      { key: 'industry', label: 'Sektör' },
-      { key: 'address', label: 'Adres' },
-      { key: 'website', label: 'Web sitesi' },
-      { key: 'contactPerson', label: 'İrtibat kişisi' },
-      { key: 'contactEmail', label: 'İrtibat e-postası' },
-      { key: 'contactPhone', label: 'İrtibat telefonu' },
-    ],
-  },
-  'document-types': {
-    title: 'Belge türleri',
-    endpoint: '/document-types',
-    fields: [
-      { key: 'name', label: 'Belge adı' },
-      { key: 'description', label: 'Açıklama' },
-      { key: 'source', label: 'Kaynak' },
-      { key: 'allowedFileTypes', label: 'Dosya türleri' },
-      { key: 'maxFileSize', label: 'Maksimum boyut', type: 'number' },
-      { key: 'isRequired', label: 'Zorunlu', type: 'checkbox' },
-    ],
-  },
-  calendars: {
-    title: 'Akademik takvimler',
-    endpoint: '/calendars',
-    fields: [
-      { key: 'termName', label: 'Dönem' },
-      { key: 'applicationStart', label: 'Başvuru başlangıcı', type: 'date' },
-      { key: 'applicationEnd', label: 'Başvuru bitişi', type: 'date' },
-      { key: 'internshipStart', label: 'Staj başlangıcı', type: 'date' },
-      { key: 'internshipEnd', label: 'Staj bitişi', type: 'date' },
-    ],
-  },
-  holidays: {
-    title: 'Tatiller',
-    endpoint: '/holidays',
-    fields: [
-      { key: 'holidayDate', label: 'Tarih', type: 'date' },
-      { key: 'name', label: 'Açıklama' },
-    ],
-  },
-}
-
-export const adminCrudConfigs = configs
-
-export function AdminCrudPage({ domain }: { domain: Domain }) {
+export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
   const config = configs[domain]
   const [params] = useSearchParams()
   const table = useTableUrlState()
@@ -99,8 +48,8 @@ export function AdminCrudPage({ domain }: { domain: Domain }) {
   const { addToast } = useToast()
 
   const [modal, setModal] = useState(false)
-  const [editing, setEditing] = useState<Row | null>(null)
-  const [form, setForm] = useState<Row>({})
+  const [editing, setEditing] = useState<AdminCrudRow | null>(null)
+  const [form, setForm] = useState<AdminCrudRow>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
@@ -124,7 +73,7 @@ export function AdminCrudPage({ domain }: { domain: Domain }) {
       table.sortDir,
     ],
     queryFn: () =>
-      listAdminRecords<Row>(endpoint, {
+      listAdminRecords<AdminCrudRow>(endpoint, {
         search: table.search || undefined,
         city: table.filters.city || undefined,
         industry: table.filters.industry || undefined,
@@ -265,7 +214,7 @@ export function AdminCrudPage({ domain }: { domain: Domain }) {
     },
   })
 
-  const open = (row?: Row) => {
+  const open = (row?: AdminCrudRow) => {
     setEditing(row ?? null)
     setForm(Object.fromEntries(config.fields.map((field) => [field.key, row?.[field.key] ?? ''])))
     setErrors({})
@@ -285,12 +234,12 @@ export function AdminCrudPage({ domain }: { domain: Domain }) {
           {
             key: 'isVerified',
             header: 'Doğrulandı',
-            render: (row: Row) => (row.isVerified ? '✓' : '—'),
+            render: (row: AdminCrudRow) => (row.isVerified ? '✓' : '—'),
           },
           {
             key: 'actions',
             header: 'İşlemler',
-            render: (row: Row) => (
+            render: (row: AdminCrudRow) => (
               <div className="flex gap-2">
                 <Button variant="secondary" onClick={() => open(row)}>
                   Düzenle
@@ -331,12 +280,12 @@ export function AdminCrudPage({ domain }: { domain: Domain }) {
             .map((field) => ({
               key: field.key,
               header: field.label,
-              render: (row: Row) => String(row[field.key] ?? '—') || '—',
+              render: (row: AdminCrudRow) => String(row[field.key] ?? '—') || '—',
             })),
           {
             key: 'actions',
             header: 'İşlemler',
-            render: (row: Row) => (
+            render: (row: AdminCrudRow) => (
               <div className="flex gap-2">
                 <Button variant="secondary" onClick={() => open(row)}>
                   Düzenle

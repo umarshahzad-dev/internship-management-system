@@ -6,7 +6,7 @@ import { buildDocumentChecklist, canReviewApplicationDocument } from './Internsh
 import { getSgkStatusOptions, resolveSgkRowStatus } from './SgkPage'
 import { DraftEditForm } from '../internships/InternshipListPage'
 import { employerEvaluationCriteria } from '../academic/components/EmployerEvaluationPanel'
-import { adminCrudConfigs } from '../admin/pages/AdminCrudPages'
+import { adminCrudConfigs } from '../admin/crud-config'
 import { useTableUrlState } from '../shared/hooks/useTableUrlState'
 import { canManageEmployerEvaluation } from '../internships/priority5'
 
