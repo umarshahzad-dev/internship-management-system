@@ -43,6 +43,7 @@ import { StudentProfileService } from './student-profile.service';
 import { StudentNotificationsService } from './student-notifications.service';
 import { StudentCompanyDirectoryService } from './student-company-directory.service';
 import { StudentCalendarService } from './student-calendar.service';
+import { StudentAnnouncementsService } from './student-announcements.service';
 
 import {
   CreateDraftInternshipDto,
@@ -112,6 +113,7 @@ export class StudentService {
     private readonly studentNotificationsService: StudentNotificationsService,
     private readonly studentCompanyDirectoryService: StudentCompanyDirectoryService,
     private readonly studentCalendarService: StudentCalendarService,
+    private readonly studentAnnouncementsService: StudentAnnouncementsService,
   ) {}
 
   private getHolidayWhere(departmentId?: string | null) {
@@ -1521,16 +1523,7 @@ export class StudentService {
   // 4.1.6 ANNOUNCEMENTS, CALENDAR, RESOURCES, COMPANIES
   // -------------------------------------------------------------
   async getAnnouncements(studentId: string) {
-    const student = await this.userRepo.findOne({ where: { id: studentId } });
-    return this.announcementRepo.find({
-      where: student?.departmentId
-        ? [
-            { isActive: true, departmentId: student.departmentId },
-            { isActive: true, departmentId: IsNull() },
-          ]
-        : [{ isActive: true, departmentId: IsNull() }],
-      order: { createdAt: 'DESC' },
-    });
+    return this.studentAnnouncementsService.getAnnouncements(studentId);
   }
 
   async getCalendar(studentId: string) {
