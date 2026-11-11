@@ -4,12 +4,12 @@ import { Badge, EmptyState, ErrorState, LoadingState, PageHeader, Panel } from '
 import { DocumentTitle } from '../../routes/pages'
 import { useCompanies, useInternships } from '../internships/internship.queries'
 import { useQuery } from '@tanstack/react-query'
-import { api, unwrapPaginated } from '../../lib/api'
 import type { InternshipListItem } from '../internships/internship.types'
 import { internshipStatusLabels } from '../internships/internship.types'
 import type { UserRole } from '../auth/auth.types'
 import { useAdminDepartment } from '../departments/department-context'
 import { AnnouncementPanel } from '../announcement/components/AnnouncementPanel'
+import { fetchDashboardOperations } from './api/dashboard'
 
 const roleCopy: Record<UserRole, { title: string; description: string; accent: string }> = {
   STUDENT: { title: 'Öğrenci çalışma alanı', description: 'Başvurularınızı, günlük kayıtlarınızı ve staj belgelerinizi tek ekrandan takip edin.', accent: 'Staj süreciniz' },
@@ -25,7 +25,7 @@ export function DashboardPage({ role }: { role: UserRole }) {
   const { departmentId } = useAdminDepartment()
   const internships = useInternships(role === 'ADMIN' ? departmentId : undefined)
   const companies = useCompanies(role !== 'ADMINISTRATIVE')
-  const operations = useQuery({ queryKey: ['dashboard', 'operations', role], queryFn: async () => unwrapPaginated((await api.get<Array<Record<string, unknown>> | { items: Array<Record<string, unknown>> }>(role === 'ADMIN' ? '/departments' : '/calendars')).data) })
+  const operations = useQuery({ queryKey: ['dashboard', 'operations', role], queryFn: () => fetchDashboardOperations(role) })
   const rows = (internships.data ?? []).map((item) => ({ ...item, companyName: item.companyName ?? companies.data?.find((company) => company.id === item.companyId)?.name }))
   const cards = role === 'STUDENT'
     ? [{ label: 'Toplam staj', value: rows.length, icon: BriefcaseBusiness }, { label: 'Aktif süreç', value: countByStatus(rows, ['ONGOING', 'EVALUATION']), icon: Activity }, { label: 'Tamamlanan', value: countByStatus(rows, ['COMPLETED', 'GRADED']), icon: CheckCircle2 }]
