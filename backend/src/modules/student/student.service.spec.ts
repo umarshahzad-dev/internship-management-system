@@ -14,6 +14,7 @@ import { StudentInternshipWithdrawalService } from './student-internship-withdra
 import { StudentDailyLogMaintenanceService } from './student-daily-log-maintenance.service';
 import { StudentInternshipSubmissionService } from './student-internship-submission.service';
 import { StudentApplicationDocumentService } from './student-application-document.service';
+import { StudentApplicationDraftService } from './student-application-draft.service';
 import { DocumentSource } from '../../domain/enums/document-source.enum';
 import { ApplicationDocumentStatus } from '../../domain/enums/application-document-status.enum';
 import { UserRole } from '../../domain/value-objects/role.vo';
@@ -25,7 +26,21 @@ describe('StudentService dashboard', () => {
 
   function createService() {
     const userRepo = { findOne: vi.fn() };
-    const internshipRepo = { findOne: vi.fn(), find: vi.fn(), findAndCount: vi.fn() };
+    const internshipRepo = {
+      findOne: vi.fn(),
+      find: vi.fn(),
+      findAndCount: vi.fn(),
+      create: vi.fn().mockImplementation((internship) => ({ ...internship })),
+      save: vi.fn().mockImplementation(async (internship) => {
+        internship.id ??= 'internship-new';
+        return internship;
+      }),
+    };
+    const companyRepo = {
+      findOne: vi.fn(),
+      create: vi.fn().mockImplementation((company) => ({ ...company })),
+      save: vi.fn().mockImplementation(async (company) => ({ ...company, id: 'company-new' })),
+    };
     const documentRepo = {
       find: vi.fn().mockResolvedValue([]),
       findOne: vi.fn(),
@@ -45,6 +60,11 @@ describe('StudentService dashboard', () => {
       create: vi.fn().mockImplementation((log) => ({ ...log })),
       save: vi.fn().mockImplementation(async (log) => log),
       delete: vi.fn().mockResolvedValue({ affected: 1 }),
+      createQueryBuilder: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnThis(),
+        andWhere: vi.fn().mockReturnThis(),
+        getCount: vi.fn().mockResolvedValue(0),
+      }),
     };
     const fileStorage = {
       save: vi.fn().mockResolvedValue('daily-logs/new-file.pdf'),
@@ -129,11 +149,20 @@ describe('StudentService dashboard', () => {
       fileStorage as any,
       dateProvider as any,
     );
+    const applicationDraftService = new StudentApplicationDraftService(
+      internshipRepo as any,
+      userRepo as any,
+      companyRepo as any,
+      holidayRepo as any,
+      dailyLogRepo as any,
+      workingDaysCalc as any,
+      dataSource as any,
+    );
 
     const service = new StudentService(
       internshipRepo as any,
       dailyLogRepo as any,
-      {} as any,
+      companyRepo as any,
       userRepo as any,
       documentRepo as any,
       documentTypeRepo as any,
@@ -167,12 +196,14 @@ describe('StudentService dashboard', () => {
       dailyLogMaintenanceService,
       internshipSubmissionService,
       applicationDocumentService,
+      applicationDraftService,
     );
 
     return {
       service,
       userRepo,
       internshipRepo,
+      companyRepo,
       dataSource,
       completeInternshipUseCase,
       generateStajDefteriUseCase,
@@ -1185,5 +1216,70 @@ describe('StudentService dashboard', () => {
     });
     expect(fileStorage.delete).toHaveBeenCalledWith('application-documents/document-24.pdf');
     expect(documentRepo.delete).toHaveBeenCalledWith({ id: 'document-24' });
+  });
+
+  it('creates a draft with the current student department and existing defaults', async () => {
+    const { service, userRepo, internshipRepo, companyRepo } = createService();
+    userRepo.findOne.mockResolvedValue({ id: studentId, departmentId });
+    vi.spyOn(service, 'getInternshipDetail').mockResolvedValue({ id: 'internship-new' } as any);
+
+    await expect(
+      service.createDraft(studentId, { companyId: 'company-1' } as any),
+    ).resolves.toEqual({ id: 'internship-new' });
+
+    expect(userRepo.findOne).toHaveBeenCalledWith({ where: { id: studentId } });
+    expect(companyRepo.findOne).not.toHaveBeenCalled();
+    expect(internshipRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        departmentId,
+        studentId,
+        companyId: 'company-1',
+        status: InternshipStatus.DRAFT,
+        isRemote: false,
+        isPaidInternship: true,
+        scope: [],
+        scopeOtherNote: null,
+        supervisor: null,
+        locked: false,
+      }),
+    );
+  });
+
+  it('blocks creating a draft when the student already has an active internship', async () => {
+    const { service, internshipRepo, userRepo } = createService();
+    internshipRepo.findOne.mockResolvedValue({ id: 'active-internship' });
+
+    await expect(service.createDraft(studentId, { companyId: 'company-1' } as any)).rejects.toMatchObject({
+      code: 'CONFLICT',
+      statusCode: 409,
+    });
+    expect(userRepo.findOne).not.toHaveBeenCalled();
+  });
+
+  it('returns a revision-requested draft to DRAFT when the student edits it', async () => {
+    const { service, internshipRepo, companyRepo } = createService();
+    const internship = {
+      id: 'internship-25',
+      studentId,
+      departmentId,
+      status: InternshipStatus.REVISION_REQUESTED,
+      scope: [],
+      scopeOtherNote: null,
+    };
+    internshipRepo.findOne.mockResolvedValue(internship);
+    vi.spyOn(service, 'getInternshipDetail').mockResolvedValue({ id: internship.id } as any);
+
+    await expect(
+      service.updateDraft(internship.id, studentId, {
+        scope: ['software'],
+        scopeOtherNote: 'Current note',
+      } as any),
+    ).resolves.toEqual({ id: internship.id });
+
+    expect(companyRepo.findOne).not.toHaveBeenCalled();
+    expect(internship.status).toBe(InternshipStatus.DRAFT);
+    expect(internship.scope).toEqual(['software']);
+    expect(internship.scopeOtherNote).toBe('Current note');
+    expect(internshipRepo.save).toHaveBeenCalledWith(internship);
   });
 });

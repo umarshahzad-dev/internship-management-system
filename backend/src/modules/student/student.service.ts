@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, DataSource, MoreThan, IsNull } from 'typeorm';
+import { Repository, DataSource, MoreThan, IsNull } from 'typeorm';
 import { randomUUID, createHash } from 'crypto';
 
 import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
@@ -16,7 +16,6 @@ import { EmployerTokenEntity } from '../../infrastructure/database/entities/empl
 import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
 import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
 import { AnnouncementEntity } from '../../infrastructure/database/entities/announcement.entity';
-import { DepartmentEntity } from '../../infrastructure/database/entities/department.entity';
 
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
@@ -46,7 +45,7 @@ import { StudentInternshipWithdrawalService } from './student-internship-withdra
 import { StudentDailyLogMaintenanceService } from './student-daily-log-maintenance.service';
 import { StudentInternshipSubmissionService } from './student-internship-submission.service';
 import { StudentApplicationDocumentService } from './student-application-document.service';
-import { ACTIVE_STATUSES } from './student-active-statuses';
+import { StudentApplicationDraftService } from './student-application-draft.service';
 import { getHolidayWhere } from './student-holiday-scope';
 
 import {
@@ -111,6 +110,7 @@ export class StudentService {
     private readonly studentDailyLogMaintenanceService: StudentDailyLogMaintenanceService,
     private readonly studentInternshipSubmissionService: StudentInternshipSubmissionService,
     private readonly studentApplicationDocumentService: StudentApplicationDocumentService,
+    private readonly studentApplicationDraftService: StudentApplicationDraftService,
   ) {}
 
   // -------------------------------------------------------------
@@ -135,236 +135,18 @@ export class StudentService {
   // 4.1.3 APPLICATION WIZARD
   // -------------------------------------------------------------
   async createDraft(studentId: string, dto: CreateDraftInternshipDto) {
-    // 1. Single active internship rule
-    const existingActive = await this.internshipRepo.findOne({
-      where: { studentId, status: In(ACTIVE_STATUSES) },
-    });
-    if (existingActive) {
-      throw new DomainException(
-        'CONFLICT',
-        'Zaten aktif bir staj başvurunuz bulunmaktadır. Aynı anda birden fazla aktif başvuru yapılamaz.',
-        409,
-      );
-    }
-
-    const student = await this.userRepo.findOne({
-      where: { id: studentId },
-    });
-    if (!student || !student.departmentId) {
-      throw new DomainException('VALIDATION_ERROR', 'Öğrencinin bölüm kaydı bulunamadı', 400);
-    }
-
-    // 2. Resolve company
-    let companyId = dto.companyId;
-    if (!companyId && dto.newCompany) {
-      let company = await this.companyRepo.findOne({
-        where: { taxNumber: dto.newCompany.taxNumber },
-      });
-      if (!company) {
-        company = this.companyRepo.create({
-          name: dto.newCompany.name,
-          taxNumber: dto.newCompany.taxNumber,
-          sgkNumber: dto.newCompany.sgkNumber || null,
-          city: dto.newCompany.city,
-          address: dto.newCompany.address,
-          industry: dto.newCompany.industry,
-          contactPhone: dto.newCompany.phone || null,
-          contactEmail: dto.newCompany.contactEmail,
-          website: dto.newCompany.website || null,
-          isVerified: false,
-          createdByStudentId: studentId,
-        });
-        await this.companyRepo.save(company);
-      }
-      companyId = company.id;
-    }
-
-    if (!companyId) {
-      throw new DomainException('VALIDATION_ERROR', 'Kurum bilgisi gereklidir', 400);
-    }
-
-    // 3. Working days validation (if both dates provided)
-    let start: Date;
-    let end: Date;
-    if (dto.startDate && dto.endDate) {
-      start = new Date(dto.startDate);
-      end = new Date(dto.endDate);
-      if (start >= end) {
-        throw new DomainException(
-          'VALIDATION_ERROR',
-          'Bitiş tarihi başlangıç tarihinden sonra olmalıdır',
-          400,
-        );
-      }
-      const holidays = await this.holidayRepo.find({
-        where: getHolidayWhere(student.departmentId),
-      });
-      const holidayDates = holidays.map((h) => h.holidayDate);
-      const daysResult = this.workingDaysCalc.calculate(start, end, holidayDates);
-      const dept = await this.dataSource.getRepository(DepartmentEntity).findOne({
-        where: { id: student.departmentId },
-      });
-      const minDays = dept?.minInternshipDays ?? 20;
-      const maxDays = dept?.maxInternshipDays ?? 60;
-      this.workingDaysCalc.validateWorkingDays(daysResult.workingDaysCount, minDays, maxDays);
-    } else {
-      start = dto.startDate ? new Date(dto.startDate) : new Date();
-      end = dto.endDate ? new Date(dto.endDate) : new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
-      if (start >= end) {
-        throw new DomainException(
-          'VALIDATION_ERROR',
-          'Bitiş tarihi başlangıç tarihinden sonra olmalıdır',
-          400,
-        );
-      }
-    }
-
-    // 4. Create Draft Internship
-    const internship = this.internshipRepo.create({
-      departmentId: student.departmentId,
-      studentId,
-      companyId,
-      status: InternshipStatus.DRAFT,
-      startDate: start,
-      endDate: end,
-      isRemote: dto.isRemote || false,
-      isPaidInternship: dto.isPaidInternship !== undefined ? dto.isPaidInternship : true,
-      scope: dto.scope || [],
-      scopeOtherNote: dto.scopeOtherNote || null,
-      supervisor: dto.supervisor ? {
-        fullName: dto.supervisor.fullName || '',
-        branch: dto.supervisor.branch || 'Yazılım',
-        title: dto.supervisor.title || '',
-        email: dto.supervisor.email || '',
-      } : null,
-      locked: false,
-    });
-
-    const saved = await this.internshipRepo.save(internship);
-    return this.getInternshipDetail(saved.id, studentId);
+    const internshipId = await this.studentApplicationDraftService.createDraft(studentId, dto);
+    return this.getInternshipDetail(internshipId, studentId);
   }
 
   async updateDraft(internshipId: string, studentId: string, dto: UpdateDraftInternshipDto) {
-    const internship = await this.internshipRepo.findOne({
-      where: { id: internshipId },
-    });
-    if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Staj kaydı bulunamadı', 404);
-    }
-    if (internship.studentId !== studentId) {
-      throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
-    }
-
-    if (
-      internship.status !== InternshipStatus.DRAFT &&
-      internship.status !== InternshipStatus.REVISION_REQUESTED
-    ) {
-      throw new DomainException(
-        'INVALID_STATE',
-        'Yalnızca taslak veya revizyon istenen başvurular düzenlenebilir',
-        409,
-      );
-    }
-
-    // Resolve company if newCompany provided
-    if (dto.newCompany) {
-      let company = await this.companyRepo.findOne({
-        where: { taxNumber: dto.newCompany.taxNumber },
-      });
-      if (!company) {
-        company = this.companyRepo.create({
-          name: dto.newCompany.name,
-          taxNumber: dto.newCompany.taxNumber,
-          sgkNumber: dto.newCompany.sgkNumber || null,
-          city: dto.newCompany.city,
-          address: dto.newCompany.address,
-          industry: dto.newCompany.industry,
-          contactPhone: dto.newCompany.phone || null,
-          contactEmail: dto.newCompany.contactEmail,
-          website: dto.newCompany.website || null,
-          isVerified: false,
-          createdByStudentId: studentId,
-        });
-        await this.companyRepo.save(company);
-      }
-      internship.companyId = company.id;
-    } else if (dto.companyId) {
-      internship.companyId = dto.companyId;
-    }
-
-    if (dto.startDate || dto.endDate) {
-      const start = new Date(dto.startDate || internship.startDate);
-      const end = new Date(dto.endDate || internship.endDate);
-      if (start >= end) {
-        throw new DomainException(
-          'VALIDATION_ERROR',
-          'Bitiş tarihi başlangıç tarihinden sonra olmalıdır',
-          400,
-        );
-      }
-
-      const holidays = await this.holidayRepo.find({
-        where: getHolidayWhere(internship.departmentId),
-      });
-      const holidayDates = holidays.map((h) => h.holidayDate);
-      const daysResult = this.workingDaysCalc.calculate(start, end, holidayDates);
-      const dept = await this.dataSource.getRepository(DepartmentEntity).findOne({
-        where: { id: internship.departmentId },
-      });
-      const minDays = dept?.minInternshipDays ?? 20;
-      const maxDays = dept?.maxInternshipDays ?? 60;
-      this.workingDaysCalc.validateWorkingDays(daysResult.workingDaysCount, minDays, maxDays);
-
-      // Check if any existing daily logs would fall outside the new window (FIX M-002)
-      const outsideLogs = await this.dailyLogRepo
-        .createQueryBuilder('log')
-        .where('log.internshipId = :internshipId', { internshipId })
-        .andWhere('(log.logDate < :start OR log.logDate > :end)', { start, end })
-        .getCount();
-
-      if (outsideLogs > 0) {
-        throw new DomainException(
-          'VALIDATION_ERROR',
-          `${outsideLogs} adet günlük kayıt yeni tarih aralığının dışında kalmaktadır. Tarihleri değiştirmeden önce bu kayıtları düzenleyiniz veya komisyonla iletişime geçiniz.`,
-          400,
-        );
-      }
-
-      internship.startDate = start;
-      internship.endDate = end;
-    }
-
-    if (dto.supervisor) {
-      internship.supervisor = {
-        fullName: dto.supervisor.fullName,
-        branch: dto.supervisor.branch,
-        title: dto.supervisor.title,
-        email: dto.supervisor.email,
-      };
-    }
-
-    if (dto.scope) {
-      internship.scope = dto.scope;
-    }
-    if (dto.scopeOtherNote !== undefined) {
-      internship.scopeOtherNote = dto.scopeOtherNote;
-    }
-    if (dto.isRemote !== undefined) {
-      internship.isRemote = dto.isRemote;
-    }
-    if (dto.isPaidInternship !== undefined) {
-      internship.isPaidInternship = dto.isPaidInternship;
-    }
-
-    // If application was in REVISION_REQUESTED, editing returns it to DRAFT
-    if (internship.status === InternshipStatus.REVISION_REQUESTED) {
-      internship.status = InternshipStatus.DRAFT;
-    }
-
-    await this.internshipRepo.save(internship);
-    return this.getInternshipDetail(internship.id, studentId);
+    const updatedInternshipId = await this.studentApplicationDraftService.updateDraft(
+      internshipId,
+      studentId,
+      dto,
+    );
+    return this.getInternshipDetail(updatedInternshipId, studentId);
   }
-
   async uploadDocument(
     internshipId: string,
     studentId: string,
