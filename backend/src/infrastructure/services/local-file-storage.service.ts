@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { IFileStorage } from '../../application/ports/file-storage.port';
+import { resolveLocalStoragePath } from './local-file-storage-path';
 
 @Injectable()
 export class LocalFileStorageService extends IFileStorage {
@@ -9,15 +10,6 @@ export class LocalFileStorageService extends IFileStorage {
   private readonly baseDir = process.env.UPLOAD_DIR || './uploads';
 
   // Local storage is process-local and is not shared across replicas; use MinIO/S3 in production.
-  private resolveWithinBase(filePath: string): string {
-    const root = path.resolve(this.baseDir);
-    const candidate = path.resolve(filePath);
-    if (candidate !== root && !candidate.startsWith(`${root}${path.sep}`)) {
-      throw new Error('FILE_ACCESS_DENIED');
-    }
-    return candidate;
-  }
-
   async save(
     file: Buffer,
     directory: string,
@@ -32,12 +24,12 @@ export class LocalFileStorageService extends IFileStorage {
   }
 
   async get(filePath: string): Promise<Buffer> {
-    return fs.readFile(this.resolveWithinBase(filePath));
+    return fs.readFile(resolveLocalStoragePath(this.baseDir, filePath));
   }
 
   async delete(filePath: string): Promise<void> {
     try {
-      await fs.unlink(this.resolveWithinBase(filePath));
+      await fs.unlink(resolveLocalStoragePath(this.baseDir, filePath));
     } catch (error) {
       this.logger.warn(`Failed to delete file ${filePath}: ${error}`);
     }
