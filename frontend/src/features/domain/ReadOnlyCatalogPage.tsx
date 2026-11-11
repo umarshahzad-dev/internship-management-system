@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { DataToolbar, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Select, Table } from '../../components/ui'
-import { api, unwrapPaginated } from '../../lib/api'
 import { DocumentTitle } from '../../routes/pages'
 import { useTableUrlState } from '../shared/hooks/useTableUrlState'
+import { fetchReadOnlyCatalog } from './api/catalogs'
 
 type CatalogDomain = 'companies' | 'document-types' | 'calendars' | 'holidays'
 
@@ -16,7 +16,7 @@ const catalogs: Record<CatalogDomain, { title: string; endpoint: string; columns
 export function ReadOnlyCatalogPage({ domain }: { domain: CatalogDomain }) {
   const config = catalogs[domain]
   const table = useTableUrlState()
-  const query = useQuery({ queryKey: ['catalog', domain], queryFn: async () => unwrapPaginated((await api.get<Array<Record<string, unknown>> | { items: Array<Record<string, unknown>> }>(config.endpoint)).data) })
+  const query = useQuery({ queryKey: ['catalog', domain], queryFn: () => fetchReadOnlyCatalog(config.endpoint) })
   const rows = (query.data ?? []).filter((row) => Object.values(row).some((value) => String(value ?? '').toLocaleLowerCase('tr-TR').includes(table.search.toLocaleLowerCase('tr-TR')))).sort((a, b) => String(a[table.sort] ?? '').localeCompare(String(b[table.sort] ?? ''), 'tr-TR', { numeric: true }))
   const totalPages = Math.max(1, Math.ceil(rows.length / table.pageSize))
   const pageRows = rows.slice((table.page - 1) * table.pageSize, table.page * table.pageSize)
