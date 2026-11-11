@@ -3,6 +3,7 @@ import { AcademicService } from './academic.service';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { AcademicDocumentTypesService } from './academic-document-types.service';
+import { AcademicResourcesService } from './academic-resources.service';
 
 describe('AcademicService Unit Tests', () => {
   let service: AcademicService;
@@ -136,12 +137,12 @@ describe('AcademicService Unit Tests', () => {
       mockDailyLogRepo,
       mockEvaluationRepo,
       mockTokenRepo,
-      mockResourceRepo,
       mockAuditLogRepo,
       mockOutboxRepo,
       mockUserRepo,
       mockCompanyRepo,
       new AcademicDocumentTypesService(mockDocumentTypeRepo),
+      new AcademicResourcesService(mockResourceRepo, mockFileStorage),
     );
   });
 
@@ -435,6 +436,20 @@ describe('AcademicService Unit Tests', () => {
       );
 
       expect(mockFileStorage.save).toHaveBeenCalled();
+      expect(mockFileStorage.save).toHaveBeenCalledWith(
+        mockFile.buffer,
+        'resources',
+        expect.stringMatching(/^[0-9a-f-]{36}_staj_yonergesi\.pdf$/),
+      );
+      expect(mockResourceRepo.create).toHaveBeenCalledWith({
+        departmentId: deptA,
+        title: 'Staj Yönergesi 2026',
+        description: 'Staj kuralları kılavuzu',
+        filePath: 'resources/test.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 1024,
+        uploadedBy: academicId,
+      });
       expect(res.departmentId).toBe(deptA);
       expect(res.title).toBe('Staj Yönergesi 2026');
     });
@@ -448,6 +463,13 @@ describe('AcademicService Unit Tests', () => {
 
       await expect(service.deleteResource('res-1', deptA)).resolves.not.toThrow();
       expect(mockFileStorage.delete).toHaveBeenCalledWith('resources/test.pdf');
+      expect(mockResourceRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 'res-1', departmentId: deptA },
+      });
+      expect(mockResourceRepo.delete).toHaveBeenCalledWith({ id: 'res-1' });
+      expect(mockFileStorage.delete.mock.invocationCallOrder[0]).toBeLessThan(
+        mockResourceRepo.delete.mock.invocationCallOrder[0],
+      );
     });
 
     it('downloads resource content', async () => {
@@ -456,12 +478,13 @@ describe('AcademicService Unit Tests', () => {
         departmentId: deptA,
         filePath: 'resources/test.pdf',
         mimeType: 'application/pdf',
-        title: 'staj_yonergesi.pdf',
+        title: 'staj_yonergesi',
       });
 
       const dl = await service.downloadResource('res-1', deptA);
       expect(dl.mimeType).toBe('application/pdf');
       expect(dl.filename).toBe('staj_yonergesi.pdf');
+      expect(mockFileStorage.get).toHaveBeenCalledWith('resources/test.pdf');
     });
   });
 });

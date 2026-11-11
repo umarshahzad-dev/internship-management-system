@@ -42,6 +42,7 @@ import { CreateAcademicDocumentTypeDto } from './dto/create-document-type.dto';
 import { UpdateAcademicDocumentTypeDto } from './dto/update-document-type.dto';
 import { ManualEvaluationDto } from './dto/manual-evaluation.dto';
 import { AcademicDocumentTypesService } from './academic-document-types.service';
+import { AcademicResourcesService } from './academic-resources.service';
 
 function safeDate(val: Date | string | null | undefined): string {
   if (!val) return '';
@@ -71,8 +72,6 @@ export class AcademicService {
     private readonly evaluationRepository: Repository<EmployerEvaluationEntity>,
     @InjectRepository(EmployerTokenEntity)
     private readonly tokenRepository: Repository<EmployerTokenEntity>,
-    @InjectRepository(AcademicResourceEntity)
-    private readonly resourceRepository: Repository<AcademicResourceEntity>,
     @InjectRepository(AuditLogEntity)
     private readonly auditLogRepository: Repository<AuditLogEntity>,
     @InjectRepository(NotificationOutboxEntity)
@@ -82,6 +81,7 @@ export class AcademicService {
     @InjectRepository(CompanyEntity)
     private readonly companyRepository: Repository<CompanyEntity>,
     private readonly academicDocumentTypesService: AcademicDocumentTypesService,
+    private readonly academicResourcesService: AcademicResourcesService,
   ) {}
 
   // ==========================================
@@ -818,10 +818,7 @@ export class AcademicService {
   // 5. RESOURCES (YARDIMCI DOKÜMANLAR)
   // ==========================================
   async listResources(departmentId: string): Promise<AcademicResourceEntity[]> {
-    return this.resourceRepository.find({
-      where: { departmentId },
-      order: { createdAt: 'DESC' },
-    });
+    return this.academicResourcesService.listResources(departmentId);
   }
 
   async uploadResource(
@@ -831,62 +828,24 @@ export class AcademicService {
     description: string | undefined,
     file: Express.Multer.File,
   ): Promise<AcademicResourceEntity> {
-    if (!file) {
-      throw new DomainException('VALIDATION_ERROR', 'Dosya yüklenmesi zorunludur', 400);
-    }
-
-    const cleanFilename = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const filename = `${randomUUID()}_${cleanFilename}`;
-    const minioPath = await this.fileStorage.save(file.buffer, 'resources', filename);
-
-    const resource = this.resourceRepository.create({
+    return this.academicResourcesService.uploadResource(
       departmentId,
-      title: title.trim(),
-      description: description?.trim() || null,
-      filePath: minioPath,
-      mimeType: file.mimetype,
-      sizeBytes: file.size,
-      uploadedBy: academicId,
-    });
-
-    return this.resourceRepository.save(resource);
+      academicId,
+      title,
+      description,
+      file,
+    );
   }
 
   async deleteResource(id: string, departmentId: string): Promise<void> {
-    const resource = await this.resourceRepository.findOne({
-      where: { id, departmentId },
-    });
-    if (!resource) {
-      throw new DomainException('NOT_FOUND', 'Kaynak dosya bulunamadı', 404);
-    }
-
-    await this.fileStorage.delete(resource.filePath);
-    await this.resourceRepository.delete({ id });
+    return this.academicResourcesService.deleteResource(id, departmentId);
   }
 
   async downloadResource(
     id: string,
     departmentId: string,
   ): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
-    const resource = await this.resourceRepository.findOne({
-      where: { id, departmentId },
-    });
-    if (!resource) {
-      throw new DomainException('NOT_FOUND', 'Kaynak dosya bulunamadı', 404);
-    }
-
-    const buffer = await this.fileStorage.get(resource.filePath);
-    let filename = resource.title;
-    const ext = resource.filePath.includes('.') ? resource.filePath.slice(resource.filePath.lastIndexOf('.')) : '.pdf';
-    if (!filename.toLowerCase().endsWith(ext.toLowerCase())) {
-      filename = `${filename}${ext}`;
-    }
-
-    return {
-      buffer,
-      mimeType: resource.mimeType || 'application/pdf',
-      filename,
-    };
+    return this.academicResourcesService.downloadResource(id, departmentId);
   }
 
   // ==========================================
