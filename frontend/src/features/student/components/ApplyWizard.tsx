@@ -37,6 +37,7 @@ import {
   buildStudentApplicationDraftPayload,
 } from '../model/application-payload'
 import { calculateApplicationWorkingDays } from '../model/application-working-days'
+import { isRequiredApplicationDocument } from '../model/application-documents'
 
 interface ApplyWizardProps {
   existingInternshipId?: string | null
@@ -369,17 +370,11 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
     scopes.length > 0
 
   // Step 3 Validation: All required docTypes have an uploaded document
-  const isDocTypeRequired = (dt: StudentApplicationDocumentType) => {
-    const isIssizlik =
-      dt.name.toLowerCase().includes('işsizlik') ||
-      dt.name.toLowerCase().includes('issizlik')
-    if (isIssizlik) return isPaidInternship
-    return dt.isRequired
-  }
-
   const uploadedDocs = existingData?.documents || []
   const uploadedDocTypeIds = new Set(uploadedDocs.map((d) => d.documentTypeId))
-  const requiredDocTypes = docTypes.filter(isDocTypeRequired)
+  const requiredDocTypes = docTypes.filter((documentType) =>
+    isRequiredApplicationDocument(documentType, isPaidInternship),
+  )
   const allRequiredDocsUploaded =
     requiredDocTypes.length === 0 ||
     requiredDocTypes.every((req) => uploadedDocTypeIds.has(req.id))
@@ -914,7 +909,7 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
                     <div>
                       <div className="flex items-center gap-2">
                         <h4 className="text-sm font-bold text-navy">{dt.name}</h4>
-                        {isDocTypeRequired(dt) ? (
+                        {isRequiredApplicationDocument(dt, isPaidInternship) ? (
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
                             Zorunlu
                           </span>
