@@ -1,17 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { Select } from '../../../components/ui'
-import { api, unwrapPaginated } from '../../../lib/api'
 import { queryKeys } from '../../../lib/query-keys'
+import { fetchDepartmentScopeOptions } from '../../departments/api/departments.api'
 import { useAdminDepartment } from '../../departments/department-context'
 
 export function DepartmentSelector() {
   const { departmentId, setDepartmentId } = useAdminDepartment()
   const departments = useQuery({
     queryKey: queryKeys.departments.all,
-    queryFn: async () => {
-      const response = await api.get<{ items?: Array<{ id: string; name: string }> } | Array<{ id: string; name: string }>>('/departments', { params: { pageSize: 100 } })
-      return unwrapPaginated(response.data)
-    },
+    queryFn: fetchDepartmentScopeOptions,
   })
 
   const departmentList = departments.data ?? []
