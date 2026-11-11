@@ -12,16 +12,10 @@ import {
   Building2,
   Megaphone,
 } from 'lucide-react'
-import { api } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
 import { PageHeader, Panel, Button, Spinner, ErrorState } from '../../../components/ui'
-
-interface AcademicDashboardStats {
-  pendingApplications: number
-  pendingEvaluations: number
-  revisionRequested: number
-  activeInternships: number
-}
+import { fetchAcademicDashboardStats } from '../api/dashboard'
+import type { AcademicDashboardStats } from '../api/dashboard'
 
 export function AcademicDashboardPage() {
   const navigate = useNavigate()
@@ -34,10 +28,7 @@ export function AcademicDashboardPage() {
     isFetching,
   } = useQuery<AcademicDashboardStats>({
     queryKey: ['academic', 'dashboard'],
-    queryFn: async () => {
-      const response = await api.get<AcademicDashboardStats>('/academic/dashboard')
-      return response.data
-    },
+    queryFn: fetchAcademicDashboardStats,
     staleTime: 60_000,
   })
 
