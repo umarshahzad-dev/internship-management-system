@@ -4,12 +4,18 @@ import { useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { DocumentTitle } from '../../routes/pages'
 import { Button, ConfirmDialog, DataToolbar, EmptyState, ErrorState, FileUpload, LoadingState, PageHeader, Panel, Pagination, Select, Table, Textarea } from '../../components/ui'
-import { api, normalizeApiError } from '../../lib/api'
+import { normalizeApiError } from '../../lib/api'
 import { queryKeys } from '../../lib/query-keys'
 import type { UserRole } from '../auth/auth.types'
 import { useTableUrlState } from '../shared/hooks/useTableUrlState'
-import { buildDocumentChecklist, type ApplicationDocument, type RequiredDocumentType } from '../internships/priority3'
+import { buildDocumentChecklist, type ApplicationDocument } from '../internships/priority3'
 import { canReviewDocuments } from '../../routes/capabilities'
+import {
+  fetchInternshipDocuments,
+  fetchRequiredDocumentTypes,
+  reviewApplicationDocument,
+  uploadInternshipDocument,
+} from './api/documents'
 
 export type { ApplicationDocument, RequiredDocumentType } from '../internships/priority3'
 export { buildDocumentChecklist } from '../internships/priority3'
@@ -21,11 +27,11 @@ export function canReviewApplicationDocument(role: UserRole, status?: string) {
 
 export function InternshipDocumentsPage({ role = 'STUDENT' }: { role?: UserRole }) {
   const { id } = useParams<{ id: string }>(); const table = useTableUrlState(); const queryClient = useQueryClient()
-  const query = useQuery({ queryKey: [...queryKeys.internships.detail(id ?? ''), 'documents'], queryFn: async () => (await api.get<ApplicationDocument[]>(`/internships/${id}/documents`)).data, enabled: Boolean(id) })
-  const documentTypes = useQuery({ queryKey: queryKeys.documentTypes.all, queryFn: async () => (await api.get<RequiredDocumentType[]>('/document-types')).data })
+  const query = useQuery({ queryKey: [...queryKeys.internships.detail(id ?? ''), 'documents'], queryFn: () => fetchInternshipDocuments(String(id)), enabled: Boolean(id) })
+  const documentTypes = useQuery({ queryKey: queryKeys.documentTypes.all, queryFn: fetchRequiredDocumentTypes })
   const [documentTypeId, setDocumentTypeId] = useState(''); const [rejectingId, setRejectingId] = useState<string | null>(null); const [reason, setReason] = useState(''); const [reviewError, setReviewError] = useState<string | null>(null); const [reviewMessage, setReviewMessage] = useState<string | null>(null)
-  const review = useMutation({ mutationFn: ({ documentId, decision, rejectionReason }: { documentId: string; decision: 'accept' | 'reject'; rejectionReason?: string }) => api.post(`/application-documents/${documentId}/${decision}`, decision === 'reject' ? { reason: rejectionReason } : undefined), onSuccess: (_response, variables) => { setRejectingId(null); setReason(''); setReviewError(null); setReviewMessage(variables.decision === 'accept' ? 'Belge kabul edildi.' : 'Belge reddedildi.'); void queryClient.invalidateQueries({ queryKey: [...queryKeys.internships.detail(id ?? ''), 'documents'] }); void queryClient.invalidateQueries({ queryKey: queryKeys.documentTypes.all }) }, onError: (error) => { setReviewMessage(null); setReviewError((error as { message?: string }).message ?? normalizeApiError(error).message) } })
-  async function upload(file: File) { const formData = new FormData(); formData.append('file', file); formData.append('documentTypeId', documentTypeId); await api.post(`/internships/${id}/documents`, formData); await queryClient.invalidateQueries({ queryKey: [...queryKeys.internships.detail(id ?? ''), 'documents'] }) }
+  const review = useMutation({ mutationFn: ({ documentId, decision, rejectionReason }: { documentId: string; decision: 'accept' | 'reject'; rejectionReason?: string }) => reviewApplicationDocument(documentId, decision, rejectionReason), onSuccess: (_response, variables) => { setRejectingId(null); setReason(''); setReviewError(null); setReviewMessage(variables.decision === 'accept' ? 'Belge kabul edildi.' : 'Belge reddedildi.'); void queryClient.invalidateQueries({ queryKey: [...queryKeys.internships.detail(id ?? ''), 'documents'] }); void queryClient.invalidateQueries({ queryKey: queryKeys.documentTypes.all }) }, onError: (error) => { setReviewMessage(null); setReviewError((error as { message?: string }).message ?? normalizeApiError(error).message) } })
+  async function upload(file: File) { const formData = new FormData(); formData.append('file', file); formData.append('documentTypeId', documentTypeId); await uploadInternshipDocument(String(id), formData); await queryClient.invalidateQueries({ queryKey: [...queryKeys.internships.detail(id ?? ''), 'documents'] }) }
   const rows = query.data ?? []; const filteredRows = useMemo(() => rows.filter((row) => `${row.originalFilename ?? ''} ${row.status ?? ''} ${row.documentTypeName ?? row.documentType?.name ?? ''}`.toLowerCase().includes(table.search.toLowerCase())).sort((a, b) => table.sort ? String(a[table.sort as keyof ApplicationDocument] ?? '').localeCompare(String(b[table.sort as keyof ApplicationDocument] ?? '')) : 0), [rows, table.search, table.sort]); const totalPages = Math.max(1, Math.ceil(filteredRows.length / table.pageSize)); const pageRows = filteredRows.slice((table.page - 1) * table.pageSize, table.page * table.pageSize)
   const checklist = buildDocumentChecklist(documentTypes.data ?? [], rows); const hasPendingRequired = checklist.some((item) => item.status !== 'ACCEPTED')
   return <><DocumentTitle title="Staj belgeleri" /><PageHeader title="Staj belgeleri" description="Belgelerinizi yükleyin, sürümlerini ve kontrol durumunu izleyin." backHref={id ? `/internships/${id}` : '/internships'} backLabel="Staj detayına dön" />
