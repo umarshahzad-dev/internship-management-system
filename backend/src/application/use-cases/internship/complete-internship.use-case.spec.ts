@@ -23,6 +23,7 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
   let mockDataSource: any;
   let savedEntities: any[];
   let updatedCalls: any[];
+  let transactionEvents: string[];
 
   const studentId = 'student-uuid-1';
   const internshipId = 'internship-uuid-1';
@@ -31,6 +32,7 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
   beforeEach(() => {
     savedEntities = [];
     updatedCalls = [];
+    transactionEvents = [];
 
     const dummyInternship = new Internship(
       internshipId,
@@ -78,11 +80,13 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
     const fakeManager = {
       update: vi.fn().mockImplementation(async (target, criteria, partial) => {
         updatedCalls.push({ target, criteria, partial });
+        transactionEvents.push('invalidate-tokens');
         return { affected: 1 };
       }),
       create: vi.fn().mockImplementation((target, data) => ({ ...data })),
       save: vi.fn().mockImplementation(async (target, entity) => {
         savedEntities.push({ target, entity });
+        transactionEvents.push(target.name);
         return entity;
       }),
     };
@@ -148,5 +152,89 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
     expect(outboxSave.entity.subject).toBe('Öğrenci Staj Değerlendirme Anketi');
     expect(outboxSave.entity.body).toContain('mock-plain-token-32-chars-long');
     expect(outboxSave.entity.status).toBe(OutboxStatus.PENDING);
+    expect(transactionEvents).toEqual([
+      'invalidate-tokens',
+      EmployerTokenEntity.name,
+      InternshipEntity.name,
+      InternshipStatusHistoryEntity.name,
+      NotificationOutboxEntity.name,
+    ]);
+  });
+
+  it('rejects a missing internship before generating tokens or writing', async () => {
+    mockInternshipRepo.findById.mockResolvedValueOnce(null);
+
+    await expect(useCase.execute(internshipId, studentId)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      statusCode: 404,
+    });
+
+    expect(mockDateProvider.now).not.toHaveBeenCalled();
+    expect(mockTokenGenerator.generateRandomToken).not.toHaveBeenCalled();
+    expect(mockCompanyRepo.findById).not.toHaveBeenCalled();
+    expect(mockDataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects a different student before generating tokens or writing', async () => {
+    await expect(useCase.execute(internshipId, 'another-student')).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      statusCode: 403,
+    });
+
+    expect(mockDateProvider.now).not.toHaveBeenCalled();
+    expect(mockTokenGenerator.generateRandomToken).not.toHaveBeenCalled();
+    expect(mockCompanyRepo.findById).not.toHaveBeenCalled();
+    expect(mockDataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  it('uses the existing repository and direct-email fallback when no DataSource is provided', async () => {
+    const fallbackUseCase = new CompleteInternshipUseCase(
+      mockInternshipRepo,
+      mockHistoryRepo,
+      mockTokenRepo,
+      mockCompanyRepo,
+      mockTokenGenerator,
+      mockEmailSender,
+      mockConfig,
+      mockDateProvider,
+    );
+
+    const result = await fallbackUseCase.execute(internshipId, studentId);
+
+    expect(result.status).toBe(InternshipStatus.PENDING_EVALUATION);
+    expect(mockInternshipRepo.update).toHaveBeenCalledOnce();
+    expect(mockHistoryRepo.create).toHaveBeenCalledOnce();
+    expect(mockTokenRepo.create).toHaveBeenCalledOnce();
+    expect(mockTokenRepo.invalidatePreviousTokens).not.toHaveBeenCalled();
+    expect(mockEmailSender.send).toHaveBeenCalledWith({
+      to: 'contact@acme.corp',
+      subject: 'Öğrenci Staj Değerlendirme Anketi',
+      html: expect.stringContaining('/employer/evaluate/mock-plain-token-32-chars-long'),
+    });
+    expect(mockDataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  it('retains fallback writes when direct email delivery fails afterward', async () => {
+    const fallbackUseCase = new CompleteInternshipUseCase(
+      mockInternshipRepo,
+      mockHistoryRepo,
+      mockTokenRepo,
+      mockCompanyRepo,
+      mockTokenGenerator,
+      mockEmailSender,
+      mockConfig,
+      mockDateProvider,
+    );
+    const emailError = new Error('email provider unavailable');
+    mockEmailSender.send.mockRejectedValueOnce(emailError);
+
+    await expect(
+      fallbackUseCase.execute(internshipId, studentId),
+    ).rejects.toBe(emailError);
+
+    expect(mockInternshipRepo.update).toHaveBeenCalledOnce();
+    expect(mockHistoryRepo.create).toHaveBeenCalledOnce();
+    expect(mockTokenRepo.create).toHaveBeenCalledOnce();
+    expect(mockEmailSender.send).toHaveBeenCalledOnce();
   });
 });
