@@ -10,13 +10,18 @@ import {
   CheckCircle2,
   Clock,
 } from 'lucide-react'
-import { api } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
 import { DocumentPreviewModal, useToast } from '../../../components/ui'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
 import { PipelineTracker } from '../components/PipelineTracker'
 import { MasterDetailLogbook } from '../components/MasterDetailLogbook'
 import type { StudentInternshipDetail } from '../types'
+import {
+  fetchStudentInternshipDetail,
+  fetchStudentInternshipDocument,
+  resendStudentEmployerLink,
+  withdrawStudentInternship,
+} from '../api/internship-detail'
 
 export function StudentInternshipDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -31,8 +36,7 @@ export function StudentInternshipDetailPage() {
     queryKey: ['student', 'internship', id],
     queryFn: async () => {
       if (!id) throw new Error('ID is required')
-      const res = await api.get<StudentInternshipDetail>(`/student/internships/${id}`)
-      return res.data
+      return fetchStudentInternshipDetail(id)
     },
     enabled: Boolean(id),
   })
@@ -41,7 +45,7 @@ export function StudentInternshipDetailPage() {
   const withdrawMutation = useMutation({
     mutationFn: async () => {
       if (!id) return
-      await api.post(`/student/internships/${id}/withdraw`)
+      await withdrawStudentInternship(id)
     },
     onSuccess: () => {
       addToast({ variant: 'success', title: 'Staj başvurunuz başarıyla geri çekildi.' })
@@ -58,7 +62,7 @@ export function StudentInternshipDetailPage() {
   const resendLinkMutation = useMutation({
     mutationFn: async () => {
       if (!id) return
-      await api.post(`/student/internships/${id}/resend-employer-link`)
+      await resendStudentEmployerLink(id)
     },
     onSuccess: () => {
       addToast({
@@ -74,8 +78,8 @@ export function StudentInternshipDetailPage() {
 
   const downloadPdf = async (endpoint: string, defaultFilename: string) => {
     try {
-      const res = await api.get(endpoint, { responseType: 'blob' })
-      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }))
+      const blob = await fetchStudentInternshipDocument(endpoint)
+      const url = window.URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }))
       const link = document.createElement('a')
       link.href = url
       link.setAttribute('download', defaultFilename)
