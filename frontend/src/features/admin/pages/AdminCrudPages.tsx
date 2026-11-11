@@ -2,6 +2,14 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { api, normalizeApiError, unwrapPaginatedResult } from '../../../lib/api'
+import {
+  activateCompany,
+  createAdminRecord,
+  deactivateCompany,
+  importCompanyCsv,
+  updateAdminRecord,
+  verifyCompany,
+} from '../api/crud'
 import { downloadBlob } from '../../../lib/download-blob'
 import {
   Button,
@@ -187,7 +195,9 @@ export function AdminCrudPage({ domain }: { domain: Domain }) {
             }
           : cleaned
 
-      return editing ? api.patch(`${config.endpoint}/${String(editing.id)}`, payload) : api.post(config.endpoint, payload)
+      return editing
+        ? updateAdminRecord(config.endpoint, String(editing.id), payload)
+        : createAdminRecord(config.endpoint, payload)
     },
     onSuccess: async () => {
       setModal(false)
@@ -204,7 +214,7 @@ export function AdminCrudPage({ domain }: { domain: Domain }) {
   })
 
   const deactivate = useMutation({
-    mutationFn: (id: string) => api.post(`/companies/${id}/deactivate`),
+    mutationFn: deactivateCompany,
     onSuccess: async () => {
       setDeleting(null)
       addToast({ variant: 'success', title: 'Başarılı', message: 'Firma pasifleştirildi.' })
@@ -216,7 +226,7 @@ export function AdminCrudPage({ domain }: { domain: Domain }) {
   })
 
   const activate = useMutation({
-    mutationFn: (id: string) => api.post(`/companies/${id}/activate`),
+    mutationFn: activateCompany,
     onSuccess: async () => {
       setDeleting(null)
       addToast({ variant: 'success', title: 'Başarılı', message: 'Firma aktifleştirildi.' })
@@ -228,7 +238,7 @@ export function AdminCrudPage({ domain }: { domain: Domain }) {
   })
 
   const verify = useMutation({
-    mutationFn: (id: string) => api.post(`/companies/${id}/verify`),
+    mutationFn: verifyCompany,
     onSuccess: async () => {
       setDeleting(null)
       addToast({ variant: 'success', title: 'Başarılı', message: 'Firma doğrulandı.' })
@@ -244,7 +254,7 @@ export function AdminCrudPage({ domain }: { domain: Domain }) {
       if (!importFile) throw new Error('CSV dosyası seçin')
       const data = new FormData()
       data.append('file', importFile)
-      return api.post('/companies/import', data)
+      return importCompanyCsv(data)
     },
     onSuccess: async () => {
       setImportModal(false)
