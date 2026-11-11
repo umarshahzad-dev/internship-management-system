@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { StudentService } from './student.service';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { StudentDashboardService } from './student-dashboard.service';
+import { StudentInternshipQueryService } from './student-internship-query.service';
 
 describe('StudentService dashboard', () => {
   const studentId = 'student-1';
@@ -10,11 +11,12 @@ describe('StudentService dashboard', () => {
 
   function createService() {
     const userRepo = { findOne: vi.fn() };
-    const internshipRepo = { findOne: vi.fn(), find: vi.fn() };
+    const internshipRepo = { findOne: vi.fn(), find: vi.fn(), findAndCount: vi.fn() };
+    const documentRepo = { find: vi.fn().mockResolvedValue([]) };
     const holidayRepo = { find: vi.fn().mockResolvedValue([]) };
     const dailyLogRepo = { count: vi.fn().mockResolvedValue(0) };
     const evaluationRepo = { findOne: vi.fn().mockResolvedValue(null) };
-    const historyRepo = { findOne: vi.fn().mockResolvedValue(null) };
+    const historyRepo = { findOne: vi.fn().mockResolvedValue(null), find: vi.fn().mockResolvedValue([]) };
     const tokenRepo = { findOne: vi.fn().mockResolvedValue(null) };
     const announcementRepo = { find: vi.fn().mockResolvedValue([]) };
     const calendarRepo = { find: vi.fn().mockResolvedValue([]) };
@@ -35,13 +37,23 @@ describe('StudentService dashboard', () => {
       workingDaysCalc as any,
       dateProvider as any,
     );
+    const internshipQueryService = new StudentInternshipQueryService(
+      internshipRepo as any,
+      holidayRepo as any,
+      documentRepo as any,
+      historyRepo as any,
+      evaluationRepo as any,
+      tokenRepo as any,
+      workingDaysCalc as any,
+      dateProvider as any,
+    );
 
     const service = new StudentService(
       internshipRepo as any,
       dailyLogRepo as any,
       {} as any,
       userRepo as any,
-      {} as any,
+      documentRepo as any,
       {} as any,
       calendarRepo as any,
       holidayRepo as any,
@@ -67,12 +79,14 @@ describe('StudentService dashboard', () => {
       {} as any,
       {} as any,
       dashboardService,
+      internshipQueryService,
     );
 
     return {
       service,
       userRepo,
       internshipRepo,
+      documentRepo,
       holidayRepo,
       dailyLogRepo,
       evaluationRepo,
@@ -82,6 +96,7 @@ describe('StudentService dashboard', () => {
       calendarRepo,
       workingDaysCalc,
       dashboardService,
+      internshipQueryService,
     };
   }
 
@@ -227,5 +242,218 @@ describe('StudentService dashboard', () => {
       employerTokenExpiresAt: null,
     });
     expect(dailyLogRepo.count).toHaveBeenCalledWith({ where: { internshipId: 'internship-1' } });
+  });
+
+  it('clamps internship pagination and preserves the list response mapping', async () => {
+    const { service, internshipRepo } = createService();
+    const createdAt = new Date('2026-03-01T12:00:00.000Z');
+    internshipRepo.findAndCount.mockResolvedValue([
+      [
+        {
+          id: 'internship-2',
+          status: InternshipStatus.ONGOING,
+          company: { name: 'Company C', isVerified: 1 },
+          startDate: '2026-03-01T00:00:00.000Z',
+          endDate: '2026-03-20T00:00:00.000Z',
+          isRemote: true,
+          createdAt,
+        },
+      ],
+      1,
+    ]);
+
+    await expect(service.listInternships(studentId, 0, 500)).resolves.toEqual({
+      data: [
+        {
+          id: 'internship-2',
+          status: InternshipStatus.ONGOING,
+          companyName: 'Company C',
+          companyIsVerified: true,
+          startDate: '2026-03-01',
+          endDate: '2026-03-20',
+          isRemote: true,
+          createdAt,
+        },
+      ],
+      meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+    });
+    expect(internshipRepo.findAndCount).toHaveBeenCalledWith({
+      where: { studentId },
+      relations: { company: true },
+      order: { createdAt: 'DESC' },
+      skip: 0,
+      take: 100,
+    });
+  });
+
+  it('checks internship ownership before reading related detail data', async () => {
+    const { service, internshipRepo, holidayRepo } = createService();
+    internshipRepo.findOne.mockResolvedValue({ id: 'internship-3', studentId: 'other-student' });
+
+    await expect(service.getInternshipDetail('internship-3', studentId)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      statusCode: 403,
+      message: 'Bu staj kaydına erişim izniniz yok',
+    });
+    expect(holidayRepo.find).not.toHaveBeenCalled();
+  });
+
+  it('returns not found before reading related data when an internship does not exist', async () => {
+    const { service, internshipRepo, holidayRepo } = createService();
+    internshipRepo.findOne.mockResolvedValue(null);
+
+    await expect(service.getInternshipDetail('missing-internship', studentId)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      statusCode: 404,
+      message: 'Staj kaydı bulunamadı',
+    });
+    expect(holidayRepo.find).not.toHaveBeenCalled();
+  });
+
+  it('maps internship detail, related documents/history, evaluation, and token status', async () => {
+    const {
+      service,
+      internshipRepo,
+      documentRepo,
+      historyRepo,
+      evaluationRepo,
+      tokenRepo,
+      workingDaysCalc,
+    } = createService();
+    const createdAt = new Date('2026-03-01T12:00:00.000Z');
+    const submittedAt = new Date('2026-03-22T12:00:00.000Z');
+    const expiresAt = new Date('2026-04-01T00:00:00.000Z');
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-4',
+      studentId,
+      departmentId,
+      status: InternshipStatus.COMPLETED,
+      startDate: '2026-03-01T00:00:00.000Z',
+      endDate: '2026-03-20T00:00:00.000Z',
+      isRemote: false,
+      isPaidInternship: false,
+      scope: ['software'],
+      scopeOtherNote: 'Existing note',
+      academicNote: 'Reviewed',
+      supervisor: 'Supervisor A',
+      company: { id: 'company-1', name: 'Company D', isVerified: true },
+      createdAt,
+    });
+    workingDaysCalc.calculate.mockReturnValue({ workingDays: [], workingDaysCount: 14 });
+    documentRepo.find.mockResolvedValue([
+      {
+        id: 'document-1',
+        documentTypeId: 'type-1',
+        documentType: { name: 'Application' },
+        originalFilename: 'application.pdf',
+        filePath: 'internships/application.pdf',
+        status: 'APPROVED',
+        rejectionReason: null,
+        versionNumber: 1,
+        uploadedAt: createdAt,
+      },
+    ]);
+    historyRepo.find.mockResolvedValue([
+      {
+        id: 'history-1',
+        fromStatus: InternshipStatus.PENDING_EVALUATION,
+        toStatus: InternshipStatus.COMPLETED,
+        reason: 'PASS',
+        changedAt: submittedAt,
+      },
+    ]);
+    evaluationRepo.findOne.mockResolvedValue({
+      employerName: 'Employer A',
+      submittedAt,
+      grades: { quality: 90 },
+      comments: 'Good work',
+    });
+    tokenRepo.findOne.mockResolvedValue({ isUsed: false, expiresAt });
+
+    await expect(service.getInternshipDetail('internship-4', studentId)).resolves.toMatchObject({
+      id: 'internship-4',
+      status: InternshipStatus.COMPLETED,
+      startDate: '2026-03-01',
+      endDate: '2026-03-20',
+      totalWorkingDays: 14,
+      hasInvalidDates: false,
+      isRemote: false,
+      isPaidInternship: false,
+      scope: ['software'],
+      academicNote: 'Reviewed',
+      company: { id: 'company-1', name: 'Company D', isVerified: true },
+      documents: [{ id: 'document-1', documentTypeName: 'Application', status: 'APPROVED' }],
+      statusHistory: [{ id: 'history-1', toStatus: InternshipStatus.COMPLETED }],
+      evaluation: {
+        employerName: 'Employer A',
+        submittedAt,
+        grades: { quality: 90 },
+        comments: 'Good work',
+        academicOutcome: 'PASS',
+      },
+      employerEvaluationStatus: 'SUBMITTED',
+      employerTokenExpiresAt: expiresAt.toISOString(),
+      availablePdfs: {
+        basvuruFormu: true,
+        zorunluStajBelgesi: true,
+        stajDefteri: true,
+        sicilFisi: true,
+      },
+      createdAt,
+    });
+    expect(documentRepo.find).toHaveBeenCalledWith({
+      where: { internshipId: 'internship-4' },
+      relations: { documentType: true },
+      order: { uploadedAt: 'DESC' },
+    });
+    expect(historyRepo.find).toHaveBeenCalledWith({
+      where: { internshipId: 'internship-4' },
+      order: { changedAt: 'ASC' },
+    });
+    expect(evaluationRepo.findOne).toHaveBeenCalledWith({ where: { internshipId: 'internship-4' } });
+    expect(tokenRepo.findOne).toHaveBeenCalledWith({
+      where: { internshipId: 'internship-4', tokenType: 'EVALUATION' },
+      order: { createdAt: 'DESC' },
+    });
+  });
+
+  it('marks invalid internship dates when working-day calculation throws', async () => {
+    const { service, internshipRepo, workingDaysCalc } = createService();
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-5',
+      studentId,
+      status: InternshipStatus.ONGOING,
+      startDate: '2026-03-01T00:00:00.000Z',
+      endDate: '2026-03-20T00:00:00.000Z',
+      company: {},
+    });
+    workingDaysCalc.calculate.mockImplementation(() => {
+      throw new Error('Existing calculator failure');
+    });
+
+    const detail = await service.getInternshipDetail('internship-5', studentId);
+
+    expect(detail).toMatchObject({ hasInvalidDates: true, totalWorkingDays: 0 });
+  });
+
+  it('reports an unused expired employer token as expired', async () => {
+    const { service, internshipRepo, tokenRepo } = createService();
+    const expiresAt = new Date('2026-10-01T00:00:00.000Z');
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-6',
+      studentId,
+      status: InternshipStatus.ONGOING,
+      startDate: '2026-03-01T00:00:00.000Z',
+      endDate: '2026-03-20T00:00:00.000Z',
+      company: {},
+    });
+    tokenRepo.findOne.mockResolvedValue({ isUsed: false, expiresAt });
+
+    const detail = await service.getInternshipDetail('internship-6', studentId);
+
+    expect(detail).toMatchObject({
+      employerEvaluationStatus: 'EXPIRED',
+      employerTokenExpiresAt: expiresAt.toISOString(),
+    });
   });
 });
