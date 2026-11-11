@@ -18,6 +18,7 @@ import { queryClient } from '../../lib/query-client'
 import { queryKeys } from '../../lib/query-keys'
 import { ProfilePhotoUpload } from '../../components/ProfilePhotoUpload'
 import { Building, Lock, Mail, Shield } from 'lucide-react'
+import { changePassword } from '../auth/auth.service'
 
 interface UserProfileResponse {
   id: string
@@ -145,7 +146,7 @@ export function ProfilePage() {
     setPasswordError(null)
 
     try {
-      await api.post('/auth/change-password', { currentPassword, newPassword })
+      await changePassword(currentPassword, newPassword)
       addToast({
         variant: 'success',
         title: 'Şifre Güncellendi',
