@@ -1,6 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
 import {
   IAcademicRepository,
   AcademicDashboardStats,
@@ -11,13 +9,8 @@ import {
   AcademicCompanyListItem,
   AcademicArchiveListItem,
 } from '../../application/ports/academic.repository.port';
-import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
 import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
-import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
 import { AcademicResourceEntity } from '../../infrastructure/database/entities/academic-resource.entity';
-import { AuditLogEntity } from '../../infrastructure/database/entities/audit-log.entity';
-import { NotificationOutboxEntity } from '../../infrastructure/database/entities/notification-outbox.entity';
-import { CompanyEntity } from '../../infrastructure/database/entities/company.entity';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { EvaluationMethod } from '../../domain/enums/evaluation-method.enum';
 import { ApplicationDocumentStatus } from '../../domain/enums/application-document-status.enum';
@@ -43,16 +36,6 @@ import { AcademicArchiveZipService } from './academic-archive-zip.service';
 export class AcademicService {
   constructor(
     private readonly academicRepository: IAcademicRepository,
-    @InjectRepository(InternshipStatusHistoryEntity)
-    private readonly historyRepository: Repository<InternshipStatusHistoryEntity>,
-    @InjectRepository(DailyLogEntity)
-    private readonly dailyLogRepository: Repository<DailyLogEntity>,
-    @InjectRepository(AuditLogEntity)
-    private readonly auditLogRepository: Repository<AuditLogEntity>,
-    @InjectRepository(NotificationOutboxEntity)
-    private readonly outboxRepository: Repository<NotificationOutboxEntity>,
-    @InjectRepository(CompanyEntity)
-    private readonly companyRepository: Repository<CompanyEntity>,
     private readonly academicDocumentTypesService: AcademicDocumentTypesService,
     private readonly academicResourcesService: AcademicResourcesService,
     private readonly academicProfileService: AcademicProfileService,

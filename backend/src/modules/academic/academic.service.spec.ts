@@ -156,11 +156,6 @@ describe('AcademicService Unit Tests', () => {
 
     service = new AcademicService(
       mockAcademicRepo,
-      mockHistoryRepo,
-      mockDailyLogRepo,
-      mockAuditLogRepo,
-      mockOutboxRepo,
-      mockCompanyRepo,
       new AcademicDocumentTypesService(mockDocumentTypeRepo),
       new AcademicResourcesService(mockResourceRepo, mockFileStorage),
       new AcademicProfileService(mockUserRepo),
