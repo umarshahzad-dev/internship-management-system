@@ -36,3 +36,10 @@ export type {
   DocumentTypeItem,
   SaveDocumentTypeInput,
 } from './document-types'
+export {
+  deleteResource,
+  downloadResource,
+  fetchResources,
+  uploadResource,
+} from './resources'
+export type { ResourceItem } from './resources'

@@ -6,8 +6,14 @@ import {
   Download,
   FileText,
 } from 'lucide-react'
-import { api } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
+import {
+  deleteResource,
+  downloadResource,
+  fetchResources,
+  uploadResource,
+} from '../api'
+import type { ResourceItem } from '../api'
 import {
   PageHeader,
   Panel,
@@ -21,19 +27,6 @@ import {
   ConfirmDialog,
 } from '../../../components/ui'
 import { useToast } from '../../../components/ui/useToast'
-
-interface ResourceItem {
-  id: string
-  departmentId: string
-  title: string
-  description: string | null
-  filePath: string
-  mimeType: string
-  sizeBytes: number
-  uploadedBy: string
-  createdAt: string
-  updatedAt: string
-}
 
 function formatBytes(bytes: number): string {
   if (bytes === 0) return '0 B'
@@ -59,10 +52,7 @@ export function AcademicResourcesPage() {
   // Query resources
   const { data: resources, isLoading, isError, refetch } = useQuery<ResourceItem[]>({
     queryKey: ['academic', 'resources'],
-    queryFn: async () => {
-      const res = await api.get<ResourceItem[]>('/academic/resources')
-      return res.data
-    },
+    queryFn: fetchResources,
   })
 
   // Upload mutation
@@ -76,9 +66,7 @@ export function AcademicResourcesPage() {
       }
       formData.append('file', selectedFile)
 
-      await api.post('/academic/resources', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
+      await uploadResource(formData)
     },
     onSuccess: () => {
       addToast({ title: 'Dosya Yüklendi', message: 'Yardımcı kaynak başarıyla eklendi.', variant: 'success' })
@@ -96,9 +84,7 @@ export function AcademicResourcesPage() {
 
   // Delete mutation
   const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      await api.delete(`/academic/resources/${id}`)
-    },
+    mutationFn: deleteResource,
     onSuccess: () => {
       addToast({ title: 'Silindi', message: 'Dosya başarıyla silindi.', variant: 'success' })
       queryClient.invalidateQueries({ queryKey: ['academic', 'resources'] })
@@ -125,11 +111,9 @@ export function AcademicResourcesPage() {
 
   const handleDownload = async (id: string, fileName: string) => {
     try {
-      const res = await api.get(`/academic/resources/${id}/download`, {
-        responseType: 'blob',
-      })
+      const data = await downloadResource(id)
       const downloadName = fileName.toLowerCase().endsWith('.pdf') ? fileName : `${fileName}.pdf`
-      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }))
+      const url = window.URL.createObjectURL(new Blob([data], { type: 'application/pdf' }))
       const link = document.createElement('a')
       link.href = url
       link.setAttribute('download', downloadName)
