@@ -22,8 +22,6 @@ import { DepartmentEntity } from '../../infrastructure/database/entities/departm
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
 import { ApplicationDocumentStatus } from '../../domain/enums/application-document-status.enum';
-import { DocumentSource } from '../../domain/enums/document-source.enum';
-import { UserRole } from '../../domain/value-objects/role.vo';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { assertMimeType } from '../../common/files/validate-upload';
 
@@ -49,6 +47,7 @@ import { StudentInternshipQueryService } from './student-internship-query.servic
 import { StudentLogbookQueryService } from './student-logbook-query.service';
 import { StudentInternshipWithdrawalService } from './student-internship-withdrawal.service';
 import { StudentDailyLogMaintenanceService } from './student-daily-log-maintenance.service';
+import { StudentInternshipSubmissionService } from './student-internship-submission.service';
 import { ACTIVE_STATUSES } from './student-active-statuses';
 import { getHolidayWhere } from './student-holiday-scope';
 
@@ -112,6 +111,7 @@ export class StudentService {
     private readonly studentLogbookQueryService: StudentLogbookQueryService,
     private readonly studentInternshipWithdrawalService: StudentInternshipWithdrawalService,
     private readonly studentDailyLogMaintenanceService: StudentDailyLogMaintenanceService,
+    private readonly studentInternshipSubmissionService: StudentInternshipSubmissionService,
   ) {}
 
   // -------------------------------------------------------------
@@ -491,118 +491,7 @@ export class StudentService {
   }
 
   async submitInternship(internshipId: string, studentId: string) {
-    const internship = await this.internshipRepo.findOne({
-      where: { id: internshipId },
-    });
-    if (!internship) throw new DomainException('NOT_FOUND', 'Staj bulunamadı', 404);
-    if (internship.studentId !== studentId) {
-      throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
-    }
-
-    if (
-      internship.status !== InternshipStatus.DRAFT &&
-      internship.status !== InternshipStatus.REVISION_REQUESTED
-    ) {
-      throw new DomainException(
-        'INVALID_STATE',
-        'Yalnızca taslak veya revizyon aşamasındaki stajlar teslim edilebilir',
-        409,
-      );
-    }
-
-    // Validate required documents
-    const requiredTypes = await this.docTypeRepo.find({
-      where: {
-        departmentId: internship.departmentId,
-        source: DocumentSource.EXTERNAL_UPLOAD,
-        isRequired: true,
-      },
-    });
-
-    if (requiredTypes.length > 0) {
-      const uploadedDocs = await this.appDocRepo.find({
-        where: { internshipId: internship.id },
-      });
-      const uploadedTypeIds = new Set(uploadedDocs.map((d) => d.documentTypeId));
-      for (const reqType of requiredTypes) {
-        const isIssizlik =
-          reqType.name.toLowerCase().includes('işsizlik') ||
-          reqType.name.toLowerCase().includes('issizlik');
-        if (isIssizlik && internship.isPaidInternship === false) {
-          continue;
-        }
-        if (!uploadedTypeIds.has(reqType.id)) {
-          throw new DomainException(
-            'VALIDATION_ERROR',
-            `Zorunlu belge eksik: ${reqType.name}`,
-            400,
-          );
-        }
-      }
-    }
-
-    // Validate working days
-    const holidays = await this.holidayRepo.find({
-      where: getHolidayWhere(internship.departmentId),
-    });
-    const holidayDates = holidays.map((h) => h.holidayDate);
-    const daysResult = this.workingDaysCalc.calculate(
-      new Date(internship.startDate),
-      new Date(internship.endDate),
-      holidayDates,
-    );
-    const dept = await this.dataSource.getRepository(DepartmentEntity).findOne({
-      where: { id: internship.departmentId },
-    });
-    const minDays = dept?.minInternshipDays ?? 20;
-    const maxDays = dept?.maxInternshipDays ?? 60;
-    this.workingDaysCalc.validateWorkingDays(daysResult.workingDaysCount, minDays, maxDays);
-
-    const oldStatus = internship.status;
-    const now = this.dateProvider.now();
-
-    await this.dataSource.transaction(async (manager) => {
-      internship.status = InternshipStatus.PENDING_COMMISSION;
-      await manager.save(InternshipEntity, internship);
-
-      const history = manager.create(InternshipStatusHistoryEntity, {
-        id: randomUUID(),
-        internshipId: internship.id,
-        fromStatus: oldStatus,
-        toStatus: InternshipStatus.PENDING_COMMISSION,
-        reason: 'Öğrenci başvuruyu komisyon incelemesine sundu.',
-        changedBy: studentId,
-        changedAt: now,
-      });
-      await manager.save(InternshipStatusHistoryEntity, history);
-
-      // Notification to Academic
-      const academics = await manager.find(UserEntity, {
-        where: {
-          role: UserRole.ACADEMIC,
-          departmentId: internship.departmentId,
-          isActive: true,
-        },
-      });
-
-      if (academics.length === 0) {
-        this.logger.warn(
-          `No academic found for department ${internship.departmentId}. Skipping notification.`,
-        );
-      } else {
-        for (const academic of academics) {
-          const outbox = manager.create(NotificationOutboxEntity, {
-            recipientEmail: academic.email,
-            subject: 'Yeni Staj Başvurusu İnceleme Bekliyor',
-            body: `Öğrencinin staj başvurusu (${internship.id}) komisyon onayına sunuldu.`,
-            status: OutboxStatus.PENDING,
-            retryCount: 0,
-            lastError: null,
-          });
-          await manager.save(NotificationOutboxEntity, outbox);
-        }
-      }
-    });
+    await this.studentInternshipSubmissionService.submitInternship(internshipId, studentId);
 
     return this.getInternshipDetail(internshipId, studentId);
   }
