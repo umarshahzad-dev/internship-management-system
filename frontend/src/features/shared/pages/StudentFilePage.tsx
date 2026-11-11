@@ -2,31 +2,17 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Download, Eye, FileText } from 'lucide-react'
-import { api } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
 import { Badge, Button, DocumentPreviewModal, EmptyState, ErrorState, LoadingState, Panel } from '../../../components/ui'
-
-interface StudentFileDocument { id?: string; name: string; type: string; source: string; uploadedAt?: string; downloadUrl: string }
-interface StudentFileInternship {
-  id: string; status: string; startDate: string; endDate: string; companyName: string | null
-  documents: StudentFileDocument[]
-  statusHistory: Array<{ fromStatus: string; toStatus: string; reason: string | null; changedAt: string; changedBy: string | null }>
-  sgkStatus: string | null
-  employerEvaluation: { method: string; employerName: string; grades: Record<string, unknown>; submittedAt: string } | null
-  finalGrade: { result: string; notes: string | null; finalizedAt: string; finalScore?: number } | null
-}
-interface StudentFileResponse {
-  student: { id: string; firstName: string; lastName: string; studentNumber: string | null; tcKimlik: string | null; email: string; phone: string | null; address: string | null; departmentName: string | null }
-  internships: StudentFileInternship[]
-}
+import { fetchStudentFile } from '../api/student-file'
+import type { StudentFileDocument } from '../api/student-file'
 
 const labels: Record<string, string> = { DRAFT: 'Taslak', PENDING_COMMISSION: 'Komisyon bekliyor', APPROVED_PENDING_SGK: 'SGK bekliyor', ONGOING: 'Devam ediyor', EVALUATION: 'Değerlendirme', PENDING_EVALUATION: 'Değerlendirme', GRADED: 'Notlandırıldı', COMPLETED: 'Tamamlandı', REJECTED: 'Reddedildi', REVISION_REQUESTED: 'Revizyon' }
 
 export function StudentFilePage({ audience }: { audience: 'academic' | 'admin-staff' }) {
   const { id } = useParams<{ id: string }>()
   const [preview, setPreview] = useState<StudentFileDocument | null>(null)
-  const endpoint = audience === 'academic' ? `/academic/students/${id}/file` : `/admin-staff/students/${id}/file`
-  const query = useQuery({ queryKey: ['student-file', audience, id], queryFn: async () => (await api.get<StudentFileResponse>(endpoint)).data, enabled: Boolean(id) })
+  const query = useQuery({ queryKey: ['student-file', audience, id], queryFn: () => fetchStudentFile(audience, id), enabled: Boolean(id) })
   if (query.isLoading) return <LoadingState label="Öğrenci dosyası yükleniyor" />
   if (query.isError || !query.data) return <ErrorState title="Öğrenci dosyası alınamadı" message="Kayıt yüklenirken bir hata oluştu." onRetry={() => void query.refetch()} />
   const { student, internships } = query.data
