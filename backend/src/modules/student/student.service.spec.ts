@@ -17,6 +17,7 @@ import { StudentInternshipSubmissionService } from './student-internship-submiss
 import { StudentApplicationDocumentService } from './student-application-document.service';
 import { StudentApplicationDraftService } from './student-application-draft.service';
 import { StudentEmployerLinkService } from './student-employer-link.service';
+import { StudentLogbookSubmissionService } from './student-logbook-submission.service';
 import { DocumentSource } from '../../domain/enums/document-source.enum';
 import { ApplicationDocumentStatus } from '../../domain/enums/application-document-status.enum';
 import { UserRole } from '../../domain/value-objects/role.vo';
@@ -175,27 +176,20 @@ describe('StudentService dashboard', () => {
       dataSource as any,
     );
 
+    const logbookSubmissionService = new StudentLogbookSubmissionService(
+      internshipRepo as any,
+      holidayRepo as any,
+      dailyLogRepo as any,
+      workingDaysCalc as any,
+      completeInternshipUseCase as any,
+      generateStajDefteriUseCase as any,
+    );
     const service = new StudentService(
       internshipRepo as any,
-      dailyLogRepo as any,
-      companyRepo as any,
-      userRepo as any,
-      documentRepo as any,
-      documentTypeRepo as any,
-      calendarRepo as any,
-      holidayRepo as any,
-      evaluationRepo as any,
-      historyRepo as any,
-      announcementRepo as any,
-      workingDaysCalc as any,
-      fileStorage as any,
-      dateProvider as any,
-      completeInternshipUseCase as any,
       {} as any,
       generateStajDefteriUseCase as any,
       {} as any,
       {} as any,
-      dataSource as any,
       {} as any,
       {} as any,
       {} as any,
@@ -211,8 +205,8 @@ describe('StudentService dashboard', () => {
       applicationDocumentService,
       applicationDraftService,
       employerLinkService,
+      logbookSubmissionService,
     );
-
     return {
       service,
       userRepo,

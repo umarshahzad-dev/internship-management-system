@@ -1,28 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, IsNull } from 'typeorm';
-import { randomUUID } from 'crypto';
+import { Repository } from 'typeorm';
 
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
-import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
-import { CompanyEntity } from '../../infrastructure/database/entities/company.entity';
-import { UserEntity } from '../../infrastructure/database/entities/user.entity';
-import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
-import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
-import { AcademicCalendarEntity } from '../../infrastructure/database/entities/academic-calendar.entity';
-import { HolidayEntity } from '../../infrastructure/database/entities/holiday.entity';
-import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
-import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
-import { AnnouncementEntity } from '../../infrastructure/database/entities/announcement.entity';
-
-import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { DomainException } from '../../common/exceptions/domain.exception';
-
-import { WorkingDaysCalculator } from '../../application/services/working-days.calculator';
-import { IFileStorage } from '../../application/ports/file-storage.port';
-import { IDateProvider } from '../../application/ports/date-provider.port';
-
-import { CompleteInternshipUseCase } from '../../application/use-cases/internship/complete-internship.use-case';
+import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
 import { GenerateApplicationFormUseCase } from '../../application/use-cases/internship/generate-application-form.use-case';
 import { GenerateStajDefteriUseCase } from '../../application/use-cases/daily-log/generate-staj-defteri.use-case';
 import { GenerateSicilFisiUseCase } from '../../application/use-cases/internship/generate-sicil-fisi.use-case';
@@ -42,7 +23,7 @@ import { StudentInternshipSubmissionService } from './student-internship-submiss
 import { StudentApplicationDocumentService } from './student-application-document.service';
 import { StudentApplicationDraftService } from './student-application-draft.service';
 import { StudentEmployerLinkService } from './student-employer-link.service';
-import { getHolidayWhere } from './student-holiday-scope';
+import { StudentLogbookSubmissionService } from './student-logbook-submission.service';
 
 import {
   CreateDraftInternshipDto,
@@ -55,40 +36,13 @@ import {
 
 @Injectable()
 export class StudentService {
-  private readonly logger = new Logger(StudentService.name);
-
   constructor(
     @InjectRepository(InternshipEntity)
     private readonly internshipRepo: Repository<InternshipEntity>,
-    @InjectRepository(DailyLogEntity)
-    private readonly dailyLogRepo: Repository<DailyLogEntity>,
-    @InjectRepository(CompanyEntity)
-    private readonly companyRepo: Repository<CompanyEntity>,
-    @InjectRepository(UserEntity)
-    private readonly userRepo: Repository<UserEntity>,
-    @InjectRepository(ApplicationDocumentEntity)
-    private readonly appDocRepo: Repository<ApplicationDocumentEntity>,
-    @InjectRepository(DocumentTypeEntity)
-    private readonly docTypeRepo: Repository<DocumentTypeEntity>,
-    @InjectRepository(AcademicCalendarEntity)
-    private readonly calendarRepo: Repository<AcademicCalendarEntity>,
-    @InjectRepository(HolidayEntity)
-    private readonly holidayRepo: Repository<HolidayEntity>,
-    @InjectRepository(EmployerEvaluationEntity)
-    private readonly evaluationRepo: Repository<EmployerEvaluationEntity>,
-    @InjectRepository(InternshipStatusHistoryEntity)
-    private readonly historyRepo: Repository<InternshipStatusHistoryEntity>,
-    @InjectRepository(AnnouncementEntity)
-    private readonly announcementRepo: Repository<AnnouncementEntity>,
-    private readonly workingDaysCalc: WorkingDaysCalculator,
-    private readonly fileStorage: IFileStorage,
-    private readonly dateProvider: IDateProvider,
-    private readonly completeInternshipUseCase: CompleteInternshipUseCase,
     private readonly generateApplicationFormUseCase: GenerateApplicationFormUseCase,
     private readonly generateStajDefteriUseCase: GenerateStajDefteriUseCase,
     private readonly generateSicilFisiUseCase: GenerateSicilFisiUseCase,
     private readonly generateZorunluStajBelgesiUseCase: GenerateZorunluStajBelgesiUseCase,
-    private readonly dataSource: DataSource,
     private readonly studentResourcesService: StudentResourcesService,
     private readonly studentProfileService: StudentProfileService,
     private readonly studentNotificationsService: StudentNotificationsService,
@@ -104,6 +58,7 @@ export class StudentService {
     private readonly studentApplicationDocumentService: StudentApplicationDocumentService,
     private readonly studentApplicationDraftService: StudentApplicationDraftService,
     private readonly studentEmployerLinkService: StudentEmployerLinkService,
+    private readonly studentLogbookSubmissionService: StudentLogbookSubmissionService,
   ) {}
 
   // -------------------------------------------------------------
@@ -203,81 +158,8 @@ export class StudentService {
   }
 
   async submitLogbook(internshipId: string, studentId: string) {
-    const internship = await this.internshipRepo.findOne({
-      where: { id: internshipId },
-    });
-    if (!internship) throw new DomainException('NOT_FOUND', 'Staj bulunamadı', 404);
-    if (internship.studentId !== studentId) {
-      throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
-    }
-
-    if (
-      internship.status !== InternshipStatus.ONGOING &&
-      internship.status !== InternshipStatus.REVISION_REQUESTED
-    ) {
-      throw new DomainException(
-        'INVALID_STATE',
-        'Yalnızca devam eden veya defter revizyonundaki staj teslim edilebilir',
-        409,
-      );
-    }
-
-    // Check every required working day has a log
-    const holidays = await this.holidayRepo.find({
-      where: getHolidayWhere(internship.departmentId),
-    });
-    const holidayDates = holidays.map((h) => h.holidayDate);
-    const daysResult = this.workingDaysCalc.calculate(
-      new Date(internship.startDate),
-      new Date(internship.endDate),
-      holidayDates,
-    );
-
-    const filledLogs = await this.dailyLogRepo.find({
-      where: { internshipId },
-    });
-    const filledDates = new Set(
-      filledLogs.map((l) => new Date(l.logDate).toISOString().slice(0, 10)),
-    );
-
-    const missingDays: string[] = [];
-    for (const expectedDay of daysResult.workingDays) {
-      const dStr = expectedDay.toISOString().slice(0, 10);
-      if (!filledDates.has(dStr)) {
-        missingDays.push(dStr);
-      }
-    }
-
-    if (missingDays.length > 0) {
-      throw new DomainException(
-        'VALIDATION_ERROR',
-        `Defter teslim edilemedi. Eksik günler var: ${missingDays.slice(0, 5).join(', ')}${missingDays.length > 5 ? '...' : ''}`,
-        400,
-      );
-    }
-
-    // Delegate to CompleteInternshipUseCase (generates employer token, status history, outbox email)
-    await this.completeInternshipUseCase.execute(internshipId, studentId);
-
-    // Compile Staj Defteri PDF
-    let stajDefteriBuffer: Buffer | null = null;
-    try {
-      stajDefteriBuffer = await this.generateStajDefteriUseCase.execute(
-        internshipId,
-        studentId,
-        'STUDENT',
-      );
-    } catch (error) {
-      this.logger.warn(`Staj defteri compilation warning: ${error}`);
-    }
-
-    return {
-      success: true,
-      status: InternshipStatus.PENDING_EVALUATION,
-      stajDefteriGenerated: Boolean(stajDefteriBuffer),
-    };
+    return this.studentLogbookSubmissionService.submitLogbook(internshipId, studentId);
   }
-
   async resendEmployerLink(internshipId: string, studentId: string) {
     return this.studentEmployerLinkService.resendEmployerLink(internshipId, studentId);
   }
