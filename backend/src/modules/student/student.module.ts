@@ -22,6 +22,7 @@ import { StudentController } from './student.controller';
 import { StudentService } from './student.service';
 import { StudentResourcesService } from './student-resources.service';
 import { StudentProfileService } from './student-profile.service';
+import { StudentNotificationsService } from './student-notifications.service';
 
 import { WorkingDaysCalculator } from '../../application/services/working-days.calculator';
 import { IFileStorage } from '../../application/ports/file-storage.port';
@@ -92,6 +93,7 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     StudentService,
     StudentResourcesService,
     StudentProfileService,
+    StudentNotificationsService,
     WorkingDaysCalculator,
     CompleteInternshipUseCase,
     {

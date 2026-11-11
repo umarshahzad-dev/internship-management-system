@@ -40,6 +40,7 @@ import { GenerateSicilFisiUseCase } from '../../application/use-cases/internship
 import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/generate-zorunlu-staj-belgesi.use-case';
 import { StudentResourcesService } from './student-resources.service';
 import { StudentProfileService } from './student-profile.service';
+import { StudentNotificationsService } from './student-notifications.service';
 
 import {
   CreateDraftInternshipDto,
@@ -85,8 +86,6 @@ export class StudentService {
     private readonly calendarRepo: Repository<AcademicCalendarEntity>,
     @InjectRepository(HolidayEntity)
     private readonly holidayRepo: Repository<HolidayEntity>,
-    @InjectRepository(NotificationOutboxEntity)
-    private readonly outboxRepo: Repository<NotificationOutboxEntity>,
     @InjectRepository(EmployerTokenEntity)
     private readonly tokenRepo: Repository<EmployerTokenEntity>,
     @InjectRepository(EmployerEvaluationEntity)
@@ -108,6 +107,7 @@ export class StudentService {
     private readonly dataSource: DataSource,
     private readonly studentResourcesService: StudentResourcesService,
     private readonly studentProfileService: StudentProfileService,
+    private readonly studentNotificationsService: StudentNotificationsService,
   ) {}
 
   private getHolidayWhere(departmentId?: string | null) {
@@ -1680,41 +1680,10 @@ export class StudentService {
   // NOTIFICATIONS (IN-APP)
   // -------------------------------------------------------------
   async getNotifications(studentId: string) {
-    const student = await this.userRepo.findOne({ where: { id: studentId } });
-    if (!student) return { notifications: [], unreadCount: 0 };
-
-    const notifications = await this.outboxRepo.find({
-      where: { recipientEmail: student.email },
-      order: { createdAt: 'DESC' },
-      take: 20,
-    });
-
-    const unreadCount = notifications.filter((n) => !n.readAt).length;
-
-    return {
-      notifications: notifications.map((n) => ({
-        id: n.id,
-        subject: n.subject,
-        body: n.body,
-        readAt: n.readAt,
-        createdAt: n.createdAt,
-      })),
-      unreadCount,
-    };
+    return this.studentNotificationsService.getNotifications(studentId);
   }
 
   async markNotificationRead(notificationId: string, studentId: string) {
-    const student = await this.userRepo.findOne({ where: { id: studentId } });
-    if (!student) return { success: false };
-
-    const notification = await this.outboxRepo.findOne({
-      where: { id: notificationId, recipientEmail: student.email },
-    });
-    if (notification && !notification.readAt) {
-      notification.readAt = this.dateProvider.now();
-      await this.outboxRepo.save(notification);
-    }
-
-    return { success: true };
+    return this.studentNotificationsService.markNotificationRead(notificationId, studentId);
   }
 }
