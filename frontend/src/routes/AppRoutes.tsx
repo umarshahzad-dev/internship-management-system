@@ -17,7 +17,7 @@ import { InternshipDocumentsPage } from '../features/domain/InternshipDocumentsP
 import { SgkPage } from '../features/domain/SgkPage'
 import { InternshipActionPage } from '../features/internships/pages/InternshipActionPage'
 import { PdfDownloadPage } from '../features/domain/PdfDownloadPage'
-import { ScoringPage } from '../features/domain/ScoringPage'
+import { AcademicScoringPage } from '../features/academic/pages/AcademicScoringPage'
 import { ProfilePage } from '../features/domain/ProfilePage'
 import { StudentDashboardPage } from '../features/student/pages/StudentDashboardPage'
 import { StudentInternshipsPage } from '../features/student/pages/StudentInternshipsPage'
@@ -169,7 +169,7 @@ export function AppRoutes({ isAuthenticated, role }: AppRoutesProps) {
       <Route path="/internships/:id/sicil-fisi" element={permitted(effectiveRole, 'sicilFisi', <PdfDownloadPage title="Sicil fişi" endpoint="/internships/:id/sicil-fisi" filename="sicil-fisi.pdf" />)} />
       <Route path="/internships/:id/transition-to-ongoing" element={permitted(effectiveRole, 'transitionToOngoing', <InternshipActionPage action="transition-to-ongoing" title="Stajı başlat" />)} />
       <Route path="/internships/:id/finalize" element={permitted(effectiveRole, 'finalize', <InternshipActionPage action="finalize" title="Stajı kesinleştir" />)} />
-      <Route path="/scoring/:internshipId" element={permitted(effectiveRole, 'scoring', <ScoringPage />)} />
+      <Route path="/scoring/:internshipId" element={permitted(effectiveRole, 'scoring', <AcademicScoringPage />)} />
       <Route path="/users" element={permitted(effectiveRole, 'users', <AdminOperationsPage mode="users" />)} />
       <Route path="/admin/users" element={permitted(effectiveRole, 'users', <AdminOperationsPage mode="users" />)} />
       <Route path="/departments" element={permitted(effectiveRole, 'departments', <AdminOperationsPage mode="departments" />)} />
