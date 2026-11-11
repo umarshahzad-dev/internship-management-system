@@ -1,12 +1,16 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, ConfirmDialog, DataToolbar, EmptyState, ErrorState, Input, LoadingState, Modal, PageHeader, Panel, Select, Table, useToast } from '../../../components/ui'
-import { api, normalizeApiError, unwrapPaginatedResult } from '../../../lib/api'
+import { normalizeApiError } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
 import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
 import { useDepartments } from '../../departments/hooks/useDepartments'
-
-interface SystemConfig { key: string; value?: string; globalValue?: string; effectiveValue?: string; description?: string; isOverridden?: boolean }
+import {
+  fetchSystemConfigs,
+  removeSystemConfigOverride,
+  saveSystemConfig,
+} from '../api/system-configs'
+import type { SystemConfig } from '../api/system-configs'
 const validate = (key: string, value: string, configs: SystemConfig[]) => {
   if (key === 'ACADEMIC_YEAR' && !/^\d{4}-\d{4}$/.test(value)) return 'YYYY-YYYY formatı gerekli'
   if (key === 'ACTIVE_SEMESTER' && !['GÜZ', 'BAHAR', 'YAZ'].includes(value)) return 'GÜZ, BAHAR veya YAZ girin'
@@ -22,16 +26,16 @@ export function SystemConfigsPage({ role }: { role: 'ADMIN' | 'PUBLIC' | string 
   const isAdmin = role === 'ADMIN'; const table = useTableUrlState(); const client = useQueryClient(); const { data: departments = [] } = useDepartments(); const { addToast } = useToast()
   const [departmentId, setDepartmentId] = useState(''); const [editing, setEditing] = useState<SystemConfig | null>(null); const [value, setValue] = useState(''); const [error, setError] = useState(''); const [maintenance, setMaintenance] = useState<boolean | null>(null)
 
-  const query = useQuery({ queryKey: ['system-configs', { departmentId, role, search: table.search, page: table.page, pageSize: table.pageSize }], queryFn: async () => unwrapPaginatedResult((await api.get<SystemConfig[] | { items: SystemConfig[]; total: number; page: number; pageSize: number }>(isAdmin && departmentId ? '/system-configs/resolved' : isAdmin ? '/system-configs/admin' : '/system-configs/public', { params: { departmentId: departmentId || undefined, search: table.search || undefined, page: table.page, pageSize: table.pageSize } })).data) })
+  const query = useQuery({ queryKey: ['system-configs', { departmentId, role, search: table.search, page: table.page, pageSize: table.pageSize }], queryFn: () => fetchSystemConfigs({ isAdmin, departmentId, search: table.search, page: table.page, pageSize: table.pageSize }) })
   const rows = (query.data?.items ?? []).filter((row) => `${row.key} ${row.effectiveValue ?? row.value ?? ''} ${row.description ?? ''}`.toLocaleLowerCase('tr-TR').includes(table.search.toLocaleLowerCase('tr-TR')))
   
   const update = useMutation({ 
-    mutationFn: async ({ config, next }: { config: SystemConfig; next: string }) => departmentId ? api.put('/system-configs/override', { departmentId, key: config.key, value: next }) : api.patch(`/system-configs/${encodeURIComponent(config.key)}`, { value: next }), 
+    mutationFn: async ({ config, next }: { config: SystemConfig; next: string }) => saveSystemConfig(departmentId, config.key, next),
     onSuccess: async () => { setEditing(null); setError(''); addToast({ variant: 'success', title: 'Başarılı', message: 'Ayar güncellendi.' }); await client.invalidateQueries({ queryKey: ['system-configs'] }) }, 
     onError: (err) => { const msg = normalizeApiError(err).message; setError(msg); addToast({ variant: 'error', title: 'Hata', message: msg }) } 
   })
 
-  const removeOverride = useMutation({ mutationFn: (config: SystemConfig) => api.delete('/system-configs/override', { params: { departmentId, key: config.key } }), onSuccess: async () => { addToast({ variant: 'success', title: 'Başarılı', message: 'Varsayılan ayara dönüldü.' }); await client.invalidateQueries({ queryKey: ['system-configs'] }) } })
+  const removeOverride = useMutation({ mutationFn: (config: SystemConfig) => removeSystemConfigOverride(departmentId, config.key), onSuccess: async () => { addToast({ variant: 'success', title: 'Başarılı', message: 'Varsayılan ayara dönüldü.' }); await client.invalidateQueries({ queryKey: ['system-configs'] }) } })
   const open = (row: SystemConfig) => { setEditing(row); setValue(row.effectiveValue ?? row.value ?? row.globalValue ?? ''); setError('') }
   const visibleValue = (row: SystemConfig) => row.effectiveValue ?? row.value ?? row.globalValue ?? '—'
   
