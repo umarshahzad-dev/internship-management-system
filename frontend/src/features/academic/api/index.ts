@@ -54,3 +54,5 @@ export type {
   ArchiveListParams,
   ArchiveResponse,
 } from './archive'
+export { fetchAcademicProfile, updateAcademicProfile } from './profile'
+export type { AcademicProfileData, UpdateAcademicProfileInput } from './profile'

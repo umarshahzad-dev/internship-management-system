@@ -19,21 +19,8 @@ import {
   Shield,
 } from 'lucide-react'
 import { ProfilePhotoUpload } from '../../../components/ProfilePhotoUpload'
-
-interface AcademicProfileData {
-  id: string
-  email: string
-  firstName: string
-  lastName: string
-  role: string
-  departmentId: string
-  departmentName: string
-  facultyName: string
-  phone: string
-  address: string
-  tcKimlik?: string
-  profilePhotoPath?: string | null
-}
+import { fetchAcademicProfile, updateAcademicProfile } from '../api'
+import type { AcademicProfileData } from '../api'
 
 export const AcademicProfilePage: React.FC = () => {
   const { addToast } = useToast()
@@ -58,10 +45,10 @@ export const AcademicProfilePage: React.FC = () => {
   } = useQuery<AcademicProfileData>({
     queryKey: ['academic', 'profile'],
     queryFn: async () => {
-      const res = await api.get<AcademicProfileData>('/academic/profile')
-      setPhone(res.data.phone || '')
-      setAddress(res.data.address || '')
-      return res.data
+      const profileData = await fetchAcademicProfile()
+      setPhone(profileData.phone || '')
+      setAddress(profileData.address || '')
+      return profileData
     },
   })
 
@@ -70,7 +57,7 @@ export const AcademicProfilePage: React.FC = () => {
       const payload: { phone?: string; address?: string } = {}
       if (phone.trim() !== (profile?.phone || '')) payload.phone = phone.trim()
       if (address.trim() !== (profile?.address || '')) payload.address = address.trim()
-      return api.patch('/academic/profile', payload)
+      return updateAcademicProfile(payload)
     },
     onSuccess: async () => {
       addToast({
