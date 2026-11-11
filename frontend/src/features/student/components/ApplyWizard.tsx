@@ -13,9 +13,25 @@ import {
   Save,
   Send,
 } from 'lucide-react'
-import { api } from '../../../lib/api'
 import { useToast } from '../../../components/ui'
 import type { StudentCompany, StudentInternshipDetail } from '../types'
+import {
+  createStudentApplicationDraft,
+  deleteStudentApplicationDocument,
+  fetchStudentApplicationCalendar,
+  fetchStudentApplicationDocumentTypes,
+  fetchStudentApplicationInternship,
+  fetchStudentApplicationProfile,
+  fetchStudentCompanies,
+  saveStudentApplicationDraft,
+  submitStudentApplication,
+  uploadStudentApplicationDocument,
+} from '../api/application'
+import type {
+  StudentApplicationCalendar,
+  StudentApplicationDocumentType,
+  StudentApplicationProfile,
+} from '../api/application'
 
 interface ApplyWizardProps {
   existingInternshipId?: string | null
@@ -36,14 +52,6 @@ const SUPERVISOR_BRANCHES = [
   'Sistem',
   'Diğer',
 ]
-
-interface DocumentTypeItem {
-  id: string
-  name: string
-  description?: string
-  isRequired: boolean
-  source: string
-}
 
 export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
   const navigate = useNavigate()
@@ -104,60 +112,26 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
   // Fetch verified companies
   const { data: companies = [] } = useQuery<StudentCompany[]>({
     queryKey: ['student', 'companies', 'select-list'],
-    queryFn: async () => {
-      const res = await api.get<{ items?: StudentCompany[]; data?: StudentCompany[] }>('/student/companies?limit=100')
-      return res.data?.items ?? res.data?.data ?? []
-    },
+    queryFn: fetchStudentCompanies,
   })
 
   // Fetch calendar for holidays and active term to compute working days accurately
-  const { data: calendarData } = useQuery<{
-    terms?: Array<{
-      id: string
-      termName: string
-      applicationStart: string
-      applicationEnd: string
-      internshipStart: string
-      internshipEnd: string
-    }>
-    holidays: { date: string }[]
-    activeWindow?: {
-      id?: string
-      termName: string
-      applicationStart: string
-      applicationEnd: string
-      internshipStart?: string
-      internshipEnd?: string
-    } | null
-  }>({
+  const { data: calendarData } = useQuery<StudentApplicationCalendar>({
     queryKey: ['student', 'calendar'],
-    queryFn: async () => {
-      const res = await api.get('/student/calendar')
-      return res.data
-    },
+    queryFn: fetchStudentApplicationCalendar,
   })
 
   // Fetch document types
-  const { data: docTypes = [] } = useQuery<DocumentTypeItem[]>({
+  const { data: docTypes = [] } = useQuery<StudentApplicationDocumentType[]>({
     queryKey: ['student', 'document-types'],
-    queryFn: async () => {
-      const res = await api.get<{ items?: DocumentTypeItem[] } | DocumentTypeItem[]>('/document-types')
-      const items = Array.isArray(res.data) ? res.data : (res.data?.items ?? [])
-      return items.filter((d) => d.source === 'EXTERNAL_UPLOAD')
-    },
+    queryFn: async () => (await fetchStudentApplicationDocumentTypes())
+      .filter((documentType) => documentType.source === 'EXTERNAL_UPLOAD'),
   })
 
   // Fetch student profile for department min/max internship days
-  const { data: studentProfile } = useQuery<{
-    department?: string
-    minInternshipDays?: number
-    maxInternshipDays?: number
-  }>({
+  const { data: studentProfile } = useQuery<StudentApplicationProfile>({
     queryKey: ['student', 'profile'],
-    queryFn: async () => {
-      const res = await api.get('/student/profile')
-      return res.data
-    },
+    queryFn: fetchStudentApplicationProfile,
   })
 
   const minInternshipDays = studentProfile?.minInternshipDays ?? 20
@@ -168,8 +142,7 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
     queryKey: ['student', 'internship', internshipId],
     queryFn: async () => {
       if (!internshipId) throw new Error('No ID')
-      const res = await api.get<StudentInternshipDetail>(`/student/internships/${internshipId}`)
-      return res.data
+      return fetchStudentApplicationInternship(internshipId)
     },
     enabled: Boolean(internshipId),
   })
@@ -272,19 +245,7 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
     mutationFn: async () => {
       setSubmitError(null)
       const payload = getFilledPayload()
-      if (internshipId) {
-        const res = await api.patch<{ id: string }>(
-          `/student/internships/${internshipId}/draft`,
-          payload,
-        )
-        return { id: res.data.id }
-      } else {
-        const res = await api.post<{ id: string }>(
-          '/student/internships/draft',
-          payload,
-        )
-        return { id: res.data.id }
-      }
+      return saveStudentApplicationDraft(internshipId, payload)
     },
     onSuccess: (data) => {
       setSubmitError(null)
@@ -338,15 +299,11 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
         } else {
           payload.newCompany = newCompany
         }
-        const draftRes = await api.post<{ id: string }>(
-          '/student/internships/draft',
-          payload,
-        )
-        activeId = draftRes.data.id
+        const draft = await createStudentApplicationDraft(payload)
+        activeId = draft.id
         setInternshipId(activeId)
       }
-      const res = await api.post(`/student/internships/${activeId}/submit`)
-      return res.data
+      return submitStudentApplication(activeId)
     },
     onSuccess: () => {
       setSubmitError(null)
@@ -380,23 +337,11 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
         } else {
           payload.newCompany = newCompany
         }
-        const draftRes = await api.post<{ id: string }>(
-          '/student/internships/draft',
-          payload,
-        )
-        activeId = draftRes.data.id
+        const draft = await createStudentApplicationDraft(payload)
+        activeId = draft.id
         setInternshipId(activeId)
       }
-      const formData = new FormData()
-      formData.append('file', file)
-      formData.append('documentTypeId', docTypeId)
-
-      const res = await api.post(
-        `/student/internships/${activeId}/documents`,
-        formData,
-        { headers: { 'Content-Type': 'multipart/form-data' } },
-      )
-      return res.data
+      return uploadStudentApplicationDocument(activeId, docTypeId, file)
     },
     onSuccess: () => {
       setSubmitError(null)
@@ -414,7 +359,7 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
   const deleteDocMutation = useMutation({
     mutationFn: async (docId: string) => {
       if (!internshipId) return
-      await api.delete(`/student/internships/${internshipId}/documents/${docId}`)
+      await deleteStudentApplicationDocument(internshipId, docId)
     },
     onSuccess: () => {
       addToast({ variant: 'success', title: 'Belge silindi.' })
@@ -458,7 +403,7 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
     scopes.length > 0
 
   // Step 3 Validation: All required docTypes have an uploaded document
-  const isDocTypeRequired = (dt: DocumentTypeItem) => {
+  const isDocTypeRequired = (dt: StudentApplicationDocumentType) => {
     const isIssizlik =
       dt.name.toLowerCase().includes('işsizlik') ||
       dt.name.toLowerCase().includes('issizlik')
