@@ -3,6 +3,7 @@ import { StudentService } from './student.service';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { StudentDashboardService } from './student-dashboard.service';
 import { StudentInternshipQueryService } from './student-internship-query.service';
+import { StudentLogbookQueryService } from './student-logbook-query.service';
 
 describe('StudentService dashboard', () => {
   const studentId = 'student-1';
@@ -14,7 +15,10 @@ describe('StudentService dashboard', () => {
     const internshipRepo = { findOne: vi.fn(), find: vi.fn(), findAndCount: vi.fn() };
     const documentRepo = { find: vi.fn().mockResolvedValue([]) };
     const holidayRepo = { find: vi.fn().mockResolvedValue([]) };
-    const dailyLogRepo = { count: vi.fn().mockResolvedValue(0) };
+    const dailyLogRepo = {
+      count: vi.fn().mockResolvedValue(0),
+      find: vi.fn().mockResolvedValue([]),
+    };
     const evaluationRepo = { findOne: vi.fn().mockResolvedValue(null) };
     const historyRepo = { findOne: vi.fn().mockResolvedValue(null), find: vi.fn().mockResolvedValue([]) };
     const tokenRepo = { findOne: vi.fn().mockResolvedValue(null) };
@@ -46,6 +50,12 @@ describe('StudentService dashboard', () => {
       tokenRepo as any,
       workingDaysCalc as any,
       dateProvider as any,
+    );
+    const logbookQueryService = new StudentLogbookQueryService(
+      internshipRepo as any,
+      holidayRepo as any,
+      dailyLogRepo as any,
+      workingDaysCalc as any,
     );
 
     const service = new StudentService(
@@ -80,6 +90,7 @@ describe('StudentService dashboard', () => {
       {} as any,
       dashboardService,
       internshipQueryService,
+      logbookQueryService,
     );
 
     return {
@@ -97,6 +108,7 @@ describe('StudentService dashboard', () => {
       workingDaysCalc,
       dashboardService,
       internshipQueryService,
+      logbookQueryService,
     };
   }
 
@@ -454,6 +466,96 @@ describe('StudentService dashboard', () => {
     expect(detail).toMatchObject({
       employerEvaluationStatus: 'EXPIRED',
       employerTokenExpiresAt: expiresAt.toISOString(),
+    });
+  });
+
+  it('checks logbook internship ownership before reading holidays or logs', async () => {
+    const { service, internshipRepo, holidayRepo, dailyLogRepo } = createService();
+    internshipRepo.findOne.mockResolvedValue({ id: 'internship-7', studentId: 'other-student' });
+
+    await expect(service.getDailyLogs('internship-7', studentId)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      statusCode: 403,
+      message: 'Erişim reddedildi',
+    });
+    expect(holidayRepo.find).not.toHaveBeenCalled();
+    expect(dailyLogRepo.find).not.toHaveBeenCalled();
+  });
+
+  it('maps scheduled workdays to filled and empty logbook entries', async () => {
+    const { service, internshipRepo, dailyLogRepo, workingDaysCalc } = createService();
+    const dayOne = new Date('2026-03-02T00:00:00.000Z');
+    const dayTwo = new Date('2026-03-03T00:00:00.000Z');
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-8',
+      studentId,
+      departmentId,
+      startDate: '2026-03-02T00:00:00.000Z',
+      endDate: '2026-03-03T00:00:00.000Z',
+    });
+    workingDaysCalc.calculate.mockReturnValue({
+      workingDays: [dayOne, dayTwo],
+      workingDaysCount: 2,
+    });
+    dailyLogRepo.find.mockResolvedValue([
+      {
+        id: 'log-1',
+        logDate: dayTwo,
+        revisionFlagged: false,
+        revisionRequested: true,
+        revisionNote: 'Please clarify the work performed',
+        department: 'Engineering',
+        content: 'Implemented a report',
+        attachmentStorageKey: 'daily-logs/log-1.pdf',
+      },
+    ]);
+
+    await expect(service.getDailyLogs('internship-8', studentId)).resolves.toEqual([
+      {
+        dayNumber: 1,
+        date: '2026-03-02',
+        id: null,
+        isFilled: false,
+        isRevisionFlagged: false,
+        revisionNote: null,
+        department: null,
+        content: '',
+        attachmentStorageKey: null,
+        attachmentUrl: null,
+      },
+      {
+        dayNumber: 2,
+        date: '2026-03-03',
+        id: 'log-1',
+        isFilled: true,
+        isRevisionFlagged: true,
+        revisionNote: 'Please clarify the work performed',
+        department: 'Engineering',
+        content: 'Implemented a report',
+        attachmentStorageKey: 'daily-logs/log-1.pdf',
+        attachmentUrl: '/api/v1/daily-logs/log-1/attachment',
+      },
+    ]);
+    expect(dailyLogRepo.find).toHaveBeenCalledWith({
+      where: { internshipId: 'internship-8' },
+      order: { logDate: 'ASC' },
+    });
+  });
+
+  it('returns no scheduled logbook days for reversed internship dates', async () => {
+    const { service, internshipRepo, dailyLogRepo, workingDaysCalc } = createService();
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-9',
+      studentId,
+      startDate: '2026-03-20T00:00:00.000Z',
+      endDate: '2026-03-01T00:00:00.000Z',
+    });
+
+    await expect(service.getDailyLogs('internship-9', studentId)).resolves.toEqual([]);
+    expect(workingDaysCalc.calculate).not.toHaveBeenCalled();
+    expect(dailyLogRepo.find).toHaveBeenCalledWith({
+      where: { internshipId: 'internship-9' },
+      order: { logDate: 'ASC' },
     });
   });
 });

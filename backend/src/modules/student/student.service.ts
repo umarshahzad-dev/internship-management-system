@@ -46,6 +46,7 @@ import { StudentCalendarService } from './student-calendar.service';
 import { StudentAnnouncementsService } from './student-announcements.service';
 import { StudentDashboardService } from './student-dashboard.service';
 import { StudentInternshipQueryService } from './student-internship-query.service';
+import { StudentLogbookQueryService } from './student-logbook-query.service';
 import { ACTIVE_STATUSES } from './student-active-statuses';
 import { getHolidayWhere } from './student-holiday-scope';
 
@@ -106,6 +107,7 @@ export class StudentService {
     private readonly studentAnnouncementsService: StudentAnnouncementsService,
     private readonly studentDashboardService: StudentDashboardService,
     private readonly studentInternshipQueryService: StudentInternshipQueryService,
+    private readonly studentLogbookQueryService: StudentLogbookQueryService,
   ) {}
 
   // -------------------------------------------------------------
@@ -648,64 +650,7 @@ export class StudentService {
   // 4.1.4 DAILY LOGS
   // -------------------------------------------------------------
   async getDailyLogs(internshipId: string, studentId: string) {
-    const internship = await this.internshipRepo.findOne({
-      where: { id: internshipId },
-    });
-    if (!internship) throw new DomainException('NOT_FOUND', 'Staj bulunamadı', 404);
-    if (internship.studentId !== studentId) {
-      throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
-    }
-
-    const holidays = await this.holidayRepo.find({
-      where: getHolidayWhere(internship.departmentId),
-    });
-    const holidayDates = holidays.map((h) => h.holidayDate);
-
-    let daysResult = { workingDays: [] as Date[], workingDaysCount: 0 };
-    const start = new Date(internship.startDate);
-    const end = new Date(internship.endDate);
-    if (start <= end) {
-      try {
-        daysResult = this.workingDaysCalc.calculate(
-          start,
-          end,
-          holidayDates,
-        );
-      } catch {
-        daysResult = { workingDays: [], workingDaysCount: 0 };
-      }
-    }
-
-    const filledLogs = await this.dailyLogRepo.find({
-      where: { internshipId },
-      order: { logDate: 'ASC' },
-    });
-
-    const logsByDate = new Map<string, DailyLogEntity>();
-    for (const log of filledLogs) {
-      const d = new Date(log.logDate).toISOString().slice(0, 10);
-      logsByDate.set(d, log);
-    }
-
-    return daysResult.workingDays.map((dayDate, index) => {
-      const dateStr = dayDate.toISOString().slice(0, 10);
-      const existing = logsByDate.get(dateStr);
-
-      return {
-        dayNumber: index + 1,
-        date: dateStr,
-        id: existing ? existing.id : null,
-        isFilled: Boolean(existing),
-        isRevisionFlagged: Boolean(existing?.revisionFlagged || existing?.revisionRequested),
-        revisionNote: existing?.revisionNote ?? null,
-        department: existing?.department ?? null,
-        content: existing?.content ?? '',
-        attachmentStorageKey: existing?.attachmentStorageKey ?? null,
-        attachmentUrl: existing?.attachmentStorageKey
-          ? `/api/v1/daily-logs/${existing.id}/attachment`
-          : null,
-      };
-    });
+    return this.studentLogbookQueryService.getDailyLogs(internshipId, studentId);
   }
 
   async createDailyLog(
