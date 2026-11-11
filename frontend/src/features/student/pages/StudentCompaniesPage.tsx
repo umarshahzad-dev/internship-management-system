@@ -12,23 +12,9 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
-import { api } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
 import type { StudentCompany } from '../types'
-
-interface CompaniesResponse {
-  data?: StudentCompany[]
-  items?: StudentCompany[]
-  meta?: {
-    total: number
-    page: number
-    limit: number
-    totalPages: number
-  }
-  total?: number
-  page?: number
-  limit?: number
-}
+import { fetchStudentCompanies, type StudentCompaniesResponse } from '../api/companies'
 
 export function StudentCompaniesPage() {
   const [search, setSearch] = useState('')
@@ -45,12 +31,9 @@ export function StudentCompaniesPage() {
   if (city.trim()) queryParams.set('city', city.trim())
   if (industry.trim()) queryParams.set('industry', industry.trim())
 
-  const { data, isLoading } = useQuery<CompaniesResponse>({
+  const { data, isLoading } = useQuery<StudentCompaniesResponse>({
     queryKey: ['student', 'companies', queryParams.toString()],
-    queryFn: async () => {
-      const res = await api.get<CompaniesResponse>(`/student/companies?${queryParams.toString()}`)
-      return res.data
-    },
+    queryFn: () => fetchStudentCompanies(queryParams.toString()),
   })
 
   const companies: StudentCompany[] = data?.data || data?.items || []
