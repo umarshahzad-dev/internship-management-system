@@ -10,9 +10,6 @@ import {
   FileText,
   Clock,
   ArrowLeft,
-  ChevronDown,
-  ChevronUp,
-  Paperclip,
 } from 'lucide-react'
 import { DocumentTitle } from '../../../routes/pages'
 import {
@@ -25,6 +22,7 @@ import {
   submitManualEvaluation,
 } from '../api'
 import type { EvaluationListItem } from '../api'
+import { CRITERIA_LABELS, formatGrade } from '../model/evaluation-grades'
 import {
   PageHeader,
   Panel,
@@ -32,10 +30,6 @@ import {
   Table,
   Button,
   Badge,
-  Modal,
-  Textarea,
-  Input,
-  Select,
   Pagination,
   EmptyState,
   ErrorState,
@@ -43,51 +37,10 @@ import {
   DocumentPreviewModal,
 } from '../../../components/ui'
 import { useToast } from '../../../components/ui/useToast'
-
-const CRITERIA_LABELS: Record<string, string> = {
-  attendance: '1. Devam Durumu',
-  effort: '2. Çalışma Gayreti ve İlgisi',
-  timeliness: '3. Görevleri Zamanında Yapma',
-  conduct: '4. İş Yeri Kurallarına Uyum ve Davranış',
-  teamwork: '5. Ekip Çalışmasına Yatkınlık',
-  ethics: '6. Mesleki ve Etik Sorumluluk',
-  self_improvement: '7. Kendini Geliştirme İsteği',
-}
-
-const LETTER_TO_SCORE: Record<string, number> = {
-  A: 5,
-  B: 4,
-  C: 3,
-  D: 2,
-  E: 1,
-}
-
-function formatGrade(gradeValue: unknown): string {
-  if (!gradeValue) return '—'
-  if (typeof gradeValue === 'string') {
-    const letter = gradeValue.toUpperCase()
-    const score = LETTER_TO_SCORE[letter] ?? '?'
-    return `${letter} (${score} Puan)`
-  }
-  if (typeof gradeValue === 'object' && gradeValue !== null) {
-    const val = gradeValue as { letter?: string; score?: number }
-    const letter = val.letter || '—'
-    const score = val.score ?? (LETTER_TO_SCORE[letter] ?? '?')
-    return `${letter} (${score} Puan)`
-  }
-  if (typeof gradeValue === 'number') {
-    return `${gradeValue} Puan`
-  }
-  return String(gradeValue)
-}
-
-const GRADE_OPTIONS = [
-  { value: 'A', label: 'A (Pekiyi - 5)' },
-  { value: 'B', label: 'B (İyi - 4)' },
-  { value: 'C', label: 'C (Orta - 3)' },
-  { value: 'D', label: 'D (Geçer - 2)' },
-  { value: 'E', label: 'E (Yetersiz - 1)' },
-]
+import { DailyLogAccordion } from '../components/DailyLogAccordion'
+import { EvaluationFinalizationModal } from '../components/EvaluationFinalizationModal'
+import { EvaluationRevisionModal } from '../components/EvaluationRevisionModal'
+import { ManualEvaluationModal } from '../components/ManualEvaluationModal'
 
 export function AcademicEvaluationsPage() {
   const [activeTab] = useState('ALL')
@@ -418,98 +371,11 @@ export function AcademicEvaluationsPage() {
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               {/* LEFT & CENTER: DAILY LOGS ACCORDION (8 cols) */}
               <div className="lg:col-span-8 space-y-4">
-                <Panel
-                  title={`Günlük Staj Defteri Kayıtları (${detail.logs.length} Gün)`}
-                  description="Öğrencinin her çalışma günü için sisteme işlediği iş ve teknik faaliyet raporları."
-                >
-                  <div className="max-h-[650px] overflow-y-auto space-y-2 pr-1 mt-3">
-                    {detail.logs.length === 0 ? (
-                      <p className="text-xs text-gray-500 p-2">Henüz günlük girilmemiş.</p>
-                    ) : (
-                      detail.logs.map((log, idx) => {
-                        const isExpanded = Boolean(expandedLogs[idx])
-                        const preview =
-                          log.content.trim().length > 60
-                            ? `${log.content.trim().slice(0, 60)}...`
-                            : log.content.trim()
-                        const formattedDate = new Date(log.date).toLocaleDateString('tr-TR', {
-                          day: '2-digit',
-                          month: '2-digit',
-                          year: 'numeric',
-                        })
-
-                        return (
-                          <div
-                            key={log.id}
-                            className="rounded-xl border border-gray-200 bg-white overflow-hidden shadow-sm transition hover:border-navy/40"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => toggleLog(idx)}
-                              className="w-full flex items-center justify-between p-3.5 text-left transition hover:bg-gray-50/80 gap-3"
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <span className="grid h-6 w-6 place-items-center rounded-full bg-navy/10 text-navy text-xs font-bold shrink-0">
-                                  {idx + 1}
-                                </span>
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-xs font-bold text-navy">
-                                      Gün {idx + 1} — {formattedDate}
-                                    </span>
-                                    {log.revisionRequested && (
-                                      <Badge variant="warning">Revizyon İstendi</Badge>
-                                    )}
-                                    {log.attachmentUrl && (
-                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 text-[10px] font-semibold text-blue-700 border border-blue-200">
-                                        <Paperclip className="h-2.5 w-2.5" />
-                                        Ek
-                                      </span>
-                                    )}
-                                  </div>
-                                  {!isExpanded && (
-                                    <p className="text-xs text-gray-500 truncate mt-0.5 max-w-md">
-                                      {preview || '(İçerik girilmemiş)'}
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-
-                              <div className="shrink-0 text-gray-400">
-                                {isExpanded ? (
-                                  <ChevronUp className="h-4 w-4" />
-                                ) : (
-                                  <ChevronDown className="h-4 w-4" />
-                                )}
-                              </div>
-                            </button>
-
-                            {isExpanded && (
-                              <div className="p-4 border-t border-gray-100 bg-gray-50/50 space-y-3">
-                                <div className="rounded-lg bg-white p-3.5 border border-gray-200/80 text-xs text-gray-800 leading-relaxed whitespace-pre-wrap break-words font-sans">
-                                  {log.content || 'Bu gün için henüz bir açıklama girilmemiş.'}
-                                </div>
-                                {log.attachmentUrl && (
-                                  <div className="flex items-center gap-2 pt-1">
-                                    <a
-                                      href={log.attachmentUrl}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-xs font-semibold text-navy hover:bg-navy/5 transition shadow-sm"
-                                    >
-                                      <Paperclip className="h-3.5 w-3.5 text-navy" />
-                                      Ek Belgeyi Görüntüle / İndir
-                                    </a>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        )
-                      })
-                    )}
-                  </div>
-                </Panel>
+                <DailyLogAccordion
+                  logs={detail.logs}
+                  expandedLogs={expandedLogs}
+                  onToggle={toggleLog}
+                />
               </div>
 
               {/* RIGHT PANEL: EMPLOYER EVALUATION / SICIL FISI (4 cols) */}
@@ -637,152 +503,51 @@ export function AcademicEvaluationsPage() {
         </div>
 
         {/* FINALIZE CONFIRMATION MODAL */}
-        <Modal
+        <EvaluationFinalizationModal
           open={confirmModal.open}
+          result={confirmModal.type}
+          note={confirmNote}
+          isPending={finalizeMutation.isPending}
           onClose={() => setConfirmModal({ open: false, type: 'PASS' })}
-          title={confirmModal.type === 'PASS' ? 'Stajı Başarılı (GEÇTİ) Kesinleştir' : 'Stajı Başarısız (KALDI) Kesinleştir'}
-        >
-          <div className="space-y-4">
-            <div className={`p-3 rounded-lg border text-xs ${confirmModal.type === 'PASS' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red/10 border-red/20 text-red'}`}>
-              <strong>Önemli Uyarı:</strong> Bu işlem geri alınamaz! Öğrencinin stajı{' '}
-              {confirmModal.type === 'PASS' ? 'TAMAMLANDI' : 'REDDEDİLDİ'} olarak kaydedilecektir.
-            </div>
-
-            <Textarea
-              label="Komisyon Değerlendirme Notu (İsteğe Bağlı)"
-              rows={3}
-              value={confirmNote}
-              onChange={(e) => setConfirmNote(e.target.value)}
-              placeholder="Örn: 20 iş günü başarıyla tamamlanmıştır…"
-            />
-
-            <div className="flex justify-end gap-2 border-t pt-3">
-              <Button
-                variant="outline"
-                onClick={() => setConfirmModal({ open: false, type: 'PASS' })}
-              >
-                Vazgeç
-              </Button>
-              <Button
-                variant={confirmModal.type === 'PASS' ? 'primary' : 'danger'}
-                onClick={() => finalizeMutation.mutate({ result: confirmModal.type, note: confirmNote.trim() || undefined })}
-                disabled={finalizeMutation.isPending}
-              >
-                {confirmModal.type === 'PASS' ? 'Onayla ve Kesinleştir' : 'Reddet ve Kesinleştir'}
-              </Button>
-            </div>
-          </div>
-        </Modal>
+          onNoteChange={setConfirmNote}
+          onConfirm={() => finalizeMutation.mutate({ result: confirmModal.type, note: confirmNote.trim() || undefined })}
+        />
 
         {/* LOGBOOK REVISION MODAL */}
-        <Modal
+        <EvaluationRevisionModal
           open={revisionModal}
+          reason={revisionReason}
+          isPending={revisionMutation.isPending}
+          onReasonChange={setRevisionReason}
           onClose={() => setRevisionModal(false)}
-          title="Staj Defteri Düzeltme Talebi"
-        >
-          <div className="space-y-4">
-            <p className="text-xs text-gray-600">
-              Öğrencinin staj defteri günlük kayıtları düzeltmeye açılacak ve belirttiğiniz gerekçe öğrenciye bildirilecektir (en az 10 karakter).
-            </p>
-
-            <Textarea
-              label="Düzeltme Gerekçesi *"
-              rows={4}
-              value={revisionReason}
-              onChange={(e) => setRevisionReason(e.target.value)}
-              placeholder="Örn: 3. ve 4. günlerde yapılan teknik işlemler detaylandırılmalıdır…"
-            />
-
-            <div className="flex justify-end gap-2 border-t pt-3">
-              <Button variant="outline" onClick={() => setRevisionModal(false)}>
-                Vazgeç
-              </Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  if (revisionReason.trim().length < 10) {
-                    addToast({ title: 'Uyarı', message: 'Gerekçe en az 10 karakter olmalıdır.', variant: 'error' })
-                    return
-                  }
-                  revisionMutation.mutate(revisionReason.trim())
-                }}
-                disabled={revisionMutation.isPending}
-              >
-                Düzeltme Talebini Gönder
-              </Button>
-            </div>
-          </div>
-        </Modal>
+          onSubmit={() => {
+            if (revisionReason.trim().length < 10) {
+              addToast({ title: 'Uyarı', message: 'Gerekçe en az 10 karakter olmalıdır.', variant: 'error' })
+              return
+            }
+            revisionMutation.mutate(revisionReason.trim())
+          }}
+        />
 
         {/* MANUAL EVALUATION / SCANNED SICIL FISI MODAL */}
-        <Modal
+        <ManualEvaluationModal
           open={manualEvalModal}
+          employerName={manualEmployerName}
+          grades={manualGrades}
+          fileName={manualFileName}
+          isPending={manualEvalMutation.isPending}
+          onEmployerNameChange={setManualEmployerName}
+          onGradeChange={(key, grade) => setManualGrades({ ...manualGrades, [key]: grade })}
+          onFileUpload={handleFileUpload}
           onClose={() => setManualEvalModal(false)}
-          title="Elden Sicil Fişi Girişi ve Tarama Yükleme"
-        >
-          <div className="space-y-4">
-            <p className="text-xs text-gray-600">
-              İşverenin elden kapalı zarfta teslim ettiği staj sicil fişindeki yetkili adını ve notları sisteme giriniz. Taranmış PDF belgesini yükleyebilirsiniz.
-            </p>
-
-            <Input
-              label="Değerlendiren İş Yeri Yetkilisi / Amir Adı *"
-              value={manualEmployerName}
-              onChange={(e) => setManualEmployerName(e.target.value)}
-              placeholder="Örn: Mehmet Özkan (Başmühendis)"
-            />
-
-            <div className="rounded-lg border p-4 bg-gray-50/50 space-y-3">
-              <h4 className="text-xs font-bold text-navy uppercase">Kriter Notları</h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {Object.entries(CRITERIA_LABELS).map(([key, label]) => (
-                  <div key={key}>
-                    <Select
-                      label={label}
-                      value={manualGrades[key]}
-                      onChange={(e) => setManualGrades({ ...manualGrades, [key]: e.target.value })}
-                      options={GRADE_OPTIONS}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Taranmış Sicil Fişi Belgesi (PDF, maks 10MB)
-              </label>
-              <input
-                type="file"
-                accept="application/pdf"
-                onChange={handleFileUpload}
-                className="block w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-navy file:text-white hover:file:bg-navy/90"
-              />
-              {manualFileName && (
-                <p className="mt-1 text-xs text-emerald-600">Seçilen dosya: {manualFileName}</p>
-              )}
-            </div>
-
-            <div className="flex justify-end gap-2 border-t pt-3">
-              <Button variant="outline" onClick={() => setManualEvalModal(false)}>
-                Vazgeç
-              </Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  if (!manualEmployerName.trim()) {
-                    addToast({ title: 'Eksik Alan', message: 'Lütfen yetkili adını giriniz.', variant: 'error' })
-                    return
-                  }
-                  manualEvalMutation.mutate()
-                }}
-                disabled={manualEvalMutation.isPending}
-              >
-                Kaydet ve Sisteme Aktar
-              </Button>
-            </div>
-          </div>
-        </Modal>
+          onSubmit={() => {
+            if (!manualEmployerName.trim()) {
+              addToast({ title: 'Eksik Alan', message: 'Lütfen yetkili adını giriniz.', variant: 'error' })
+              return
+            }
+            manualEvalMutation.mutate()
+          }}
+        />
         <DocumentPreviewModal
           open={Boolean(previewDocument)}
           onClose={() => setPreviewDocument(null)}
