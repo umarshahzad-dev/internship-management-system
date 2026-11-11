@@ -6,9 +6,9 @@ import { IDepartmentRepository } from '../../ports/department.repository.port';
 import { IPdfCompiler } from '../../ports/pdf-compiler.port';
 import { IConfigProvider } from '../../ports/config-provider.port';
 import { IFileStorage } from '../../ports/file-storage.port';
+import { IQrCodeGenerator } from '../../ports/qr-code-generator.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
-import { QrCodeService } from '../../../infrastructure/services/qr-code.service';
 
 @Injectable()
 export class GenerateApplicationFormUseCase {
@@ -19,7 +19,7 @@ export class GenerateApplicationFormUseCase {
     private readonly departmentRepository: IDepartmentRepository,
     private readonly pdfCompiler: IPdfCompiler,
     private readonly config: IConfigProvider,
-    private readonly qrCodeService: QrCodeService,
+    private readonly qrCodeService: IQrCodeGenerator,
     @Optional() private readonly fileStorage?: IFileStorage,
   ) {}
 

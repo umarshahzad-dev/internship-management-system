@@ -33,6 +33,7 @@ import { EnvConfigProvider } from '../../infrastructure/services/env-config-prov
 import { IPdfCompiler } from '../../application/ports/pdf-compiler.port';
 import { TypstCompilerService } from '../../infrastructure/services/typst-compiler.service';
 import { QrCodeService } from '../../infrastructure/services/qr-code.service';
+import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port';
 
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { InternshipRepository } from '../../infrastructure/repositories/internship.repository';
@@ -89,7 +90,7 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     GenerateStajDefteriUseCase,
     GenerateSicilFisiUseCase,
     GenerateZorunluStajBelgesiUseCase,
-    QrCodeService,
+    { provide: IQrCodeGenerator, useClass: QrCodeService },
     { provide: IFileStorage, useClass: MinioFileStorageService },
     { provide: ITokenGenerator, useClass: CryptoTokenGeneratorService },
     { provide: IDateProvider, useClass: SystemDateProvider },

@@ -21,6 +21,7 @@ import { IConfigProvider } from '../../application/ports/config-provider.port';
 import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { QrCodeService } from '../../infrastructure/services/qr-code.service';
+import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port';
 
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { MinioFileStorageService } from '../../infrastructure/services/minio-file-storage.service';
@@ -36,7 +37,7 @@ import { MinioFileStorageService } from '../../infrastructure/services/minio-fil
   ],
   controllers: [DailyLogController],
   providers: [
-    QrCodeService,
+    { provide: IQrCodeGenerator, useClass: QrCodeService },
     { provide: IDailyLogRepository, useClass: DailyLogRepository },
     { provide: IFileStorage, useClass: MinioFileStorageService },
     { provide: IPdfCompiler, useClass: TypstCompilerService },

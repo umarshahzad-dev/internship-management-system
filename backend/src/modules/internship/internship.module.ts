@@ -61,6 +61,7 @@ import { MinioFileStorageService } from '../../infrastructure/services/minio-fil
 import { DownloadApplicationDocumentUseCase } from '../../application/use-cases/application-document/download-application-document.use-case';
 import { DepartmentModule } from '../department/department.module';
 import { QrCodeService } from '../../infrastructure/services/qr-code.service';
+import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port';
 
 @Module({
   imports: [
@@ -80,7 +81,7 @@ import { QrCodeService } from '../../infrastructure/services/qr-code.service';
   ],
   controllers: [InternshipController, PublicInternshipController],
   providers: [
-    QrCodeService,
+    { provide: IQrCodeGenerator, useClass: QrCodeService },
     { provide: IInternshipRepository, useClass: InternshipRepository },
     {
       provide: IInternshipStatusHistoryRepository,

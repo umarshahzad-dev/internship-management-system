@@ -4,8 +4,8 @@ import { IDepartmentRepository } from '../../ports/department.repository.port';
 import { IPdfCompiler } from '../../ports/pdf-compiler.port';
 import { IDateProvider } from '../../ports/date-provider.port';
 import { IConfigProvider } from '../../ports/config-provider.port';
+import { IQrCodeGenerator } from '../../ports/qr-code-generator.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
-import { QrCodeService } from '../../../infrastructure/services/qr-code.service';
 
 @Injectable()
 export class GenerateZorunluStajBelgesiUseCase {
@@ -15,7 +15,7 @@ export class GenerateZorunluStajBelgesiUseCase {
     private readonly pdfCompiler: IPdfCompiler,
     private readonly dateProvider: IDateProvider,
     private readonly config: IConfigProvider,
-    private readonly qrCodeService: QrCodeService,
+    private readonly qrCodeService: IQrCodeGenerator,
   ) {}
 
   async execute(

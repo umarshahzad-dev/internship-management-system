@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import * as QRCode from 'qrcode';
+import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port';
 
 @Injectable()
-export class QrCodeService {
+export class QrCodeService extends IQrCodeGenerator {
   /**
    * Generates a QR code PNG as a raw Base64 string (no data:image/png;base64, prefix)
    * suitable for Typst #image.decode(base64.decode(data.qrCodeBase64)).

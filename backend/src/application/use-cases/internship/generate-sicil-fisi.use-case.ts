@@ -6,8 +6,8 @@ import { IDepartmentRepository } from '../../ports/department.repository.port';
 import { IEmployerEvaluationRepository } from '../../ports/employer-evaluation.repository.port';
 import { IPdfCompiler } from '../../ports/pdf-compiler.port';
 import { IConfigProvider } from '../../ports/config-provider.port';
+import { IQrCodeGenerator } from '../../ports/qr-code-generator.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
-import { QrCodeService } from '../../../infrastructure/services/qr-code.service';
 
 @Injectable()
 export class GenerateSicilFisiUseCase {
@@ -19,7 +19,7 @@ export class GenerateSicilFisiUseCase {
     private readonly evaluationRepository: IEmployerEvaluationRepository,
     private readonly pdfCompiler: IPdfCompiler,
     private readonly config: IConfigProvider,
-    private readonly qrCodeService: QrCodeService,
+    private readonly qrCodeService: IQrCodeGenerator,
   ) {}
 
   async execute(
