@@ -44,12 +44,8 @@ import { AcademicProfileService } from './academic-profile.service';
 import { AcademicStudentHistoryService } from './academic-student-history.service';
 import { AcademicApplicationReviewService } from './academic-application-review.service';
 import { AcademicEvaluationReviewService } from './academic-evaluation-review.service';
-
-function safeDate(val: Date | string | null | undefined): string {
-  if (!val) return '';
-  if (val instanceof Date) return val.toISOString().slice(0, 10);
-  return String(val).slice(0, 10);
-}
+import { AcademicApplicationQueryService } from './academic-application-query.service';
+import { safeDate } from './academic-formatters';
 
 @Injectable()
 export class AcademicService {
@@ -85,6 +81,7 @@ export class AcademicService {
     private readonly academicStudentHistoryService: AcademicStudentHistoryService,
     private readonly academicApplicationReviewService: AcademicApplicationReviewService,
     private readonly academicEvaluationReviewService: AcademicEvaluationReviewService,
+    private readonly academicApplicationQueryService: AcademicApplicationQueryService,
   ) {}
 
   // ==========================================
@@ -105,68 +102,7 @@ export class AcademicService {
   }
 
   async getApplicationDetail(id: string, departmentId: string) {
-    const internship = await this.internshipRepository.findOne({
-      where: { id },
-      relations: { student: true, company: true, department: true },
-    });
-
-    if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
-    }
-    if (internship.departmentId !== departmentId) {
-      throw new DomainException('FORBIDDEN', 'Access denied to other department records', 403);
-    }
-
-    const [documents, statusHistory] = await Promise.all([
-      this.documentRepository.find({
-        where: { internshipId: id },
-        relations: { documentType: true },
-        order: { uploadedAt: 'DESC' },
-      }),
-      this.historyRepository.find({
-        where: { internshipId: id },
-        order: { changedAt: 'ASC' },
-      }),
-    ]);
-
-    return {
-      id: internship.id,
-      status: internship.status,
-      startDate: safeDate(internship.startDate),
-      endDate: safeDate(internship.endDate),
-      createdAt: internship.createdAt,
-      updatedAt: internship.updatedAt,
-      student: {
-        id: internship.student.id,
-        name: `${internship.student.firstName} ${internship.student.lastName}`.trim(),
-        studentNumber: internship.student.studentNumber,
-        email: internship.student.email,
-      },
-      company: {
-        id: internship.company.id,
-        name: internship.company.name,
-        taxNumber: internship.company.taxNumber,
-        sgkNumber: internship.company.sgkNumber,
-        city: internship.company.city,
-        contactEmail: internship.company.contactEmail,
-      },
-      documents: documents.map((doc) => ({
-        id: doc.id,
-        documentTypeId: doc.documentTypeId,
-        documentTypeName: doc.documentType?.name || 'Belge',
-        originalFilename: doc.originalFilename,
-        status: doc.status,
-        versionNumber: doc.versionNumber,
-        rejectionReason: doc.rejectionReason,
-        downloadUrl: `/internships/${id}/documents/${doc.id}/download`,
-      })),
-      statusHistory: statusHistory.map((h) => ({
-        fromStatus: h.fromStatus,
-        toStatus: h.toStatus,
-        reason: h.reason,
-        changedAt: h.changedAt,
-      })),
-    };
+    return this.academicApplicationQueryService.getApplicationDetail(id, departmentId);
   }
 
   async approveApplication(id: string, departmentId: string, academicId: string): Promise<void> {

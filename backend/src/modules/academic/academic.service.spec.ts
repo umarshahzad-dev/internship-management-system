@@ -13,6 +13,7 @@ import { UserEntity } from '../../infrastructure/database/entities/user.entity';
 import { AcademicApplicationReviewService } from './academic-application-review.service';
 import { AcademicEvaluationReviewService } from './academic-evaluation-review.service';
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
+import { AcademicApplicationQueryService } from './academic-application-query.service';
 
 describe('AcademicService Unit Tests', () => {
   let service: AcademicService;
@@ -162,6 +163,7 @@ describe('AcademicService Unit Tests', () => {
         mockEvaluationRepo,
         mockDateProvider,
       ),
+      new AcademicApplicationQueryService(mockInternshipRepo, mockDocumentRepo, mockHistoryRepo),
     );
   });
 
@@ -171,6 +173,115 @@ describe('AcademicService Unit Tests', () => {
       expect(mockAcademicRepo.getDashboardStats).toHaveBeenCalledWith(deptA);
       expect(stats.pendingApplications).toBe(5);
       expect(stats.activeInternships).toBe(8);
+    });
+  });
+
+  describe('Application Detail Query', () => {
+    it('returns the existing detail projection, document mapping, and ordered history', async () => {
+      const internship = {
+        id: internshipId,
+        departmentId: deptA,
+        status: InternshipStatus.PENDING_COMMISSION,
+        startDate: new Date('2026-03-01T00:00:00.000Z'),
+        endDate: new Date('2026-03-31T00:00:00.000Z'),
+        createdAt: new Date('2026-02-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-02-02T00:00:00.000Z'),
+        student: { id: 'student-1', firstName: 'Ada', lastName: 'Yılmaz', studentNumber: 'S-1', email: 'ada@example.test' },
+        company: { id: 'company-1', name: 'Example Inc', taxNumber: 'T-1', sgkNumber: 'SGK-1', city: 'Konya', contactEmail: 'hr@example.test' },
+      };
+      mockInternshipRepo.findOne.mockResolvedValue(internship);
+      mockDocumentRepo.find.mockResolvedValue([
+        {
+          id: 'document-1',
+          documentTypeId: 'type-1',
+          documentType: { name: 'Transcript' },
+          originalFilename: 'transcript.pdf',
+          status: 'APPROVED',
+          versionNumber: 2,
+          rejectionReason: null,
+        },
+      ]);
+      mockHistoryRepo.find.mockResolvedValue([
+        {
+          fromStatus: InternshipStatus.DRAFT,
+          toStatus: InternshipStatus.PENDING_COMMISSION,
+          reason: 'Submitted',
+          changedAt: new Date('2026-02-03T00:00:00.000Z'),
+        },
+      ]);
+
+      await expect(service.getApplicationDetail(internshipId, deptA)).resolves.toEqual({
+        id: internshipId,
+        status: InternshipStatus.PENDING_COMMISSION,
+        startDate: '2026-03-01',
+        endDate: '2026-03-31',
+        createdAt: internship.createdAt,
+        updatedAt: internship.updatedAt,
+        student: { id: 'student-1', name: 'Ada Yılmaz', studentNumber: 'S-1', email: 'ada@example.test' },
+        company: {
+          id: 'company-1',
+          name: 'Example Inc',
+          taxNumber: 'T-1',
+          sgkNumber: 'SGK-1',
+          city: 'Konya',
+          contactEmail: 'hr@example.test',
+        },
+        documents: [
+          {
+            id: 'document-1',
+            documentTypeId: 'type-1',
+            documentTypeName: 'Transcript',
+            originalFilename: 'transcript.pdf',
+            status: 'APPROVED',
+            versionNumber: 2,
+            rejectionReason: null,
+            downloadUrl: `/internships/${internshipId}/documents/document-1/download`,
+          },
+        ],
+        statusHistory: [
+          {
+            fromStatus: InternshipStatus.DRAFT,
+            toStatus: InternshipStatus.PENDING_COMMISSION,
+            reason: 'Submitted',
+            changedAt: new Date('2026-02-03T00:00:00.000Z'),
+          },
+        ],
+      });
+      expect(mockInternshipRepo.findOne).toHaveBeenCalledWith({
+        where: { id: internshipId },
+        relations: { student: true, company: true, department: true },
+      });
+      expect(mockDocumentRepo.find).toHaveBeenCalledWith({
+        where: { internshipId },
+        relations: { documentType: true },
+        order: { uploadedAt: 'DESC' },
+      });
+      expect(mockHistoryRepo.find).toHaveBeenCalledWith({
+        where: { internshipId },
+        order: { changedAt: 'ASC' },
+      });
+    });
+
+    it('rejects cross-department application detail before reading child records', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({ id: internshipId, departmentId: deptB });
+
+      await expect(service.getApplicationDetail(internshipId, deptA)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        statusCode: 403,
+      });
+      expect(mockDocumentRepo.find).not.toHaveBeenCalled();
+      expect(mockHistoryRepo.find).not.toHaveBeenCalled();
+    });
+
+    it('returns not found when the application does not exist', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue(null);
+
+      await expect(service.getApplicationDetail(internshipId, deptA)).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+        statusCode: 404,
+      });
+      expect(mockDocumentRepo.find).not.toHaveBeenCalled();
+      expect(mockHistoryRepo.find).not.toHaveBeenCalled();
     });
   });
 
