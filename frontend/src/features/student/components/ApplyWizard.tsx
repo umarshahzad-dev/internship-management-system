@@ -35,6 +35,11 @@ import {
 } from '../model/application-payload'
 import { calculateApplicationWorkingDays } from '../model/application-working-days'
 import { isRequiredApplicationDocument } from '../model/application-documents'
+import {
+  areRequiredApplicationDocumentsUploaded,
+  isApplicationStepOneValid,
+  isApplicationStepTwoValid,
+} from '../model/application-validation'
 import { ApplicationCompanySection } from './ApplicationCompanySection'
 import { ApplicationScheduleSection } from './ApplicationScheduleSection'
 import { ApplicationDocumentsSection } from './ApplicationDocumentsSection'
@@ -325,20 +330,12 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
     },
   })
 
-  // Step 1 Validation
-  const isStep1Valid = Boolean(
-    (companyMode === 'SELECT'
-      ? selectedCompanyId
-      : newCompany.name.trim() &&
-        newCompany.taxNumber.trim() &&
-        newCompany.city.trim() &&
-        newCompany.address.trim() &&
-        newCompany.industry.trim() &&
-        newCompany.contactEmail.trim()) &&
-      supervisor.fullName.trim() &&
-      supervisor.title.trim() &&
-      supervisor.email.trim(),
-  )
+  const isStep1Valid = isApplicationStepOneValid({
+    companyMode,
+    selectedCompanyId,
+    newCompany,
+    supervisor,
+  })
 
   const activeTerm =
     calendarData?.activeWindow || (calendarData?.terms && calendarData.terms[0])
@@ -350,12 +347,13 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
     return startDate >= activeTerm.internshipStart && endDate <= activeTerm.internshipEnd
   }, [startDate, endDate, activeTerm])
 
-  // Step 2 Validation
-  const isStep2Valid =
-    Boolean(startDate && endDate && new Date(startDate) < new Date(endDate)) &&
-    isDateWithinTerm &&
-    isWorkingDaysValid &&
-    scopes.length > 0
+  const isStep2Valid = isApplicationStepTwoValid({
+    startDate,
+    endDate,
+    isDateWithinTerm,
+    isWorkingDaysValid,
+    scopes,
+  })
 
   // Step 3 Validation: All required docTypes have an uploaded document
   const uploadedDocs = existingData?.documents || []
@@ -363,9 +361,10 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
   const requiredDocTypes = docTypes.filter((documentType) =>
     isRequiredApplicationDocument(documentType, isPaidInternship),
   )
-  const allRequiredDocsUploaded =
-    requiredDocTypes.length === 0 ||
-    requiredDocTypes.every((req) => uploadedDocTypeIds.has(req.id))
+  const allRequiredDocsUploaded = areRequiredApplicationDocumentsUploaded(
+    requiredDocTypes.map((documentType) => documentType.id),
+    uploadedDocTypeIds,
+  )
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">

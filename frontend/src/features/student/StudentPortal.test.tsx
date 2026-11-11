@@ -359,6 +359,70 @@ describe('Student Portal Frontend Features', () => {
     expect(screen.getByText('+ Yeni Firma Ekle')).toBeInTheDocument()
   })
 
+  it('ApplyWizard keeps the existing Step 1 and Step 2 navigation gates', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/student/companies?limit=100') {
+        return {
+          data: {
+            items: [{
+              id: 'company-1',
+              name: 'Test Tech',
+              taxNumber: '1234567890',
+              city: 'Konya',
+              address: 'Teknokent',
+              industry: 'Yazılım',
+              contactEmail: 'test@tech.com',
+              isVerified: true,
+            }],
+          },
+        } as never
+      }
+      if (url === '/student/calendar') {
+        return {
+          data: {
+            holidays: [],
+            activeWindow: {
+              termName: '2026 Yaz',
+              applicationStart: '2026-04-01',
+              applicationEnd: '2026-06-01',
+              internshipStart: '2026-06-01',
+              internshipEnd: '2026-09-01',
+            },
+          },
+        } as never
+      }
+      if (url === '/document-types') return { data: [] } as never
+      if (url === '/student/profile') {
+        return { data: { minInternshipDays: 20, maxInternshipDays: 60 } } as never
+      }
+      return { data: {} } as never
+    })
+
+    const view = renderWithProviders(<ApplyWizard />)
+    const nextButton = screen.getByRole('button', { name: 'İleri' })
+    expect(nextButton).toBeDisabled()
+
+    fireEvent.click(await screen.findByRole('button', { name: /Test Tech/ }))
+    fireEvent.change(screen.getByPlaceholderText('Örn: Dr. Ahmet Yılmaz'), {
+      target: { value: 'Ada Yılmaz' },
+    })
+    fireEvent.change(screen.getByPlaceholderText('Örn: Kıdemli Yazılım Mühendisi'), {
+      target: { value: 'Engineer' },
+    })
+    fireEvent.change(screen.getByPlaceholderText('ahmet@firma.example'), {
+      target: { value: 'ada@example.test' },
+    })
+
+    expect(nextButton).toBeEnabled()
+    fireEvent.click(nextButton)
+
+    const dateInputs = view.container.querySelectorAll('input[type="date"]')
+    fireEvent.change(dateInputs[0], { target: { value: '2026-07-01' } })
+    fireEvent.change(dateInputs[1], { target: { value: '2026-08-31' } })
+
+    expect(screen.getByRole('button', { name: 'İleri' })).toBeEnabled()
+  })
+
   it('ApplyWizard shows document requirements, uploaded versions, and current upload controls in revision step', async () => {
     const deleteRequest = vi.spyOn(api, 'delete').mockResolvedValue({ data: {} } as never)
     const uploadRequest = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
