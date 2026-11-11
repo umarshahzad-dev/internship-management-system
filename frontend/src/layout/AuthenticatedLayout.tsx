@@ -24,7 +24,7 @@ import { MobileNavigation } from './MobileNavigation'
 import { DepartmentSelector } from '../features/admin/components/DepartmentSelector'
 import { NotificationBell } from '../components/NotificationBell'
 import { useAuth } from '../features/auth/auth-context'
-import { api } from '../lib/api'
+import { fetchStudentDashboard } from '../features/student/api/dashboard'
 import ktunLogo from '../assets/ktun-icon.png'
 
 const icons: Record<NavigationIcon, ReactNode> = {
@@ -60,11 +60,10 @@ export function AuthenticatedLayout({ role }: AuthenticatedLayoutProps) {
   useEffect(() => {
     let isMounted = true
     if (role === 'STUDENT') {
-      api
-        .get<{ activeInternship: unknown | null }>('/student/dashboard')
-        .then((res) => {
+      fetchStudentDashboard()
+        .then((data) => {
           if (isMounted) {
-            setHasActiveInternship(Boolean(res.data?.activeInternship))
+            setHasActiveInternship(Boolean(data?.activeInternship))
           }
         })
         .catch(() => {
