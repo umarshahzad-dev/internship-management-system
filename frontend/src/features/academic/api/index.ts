@@ -43,3 +43,14 @@ export {
   uploadResource,
 } from './resources'
 export type { ResourceItem } from './resources'
+export {
+  downloadArchiveDocument,
+  exportAcademicArchiveExcel,
+  exportAcademicArchiveZip,
+  fetchAcademicArchive,
+} from './archive'
+export type {
+  AcademicArchiveItem,
+  ArchiveListParams,
+  ArchiveResponse,
+} from './archive'

@@ -13,29 +13,15 @@ import {
   Eye,
   Info,
 } from 'lucide-react'
-import { api } from '../../../lib/api'
 import { useToast, Button, Panel, Modal } from '../../../components/ui'
 import { downloadBlob } from '../../../lib/download-blob'
-
-interface AcademicArchiveItem {
-  id: string
-  studentNumber: string | null
-  studentName: string
-  companyName: string
-  startDate: string
-  endDate: string
-  status: string
-  result: 'PASS' | 'FAIL'
-  finalizedAt: string | null
-  academicNote: string | null
-}
-
-interface ArchiveResponse {
-  items: AcademicArchiveItem[]
-  total: number
-  page: number
-  limit: number
-}
+import {
+  downloadArchiveDocument,
+  exportAcademicArchiveExcel,
+  exportAcademicArchiveZip,
+  fetchAcademicArchive,
+} from '../api'
+import type { AcademicArchiveItem, ArchiveResponse } from '../api'
 
 export function AcademicArchivePage() {
   const { addToast } = useToast()
@@ -51,18 +37,13 @@ export function AcademicArchivePage() {
   // Query archive list
   const { data, isLoading } = useQuery<ArchiveResponse>({
     queryKey: ['academic', 'archive', { search, resultFilter, termFilter, page }],
-    queryFn: async () => {
-      const res = await api.get<ArchiveResponse>('/academic/archive', {
-        params: {
-          search: search.trim() || undefined,
-          result: resultFilter === 'ALL' ? undefined : resultFilter,
-          termId: termFilter.trim() || undefined,
-          page,
-          limit: pageSize,
-        },
-      })
-      return res.data
-    },
+    queryFn: () => fetchAcademicArchive({
+      search: search.trim() || undefined,
+      result: resultFilter === 'ALL' ? undefined : resultFilter,
+      termId: termFilter.trim() || undefined,
+      page,
+      limit: pageSize,
+    }),
   })
 
   const items = data?.items || []
@@ -72,8 +53,8 @@ export function AcademicArchivePage() {
   // Download individual doc
   const handleDownloadDoc = async (url: string, filename: string) => {
     try {
-      const res = await api.get(url, { responseType: 'blob' })
-      downloadBlob(res.data, filename)
+      const data = await downloadArchiveDocument(url)
+      downloadBlob(data, filename)
     } catch {
       addToast({ variant: 'error', title: 'Belge indirilemedi.' })
     }
@@ -83,15 +64,12 @@ export function AcademicArchivePage() {
   const handleExportExcel = async () => {
     try {
       setIsExporting(true)
-      const res = await api.get('/academic/archive/export-excel', {
-        params: {
-          search: search.trim() || undefined,
-          result: resultFilter === 'ALL' ? undefined : resultFilter,
-          termId: termFilter.trim() || undefined,
-        },
-        responseType: 'blob',
+      const data = await exportAcademicArchiveExcel({
+        search: search.trim() || undefined,
+        result: resultFilter === 'ALL' ? undefined : resultFilter,
+        termId: termFilter.trim() || undefined,
       })
-      downloadBlob(res.data, `staj-arsivi-${new Date().toISOString().slice(0, 10)}.xlsx`)
+      downloadBlob(data, `staj-arsivi-${new Date().toISOString().slice(0, 10)}.xlsx`)
       addToast({ variant: 'success', title: 'Özet rapor başarıyla indirildi.' })
     } catch {
       addToast({ variant: 'error', title: 'Excel raporu oluşturulamadı.' })
@@ -104,15 +82,12 @@ export function AcademicArchivePage() {
   const handleExportBulkZip = async () => {
     try {
       setIsExporting(true)
-      const res = await api.get('/academic/archive/export-bulk-zip', {
-        params: {
-          search: search.trim() || undefined,
-          result: resultFilter === 'ALL' ? undefined : resultFilter,
-          termId: termFilter.trim() || undefined,
-        },
-        responseType: 'blob',
+      const data = await exportAcademicArchiveZip({
+        search: search.trim() || undefined,
+        result: resultFilter === 'ALL' ? undefined : resultFilter,
+        termId: termFilter.trim() || undefined,
       })
-      downloadBlob(res.data, `toplu-staj-arsivi-${new Date().toISOString().slice(0, 10)}.zip`)
+      downloadBlob(data, `toplu-staj-arsivi-${new Date().toISOString().slice(0, 10)}.zip`)
       addToast({ variant: 'success', title: 'Toplu arşiv dosyası başarıyla indirildi.' })
     } catch {
       addToast({ variant: 'error', title: 'Toplu arşiv dosyası oluşturulamadı.' })
