@@ -17,13 +17,24 @@ import {
   Table,
   useToast,
 } from '../../../components/ui'
-import { api, normalizeApiError, unwrapPaginated, unwrapPaginatedResult } from '../../../lib/api'
+import { normalizeApiError } from '../../../lib/api'
 import { downloadBlob } from '../../../lib/download-blob'
 import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
 import { useAuth } from '../../auth/auth-context'
 import { DocumentTitle } from '../../../routes/pages'
 import { DepartmentSelect } from '../../departments/components/DepartmentSelect'
 import ktunData from '../../../data/ktun-departments.json'
+import {
+  createAdminOperation,
+  deleteAdminDepartment,
+  fetchAdminOperationDepartments,
+  fetchAdminOperations,
+  fetchAdminUser,
+  fetchAdminUserCsvTemplate,
+  importAdminUsers,
+  updateAdminOperation,
+  updateAdminUserActiveStatus,
+} from '../api/operations'
 // KTUN faculty-department structure loaded from ktunData
 
 type Row = Record<string, unknown>
@@ -52,27 +63,20 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
 
   const list = useQuery({
     queryKey: [mode, table.search, table.filters, table.page, table.pageSize, table.sort, table.sortDir],
-    queryFn: async () =>
-      unwrapPaginatedResult(
-        (
-          await api.get<Row[] | { items: Row[]; total: number; page: number; pageSize: number }>(`/${mode}`, {
-            params: {
-              search: table.search || undefined,
-              role: table.filters.role || undefined,
-              departmentId: table.filters.departmentId || undefined,
-              page: table.page,
-              pageSize: table.pageSize,
-              sortBy: table.sort || undefined,
-              sortDir: table.sortDir,
-            },
-          })
-        ).data,
-      ),
+    queryFn: () => fetchAdminOperations(mode, {
+      search: table.search,
+      role: table.filters.role,
+      departmentId: table.filters.departmentId,
+      page: table.page,
+      pageSize: table.pageSize,
+      sortBy: table.sort,
+      sortDir: table.sortDir,
+    }),
   })
 
   const departments = useQuery({
     queryKey: ['departments', 'options'],
-    queryFn: async () => unwrapPaginated((await api.get<Row[]>('/departments', { params: { page: 1, pageSize: 100 } })).data),
+    queryFn: fetchAdminOperationDepartments,
     enabled: isUsers,
   })
 
@@ -130,7 +134,7 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
               minInternshipDays: Number(form.minInternshipDays) || 20,
               maxInternshipDays: Number(form.maxInternshipDays) || 60,
             };
-        return api.patch(`/${mode}/${String(editing?.id)}`, payload);
+        return updateAdminOperation(mode, String(editing?.id), payload)
       }
       const payload = isUsers
         ? {
@@ -145,7 +149,7 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
             minInternshipDays: Number(form.minInternshipDays) || 20,
             maxInternshipDays: Number(form.maxInternshipDays) || 60,
           }
-      return api.post(`/${mode}`, payload)
+      return createAdminOperation(mode, payload)
     },
     onSuccess: async () => {
       setModal(null)
@@ -164,9 +168,7 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
   })
 
   const deleteDepartment = useMutation({
-    mutationFn: async (id: string) => {
-      return api.delete(`/departments/${id}`)
-    },
+    mutationFn: deleteAdminDepartment,
     onSuccess: async () => {
       setDeletingDepartment(null)
       addToast({ variant: 'success', title: 'Bölüm silindi', message: 'Bölüm başarıyla silindi.' })
@@ -183,7 +185,7 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
       if (!file) throw new Error('CSV dosyası seçin')
       const data = new FormData()
       data.append('file', file)
-      return api.post('/users/import', data)
+      return importAdminUsers(data)
     },
     onSuccess: async () => {
       setModal(null)
@@ -199,8 +201,8 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
   })
 
   const downloadTemplate = async () => {
-    const response = await api.get('/users/template-csv', { responseType: 'blob' })
-    downloadBlob(response.data, 'kullanici_sablonu.csv')
+    const blob = await fetchAdminUserCsvTemplate()
+    downloadBlob(blob, 'kullanici_sablonu.csv')
   }
 
   const selectCsv = (files: File[]) => {
@@ -252,8 +254,8 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
     setModal('edit')
     if (isUsers && row.id) {
       try {
-        const response = await api.get<Row>(`/users/${String(row.id)}`)
-        setForm((current) => ({ ...current, ...response.data, tcKimlik: response.data.tcKimlik ?? '' }))
+        const user = await fetchAdminUser(String(row.id))
+        setForm((current) => ({ ...current, ...user, tcKimlik: user.tcKimlik ?? '' }))
       } catch {
         // Keep the list projection if the detail request is unavailable.
       }
@@ -273,7 +275,7 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
     if (String(row.id) === String(auth.user?.id)) return
     const nextActive = row.isActive === false
     try {
-      await api.patch(`/users/${String(row.id)}`, { isActive: nextActive })
+      await updateAdminUserActiveStatus(String(row.id), nextActive)
       addToast({ variant: 'success', title: nextActive ? 'Kullanıcı aktifleştirildi' : 'Kullanıcı pasife alındı' })
       await client.invalidateQueries({ queryKey: ['users'] })
     } catch (err) {
