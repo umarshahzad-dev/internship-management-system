@@ -38,6 +38,10 @@ import {
 } from '../model/application-payload'
 import { calculateApplicationWorkingDays } from '../model/application-working-days'
 import { isRequiredApplicationDocument } from '../model/application-documents'
+import {
+  SupervisorInformationSection,
+  type SupervisorInformation,
+} from './SupervisorInformationSection'
 
 interface ApplyWizardProps {
   existingInternshipId?: string | null
@@ -49,14 +53,6 @@ const SCOPE_OPTIONS = [
   { id: 'NETWORK', label: 'Ağ ve Siber Güvenlik' },
   { id: 'PROJECT', label: 'Proje Yönetimi ve Analiz' },
   { id: 'OTHER', label: 'Diğer' },
-]
-
-const SUPERVISOR_BRANCHES = [
-  'Yazılım',
-  'Bilgisayar',
-  'Elektronik',
-  'Sistem',
-  'Diğer',
 ]
 
 export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
@@ -100,7 +96,7 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
     website: '',
     contactEmail: '',
   })
-  const [supervisor, setSupervisor] = useState({
+  const [supervisor, setSupervisor] = useState<SupervisorInformation>({
     fullName: '',
     branch: 'Yazılım',
     title: '',
@@ -631,66 +627,7 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
             </div>
           )}
 
-          {/* Supervisor Information */}
-          <div className="border-t border-gray-100 pt-5 space-y-4">
-            <h4 className="text-sm font-bold text-navy uppercase tracking-wider">
-              Kurum Staj Sorumlusu (Mühendis / Yetkili)
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Ad Soyad *</label>
-                <input
-                  type="text"
-                  required
-                  value={supervisor.fullName}
-                  onChange={(e) => setSupervisor({ ...supervisor, fullName: e.target.value })}
-                  placeholder="Örn: Dr. Ahmet Yılmaz"
-                  className="w-full rounded-xl border border-gray-300 p-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Branş *</label>
-                <select
-                  value={supervisor.branch}
-                  onChange={(e) => setSupervisor({ ...supervisor, branch: e.target.value })}
-                  className="w-full rounded-xl border border-gray-300 p-2.5 text-sm bg-white"
-                >
-                  {SUPERVISOR_BRANCHES.map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Unvan *</label>
-                <input
-                  type="text"
-                  required
-                  value={supervisor.title}
-                  onChange={(e) => setSupervisor({ ...supervisor, title: e.target.value })}
-                  placeholder="Örn: Kıdemli Yazılım Mühendisi"
-                  className="w-full rounded-xl border border-gray-300 p-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">
-                  Yetkili E-posta Adresi *
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={supervisor.email}
-                  onChange={(e) => setSupervisor({ ...supervisor, email: e.target.value })}
-                  placeholder="ahmet@firma.example"
-                  className="w-full rounded-xl border border-gray-300 p-2.5 text-sm"
-                />
-              </div>
-            </div>
-          </div>
+          <SupervisorInformationSection supervisor={supervisor} onChange={setSupervisor} />
         </div>
       )}
 
