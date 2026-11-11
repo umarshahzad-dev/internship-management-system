@@ -1,8 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { GenerateApplicationFormUseCase } from '../../application/use-cases/internship/generate-application-form.use-case';
-import { GenerateStajDefteriUseCase } from '../../application/use-cases/daily-log/generate-staj-defteri.use-case';
-import { GenerateSicilFisiUseCase } from '../../application/use-cases/internship/generate-sicil-fisi.use-case';
-import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/generate-zorunlu-staj-belgesi.use-case';
+import { StudentPdfService } from './student-pdf.service';
 import { StudentResourcesService } from './student-resources.service';
 import { StudentProfileService } from './student-profile.service';
 import { StudentNotificationsService } from './student-notifications.service';
@@ -32,10 +29,7 @@ import {
 @Injectable()
 export class StudentService {
   constructor(
-    private readonly generateApplicationFormUseCase: GenerateApplicationFormUseCase,
-    private readonly generateStajDefteriUseCase: GenerateStajDefteriUseCase,
-    private readonly generateSicilFisiUseCase: GenerateSicilFisiUseCase,
-    private readonly generateZorunluStajBelgesiUseCase: GenerateZorunluStajBelgesiUseCase,
+    private readonly studentPdfService: StudentPdfService,
     private readonly studentResourcesService: StudentResourcesService,
     private readonly studentProfileService: StudentProfileService,
     private readonly studentNotificationsService: StudentNotificationsService,
@@ -160,27 +154,15 @@ export class StudentService {
   // 4.1.5 STUDENT-VISIBLE PDFS
   // -------------------------------------------------------------
   async getBasvuruFormuPdf(internshipId: string, studentId: string) {
-    return this.generateApplicationFormUseCase.execute(
-      internshipId,
-      studentId,
-      'STUDENT',
-    );
+    return this.studentPdfService.generateApplicationForm(internshipId, studentId);
   }
 
   async getStajDefteriPdf(internshipId: string, studentId: string) {
-    return this.generateStajDefteriUseCase.execute(
-      internshipId,
-      studentId,
-      'STUDENT',
-    );
+    return this.studentPdfService.generateLogbook(internshipId, studentId);
   }
 
   async getSicilFisiPdf(internshipId: string, studentId: string) {
-    return this.generateSicilFisiUseCase.execute(
-      internshipId,
-      studentId,
-      'STUDENT',
-    );
+    return this.studentPdfService.generateSicilFisi(internshipId, studentId);
   }
 
   async getZorunluStajBelgesiPdf(internshipId: string, studentId: string) {
@@ -188,19 +170,11 @@ export class StudentService {
       internshipId,
       studentId,
     );
-    return this.generateZorunluStajBelgesiUseCase.execute(
-      studentId,
-      { role: 'STUDENT' },
-      companyName,
-    );
+    return this.studentPdfService.generateMandatoryLetter(studentId, companyName);
   }
 
   async getPreApplicationZorunluStajBelgesiPdf(studentId: string) {
-    return this.generateZorunluStajBelgesiUseCase.execute(
-      studentId,
-      { role: 'STUDENT' },
-      '...........................................',
-    );
+    return this.studentPdfService.generatePreApplicationMandatoryLetter(studentId);
   }
 
   // -------------------------------------------------------------

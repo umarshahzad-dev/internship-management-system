@@ -18,6 +18,7 @@ import { StudentApplicationDocumentService } from './student-application-documen
 import { StudentApplicationDraftService } from './student-application-draft.service';
 import { StudentEmployerLinkService } from './student-employer-link.service';
 import { StudentLogbookSubmissionService } from './student-logbook-submission.service';
+import { StudentPdfService } from './student-pdf.service';
 import { DocumentSource } from '../../domain/enums/document-source.enum';
 import { ApplicationDocumentStatus } from '../../domain/enums/application-document-status.enum';
 import { UserRole } from '../../domain/value-objects/role.vo';
@@ -102,7 +103,11 @@ describe('StudentService dashboard', () => {
       getRepository: vi.fn().mockReturnValue(departmentRepo),
     };
     const completeInternshipUseCase = { execute: vi.fn().mockResolvedValue(undefined) };
+    const generateApplicationFormUseCase = {
+      execute: vi.fn().mockResolvedValue(Buffer.from('application pdf')),
+    };
     const generateStajDefteriUseCase = { execute: vi.fn().mockResolvedValue(Buffer.from('pdf')) };
+    const generateSicilFisiUseCase = { execute: vi.fn().mockResolvedValue(Buffer.from('sicil pdf')) };
     const generateZorunluStajBelgesiUseCase = {
       execute: vi.fn().mockResolvedValue(Buffer.from('certificate pdf')),
     };
@@ -187,11 +192,14 @@ describe('StudentService dashboard', () => {
       completeInternshipUseCase as any,
       generateStajDefteriUseCase as any,
     );
-    const service = new StudentService(
-      {} as any,
+    const studentPdfService = new StudentPdfService(
+      generateApplicationFormUseCase as any,
       generateStajDefteriUseCase as any,
-      {} as any,
+      generateSicilFisiUseCase as any,
       generateZorunluStajBelgesiUseCase as any,
+    );
+    const service = new StudentService(
+      studentPdfService,
       {} as any,
       {} as any,
       {} as any,
@@ -216,7 +224,9 @@ describe('StudentService dashboard', () => {
       companyRepo,
       dataSource,
       completeInternshipUseCase,
+      generateApplicationFormUseCase,
       generateStajDefteriUseCase,
+      generateSicilFisiUseCase,
       generateZorunluStajBelgesiUseCase,
       transactionManager,
       departmentRepo,
@@ -1374,6 +1384,50 @@ describe('StudentService dashboard', () => {
     });
     expect(tokenGenerator.generateRandomToken).not.toHaveBeenCalled();
     expect(dataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  it('delegates student PDF requests with the existing requester role and fallback values', async () => {
+    const {
+      service,
+      generateApplicationFormUseCase,
+      generateStajDefteriUseCase,
+      generateSicilFisiUseCase,
+      generateZorunluStajBelgesiUseCase,
+    } = createService();
+
+    await expect(service.getBasvuruFormuPdf('internship-pdf', studentId)).resolves.toEqual(
+      Buffer.from('application pdf'),
+    );
+    await expect(service.getStajDefteriPdf('internship-pdf', studentId)).resolves.toEqual(
+      Buffer.from('pdf'),
+    );
+    await expect(service.getSicilFisiPdf('internship-pdf', studentId)).resolves.toEqual(
+      Buffer.from('sicil pdf'),
+    );
+    await expect(service.getPreApplicationZorunluStajBelgesiPdf(studentId)).resolves.toEqual(
+      Buffer.from('certificate pdf'),
+    );
+
+    expect(generateApplicationFormUseCase.execute).toHaveBeenCalledWith(
+      'internship-pdf',
+      studentId,
+      'STUDENT',
+    );
+    expect(generateStajDefteriUseCase.execute).toHaveBeenCalledWith(
+      'internship-pdf',
+      studentId,
+      'STUDENT',
+    );
+    expect(generateSicilFisiUseCase.execute).toHaveBeenCalledWith(
+      'internship-pdf',
+      studentId,
+      'STUDENT',
+    );
+    expect(generateZorunluStajBelgesiUseCase.execute).toHaveBeenCalledWith(
+      studentId,
+      { role: 'STUDENT' },
+      '...........................................',
+    );
   });
 
   it('generates the required internship certificate for the owned internship company', async () => {
