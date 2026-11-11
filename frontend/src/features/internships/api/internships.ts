@@ -98,3 +98,13 @@ export function postInternshipAction(
 ) {
   return api.post(`/internships/${internshipId}/${action}`, payload)
 }
+
+export async function calculateWorkingDays(
+  range: { startDate: string; endDate: string },
+): Promise<{ totalDays: number }> {
+  const { data } = await api.post<{ totalDays: number }>(
+    '/holidays/calculate-working-days',
+    { ...range, includeSaturdays: false },
+  )
+  return data
+}

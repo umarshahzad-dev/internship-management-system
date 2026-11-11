@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../../lib/api'
 import {
+  calculateWorkingDays,
   createDailyLog,
   fetchCompanies,
   fetchDailyLogs,
@@ -93,5 +94,17 @@ describe('internships API service', () => {
 
     expect(post).toHaveBeenNthCalledWith(1, '/internships/internship-1/submit', undefined)
     expect(post).toHaveBeenNthCalledWith(2, '/internships/internship-1/request-revision', payload)
+  })
+
+  it('calculates the existing working-day request with Saturdays excluded', async () => {
+    const result = { totalDays: 12 }
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: result } as never)
+    const range = { startDate: '2026-07-01', endDate: '2026-07-16' }
+
+    await expect(calculateWorkingDays(range)).resolves.toBe(result)
+    expect(post).toHaveBeenCalledWith('/holidays/calculate-working-days', {
+      ...range,
+      includeSaturdays: false,
+    })
   })
 })
