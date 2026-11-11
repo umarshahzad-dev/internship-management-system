@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { api, normalizeApiError, unwrapPaginatedResult } from '../../../lib/api'
+import { normalizeApiError } from '../../../lib/api'
 import {
   activateCompany,
   createAdminRecord,
   deactivateCompany,
+  downloadCompanyCsvTemplate,
   importCompanyCsv,
+  listAdminRecords,
   updateAdminRecord,
   verifyCompany,
 } from '../api/crud'
@@ -121,24 +123,18 @@ export function AdminCrudPage({ domain }: { domain: Domain }) {
       table.sort,
       table.sortDir,
     ],
-    queryFn: async () =>
-      unwrapPaginatedResult(
-        (
-          await api.get<Row[] | { items: Row[]; total: number; page: number; pageSize: number }>(endpoint, {
-            params: {
-              search: table.search || undefined,
-              city: table.filters.city || undefined,
-              industry: table.filters.industry || undefined,
-              isVerified: table.filters.isVerified || undefined,
-              termActive: termActive || undefined,
-              page: table.page,
-              pageSize: table.pageSize,
-              sortBy: table.sort || undefined,
-              sortDir: table.sortDir,
-            },
-          })
-        ).data,
-      ),
+    queryFn: () =>
+      listAdminRecords<Row>(endpoint, {
+        search: table.search || undefined,
+        city: table.filters.city || undefined,
+        industry: table.filters.industry || undefined,
+        isVerified: table.filters.isVerified || undefined,
+        termActive: termActive || undefined,
+        page: table.page,
+        pageSize: table.pageSize,
+        sortBy: table.sort || undefined,
+        sortDir: table.sortDir,
+      }),
   })
 
   const rows = query.data?.items ?? []
@@ -500,9 +496,7 @@ export function AdminCrudPage({ domain }: { domain: Domain }) {
           type="button"
           className="mb-3 text-sm font-semibold text-navy underline cursor-pointer"
           onClick={() =>
-            void api
-              .get<Blob>('/companies/template-csv', { responseType: 'blob' })
-              .then((response) => downloadBlob(response.data, 'firma_sablonu.csv'))
+            void downloadCompanyCsvTemplate().then((blob) => downloadBlob(blob, 'firma_sablonu.csv'))
           }
         >
           Şablonu İndir

@@ -4,13 +4,24 @@ import {
   activateCompany,
   createAdminRecord,
   deactivateCompany,
+  downloadCompanyCsvTemplate,
   importCompanyCsv,
+  listAdminRecords,
   updateAdminRecord,
   verifyCompany,
 } from './crud'
 
 describe('admin CRUD API operations', () => {
   afterEach(() => vi.restoreAllMocks())
+
+  it('lists records using the configured endpoint, filters, and pagination', async () => {
+    const result = { items: [{ id: 'company-1' }], total: 41, page: 2, pageSize: 20 }
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: result } as never)
+    const params = { search: 'acme', page: 2, pageSize: 20, city: undefined }
+
+    await expect(listAdminRecords('/admin/companies', params)).resolves.toEqual(result)
+    expect(get).toHaveBeenCalledWith('/admin/companies', { params })
+  })
 
   it('creates and updates records using the configured endpoint and same payload', async () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
@@ -44,5 +55,13 @@ describe('admin CRUD API operations', () => {
     await importCompanyCsv(formData)
 
     expect(post).toHaveBeenCalledWith('/companies/import', formData)
+  })
+
+  it('downloads the existing company CSV template as a Blob', async () => {
+    const blob = new Blob(['name,taxNumber'])
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: blob } as never)
+
+    await expect(downloadCompanyCsvTemplate()).resolves.toBe(blob)
+    expect(get).toHaveBeenCalledWith('/companies/template-csv', { responseType: 'blob' })
   })
 })
