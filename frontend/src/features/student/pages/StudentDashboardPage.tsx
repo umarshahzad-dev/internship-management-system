@@ -15,6 +15,7 @@ import { DocumentTitle } from '../../../routes/pages'
 import { PipelineTracker } from '../components/PipelineTracker'
 import { DynamicActionBanner } from '../components/DynamicActionBanner'
 import type { StudentDashboardData } from '../types'
+import { downloadRequiredInternshipDocument } from '../api'
 
 export function StudentDashboardPage() {
   const navigate = useNavigate()
@@ -35,10 +36,8 @@ export function StudentDashboardPage() {
   // Function to download Zorunlu Staj Belgesi
   const handleDownloadZorunluBelge = async () => {
     try {
-      const response = await api.get('/student/documents/zorunlu-staj-belgesi', {
-        responseType: 'blob',
-      })
-      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }))
+      const data = await downloadRequiredInternshipDocument()
+      const url = window.URL.createObjectURL(new Blob([data], { type: 'application/pdf' }))
       const link = document.createElement('a')
       link.href = url
       link.setAttribute('download', 'zorunlu-staj-belgesi.pdf')

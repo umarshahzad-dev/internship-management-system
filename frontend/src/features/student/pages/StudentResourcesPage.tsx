@@ -1,24 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
 import { FileText, Download, FolderGit2 } from 'lucide-react'
-import { api } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
 import type { StudentResource } from '../types'
+import { downloadStudentResource, fetchStudentResources } from '../api'
 
 export function StudentResourcesPage() {
   const { data: resources = [], isLoading } = useQuery<StudentResource[]>({
     queryKey: ['student', 'resources'],
-    queryFn: async () => {
-      const res = await api.get<StudentResource[]>('/student/resources')
-      return res.data
-    },
+    queryFn: fetchStudentResources,
   })
 
   const handleDownload = async (resource: StudentResource) => {
     try {
-      const res = await api.get(`/student/resources/${resource.id}/download`, {
-        responseType: 'blob',
-      })
-      const url = window.URL.createObjectURL(new Blob([res.data]))
+      const data = await downloadStudentResource(resource.id)
+      const url = window.URL.createObjectURL(new Blob([data]))
       const link = document.createElement('a')
       link.href = url
       link.setAttribute('download', `${resource.title}.pdf`)
