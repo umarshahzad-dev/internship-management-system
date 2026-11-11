@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { describe, expect, it, vi, afterEach } from 'vitest'
@@ -357,6 +357,73 @@ describe('Student Portal Frontend Features', () => {
     expect(screen.getByText('Adım 1: Kurum ve Yetkili Bilgileri')).toBeInTheDocument()
     expect(screen.getByText('Doğrulanmış Firmalardan Seç')).toBeInTheDocument()
     expect(screen.getByText('+ Yeni Firma Ekle')).toBeInTheDocument()
+  })
+
+  it('ApplyWizard shows document requirements, uploaded versions, and current upload controls in revision step', async () => {
+    const deleteRequest = vi.spyOn(api, 'delete').mockResolvedValue({ data: {} } as never)
+    const uploadRequest = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/student/companies?limit=100') return { data: { items: [] } } as never
+      if (url === '/student/calendar') return { data: { holidays: [] } } as never
+      if (url === '/document-types') {
+        return {
+          data: [
+            { id: 'doc-type-1', name: 'Kabul Belgesi', isRequired: true, source: 'EXTERNAL_UPLOAD' },
+            { id: 'doc-type-2', name: 'Ek Belge', isRequired: false, source: 'EXTERNAL_UPLOAD' },
+          ],
+        } as never
+      }
+      if (url === '/student/profile') return { data: { minInternshipDays: 20, maxInternshipDays: 60 } } as never
+      if (url === '/student/internships/internship-1') {
+        return {
+          data: {
+            id: 'internship-1',
+            status: 'REVISION_REQUESTED',
+            startDate: '2026-06-01',
+            endDate: '2026-07-01',
+            isRemote: false,
+            isPaidInternship: true,
+            scope: ['SOFTWARE'],
+            scopeOtherNote: null,
+            academicNote: null,
+            company: { id: 'company-1' },
+            supervisor: { fullName: 'Ada Yılmaz', branch: 'Yazılım', title: 'Mühendis', email: 'ada@example.test' },
+            documents: [
+              {
+                id: 'uploaded-1',
+                documentTypeId: 'doc-type-1',
+                originalFilename: 'kabul.pdf',
+                versionNumber: 2,
+              },
+            ],
+          },
+        } as never
+      }
+      return { data: {} } as never
+    })
+
+    renderWithProviders(<ApplyWizard existingInternshipId="internship-1" />)
+
+    expect(await screen.findByText('Adım 3: Zorunlu ve Ek Belgeler')).toBeInTheDocument()
+    expect(screen.getByText('Kabul Belgesi')).toBeInTheDocument()
+    expect(screen.getByText('Zorunlu')).toBeInTheDocument()
+    expect(screen.getByText('kabul.pdf (v2)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Sil/ })).toBeEnabled()
+    expect(screen.getByText('Yenisini Yükle').parentElement?.querySelector('input[type="file"]'))
+      .toHaveAttribute('accept', '.pdf,image/png,image/jpeg')
+    expect(screen.getByText('Ek Belge')).toBeInTheDocument()
+    expect(screen.getByText('İsteğe Bağlı')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Sil/ }))
+    await waitFor(() => expect(deleteRequest).toHaveBeenCalledWith('/student/internships/internship-1/documents/uploaded-1'))
+
+    const uploadInput = screen.getByText('Yenisini Yükle').parentElement?.querySelector('input[type="file"]')
+    fireEvent.change(uploadInput!, {
+      target: { files: [new File(['pdf'], 'replacement.pdf', { type: 'application/pdf' })] },
+    })
+    await waitFor(() => expect(uploadRequest).toHaveBeenCalled())
+    expect(uploadRequest.mock.calls[0][0]).toBe('/student/internships/internship-1/documents')
+    expect(uploadRequest.mock.calls[0][1]).toBeInstanceOf(FormData)
   })
 
   it('MasterDetailLogbook renders numbered days and blocks submission until all filled', async () => {
