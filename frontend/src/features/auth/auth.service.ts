@@ -18,6 +18,10 @@ export async function logoutRequest(): Promise<void> {
   await api.post('/auth/logout')
 }
 
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await api.post('/auth/change-password', { currentPassword, newPassword })
+}
+
 export async function login(credentials: LoginRequest): Promise<UserProfile> {
   const { data } = await api.post<LoginResponse>('/auth/login', credentials)
   if (data.csrfToken) csrfStore.setToken(data.csrfToken)
