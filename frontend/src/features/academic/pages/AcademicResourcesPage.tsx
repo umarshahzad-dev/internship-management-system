@@ -14,6 +14,7 @@ import {
   uploadResource,
 } from '../api'
 import type { ResourceItem } from '../api'
+import { formatBytes } from '../model/resource-formatters'
 import {
   PageHeader,
   Panel,
@@ -27,14 +28,6 @@ import {
   ConfirmDialog,
 } from '../../../components/ui'
 import { useToast } from '../../../components/ui/useToast'
-
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 B'
-  const k = 1024
-  const sizes = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`
-}
 
 export function AcademicResourcesPage() {
   const queryClient = useQueryClient()
