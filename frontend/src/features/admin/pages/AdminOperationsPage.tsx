@@ -35,6 +35,7 @@ import {
   updateAdminOperation,
   updateAdminUserActiveStatus,
 } from '../api/operations'
+import { getAdminOperationRequiredFields, validateTurkishIdentityNumber } from '../model/admin-operations-validation'
 // KTUN faculty-department structure loaded from ktunData
 
 type Row = Record<string, unknown>
@@ -81,9 +82,7 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
   })
 
   const role = String(form.role ?? 'STUDENT')
-  const requiredFields = isUsers
-    ? ['firstName', 'lastName', 'email', ...(role !== 'ADMIN' ? ['departmentId'] : []), ...(role === 'STUDENT' ? ['studentNumber'] : []), ...(role === 'STUDENT' && modal === 'create' ? ['tcKimlik'] : [])]
-    : ['name', 'facultyName']
+  const requiredFields = getAdminOperationRequiredFields(mode, role, modal)
 
   const validate = () => {
     const next = Object.fromEntries(
@@ -91,19 +90,8 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
     ) as Record<string, string>
 
     if (isUsers && form.tcKimlik) {
-      const tc = String(form.tcKimlik).trim()
-      if (!/^[1-9]\d{10}$/.test(tc)) {
-        next.tcKimlik = 'Geçersiz T.C. Kimlik No (11 haneli olmalıdır)'
-      } else {
-        const digits = tc.split('').map(Number)
-        const oddSum = digits[0] + digits[2] + digits[4] + digits[6] + digits[8]
-        const evenSum = digits[1] + digits[3] + digits[5] + digits[7]
-        const d10 = (((oddSum * 7) - evenSum) % 10 + 10) % 10
-        const sum10 = digits.slice(0, 10).reduce((a, b) => a + b, 0)
-        if (digits[9] !== d10 || digits[10] !== (sum10 % 10)) {
-          next.tcKimlik = 'Geçersiz T.C. Kimlik Numarası (Algoritma doğrulaması başarısız)'
-        }
-      }
+      const identityError = validateTurkishIdentityNumber(form.tcKimlik)
+      if (identityError) next.tcKimlik = identityError
     }
 
     setFieldErrors(next)
