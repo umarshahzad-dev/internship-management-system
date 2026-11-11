@@ -11,6 +11,8 @@ import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tr
 import { NotificationOutboxEntity } from '../../infrastructure/database/entities/notification-outbox.entity';
 import { UserEntity } from '../../infrastructure/database/entities/user.entity';
 import { AcademicApplicationReviewService } from './academic-application-review.service';
+import { AcademicEvaluationReviewService } from './academic-evaluation-review.service';
+import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
 
 describe('AcademicService Unit Tests', () => {
   let service: AcademicService;
@@ -154,6 +156,12 @@ describe('AcademicService Unit Tests', () => {
       new AcademicProfileService(mockUserRepo),
       new AcademicStudentHistoryService(mockUserRepo, mockInternshipRepo),
       new AcademicApplicationReviewService(mockDataSource, mockInternshipRepo, mockDateProvider),
+      new AcademicEvaluationReviewService(
+        mockDataSource,
+        mockInternshipRepo,
+        mockEvaluationRepo,
+        mockDateProvider,
+      ),
     );
   });
 
@@ -414,12 +422,13 @@ describe('AcademicService Unit Tests', () => {
 
   describe('Evaluations (Logbook grading)', () => {
     it('finalizes evaluation with PASS outcome', async () => {
-      mockInternshipRepo.findOne.mockResolvedValue({
+      const internship = {
         id: internshipId,
         departmentId: deptA,
         status: InternshipStatus.PENDING_EVALUATION,
         student: { email: 'student@example.com' },
-      });
+      };
+      mockInternshipRepo.findOne.mockResolvedValue(internship);
       mockEvaluationRepo.findOne.mockResolvedValue({
         id: 'eval-id',
         internshipId,
@@ -429,15 +438,44 @@ describe('AcademicService Unit Tests', () => {
       await expect(
         service.finalizeEvaluation(internshipId, deptA, academicId, { result: 'PASS', note: 'Başarılı staj' }),
       ).resolves.not.toThrow();
+      expect(internship).toMatchObject({
+        status: InternshipStatus.COMPLETED,
+        academicFinalizedBy: academicId,
+        academicFinalizedAt: mockDateProvider.now.mock.results[0].value,
+      });
+      expect(mockTransactionManager.create).toHaveBeenNthCalledWith(1,
+        InternshipStatusHistoryEntity,
+        expect.objectContaining({
+          fromStatus: InternshipStatus.PENDING_EVALUATION,
+          toStatus: InternshipStatus.COMPLETED,
+          reason: 'Sonuç: PASS - Not: Başarılı staj',
+          changedBy: academicId,
+        }),
+      );
+      expect(mockTransactionManager.create).toHaveBeenNthCalledWith(2,
+        NotificationOutboxEntity,
+        expect.objectContaining({
+          recipientEmail: 'student@example.com',
+          subject: 'Staj Değerlendirme Sonucunuz Açıklandı',
+          status: 'PENDING',
+          retryCount: 0,
+        }),
+      );
+      expect(mockTransactionManager.save.mock.calls.map(([entity]) => entity)).toEqual([
+        internship,
+        expect.objectContaining({ __entityType: InternshipStatusHistoryEntity }),
+        expect.objectContaining({ __entityType: NotificationOutboxEntity }),
+      ]);
     });
 
     it('finalizes evaluation with FAIL outcome', async () => {
-      mockInternshipRepo.findOne.mockResolvedValue({
+      const internship = {
         id: internshipId,
         departmentId: deptA,
         status: InternshipStatus.PENDING_EVALUATION,
         student: { email: 'student@example.com' },
-      });
+      };
+      mockInternshipRepo.findOne.mockResolvedValue(internship);
       mockEvaluationRepo.findOne.mockResolvedValue({
         id: 'eval-id',
         internshipId,
@@ -447,6 +485,19 @@ describe('AcademicService Unit Tests', () => {
       await expect(
         service.finalizeEvaluation(internshipId, deptA, academicId, { result: 'FAIL', note: 'Devamsızlık yetersiz' }),
       ).resolves.not.toThrow();
+      expect(internship).toMatchObject({
+        status: InternshipStatus.REJECTED,
+        academicFinalizedBy: academicId,
+      });
+      expect(mockTransactionManager.create).toHaveBeenCalledWith(
+        InternshipStatusHistoryEntity,
+        expect.objectContaining({
+          fromStatus: InternshipStatus.PENDING_EVALUATION,
+          toStatus: InternshipStatus.REJECTED,
+          reason: 'Sonuç: FAIL - Not: Devamsızlık yetersiz',
+          changedBy: academicId,
+        }),
+      );
     });
 
     it('blocks finalization when employer evaluation is missing (C-006)', async () => {
@@ -460,16 +511,49 @@ describe('AcademicService Unit Tests', () => {
 
       await expect(
         service.finalizeEvaluation(internshipId, deptA, academicId, { result: 'PASS', note: 'Başarılı staj' }),
-      ).rejects.toThrow(DomainException);
+      ).rejects.toMatchObject({ code: 'CONFLICT', statusCode: 409 });
+      expect(mockDataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('checks department ownership before reading an evaluation or opening a transaction', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({
+        id: internshipId,
+        departmentId: deptB,
+        status: InternshipStatus.PENDING_EVALUATION,
+        student: { email: 'student@example.com' },
+      });
+
+      await expect(
+        service.finalizeEvaluation(internshipId, deptA, academicId, { result: 'PASS' }),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+      expect(mockEvaluationRepo.findOne).not.toHaveBeenCalled();
+      expect(mockDataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('keeps the existing internship evaluation lookup before the source-state conflict check', async () => {
+      mockInternshipRepo.findOne.mockResolvedValue({
+        id: internshipId,
+        departmentId: deptA,
+        status: InternshipStatus.PENDING_COMMISSION,
+        student: { email: 'student@example.com' },
+      });
+      mockEvaluationRepo.findOne.mockResolvedValue({ id: 'eval-id', internshipId });
+
+      await expect(
+        service.finalizeEvaluation(internshipId, deptA, academicId, { result: 'PASS' }),
+      ).rejects.toMatchObject({ code: 'CONFLICT', statusCode: 409 });
+      expect(mockEvaluationRepo.findOne).toHaveBeenCalledWith({ where: { internshipId } });
+      expect(mockDataSource.transaction).not.toHaveBeenCalled();
     });
 
     it('requests revision for daily logs and unlocks them', async () => {
-      mockInternshipRepo.findOne.mockResolvedValue({
+      const internship = {
         id: internshipId,
         departmentId: deptA,
         status: InternshipStatus.PENDING_EVALUATION,
         student: { email: 'student@example.com' },
-      });
+      };
+      mockInternshipRepo.findOne.mockResolvedValue(internship);
 
       await expect(
         service.requestRevisionEvaluation(
@@ -479,6 +563,26 @@ describe('AcademicService Unit Tests', () => {
           'Günlük defter raporlarındaki 3. ve 4. gün detayları yetersizdir.',
         ),
       ).resolves.not.toThrow();
+      expect(internship.status).toBe(InternshipStatus.REVISION_REQUESTED);
+      const queryBuilder = mockTransactionManager.createQueryBuilder.mock.results[0].value;
+      expect(queryBuilder.update).toHaveBeenCalledWith(DailyLogEntity);
+      expect(queryBuilder.set).toHaveBeenCalledWith({ revisionRequested: true });
+      expect(queryBuilder.where).toHaveBeenCalledWith('internship_id = :id', { id: internshipId });
+      expect(mockTransactionManager.create).toHaveBeenCalledWith(
+        InternshipStatusHistoryEntity,
+        expect.objectContaining({
+          internshipId,
+          fromStatus: InternshipStatus.PENDING_EVALUATION,
+          toStatus: InternshipStatus.REVISION_REQUESTED,
+          reason: 'Günlük defter raporlarındaki 3. ve 4. gün detayları yetersizdir.',
+          changedBy: academicId,
+        }),
+      );
+      expect(mockTransactionManager.save.mock.calls.map(([entity]) => entity)).toEqual([
+        internship,
+        expect.objectContaining({ __entityType: InternshipStatusHistoryEntity }),
+        expect.objectContaining({ __entityType: NotificationOutboxEntity }),
+      ]);
     });
 
     it('resends employer magic link with rate limit under 3', async () => {
