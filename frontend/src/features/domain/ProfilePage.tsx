@@ -19,6 +19,7 @@ import { queryKeys } from '../../lib/query-keys'
 import { ProfilePhotoUpload } from '../../components/ProfilePhotoUpload'
 import { Building, Lock, Mail, Shield } from 'lucide-react'
 import { changePassword } from '../auth/auth.service'
+import { updateUserProfile } from './api/user-profile'
 
 interface UserProfileResponse {
   id: string
@@ -111,7 +112,7 @@ export function ProfilePage() {
 
   const mutation = useMutation({
     mutationFn: () =>
-      api.patch('/users/me', {
+      updateUserProfile({
         phone: phone.trim() || null,
         address: address.trim() || null,
       }),
