@@ -6,6 +6,12 @@ import { WorkingDaysCalculator } from '../../application/services/working-days.c
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
+import {
+  getStudentDashboardNextAction,
+  mapStudentDashboardActiveInternship,
+  mapStudentDashboardCalendar,
+  mapStudentDashboardHistory,
+} from './student-dashboard.mapper';
 import { AcademicCalendarEntity } from '../../infrastructure/database/entities/academic-calendar.entity';
 import { AnnouncementEntity } from '../../infrastructure/database/entities/announcement.entity';
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
@@ -83,25 +89,12 @@ export class StudentDashboardService {
         }
       }
 
-      // Next Action derivation
-      let nextAction = 'UPLOAD_DOCUMENTS';
-      if (activeEntity.status === InternshipStatus.REVISION_REQUESTED) {
-        nextAction = 'REVISION_REQUIRED';
-      } else if (activeEntity.status === InternshipStatus.DRAFT) {
-        nextAction = 'UPLOAD_DOCUMENTS';
-      } else if (activeEntity.status === InternshipStatus.PENDING_COMMISSION) {
-        nextAction = 'WAIT_FOR_COMMISSION';
-      } else if (activeEntity.status === InternshipStatus.APPROVED_PENDING_SGK) {
-        nextAction = 'WAIT_FOR_SGK';
-      } else if (activeEntity.status === InternshipStatus.ONGOING) {
-        const filledLogsCount = await this.dailyLogRepo.count({
+      let filledLogsCount = 0;
+      let hasEvaluation = false;
+      if (activeEntity.status === InternshipStatus.ONGOING) {
+        filledLogsCount = await this.dailyLogRepo.count({
           where: { internshipId: activeEntity.id },
         });
-        if (filledLogsCount >= daysResult.workingDaysCount && daysResult.workingDaysCount > 0) {
-          nextAction = 'LOGBOOK_READY';
-        } else {
-          nextAction = 'START_LOGGING';
-        }
       } else if (
         activeEntity.status === InternshipStatus.PENDING_EVALUATION ||
         activeEntity.status === InternshipStatus.EVALUATION
@@ -109,16 +102,14 @@ export class StudentDashboardService {
         const evaluation = await this.evaluationRepo.findOne({
           where: { internshipId: activeEntity.id },
         });
-        if (evaluation) {
-          nextAction = 'WAIT_FOR_GRADING';
-        } else {
-          nextAction = 'WAIT_FOR_EMPLOYER';
-        }
-      } else if (activeEntity.status === InternshipStatus.GRADED) {
-        nextAction = 'WAIT_FOR_GRADING';
-      } else if (activeEntity.status === InternshipStatus.COMPLETED) {
-        nextAction = 'DONE';
+        hasEvaluation = Boolean(evaluation);
       }
+      const nextAction = getStudentDashboardNextAction(
+        activeEntity.status,
+        filledLogsCount,
+        daysResult.workingDaysCount,
+        hasEvaluation,
+      );
 
       // Revision note if REVISION_REQUESTED
       let revisionNote: string | null = activeEntity.academicNote ?? null;
@@ -153,19 +144,14 @@ export class StudentDashboardService {
         }
       }
 
-      activeInternship = {
-        id: activeEntity.id,
-        status: activeEntity.status,
-        startDate: new Date(activeEntity.startDate).toISOString().slice(0, 10),
-        endDate: new Date(activeEntity.endDate).toISOString().slice(0, 10),
-        totalWorkingDays: daysResult.workingDaysCount,
-        companyName: activeEntity.company?.name || 'Belirtilmedi',
-        companyIsVerified: Boolean(activeEntity.company?.isVerified),
+      activeInternship = mapStudentDashboardActiveInternship(
+        activeEntity,
+        daysResult.workingDaysCount,
         nextAction,
         revisionNote,
         employerEvaluationStatus,
         employerTokenExpiresAt,
-      };
+      );
     }
 
     // 2. History
@@ -183,19 +169,7 @@ export class StudentDashboardService {
       order: { createdAt: 'DESC' },
     });
 
-    const history = historyEntities.map((h) => {
-      let outcome: string | null = null;
-      if (h.status === InternshipStatus.COMPLETED) outcome = 'PASS';
-      else if (h.status === InternshipStatus.REJECTED) outcome = 'FAIL';
-      return {
-        id: h.id,
-        status: h.status,
-        companyName: h.company?.name || 'Belirtilmedi',
-        startDate: new Date(h.startDate).toISOString().slice(0, 10),
-        endDate: new Date(h.endDate).toISOString().slice(0, 10),
-        outcome,
-      };
-    });
+    const history = mapStudentDashboardHistory(historyEntities);
 
     // 3. Announcements (Global + Student Department)
     const announcements = await this.announcementRepo.find({
@@ -219,11 +193,7 @@ export class StudentDashboardService {
       order: { holidayDate: 'ASC' },
     });
 
-    const activeWindow = terms.find((t) => {
-      const s = new Date(t.applicationStart);
-      const e = new Date(t.applicationEnd);
-      return now >= s && now <= e;
-    });
+    const upcomingCalendar = mapStudentDashboardCalendar(terms, holidays, now);
 
     return {
       activeInternship,
@@ -234,32 +204,7 @@ export class StudentDashboardService {
         content: a.content,
         createdAt: a.createdAt,
       })),
-      upcomingCalendar: {
-        terms: terms.map((t) => ({
-          id: t.id,
-          termName: t.termName,
-          applicationStart: new Date(t.applicationStart).toISOString().slice(0, 10),
-          applicationEnd: new Date(t.applicationEnd).toISOString().slice(0, 10),
-          internshipStart: new Date(t.internshipStart).toISOString().slice(0, 10),
-          internshipEnd: new Date(t.internshipEnd).toISOString().slice(0, 10),
-        })),
-        holidays: holidays.map((h) => ({
-          id: h.id,
-          name: h.name,
-          date: new Date(h.holidayDate).toISOString().slice(0, 10),
-        })),
-        activeWindow: activeWindow
-          ? {
-              termName: activeWindow.termName,
-              applicationStart: new Date(activeWindow.applicationStart)
-                .toISOString()
-                .slice(0, 10),
-              applicationEnd: new Date(activeWindow.applicationEnd)
-                .toISOString()
-                .slice(0, 10),
-            }
-          : null,
-      },
+      upcomingCalendar,
     };
   }
 }
