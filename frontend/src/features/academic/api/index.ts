@@ -26,3 +26,13 @@ export type {
   EvaluationListItem,
   ManualEvaluationInput,
 } from './evaluations'
+export {
+  createDocumentType,
+  deleteDocumentType,
+  fetchDocumentTypes,
+  updateDocumentType,
+} from './document-types'
+export type {
+  DocumentTypeItem,
+  SaveDocumentTypeInput,
+} from './document-types'

@@ -5,8 +5,14 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react'
-import { api } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
+import {
+  createDocumentType,
+  deleteDocumentType,
+  fetchDocumentTypes,
+  updateDocumentType,
+} from '../api'
+import type { DocumentTypeItem } from '../api'
 import {
   PageHeader,
   Panel,
@@ -23,19 +29,6 @@ import {
   ConfirmDialog,
 } from '../../../components/ui'
 import { useToast } from '../../../components/ui/useToast'
-
-interface DocumentTypeItem {
-  id: string
-  departmentId: string
-  name: string
-  description: string | null
-  isRequired: boolean
-  source: 'EXTERNAL_UPLOAD' | 'SYSTEM_GENERATED'
-  allowedFileTypes: string[]
-  maxFileSize: number
-  displayOrder: number
-  createdAt: string
-}
 
 export function AcademicDocumentTypesPage() {
   const queryClient = useQueryClient()
@@ -61,10 +54,7 @@ export function AcademicDocumentTypesPage() {
   // Fetch list
   const { data: documentTypes, isLoading, isError, refetch } = useQuery<DocumentTypeItem[]>({
     queryKey: ['academic', 'document-types'],
-    queryFn: async () => {
-      const res = await api.get<DocumentTypeItem[]>('/academic/document-types')
-      return res.data
-    },
+    queryFn: fetchDocumentTypes,
   })
 
   // Open create modal
@@ -114,9 +104,9 @@ export function AcademicDocumentTypesPage() {
       }
 
       if (editingItem) {
-        await api.patch(`/academic/document-types/${editingItem.id}`, payload)
+        await updateDocumentType(editingItem.id, payload)
       } else {
-        await api.post('/academic/document-types', payload)
+        await createDocumentType(payload)
       }
     },
     onSuccess: () => {
@@ -135,9 +125,7 @@ export function AcademicDocumentTypesPage() {
 
   // Delete mutation
   const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      await api.delete(`/academic/document-types/${id}`)
-    },
+    mutationFn: deleteDocumentType,
     onSuccess: () => {
       addToast({ title: 'Silindi', message: 'Belge türü başarıyla silindi.', variant: 'success' })
       queryClient.invalidateQueries({ queryKey: ['academic', 'document-types'] })
