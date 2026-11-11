@@ -48,6 +48,8 @@ import { ITokenGenerator } from '../../application/ports/token-generator.port';
 import { IJwtService } from '../../application/ports/jwt.service.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { IConfigProvider } from '../../application/ports/config-provider.port';
+import { IDepartmentNameReader } from '../../application/ports/department-name-reader.port';
+import { TypeOrmDepartmentNameReader } from '../../infrastructure/repositories/typeorm-department-name-reader';
 
 @Module({
   imports: [
@@ -79,6 +81,7 @@ import { IConfigProvider } from '../../application/ports/config-provider.port';
     { provide: IJwtService, useClass: JwtServiceAdapter },
     { provide: IDateProvider, useClass: SystemDateProvider },
     { provide: IConfigProvider, useClass: EnvConfigProvider },
+    { provide: IDepartmentNameReader, useClass: TypeOrmDepartmentNameReader },
     LoginUseCase,
     RefreshTokenUseCase,
     LogoutUseCase,

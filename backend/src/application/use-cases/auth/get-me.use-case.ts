@@ -1,9 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { IUserRepository } from '../../ports/user.repository.port';
 import { UserRole } from '../../../domain/value-objects/role.vo';
-import { DepartmentEntity } from '../../../infrastructure/database/entities/department.entity';
+import { IDepartmentNameReader } from '../../ports/department-name-reader.port';
 
 export interface GetMeInput {
   userId: string;
@@ -27,8 +25,7 @@ export interface GetMeResult {
 export class GetMeUseCase {
   constructor(
     private readonly userRepository: IUserRepository,
-    @InjectRepository(DepartmentEntity)
-    private readonly departmentRepository: Repository<DepartmentEntity>,
+    private readonly departmentNameReader: IDepartmentNameReader,
   ) {}
 
   async execute(input: GetMeInput): Promise<GetMeResult | null> {
@@ -37,9 +34,7 @@ export class GetMeUseCase {
 
     let departmentName: string | null = null;
     if (user.departmentId) {
-      const dept = await this.departmentRepository.findOne({
-        where: { id: user.departmentId },
-      });
+      const dept = await this.departmentNameReader.findNameById(user.departmentId);
       if (dept) {
         departmentName = dept.name;
       }
