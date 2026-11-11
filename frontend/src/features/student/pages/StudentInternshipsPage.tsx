@@ -2,23 +2,10 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { PlusCircle, Briefcase, Eye, ChevronLeft, ChevronRight } from 'lucide-react'
-import { api } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
 import type { StudentInternshipListItem, StudentDashboardData } from '../types'
-
-interface InternshipsResponse {
-  data?: StudentInternshipListItem[]
-  items?: StudentInternshipListItem[]
-  meta?: {
-    total: number
-    page: number
-    limit: number
-    totalPages: number
-  }
-  total?: number
-  page?: number
-  limit?: number
-}
+import { fetchStudentDashboard } from '../api/dashboard'
+import { fetchStudentInternships, type StudentInternshipsResponse } from '../api/internships'
 
 export function StudentInternshipsPage() {
   const navigate = useNavigate()
@@ -28,20 +15,12 @@ export function StudentInternshipsPage() {
   // Check active internship status to determine if "Yeni Staj Başlat" can be shown
   const { data: dashboardData } = useQuery<StudentDashboardData>({
     queryKey: ['student', 'dashboard'],
-    queryFn: async () => {
-      const res = await api.get<StudentDashboardData>('/student/dashboard')
-      return res.data
-    },
+    queryFn: fetchStudentDashboard,
   })
 
-  const { data: listData, isLoading } = useQuery<InternshipsResponse>({
+  const { data: listData, isLoading } = useQuery<StudentInternshipsResponse>({
     queryKey: ['student', 'internships', page],
-    queryFn: async () => {
-      const res = await api.get<InternshipsResponse>(
-        `/student/internships?page=${page}&limit=${limit}`,
-      )
-      return res.data
-    },
+    queryFn: () => fetchStudentInternships(page, limit),
   })
 
   const hasActiveInternship = Boolean(dashboardData?.activeInternship)
