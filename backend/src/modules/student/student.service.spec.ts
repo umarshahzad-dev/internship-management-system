@@ -23,6 +23,7 @@ describe('StudentService dashboard', () => {
       count: vi.fn().mockResolvedValue(0),
       find: vi.fn().mockResolvedValue([]),
       findOne: vi.fn(),
+      create: vi.fn().mockImplementation((log) => ({ ...log })),
       save: vi.fn().mockImplementation(async (log) => log),
       delete: vi.fn().mockResolvedValue({ affected: 1 }),
     };
@@ -81,6 +82,7 @@ describe('StudentService dashboard', () => {
       dateProvider as any,
     );
     const dailyLogMaintenanceService = new StudentDailyLogMaintenanceService(
+      internshipRepo as any,
       dailyLogRepo as any,
       fileStorage as any,
     );
@@ -703,6 +705,108 @@ describe('StudentService dashboard', () => {
       revisionRequested: false,
     });
     expect(fileStorage.save).not.toHaveBeenCalled();
+  });
+
+  it('creates an owned log on an allowed weekday and preserves its response fields', async () => {
+    const { service, internshipRepo, dailyLogRepo, fileStorage } = createService();
+    const internship = {
+      id: 'internship-13',
+      studentId,
+      status: InternshipStatus.REVISION_REQUESTED,
+      startDate: '2026-03-01T00:00:00.000Z',
+      endDate: '2026-03-10T00:00:00.000Z',
+    };
+    const savedLog = {
+      id: 'log-6',
+      internshipId: 'internship-13',
+      logDate: new Date('2026-03-02T00:00:00.000Z'),
+      department: null,
+      content: 'Completed a task',
+      attachmentStorageKey: 'daily-logs/new-file.pdf',
+    };
+    internshipRepo.findOne.mockResolvedValue(internship);
+    dailyLogRepo.findOne.mockResolvedValue(null);
+    dailyLogRepo.save.mockResolvedValue(savedLog);
+    const file = {
+      originalname: 'Daily Log.PDF',
+      mimetype: 'application/pdf',
+      buffer: Buffer.from('file contents'),
+    } as Express.Multer.File;
+
+    await expect(
+      service.createDailyLog(
+        'internship-13',
+        studentId,
+        { date: '2026-03-02', department: '', content: 'Completed a task' } as any,
+        file,
+      ),
+    ).resolves.toEqual({
+      id: 'log-6',
+      internshipId: 'internship-13',
+      date: '2026-03-02',
+      department: null,
+      content: 'Completed a task',
+      attachmentStorageKey: 'daily-logs/new-file.pdf',
+    });
+    expect(dailyLogRepo.findOne).toHaveBeenCalledWith({
+      where: { internshipId: 'internship-13', logDate: new Date('2026-03-02T00:00:00.000Z') },
+    });
+    expect(dailyLogRepo.create).toHaveBeenCalledWith({
+      internshipId: 'internship-13',
+      logDate: new Date('2026-03-02T00:00:00.000Z'),
+      department: null,
+      content: 'Completed a task',
+      attachmentStorageKey: 'daily-logs/new-file.pdf',
+      revisionFlagged: false,
+      revisionRequested: false,
+    });
+    expect(fileStorage.save).toHaveBeenCalledWith(
+      file.buffer,
+      'daily-logs',
+      expect.stringMatching(/^[0-9a-f-]+\.pdf$/i),
+    );
+  });
+
+  it('rejects a weekend daily-log date before looking for a duplicate', async () => {
+    const { service, internshipRepo, dailyLogRepo } = createService();
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-14',
+      studentId,
+      status: InternshipStatus.ONGOING,
+      startDate: '2026-03-01T00:00:00.000Z',
+      endDate: '2026-03-10T00:00:00.000Z',
+    });
+
+    await expect(
+      service.createDailyLog('internship-14', studentId, { date: '2026-03-07', content: 'Weekend' } as any),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+      statusCode: 400,
+      message: 'Hafta sonu günlerine staj günlüğü girilemez',
+    });
+    expect(dailyLogRepo.findOne).not.toHaveBeenCalled();
+    expect(dailyLogRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('rejects a duplicate daily-log date after date and weekday validation', async () => {
+    const { service, internshipRepo, dailyLogRepo } = createService();
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-15',
+      studentId,
+      status: InternshipStatus.ONGOING,
+      startDate: '2026-03-01T00:00:00.000Z',
+      endDate: '2026-03-10T00:00:00.000Z',
+    });
+    dailyLogRepo.findOne.mockResolvedValue({ id: 'existing-log' });
+
+    await expect(
+      service.createDailyLog('internship-15', studentId, { date: '2026-03-02', content: 'Duplicate' } as any),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      statusCode: 409,
+      message: 'Bu tarih için zaten kayıt girilmiş',
+    });
+    expect(dailyLogRepo.save).not.toHaveBeenCalled();
   });
 
   it('deletes an owned ongoing log even when stored attachment deletion fails', async () => {
