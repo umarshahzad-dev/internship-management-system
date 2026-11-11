@@ -4,6 +4,7 @@ import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { AcademicDocumentTypesService } from './academic-document-types.service';
 import { AcademicResourcesService } from './academic-resources.service';
+import { AcademicProfileService } from './academic-profile.service';
 
 describe('AcademicService Unit Tests', () => {
   let service: AcademicService;
@@ -122,6 +123,7 @@ describe('AcademicService Unit Tests', () => {
     mockOutboxRepo = {};
     mockUserRepo = {
       findOne: vi.fn(),
+      save: vi.fn().mockImplementation(async (user) => user),
     };
     mockCompanyRepo = {};
 
@@ -143,6 +145,7 @@ describe('AcademicService Unit Tests', () => {
       mockCompanyRepo,
       new AcademicDocumentTypesService(mockDocumentTypeRepo),
       new AcademicResourcesService(mockResourceRepo, mockFileStorage),
+      new AcademicProfileService(mockUserRepo),
     );
   });
 
@@ -485,6 +488,93 @@ describe('AcademicService Unit Tests', () => {
       expect(dl.mimeType).toBe('application/pdf');
       expect(dl.filename).toBe('staj_yonergesi.pdf');
       expect(mockFileStorage.get).toHaveBeenCalledWith('resources/test.pdf');
+    });
+  });
+
+  describe('Profile', () => {
+    it('returns the existing academic profile projection and fallback values', async () => {
+      mockUserRepo.findOne.mockResolvedValue({
+        id: academicId,
+        email: 'academic@ktun.edu.tr',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        role: 'ACADEMIC',
+        departmentId: deptA,
+        department: { name: 'Bilgisayar Mühendisliği', facultyName: 'Mühendislik Fakültesi' },
+        phone: null,
+        address: null,
+        tcKimlik: null,
+        profilePhotoPath: null,
+      });
+
+      await expect(service.getProfile(academicId)).resolves.toEqual({
+        id: academicId,
+        email: 'academic@ktun.edu.tr',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        role: 'ACADEMIC',
+        departmentId: deptA,
+        departmentName: 'Bilgisayar Mühendisliği',
+        facultyName: 'Mühendislik Fakültesi',
+        phone: '',
+        address: '',
+        tcKimlik: '',
+        profilePhotoPath: null,
+      });
+      expect(mockUserRepo.findOne).toHaveBeenCalledWith({
+        where: { id: academicId },
+        relations: { department: true },
+      });
+    });
+
+    it('trims profile fields, saves them, and returns the refreshed projection', async () => {
+      const user = {
+        id: academicId,
+        email: 'academic@ktun.edu.tr',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        role: 'ACADEMIC',
+        departmentId: deptA,
+        department: { name: 'Bilgisayar Mühendisliği', facultyName: 'Mühendislik Fakültesi' },
+        phone: 'Old phone',
+        address: 'Old address',
+        tcKimlik: null,
+        profilePhotoPath: null,
+      };
+      mockUserRepo.findOne
+        .mockResolvedValueOnce(user)
+        .mockResolvedValueOnce(user);
+
+      await expect(service.updateProfile(academicId, {
+        phone: ' +90 (555) 123-45-67 ',
+        address: '  Yeni adres  ',
+      })).resolves.toMatchObject({
+        phone: '+90 (555) 123-45-67',
+        address: 'Yeni adres',
+      });
+
+      expect(mockUserRepo.save).toHaveBeenCalledWith(user);
+      expect(user.phone).toBe('+90 (555) 123-45-67');
+      expect(user.address).toBe('Yeni adres');
+      expect(mockUserRepo.findOne).toHaveBeenNthCalledWith(1, { where: { id: academicId } });
+      expect(mockUserRepo.findOne).toHaveBeenNthCalledWith(2, {
+        where: { id: academicId },
+        relations: { department: true },
+      });
+    });
+
+    it('rejects invalid phone text before saving profile changes', async () => {
+      mockUserRepo.findOne.mockResolvedValue({
+        id: academicId,
+        phone: null,
+        address: null,
+      });
+
+      await expect(service.updateProfile(academicId, { phone: '555-ABC' })).rejects.toMatchObject({
+        code: 'VALIDATION_ERROR',
+        statusCode: 400,
+      });
+      expect(mockUserRepo.save).not.toHaveBeenCalled();
     });
   });
 });

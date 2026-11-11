@@ -43,6 +43,7 @@ import { UpdateAcademicDocumentTypeDto } from './dto/update-document-type.dto';
 import { ManualEvaluationDto } from './dto/manual-evaluation.dto';
 import { AcademicDocumentTypesService } from './academic-document-types.service';
 import { AcademicResourcesService } from './academic-resources.service';
+import { AcademicProfileService } from './academic-profile.service';
 
 function safeDate(val: Date | string | null | undefined): string {
   if (!val) return '';
@@ -82,6 +83,7 @@ export class AcademicService {
     private readonly companyRepository: Repository<CompanyEntity>,
     private readonly academicDocumentTypesService: AcademicDocumentTypesService,
     private readonly academicResourcesService: AcademicResourcesService,
+    private readonly academicProfileService: AcademicProfileService,
   ) {}
 
   // ==========================================
@@ -905,50 +907,11 @@ export class AcademicService {
   // 8. PROFILE
   // ==========================================
   async getProfile(userId: string) {
-    const user = await this.userRepository.findOne({
-      where: { id: userId },
-      relations: { department: true },
-    });
-    if (!user) {
-      throw new DomainException('NOT_FOUND', 'Kullanıcı bulunamadı', 404);
-    }
-    return {
-      id: user.id,
-      email: user.email,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      role: user.role,
-      departmentId: user.departmentId,
-      departmentName: user.department?.name || 'Belirtilmedi',
-      facultyName: user.department?.facultyName || 'Mühendislik ve Doğa Bilimleri Fakültesi',
-      phone: user.phone || '',
-      address: user.address || '',
-      tcKimlik: user.tcKimlik || '',
-      profilePhotoPath: user.profilePhotoPath || null,
-    };
+    return this.academicProfileService.getProfile(userId);
   }
 
   async updateProfile(userId: string, dto: { phone?: string; address?: string }) {
-    const user = await this.userRepository.findOne({ where: { id: userId } });
-    if (!user) {
-      throw new DomainException('NOT_FOUND', 'Kullanıcı bulunamadı', 404);
-    }
-    if (dto.phone !== undefined) {
-      const trimmed = dto.phone ? dto.phone.trim() : '';
-      if (trimmed.length > 0 && !/^[\d\s+\-()]+$/.test(trimmed)) {
-        throw new DomainException(
-          'VALIDATION_ERROR',
-          'Telefon numarası yalnızca rakam, boşluk, +, - ve parantez içerebilir.',
-          400,
-        );
-      }
-      user.phone = trimmed || null;
-    }
-    if (dto.address !== undefined) {
-      user.address = dto.address ? dto.address.trim() : null;
-    }
-    await this.userRepository.save(user);
-    return this.getProfile(userId);
+    return this.academicProfileService.updateProfile(userId, dto);
   }
 
   // ==========================================
