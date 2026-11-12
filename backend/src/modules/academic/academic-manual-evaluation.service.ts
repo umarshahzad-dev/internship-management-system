@@ -1,14 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource } from 'typeorm';
 
+import { IAcademicManualEvaluationQueryRepository } from '../../application/ports/academic-manual-evaluation-query-repository.port';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { ApplicationDocumentStatus } from '../../domain/enums/application-document-status.enum';
 import { DocumentSource } from '../../domain/enums/document-source.enum';
 import { EvaluationMethod } from '../../domain/enums/evaluation-method.enum';
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
 import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
 import { AuditLogEntity } from '../../infrastructure/database/entities/audit-log.entity';
 import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
@@ -20,8 +19,7 @@ import { ManualEvaluationDto } from './dto/manual-evaluation.dto';
 export class AcademicManualEvaluationService {
   constructor(
     private readonly dataSource: DataSource,
-    @InjectRepository(InternshipEntity)
-    private readonly internshipRepository: Repository<InternshipEntity>,
+    private readonly manualEvaluationQueryRepository: IAcademicManualEvaluationQueryRepository,
     private readonly fileStorage: IFileStorage,
     private readonly dateProvider: IDateProvider,
   ) {}
@@ -32,10 +30,7 @@ export class AcademicManualEvaluationService {
     academicId: string,
     dto: ManualEvaluationDto,
   ): Promise<{ id: string; method: string }> {
-    const internship = await this.internshipRepository.findOne({
-      where: { id },
-      relations: { company: true },
-    });
+    const internship = await this.manualEvaluationQueryRepository.findInternshipWithCompany(id);
 
     if (!internship) {
       throw new DomainException('NOT_FOUND', 'Internship not found', 404);

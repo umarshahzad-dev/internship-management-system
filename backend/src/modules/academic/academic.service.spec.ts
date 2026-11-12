@@ -24,6 +24,7 @@ import { EvaluationMethod } from '../../domain/enums/evaluation-method.enum';
 import { AcademicApplicationQueryService } from './academic-application-query.service';
 import { AcademicEvaluationQueryService } from './academic-evaluation-query.service';
 import { AcademicManualEvaluationService } from './academic-manual-evaluation.service';
+import { IAcademicManualEvaluationQueryRepository } from '../../application/ports/academic-manual-evaluation-query-repository.port';
 import { AcademicEmployerLinkService } from './academic-employer-link.service';
 import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity';
 import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
@@ -218,7 +219,12 @@ describe('AcademicService Unit Tests', () => {
       ),
       new AcademicManualEvaluationService(
         mockDataSource,
-        mockInternshipRepo,
+        {
+          findInternshipWithCompany: (id: string) => mockInternshipRepo.findOne({
+            where: { id },
+            relations: { company: true },
+          }),
+        } as IAcademicManualEvaluationQueryRepository,
         mockFileStorage,
         mockDateProvider,
       ),
