@@ -1,28 +1,14 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Eye, FileDown } from 'lucide-react'
-import { Badge, Button, DataToolbar, EmptyState, ErrorState, LoadingState, Modal, PageHeader, Panel, Pagination, Select, Table } from '../../../components/ui'
+import { FileDown } from 'lucide-react'
+import { Badge, Button, DataToolbar, EmptyState, ErrorState, LoadingState, Modal, PageHeader, Panel, Pagination, Select } from '../../../components/ui'
 import { fetchAdministrativeSgkRows, fetchSgkDocument } from '../../sgk/api/sgk'
 import { downloadBlob } from '../../../lib/download-blob'
 import { DocumentTitle } from '../../../routes/pages'
-
-interface InternshipArchiveItem {
-  id: string
-  internshipId: string
-  studentId?: string | null
-  studentName?: string
-  studentNumber?: string | null
-  companyName?: string
-  taxNumber?: string
-  sgkNumber?: string | null
-  startDate?: string
-  endDate?: string
-  status?: string
-  internshipStatus?: string
-  documentPath?: string | null
-}
+import { AdministrativeInternshipStatusBadge } from '../components/AdministrativeInternshipStatusBadge'
+import { AdministrativeInternshipsTable } from '../components/AdministrativeInternshipsTable'
+import type { InternshipArchiveItem } from '../components/AdministrativeInternshipsTable'
 
 const statusOptions = [
   { value: '', label: 'Tüm Durumlar' },
@@ -38,31 +24,6 @@ const termOptions = [
   { value: '2026', label: '2026 Yılı' },
   { value: '2027', label: '2027 Yılı' },
 ]
-
-const statusBadgeVariant = (status?: string): 'info' | 'success' | 'warning' | 'danger' => {
-  if (status === 'COMPLETED' || status === 'GRADED') return 'success'
-  if (status === 'ONGOING' || status === 'ACTIVE') return 'info'
-  if (status === 'APPROVED_PENDING_SGK') return 'danger'
-  return 'warning'
-}
-
-const statusLabel = (status?: string): string => {
-  switch (status) {
-    case 'APPROVED_PENDING_SGK':
-      return 'SGK Bekleyen'
-    case 'ONGOING':
-    case 'ACTIVE':
-      return 'Aktif Staj'
-    case 'EVALUATION':
-      return 'Değerlendirme'
-    case 'GRADED':
-      return 'Notlandırıldı'
-    case 'COMPLETED':
-      return 'Tamamlandı'
-    default:
-      return status || '—'
-  }
-}
 
 export function AdministrativeInternshipsPage() {
   const [searchParams] = useSearchParams()
@@ -119,73 +80,6 @@ export function AdministrativeInternshipsPage() {
       // Handle download error
     }
   }
-
-  const columns = [
-    {
-      key: "studentName",
-      header: "ÖĞRENCİ ADI",
-      render: (row: InternshipArchiveItem) =>
-        row.studentName && row.studentId ? (
-          <Link
-            to={`/admin-staff/students/${row.studentId}/file`}
-            className="font-semibold text-navy underline hover:text-red"
-          >
-            {row.studentName}
-          </Link>
-        ) : (
-          <span>{row.studentName || "—"}</span>
-        ),
-    },
-    {
-      key: "studentNumber",
-      header: "ÖĞRENCİ NUMARASI",
-      render: (row: InternshipArchiveItem) => (
-        <span className="tabular-nums text-gray-700">
-          {row.studentNumber || "—"}
-        </span>
-      ),
-    },
-    {
-      key: "companyName",
-      header: "FİRMA",
-      render: (row: InternshipArchiveItem) => (
-        <span className="font-medium text-gray-800">
-          {row.companyName || "—"}
-        </span>
-      ),
-    },
-    {
-      key: "dates",
-      header: "STAJ (BAŞLANGIÇ-BİTİŞ)",
-      render: (row: InternshipArchiveItem) => (
-        <span className="tabular-nums text-gray-600">
-          {row.startDate ? `${row.startDate} — ${row.endDate}` : "—"}
-        </span>
-      ),
-    },
-    {
-      key: "status",
-      header: "DURUM",
-      render: (row: InternshipArchiveItem) => {
-        const s = row.internshipStatus || row.status;
-        return <Badge variant={statusBadgeVariant(s)}>{statusLabel(s)}</Badge>;
-      },
-    },
-    {
-      key: "actions",
-      header: "İŞLEMLER",
-      render: (row: InternshipArchiveItem) => (
-        <Button
-          variant="secondary"
-          className="text-xs"
-          onClick={() => setDetailRow(row)}
-        >
-          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Detay</span>
-        </Button>
-      ),
-    },
-  ];
 
   return (
     <>
@@ -247,11 +141,9 @@ export function AdministrativeInternshipsPage() {
         ) : (
           <>
             <div className="mt-4 overflow-x-auto">
-              <Table
-                caption="Bölüm staj arşivi"
-                columns={columns}
-                data={paginatedRows}
-                rowKey={(row) => row.id}
+              <AdministrativeInternshipsTable
+                rows={paginatedRows}
+                onView={(row) => setDetailRow(row)}
               />
             </div>
             <Pagination
@@ -302,9 +194,7 @@ export function AdministrativeInternshipsPage() {
               </div>
               <div className="rounded border border-gray-100 bg-gray-50 p-2.5">
                 <span className="font-semibold text-gray-500 block">Staj Aşaması</span>
-                <Badge variant={statusBadgeVariant(detailRow.internshipStatus)}>
-                  {statusLabel(detailRow.internshipStatus)}
-                </Badge>
+                <AdministrativeInternshipStatusBadge status={detailRow.internshipStatus} />
               </div>
               <div className="rounded border border-gray-100 bg-gray-50 p-2.5">
                 <span className="font-semibold text-gray-500 block">SGK İşlem Durumu</span>
