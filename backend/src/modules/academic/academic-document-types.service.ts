@@ -1,30 +1,28 @@
-import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  AcademicDocumentTypeRecord,
+  IAcademicDocumentTypeRepository,
+} from '../../application/ports/academic-document-type-repository.port';
 import { DocumentSource } from '../../domain/enums/document-source.enum';
 import { DomainException } from '../../common/exceptions/domain.exception';
-import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
 import { CreateAcademicDocumentTypeDto } from './dto/create-document-type.dto';
 import { UpdateAcademicDocumentTypeDto } from './dto/update-document-type.dto';
 
 @Injectable()
 export class AcademicDocumentTypesService {
   constructor(
-    @InjectRepository(DocumentTypeEntity)
-    private readonly documentTypeRepository: Repository<DocumentTypeEntity>,
+    @Inject(IAcademicDocumentTypeRepository)
+    private readonly documentTypeRepository: IAcademicDocumentTypeRepository,
   ) {}
 
-  async listDocumentTypes(departmentId: string): Promise<DocumentTypeEntity[]> {
-    return this.documentTypeRepository.find({
-      where: { departmentId },
-      order: { displayOrder: 'ASC', name: 'ASC' },
-    });
+  async listDocumentTypes(departmentId: string): Promise<AcademicDocumentTypeRecord[]> {
+    return this.documentTypeRepository.findByDepartment(departmentId);
   }
 
   async createDocumentType(
     departmentId: string,
     dto: CreateAcademicDocumentTypeDto,
-  ): Promise<DocumentTypeEntity> {
+  ): Promise<AcademicDocumentTypeRecord> {
     const docType = this.documentTypeRepository.create({
       departmentId,
       name: dto.name.trim(),
@@ -42,10 +40,8 @@ export class AcademicDocumentTypesService {
     id: string,
     departmentId: string,
     dto: UpdateAcademicDocumentTypeDto,
-  ): Promise<DocumentTypeEntity> {
-    const docType = await this.documentTypeRepository.findOne({
-      where: { id, departmentId },
-    });
+  ): Promise<AcademicDocumentTypeRecord> {
+    const docType = await this.documentTypeRepository.findByIdAndDepartment(id, departmentId);
     if (!docType) {
       throw new DomainException('NOT_FOUND', 'Belge türü bulunamadı', 404);
     }
@@ -62,12 +58,10 @@ export class AcademicDocumentTypesService {
   }
 
   async deleteDocumentType(id: string, departmentId: string): Promise<void> {
-    const docType = await this.documentTypeRepository.findOne({
-      where: { id, departmentId },
-    });
+    const docType = await this.documentTypeRepository.findByIdAndDepartment(id, departmentId);
     if (!docType) {
       throw new DomainException('NOT_FOUND', 'Belge türü bulunamadı', 404);
     }
-    await this.documentTypeRepository.delete({ id });
+    await this.documentTypeRepository.deleteById(id);
   }
 }

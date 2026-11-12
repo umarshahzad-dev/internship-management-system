@@ -9,7 +9,7 @@ import {
   AcademicCompanyListItem,
   AcademicArchiveListItem,
 } from '../../application/ports/academic.repository.port';
-import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
+import { AcademicDocumentTypeRecord } from '../../application/ports/academic-document-type-repository.port';
 import { AcademicResourceEntity } from '../../infrastructure/database/entities/academic-resource.entity';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { EvaluationMethod } from '../../domain/enums/evaluation-method.enum';
@@ -149,14 +149,14 @@ export class AcademicService {
   // ==========================================
   // 4. DOCUMENT TYPES (BELGE TÜRLERİ) CRUD
   // ==========================================
-  async listDocumentTypes(departmentId: string): Promise<DocumentTypeEntity[]> {
+  async listDocumentTypes(departmentId: string): Promise<AcademicDocumentTypeRecord[]> {
     return this.academicDocumentTypesService.listDocumentTypes(departmentId);
   }
 
   async createDocumentType(
     departmentId: string,
     dto: CreateAcademicDocumentTypeDto,
-  ): Promise<DocumentTypeEntity> {
+  ): Promise<AcademicDocumentTypeRecord> {
     return this.academicDocumentTypesService.createDocumentType(departmentId, dto);
   }
 
@@ -164,7 +164,7 @@ export class AcademicService {
     id: string,
     departmentId: string,
     dto: UpdateAcademicDocumentTypeDto,
-  ): Promise<DocumentTypeEntity> {
+  ): Promise<AcademicDocumentTypeRecord> {
     return this.academicDocumentTypesService.updateDocumentType(id, departmentId, dto);
   }
 

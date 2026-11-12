@@ -119,11 +119,11 @@ describe('AcademicService Unit Tests', () => {
     };
 
     mockDocumentTypeRepo = {
-      find: vi.fn().mockResolvedValue([]),
-      findOne: vi.fn(),
+      findByDepartment: vi.fn().mockResolvedValue([]),
+      findByIdAndDepartment: vi.fn(),
       create: vi.fn().mockImplementation((d) => ({ ...d })),
       save: vi.fn().mockImplementation((d) => Promise.resolve({ id: 'doc-type-id', ...d })),
-      delete: vi.fn().mockResolvedValue({ affected: 1 }),
+      deleteById: vi.fn().mockResolvedValue(undefined),
     };
 
     mockDailyLogRepo = {
@@ -1333,7 +1333,7 @@ describe('AcademicService Unit Tests', () => {
     });
 
     it('updates document type in own department', async () => {
-      mockDocumentTypeRepo.findOne.mockResolvedValue({
+      mockDocumentTypeRepo.findByIdAndDepartment.mockResolvedValue({
         id: 'doc-type-1',
         departmentId: deptA,
         name: 'Eski Ad',
@@ -1344,7 +1344,7 @@ describe('AcademicService Unit Tests', () => {
     });
 
     it('fails to update document type of another department (404 NOT_FOUND)', async () => {
-      mockDocumentTypeRepo.findOne.mockResolvedValue(null);
+      mockDocumentTypeRepo.findByIdAndDepartment.mockResolvedValue(null);
       await expect(
         service.updateDocumentType('doc-type-1', deptB, { name: 'Yeni Ad' }),
       ).rejects.toMatchObject({
@@ -1354,16 +1354,14 @@ describe('AcademicService Unit Tests', () => {
     });
 
     it('deletes document type in own department', async () => {
-      mockDocumentTypeRepo.findOne.mockResolvedValue({
+      mockDocumentTypeRepo.findByIdAndDepartment.mockResolvedValue({
         id: 'doc-type-1',
         departmentId: deptA,
       });
 
       await expect(service.deleteDocumentType('doc-type-1', deptA)).resolves.not.toThrow();
-      expect(mockDocumentTypeRepo.findOne).toHaveBeenCalledWith({
-        where: { id: 'doc-type-1', departmentId: deptA },
-      });
-      expect(mockDocumentTypeRepo.delete).toHaveBeenCalledWith({ id: 'doc-type-1' });
+      expect(mockDocumentTypeRepo.findByIdAndDepartment).toHaveBeenCalledWith('doc-type-1', deptA);
+      expect(mockDocumentTypeRepo.deleteById).toHaveBeenCalledWith('doc-type-1');
     });
   });
 
