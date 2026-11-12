@@ -1,24 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
-import { Repository } from 'typeorm';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { IFileStorage } from '../../application/ports/file-storage.port';
-import { AcademicResourceEntity } from '../../infrastructure/database/entities/academic-resource.entity';
+import {
+  AcademicResourceRecord,
+  IAcademicResourceRepository,
+} from '../../application/ports/academic-resource-repository.port';
 
 @Injectable()
 export class AcademicResourcesService {
   constructor(
-    @InjectRepository(AcademicResourceEntity)
-    private readonly resourceRepository: Repository<AcademicResourceEntity>,
+    private readonly resourceRepository: IAcademicResourceRepository,
     private readonly fileStorage: IFileStorage,
   ) {}
 
-  async listResources(departmentId: string): Promise<AcademicResourceEntity[]> {
-    return this.resourceRepository.find({
-      where: { departmentId },
-      order: { createdAt: 'DESC' },
-    });
+  async listResources(departmentId: string): Promise<AcademicResourceRecord[]> {
+    return this.resourceRepository.findByDepartment(departmentId);
   }
 
   async uploadResource(
@@ -27,7 +24,7 @@ export class AcademicResourcesService {
     title: string,
     description: string | undefined,
     file: Express.Multer.File,
-  ): Promise<AcademicResourceEntity> {
+  ): Promise<AcademicResourceRecord> {
     if (!file) {
       throw new DomainException('VALIDATION_ERROR', 'Dosya yüklenmesi zorunludur', 400);
     }
@@ -50,24 +47,20 @@ export class AcademicResourcesService {
   }
 
   async deleteResource(id: string, departmentId: string): Promise<void> {
-    const resource = await this.resourceRepository.findOne({
-      where: { id, departmentId },
-    });
+    const resource = await this.resourceRepository.findByIdAndDepartment(id, departmentId);
     if (!resource) {
       throw new DomainException('NOT_FOUND', 'Kaynak dosya bulunamadı', 404);
     }
 
     await this.fileStorage.delete(resource.filePath);
-    await this.resourceRepository.delete({ id });
+    await this.resourceRepository.deleteById(id);
   }
 
   async downloadResource(
     id: string,
     departmentId: string,
   ): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
-    const resource = await this.resourceRepository.findOne({
-      where: { id, departmentId },
-    });
+    const resource = await this.resourceRepository.findByIdAndDepartment(id, departmentId);
     if (!resource) {
       throw new DomainException('NOT_FOUND', 'Kaynak dosya bulunamadı', 404);
     }

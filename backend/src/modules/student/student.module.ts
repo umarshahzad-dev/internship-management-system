@@ -60,6 +60,8 @@ import { IUserRepository } from '../../application/ports/user.repository.port';
 import { UserRepository } from '../../infrastructure/repositories/user.repository';
 import { IUserProfileRepository } from '../../application/ports/user-profile-repository.port';
 import { TypeOrmUserProfileRepository } from '../../infrastructure/repositories/typeorm-user-profile.repository';
+import { IAcademicResourceRepository } from '../../application/ports/academic-resource-repository.port';
+import { TypeOrmAcademicResourceRepository } from '../../infrastructure/repositories/typeorm-academic-resource.repository';
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
 import { CompanyRepository } from '../../infrastructure/repositories/company.repository';
 import { IDepartmentRepository } from '../../application/ports/department.repository.port';
@@ -144,6 +146,7 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     { provide: IInternshipRepository, useClass: InternshipRepository },
     { provide: IUserRepository, useClass: UserRepository },
     { provide: IUserProfileRepository, useClass: TypeOrmUserProfileRepository },
+    { provide: IAcademicResourceRepository, useClass: TypeOrmAcademicResourceRepository },
     { provide: ICompanyRepository, useClass: CompanyRepository },
     { provide: IDepartmentRepository, useClass: DepartmentRepository },
     { provide: IDailyLogRepository, useClass: DailyLogRepository },

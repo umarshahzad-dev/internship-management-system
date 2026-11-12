@@ -18,6 +18,8 @@ import { AcademicArchiveExcelService } from './academic-archive-excel.service';
 import { AcademicArchiveZipService } from './academic-archive-zip.service';
 import { IAcademicDocumentTypeRepository } from '../../application/ports/academic-document-type-repository.port';
 import { TypeOrmAcademicDocumentTypeRepository } from '../../infrastructure/repositories/typeorm-academic-document-type.repository';
+import { IAcademicResourceRepository } from '../../application/ports/academic-resource-repository.port';
+import { TypeOrmAcademicResourceRepository } from '../../infrastructure/repositories/typeorm-academic-resource.repository';
 import { IUserProfileRepository } from '../../application/ports/user-profile-repository.port';
 import { TypeOrmUserProfileRepository } from '../../infrastructure/repositories/typeorm-user-profile.repository';
 import { IAcademicRepository } from '../../application/ports/academic.repository.port';
@@ -81,6 +83,7 @@ import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tr
       provide: IAcademicDocumentTypeRepository,
       useClass: TypeOrmAcademicDocumentTypeRepository,
     },
+    { provide: IAcademicResourceRepository, useClass: TypeOrmAcademicResourceRepository },
     { provide: IUserProfileRepository, useClass: TypeOrmUserProfileRepository },
     { provide: IAcademicRepository, useClass: AcademicRepository },
     { provide: IFileStorage, useClass: MinioFileStorageService },

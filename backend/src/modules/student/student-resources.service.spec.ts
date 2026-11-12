@@ -12,8 +12,8 @@ function createService(options: {
       : options.student),
   };
   const resourceRepo = {
-    find: vi.fn().mockResolvedValue(options.resources ?? []),
-    findOne: vi.fn().mockResolvedValue(options.resource ?? null),
+    findByDepartment: vi.fn().mockResolvedValue(options.resources ?? []),
+    findByIdAndDepartment: vi.fn().mockResolvedValue(options.resource ?? null),
   };
   const fileStorage = {
     get: vi.fn().mockResolvedValue(Buffer.from('resource bytes')),
@@ -33,7 +33,7 @@ describe('StudentResourcesService', () => {
       const { service, resourceRepo } = createService({ student });
 
       await expect(service.getResources('student-1')).resolves.toEqual([]);
-      expect(resourceRepo.find).not.toHaveBeenCalled();
+      expect(resourceRepo.findByDepartment).not.toHaveBeenCalled();
     }
   });
 
@@ -52,25 +52,21 @@ describe('StudentResourcesService', () => {
       fileSize: 1536,
       size: 1536,
     }]);
-    expect(resourceRepo.find).toHaveBeenCalledWith({
-      where: { departmentId: 'department-1' },
-      order: { createdAt: 'DESC' },
-    });
+    expect(resourceRepo.findByDepartment).toHaveBeenCalledWith('department-1');
   });
 
   it('requires a department and a department-owned resource before reading storage', async () => {
     const withoutDepartment = createService({ student: { departmentId: null } });
     await expect(withoutDepartment.service.downloadResource('resource-1', 'student-1'))
       .rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
-    expect(withoutDepartment.resourceRepo.findOne).not.toHaveBeenCalled();
+    expect(withoutDepartment.resourceRepo.findByIdAndDepartment).not.toHaveBeenCalled();
     expect(withoutDepartment.fileStorage.get).not.toHaveBeenCalled();
 
     const missingResource = createService();
     await expect(missingResource.service.downloadResource('resource-1', 'student-1'))
       .rejects.toMatchObject({ code: 'NOT_FOUND', statusCode: 404 });
-    expect(missingResource.resourceRepo.findOne).toHaveBeenCalledWith({
-      where: { id: 'resource-1', departmentId: 'department-1' },
-    });
+    expect(missingResource.resourceRepo.findByIdAndDepartment)
+      .toHaveBeenCalledWith('resource-1', 'department-1');
     expect(missingResource.fileStorage.get).not.toHaveBeenCalled();
   });
 

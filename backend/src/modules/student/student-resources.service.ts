@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { AcademicResourceEntity } from '../../infrastructure/database/entities/academic-resource.entity';
+import { IAcademicResourceRepository } from '../../application/ports/academic-resource-repository.port';
 import { UserEntity } from '../../infrastructure/database/entities/user.entity';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { IFileStorage } from '../../application/ports/file-storage.port';
@@ -11,8 +11,7 @@ export class StudentResourcesService {
   constructor(
     @InjectRepository(UserEntity)
     private readonly userRepo: Repository<UserEntity>,
-    @InjectRepository(AcademicResourceEntity)
-    private readonly resourceRepo: Repository<AcademicResourceEntity>,
+    private readonly resourceRepo: IAcademicResourceRepository,
     private readonly fileStorage: IFileStorage,
   ) {}
 
@@ -20,10 +19,7 @@ export class StudentResourcesService {
     const student = await this.userRepo.findOne({ where: { id: studentId } });
     if (!student?.departmentId) return [];
 
-    const resources = await this.resourceRepo.find({
-      where: { departmentId: student.departmentId },
-      order: { createdAt: 'DESC' },
-    });
+    const resources = await this.resourceRepo.findByDepartment(student.departmentId);
 
     return resources.map((resource) => {
       const byteCount = resource.sizeBytes != null ? Number(resource.sizeBytes) : 0;
@@ -45,9 +41,7 @@ export class StudentResourcesService {
       throw new DomainException('FORBIDDEN', 'Öğrencinin bölüm kaydı bulunamadı', 403);
     }
 
-    const resource = await this.resourceRepo.findOne({
-      where: { id, departmentId: student.departmentId },
-    });
+    const resource = await this.resourceRepo.findByIdAndDepartment(id, student.departmentId);
     if (!resource) {
       throw new DomainException('NOT_FOUND', 'Kaynak dosya bulunamadı', 404);
     }

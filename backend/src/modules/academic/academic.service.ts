@@ -10,7 +10,7 @@ import {
   AcademicArchiveListItem,
 } from '../../application/ports/academic.repository.port';
 import { AcademicDocumentTypeRecord } from '../../application/ports/academic-document-type-repository.port';
-import { AcademicResourceEntity } from '../../infrastructure/database/entities/academic-resource.entity';
+import { AcademicResourceRecord } from '../../application/ports/academic-resource-repository.port';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { EvaluationMethod } from '../../domain/enums/evaluation-method.enum';
 import { ApplicationDocumentStatus } from '../../domain/enums/application-document-status.enum';
@@ -175,7 +175,7 @@ export class AcademicService {
   // ==========================================
   // 5. RESOURCES (YARDIMCI DOKÜMANLAR)
   // ==========================================
-  async listResources(departmentId: string): Promise<AcademicResourceEntity[]> {
+  async listResources(departmentId: string): Promise<AcademicResourceRecord[]> {
     return this.academicResourcesService.listResources(departmentId);
   }
 
@@ -185,7 +185,7 @@ export class AcademicService {
     title: string,
     description: string | undefined,
     file: Express.Multer.File,
-  ): Promise<AcademicResourceEntity> {
+  ): Promise<AcademicResourceRecord> {
     return this.academicResourcesService.uploadResource(
       departmentId,
       academicId,

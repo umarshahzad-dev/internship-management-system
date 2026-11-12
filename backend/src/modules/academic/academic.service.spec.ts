@@ -139,11 +139,11 @@ describe('AcademicService Unit Tests', () => {
     };
 
     mockResourceRepo = {
-      find: vi.fn().mockResolvedValue([]),
-      findOne: vi.fn(),
+      findByDepartment: vi.fn().mockResolvedValue([]),
+      findByIdAndDepartment: vi.fn(),
       create: vi.fn().mockImplementation((d) => ({ ...d })),
       save: vi.fn().mockImplementation((d) => Promise.resolve({ id: 'res-id', ...d })),
-      delete: vi.fn().mockResolvedValue({ affected: 1 }),
+      deleteById: vi.fn().mockResolvedValue(undefined),
     };
 
     mockAuditLogRepo = {};
@@ -1404,7 +1404,7 @@ describe('AcademicService Unit Tests', () => {
     });
 
     it('deletes resource from storage and database', async () => {
-      mockResourceRepo.findOne.mockResolvedValue({
+      mockResourceRepo.findByIdAndDepartment.mockResolvedValue({
         id: 'res-1',
         departmentId: deptA,
         filePath: 'resources/test.pdf',
@@ -1412,17 +1412,15 @@ describe('AcademicService Unit Tests', () => {
 
       await expect(service.deleteResource('res-1', deptA)).resolves.not.toThrow();
       expect(mockFileStorage.delete).toHaveBeenCalledWith('resources/test.pdf');
-      expect(mockResourceRepo.findOne).toHaveBeenCalledWith({
-        where: { id: 'res-1', departmentId: deptA },
-      });
-      expect(mockResourceRepo.delete).toHaveBeenCalledWith({ id: 'res-1' });
+      expect(mockResourceRepo.findByIdAndDepartment).toHaveBeenCalledWith('res-1', deptA);
+      expect(mockResourceRepo.deleteById).toHaveBeenCalledWith('res-1');
       expect(mockFileStorage.delete.mock.invocationCallOrder[0]).toBeLessThan(
-        mockResourceRepo.delete.mock.invocationCallOrder[0],
+        mockResourceRepo.deleteById.mock.invocationCallOrder[0],
       );
     });
 
     it('downloads resource content', async () => {
-      mockResourceRepo.findOne.mockResolvedValue({
+      mockResourceRepo.findByIdAndDepartment.mockResolvedValue({
         id: 'res-1',
         departmentId: deptA,
         filePath: 'resources/test.pdf',
