@@ -11,6 +11,7 @@ import { EmployerTokenRepository } from '../../infrastructure/repositories/emplo
 import { EmployerEvaluationRepository } from '../../infrastructure/repositories/employer-evaluation.repository';
 import { IEmployerTokenRepository } from '../../application/ports/employer-token.repository.port';
 import { IEmployerEvaluationRepository } from '../../application/ports/employer-evaluation.repository.port';
+import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { MinioFileStorageService } from '../../infrastructure/services/minio-file-storage.service';
 import { IDateProvider } from '../../application/ports/date-provider.port';
@@ -54,7 +55,14 @@ import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cas
     ValidateEmployerTokenUseCase,
     SubmitDigitalEvaluationUseCase,
     CreateManualEvaluationUseCase,
-    GetEmployerEvaluationUseCase,
+    {
+      provide: GetEmployerEvaluationUseCase,
+      useFactory: (
+        evaluations: IEmployerEvaluationRepository,
+        internships: IInternshipRepository,
+      ) => new GetEmployerEvaluationUseCase(evaluations, internships),
+      inject: [IEmployerEvaluationRepository, IInternshipRepository],
+    },
     GetEmployerEvaluationDailyLogsUseCase,
     RolesGuard,
   ],
