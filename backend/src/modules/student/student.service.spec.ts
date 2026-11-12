@@ -124,13 +124,35 @@ describe('StudentService dashboard', () => {
       workingDaysCalc as any,
       dateProvider as any,
     );
+    const internshipQueryRepository = {
+      findForCompanyName: (id: string) => internshipRepo.findOne({
+        where: { id }, relations: { company: true },
+      }),
+      findPage: async (id: string, skip: number, take: number) => {
+        const [items, total] = await internshipRepo.findAndCount({
+          where: { studentId: id }, relations: { company: true }, order: { createdAt: 'DESC' }, skip, take,
+        });
+        return { items, total };
+      },
+      findDetail: (id: string) => internshipRepo.findOne({
+        where: { id }, relations: { company: true, student: true, department: true },
+      }),
+      findHolidays: (id: string) => holidayRepo.find({
+        where: [{ departmentId: id }, { departmentId: expect.anything() }],
+      }),
+      findDocuments: (id: string) => documentRepo.find({
+        where: { internshipId: id }, relations: { documentType: true }, order: { uploadedAt: 'DESC' },
+      }),
+      findStatusHistory: (id: string) => historyRepo.find({
+        where: { internshipId: id }, order: { changedAt: 'ASC' },
+      }),
+      findEvaluation: (id: string) => evaluationRepo.findOne({ where: { internshipId: id } }),
+      findLatestEvaluationToken: (id: string, tokenType: EmployerTokenType) => tokenRepo.findOne({
+        where: { internshipId: id, tokenType }, order: { createdAt: 'DESC' },
+      }),
+    };
     const internshipQueryService = new StudentInternshipQueryService(
-      internshipRepo as any,
-      holidayRepo as any,
-      documentRepo as any,
-      historyRepo as any,
-      evaluationRepo as any,
-      tokenRepo as any,
+      internshipQueryRepository as any,
       workingDaysCalc as any,
       dateProvider as any,
     );

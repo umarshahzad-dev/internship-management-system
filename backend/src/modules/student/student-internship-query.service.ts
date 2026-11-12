@@ -1,43 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { IDateProvider } from '../../application/ports/date-provider.port';
+import { IStudentInternshipQueryRepository } from '../../application/ports/student-internship-query-repository.port';
 import { WorkingDaysCalculator } from '../../application/services/working-days.calculator';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
-import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
-import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
-import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity';
-import { HolidayEntity } from '../../infrastructure/database/entities/holiday.entity';
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
-import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
-import { getHolidayWhere } from './student-holiday-scope';
 
 @Injectable()
 export class StudentInternshipQueryService {
   constructor(
-    @InjectRepository(InternshipEntity)
-    private readonly internshipRepo: Repository<InternshipEntity>,
-    @InjectRepository(HolidayEntity)
-    private readonly holidayRepo: Repository<HolidayEntity>,
-    @InjectRepository(ApplicationDocumentEntity)
-    private readonly appDocRepo: Repository<ApplicationDocumentEntity>,
-    @InjectRepository(InternshipStatusHistoryEntity)
-    private readonly historyRepo: Repository<InternshipStatusHistoryEntity>,
-    @InjectRepository(EmployerEvaluationEntity)
-    private readonly evaluationRepo: Repository<EmployerEvaluationEntity>,
-    @InjectRepository(EmployerTokenEntity)
-    private readonly tokenRepo: Repository<EmployerTokenEntity>,
+    private readonly queryRepository: IStudentInternshipQueryRepository,
     private readonly workingDaysCalc: WorkingDaysCalculator,
     private readonly dateProvider: IDateProvider,
   ) {}
 
   async getCompanyNameForInternship(internshipId: string, studentId: string): Promise<string | undefined> {
-    const internship = await this.internshipRepo.findOne({
-      where: { id: internshipId },
-      relations: { company: true },
-    });
+    const internship = await this.queryRepository.findForCompanyName(internshipId);
     if (!internship) throw new DomainException('NOT_FOUND', 'Staj bulunamadı', 404);
     if (internship.studentId !== studentId) {
       throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
@@ -49,13 +27,7 @@ export class StudentInternshipQueryService {
     const take = Math.min(Math.max(Number(limit) || 20, 1), 100);
     const skip = (Math.max(Number(page) || 1, 1) - 1) * take;
 
-    const [items, total] = await this.internshipRepo.findAndCount({
-      where: { studentId },
-      relations: { company: true },
-      order: { createdAt: 'DESC' },
-      skip,
-      take,
-    });
+    const { items, total } = await this.queryRepository.findPage(studentId, skip, take);
 
     return {
       data: items.map((item) => ({
@@ -78,10 +50,7 @@ export class StudentInternshipQueryService {
   }
 
   async getInternshipDetail(internshipId: string, studentId: string) {
-    const internship = await this.internshipRepo.findOne({
-      where: { id: internshipId },
-      relations: { company: true, student: true, department: true },
-    });
+    const internship = await this.queryRepository.findDetail(internshipId);
 
     if (!internship) {
       throw new DomainException('NOT_FOUND', 'Staj kaydı bulunamadı', 404);
@@ -90,9 +59,7 @@ export class StudentInternshipQueryService {
       throw new DomainException('FORBIDDEN', 'Bu staj kaydına erişim izniniz yok', 403);
     }
 
-    const holidays = await this.holidayRepo.find({
-      where: getHolidayWhere(internship.departmentId),
-    });
+    const holidays = await this.queryRepository.findHolidays(internship.departmentId);
     const holidayDates = holidays.map((h) => h.holidayDate);
 
     let workingDaysCount = 0;
@@ -111,25 +78,16 @@ export class StudentInternshipQueryService {
       }
     }
 
-    const documents = await this.appDocRepo.find({
-      where: { internshipId },
-      relations: { documentType: true },
-      order: { uploadedAt: 'DESC' },
-    });
+    const documents = await this.queryRepository.findDocuments(internshipId);
 
-    const statusHistory = await this.historyRepo.find({
-      where: { internshipId },
-      order: { changedAt: 'ASC' },
-    });
+    const statusHistory = await this.queryRepository.findStatusHistory(internshipId);
 
-    const evaluation = await this.evaluationRepo.findOne({
-      where: { internshipId },
-    });
+    const evaluation = await this.queryRepository.findEvaluation(internshipId);
 
-    const latestToken = await this.tokenRepo.findOne({
-      where: { internshipId, tokenType: EmployerTokenType.EVALUATION },
-      order: { createdAt: 'DESC' },
-    });
+    const latestToken = await this.queryRepository.findLatestEvaluationToken(
+      internshipId,
+      EmployerTokenType.EVALUATION,
+    );
 
     const now = this.dateProvider.now();
     let employerEvaluationStatus: 'PENDING' | 'SUBMITTED' | 'EXPIRED' | null = null;
