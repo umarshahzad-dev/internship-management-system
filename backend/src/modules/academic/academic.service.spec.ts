@@ -13,6 +13,7 @@ import { NotificationOutboxEntity } from '../../infrastructure/database/entities
 import { UserEntity } from '../../infrastructure/database/entities/user.entity';
 import { AcademicApplicationReviewService } from './academic-application-review.service';
 import { IAcademicApplicationReviewQueryRepository } from '../../application/ports/academic-application-review-query-repository.port';
+import { TypeOrmAcademicApplicationReviewPersistence } from '../../infrastructure/repositories/typeorm-academic-application-review-persistence';
 import { AcademicEvaluationReviewService } from './academic-evaluation-review.service';
 import { IAcademicEvaluationReviewQueryRepository } from '../../application/ports/academic-evaluation-review-query-repository.port';
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
@@ -181,7 +182,6 @@ describe('AcademicService Unit Tests', () => {
       new AcademicProfileService(mockUserRepo),
       new AcademicStudentHistoryService(mockAcademicHistoryRepo),
       new AcademicApplicationReviewService(
-        mockDataSource,
         {
           findInternshipWithStudentAndCompany: (id: string) => mockInternshipRepo.findOne({
             where: { id },
@@ -192,6 +192,7 @@ describe('AcademicService Unit Tests', () => {
             relations: { student: true },
           }),
         } as IAcademicApplicationReviewQueryRepository,
+        new TypeOrmAcademicApplicationReviewPersistence(mockDataSource),
         mockDateProvider,
       ),
       new AcademicEvaluationReviewService(
