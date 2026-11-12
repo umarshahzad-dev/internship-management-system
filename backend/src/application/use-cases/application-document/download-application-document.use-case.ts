@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import * as path from 'path';
 import { IApplicationDocumentRepository } from '../../ports/application-document.repository.port';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
@@ -20,7 +19,6 @@ export interface DownloadApplicationDocumentResult {
   mimeType: string;
 }
 
-@Injectable()
 export class DownloadApplicationDocumentUseCase {
   constructor(
     private readonly applicationDocumentRepository: IApplicationDocumentRepository,

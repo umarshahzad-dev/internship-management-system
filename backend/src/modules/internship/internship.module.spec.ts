@@ -8,11 +8,26 @@ import { ListInternshipsUseCase } from '../../application/use-cases/internship/l
 import { VerifyInternshipSignatureUseCase } from '../../application/use-cases/internship/verify-internship-signature.use-case';
 import { VerifyZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/verify-zorunlu-staj-belgesi.use-case';
 import { IDepartmentRepository } from '../../application/ports/department.repository.port';
+import { IApplicationDocumentRepository } from '../../application/ports/application-document.repository.port';
+import { IFileStorage } from '../../application/ports/file-storage.port';
+import { DownloadApplicationDocumentUseCase } from '../../application/use-cases/application-document/download-application-document.use-case';
 import { GetInternshipUseCase } from '../../application/use-cases/internship/get-internship.use-case';
 import { GetInternshipHistoryUseCase } from '../../application/use-cases/internship/get-internship-history.use-case';
 import { InternshipModule } from './internship.module';
 
 describe('InternshipModule application wiring', () => {
+  it('constructs application-document downloads from their existing repository and storage ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (documents: unknown, internships: unknown, storage: unknown) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === DownloadApplicationDocumentUseCase);
+
+    expect(binding?.inject).toEqual([IApplicationDocumentRepository, IInternshipRepository, IFileStorage]);
+    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(DownloadApplicationDocumentUseCase);
+  });
+
   it('constructs mandatory-letter verification from its existing repository ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
       provide?: unknown;

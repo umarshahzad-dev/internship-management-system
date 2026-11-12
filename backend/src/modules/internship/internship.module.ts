@@ -115,7 +115,15 @@ import { NodeLocalFileReader } from '../../infrastructure/services/node-local-fi
     },
     { provide: IFileStorage, useClass: MinioFileStorageService },
     { provide: IPdfCompiler, useClass: TypstCompilerService },
-    DownloadApplicationDocumentUseCase,
+    {
+      provide: DownloadApplicationDocumentUseCase,
+      useFactory: (
+        documents: IApplicationDocumentRepository,
+        internships: IInternshipRepository,
+        storage: IFileStorage,
+      ) => new DownloadApplicationDocumentUseCase(documents, internships, storage),
+      inject: [IApplicationDocumentRepository, IInternshipRepository, IFileStorage],
+    },
     CreateDraftInternshipUseCase,
     {
       provide: ListInternshipsUseCase,
