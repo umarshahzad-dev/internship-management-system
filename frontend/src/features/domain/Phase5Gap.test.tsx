@@ -7,7 +7,7 @@ import { DraftEditForm } from '../internships/InternshipListPage'
 import { employerEvaluationCriteria } from '../academic/components/EmployerEvaluationPanel'
 import { adminCrudConfigs } from '../admin/crud-config'
 import { useTableUrlState } from '../shared/hooks/useTableUrlState'
-import { canManageEmployerEvaluation } from '../internships/priority5'
+import { canManageEmployerEvaluation } from '../internships/internship-access'
 
 function TableStateProbe() {
   const table = useTableUrlState()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getDailyLogEditPolicy } from './priority5'
+import { getDailyLogEditPolicy } from './internship-access'
 
 describe('daily log edit policy', () => {
   it('allows students to edit logs before the evaluation statuses', () => {

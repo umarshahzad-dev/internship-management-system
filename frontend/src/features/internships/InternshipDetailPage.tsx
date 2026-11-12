@@ -8,7 +8,7 @@ import { internshipStatusLabels } from './internship.types'
 import type { UserRole } from '../auth/auth.types'
 import { EmployerEvaluationPanel } from '../academic/components/EmployerEvaluationPanel'
 import { groupDailyLogs } from './priority3'
-import { canManageEmployerEvaluation, canRoleViewDailyLogs, getDailyLogEditPolicy } from './priority5'
+import { canManageEmployerEvaluation, canRoleViewDailyLogs, getDailyLogEditPolicy } from './internship-access'
 
 export function InternshipDetailPage({ role }: { role: UserRole }) {
   const { id } = useParams<{ id: string }>()

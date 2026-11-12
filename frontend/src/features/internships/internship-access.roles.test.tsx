@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { canRoleViewDailyLogs } from './priority5'
+import { canRoleViewDailyLogs } from './internship-access'
 
-describe('Priority 5 permission-aware queries', () => {
+describe('internship daily-log access', () => {
   it('only allows Academic daily-log reads after evaluation begins', () => {
     expect(canRoleViewDailyLogs('STUDENT', 'DRAFT')).toBe(true)
     expect(canRoleViewDailyLogs('ACADEMIC', 'PENDING_COMMISSION')).toBe(false)
