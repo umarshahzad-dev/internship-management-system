@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import {
   ICompanyRepository,
   CompanyFilters,
@@ -25,7 +24,6 @@ export interface CompanyListItem {
   isActive: boolean;
 }
 
-@Injectable()
 export class ListCompaniesUseCase {
   constructor(private readonly companyRepository: ICompanyRepository) {}
 
