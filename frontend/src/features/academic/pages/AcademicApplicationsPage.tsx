@@ -1,11 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import {
-  CheckCircle2,
-  XCircle,
-  AlertTriangle,
-} from 'lucide-react'
 import { normalizeApiError } from '../../../lib/api'
 import {
   approveApplication,
@@ -21,8 +16,6 @@ import {
   PageHeader,
   Panel,
   DataToolbar,
-  Button,
-  Modal,
   Pagination,
   EmptyState,
   ErrorState,
@@ -31,8 +24,7 @@ import {
   DocumentPreviewModal,
 } from '../../../components/ui'
 import { useToast } from '../../../components/ui/useToast'
-import { AcademicApplicationDetailOverview } from '../components/AcademicApplicationDetailOverview'
-import { AcademicApplicationStatusBadge } from '../components/AcademicApplicationStatusBadge'
+import { AcademicApplicationDetailModal } from '../components/AcademicApplicationDetailModal'
 import { AcademicApplicationReasonModal } from '../components/AcademicApplicationReasonModal'
 import { AcademicApplicationsTable } from '../components/AcademicApplicationsTable'
 
@@ -227,66 +219,26 @@ export function AcademicApplicationsPage() {
         </Panel>
       </div>
 
-      {/* DETAIL MODAL */}
-      <Modal
+      <AcademicApplicationDetailModal
         open={Boolean(selectedAppId)}
+        isLoading={detailQuery.isLoading}
+        application={detailQuery.data}
+        isApproving={approveMutation.isPending}
         onClose={() => setSelectedAppId(null)}
-        title="Staj Başvuru İncelemesi"
-      >
-        {detailQuery.isLoading ? (
-          <LoadingState label="Başvuru detayları yükleniyor…" />
-        ) : detailQuery.data ? (
-          <div className="space-y-6">
-            <AcademicApplicationDetailOverview
-              application={detailQuery.data}
-              statusBadge={<AcademicApplicationStatusBadge status={detailQuery.data.status} />}
-              onPreviewDocument={(url, filename) => setPreviewDocument({ url, filename })}
-              onDownloadDocument={(url, filename) => void handleDownloadDoc(url, filename)}
-            />
-
-            {/* Action Bar */}
-            {detailQuery.data.status === 'PENDING_COMMISSION' && (
-              <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setReasonModal({ open: true, type: 'REVISION', appId: detailQuery.data!.id })
-                    setReasonText('')
-                    setReasonError(null)
-                  }}
-                  className="flex items-center gap-1.5 text-navy border-gray-300 hover:bg-gray-50"
-                >
-                  <AlertTriangle className="h-4 w-4 text-amber-600" />
-                  <span>Düzeltme İste</span>
-                </Button>
-
-                <Button
-                  variant="danger"
-                  onClick={() => {
-                    setReasonModal({ open: true, type: 'REJECT', appId: detailQuery.data!.id })
-                    setReasonText('')
-                    setReasonError(null)
-                  }}
-                  className="flex items-center gap-1.5"
-                >
-                  <XCircle className="h-4 w-4" />
-                  <span>Reddet</span>
-                </Button>
-
-                <Button
-                  variant="primary"
-                  onClick={() => approveMutation.mutate(detailQuery.data!.id)}
-                  disabled={approveMutation.isPending}
-                  className="flex items-center gap-1.5"
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>Onayla</span>
-                </Button>
-              </div>
-            )}
-          </div>
-        ) : null}
-      </Modal>
+        onPreviewDocument={(url, filename) => setPreviewDocument({ url, filename })}
+        onDownloadDocument={(url, filename) => void handleDownloadDoc(url, filename)}
+        onRequestRevision={(applicationId) => {
+          setReasonModal({ open: true, type: 'REVISION', appId: applicationId })
+          setReasonText('')
+          setReasonError(null)
+        }}
+        onReject={(applicationId) => {
+          setReasonModal({ open: true, type: 'REJECT', appId: applicationId })
+          setReasonText('')
+          setReasonError(null)
+        }}
+        onApprove={(applicationId) => approveMutation.mutate(applicationId)}
+      />
 
       <AcademicApplicationReasonModal
         open={reasonModal.open}
