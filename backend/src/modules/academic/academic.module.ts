@@ -22,6 +22,8 @@ import { IAcademicResourceRepository } from '../../application/ports/academic-re
 import { TypeOrmAcademicResourceRepository } from '../../infrastructure/repositories/typeorm-academic-resource.repository';
 import { IAcademicStudentHistoryRepository } from '../../application/ports/academic-student-history-repository.port';
 import { TypeOrmAcademicStudentHistoryRepository } from '../../infrastructure/repositories/typeorm-academic-student-history.repository';
+import { IAcademicEvaluationQueryRepository } from '../../application/ports/academic-evaluation-query-repository.port';
+import { TypeOrmAcademicEvaluationQueryRepository } from '../../infrastructure/repositories/typeorm-academic-evaluation-query.repository';
 import { IUserProfileRepository } from '../../application/ports/user-profile-repository.port';
 import { TypeOrmUserProfileRepository } from '../../infrastructure/repositories/typeorm-user-profile.repository';
 import { IAcademicRepository } from '../../application/ports/academic.repository.port';
@@ -86,6 +88,10 @@ import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tr
       useClass: TypeOrmAcademicDocumentTypeRepository,
     },
     { provide: IAcademicResourceRepository, useClass: TypeOrmAcademicResourceRepository },
+    {
+      provide: IAcademicEvaluationQueryRepository,
+      useClass: TypeOrmAcademicEvaluationQueryRepository,
+    },
     {
       provide: IAcademicStudentHistoryRepository,
       useClass: TypeOrmAcademicStudentHistoryRepository,

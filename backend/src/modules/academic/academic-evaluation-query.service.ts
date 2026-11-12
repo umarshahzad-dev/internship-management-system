@@ -1,34 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-
+import { IAcademicEvaluationQueryRepository } from '../../application/ports/academic-evaluation-query-repository.port';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { IFileStorage } from '../../application/ports/file-storage.port';
-import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
-import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
-import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
 import { safeDate } from './academic-formatters';
 
 @Injectable()
 export class AcademicEvaluationQueryService {
   constructor(
-    @InjectRepository(InternshipEntity)
-    private readonly internshipRepository: Repository<InternshipEntity>,
-    @InjectRepository(DailyLogEntity)
-    private readonly dailyLogRepository: Repository<DailyLogEntity>,
-    @InjectRepository(EmployerEvaluationEntity)
-    private readonly evaluationRepository: Repository<EmployerEvaluationEntity>,
-    @InjectRepository(ApplicationDocumentEntity)
-    private readonly documentRepository: Repository<ApplicationDocumentEntity>,
+    private readonly evaluationQueryRepository: IAcademicEvaluationQueryRepository,
     private readonly fileStorage: IFileStorage,
   ) {}
 
   async getEvaluationDetail(id: string, departmentId: string) {
-    const internship = await this.internshipRepository.findOne({
-      where: { id },
-      relations: { student: true, company: true, department: true },
-    });
+    const internship = await this.evaluationQueryRepository.findInternshipWithDetails(id);
 
     if (!internship) {
       throw new DomainException('NOT_FOUND', 'Internship not found', 404);
@@ -38,17 +22,9 @@ export class AcademicEvaluationQueryService {
     }
 
     const [logs, evaluation, documents] = await Promise.all([
-      this.dailyLogRepository.find({
-        where: { internshipId: id },
-        order: { logDate: 'ASC' },
-      }),
-      this.evaluationRepository.findOne({
-        where: { internshipId: id },
-      }),
-      this.documentRepository.find({
-        where: { internshipId: id },
-        relations: { documentType: true },
-      }),
+      this.evaluationQueryRepository.findLogs(id),
+      this.evaluationQueryRepository.findEvaluation(id),
+      this.evaluationQueryRepository.findDocuments(id),
     ]);
 
     const basvuruFormuDoc = documents.find((document) =>
@@ -106,13 +82,11 @@ export class AcademicEvaluationQueryService {
     id: string,
     departmentId: string,
   ): Promise<{ buffer: Buffer; filename: string }> {
-    const evaluation = await this.evaluationRepository.findOne({
-      where: { internshipId: id },
-    });
+    const evaluation = await this.evaluationQueryRepository.findEvaluation(id);
     if (!evaluation || !evaluation.scannedSicilFisiPath) {
       throw new DomainException('NOT_FOUND', 'Taranmış sicil fişi bulunamadı', 404);
     }
-    const internship = await this.internshipRepository.findOne({ where: { id } });
+    const internship = await this.evaluationQueryRepository.findInternship(id);
     if (internship?.departmentId !== departmentId) {
       throw new DomainException('FORBIDDEN', 'Access denied to other department records', 403);
     }
