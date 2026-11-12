@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { IStudentCalendarRepository } from '../../application/ports/student-calendar-repository.port';
+import {
+  mapStudentCalendarHoliday,
+  mapStudentCalendarTerm,
+} from './student-calendar.mapper';
 
 @Injectable()
 export class StudentCalendarService {
@@ -22,19 +26,8 @@ export class StudentCalendarService {
     });
 
     return {
-      terms: terms.map((term) => ({
-        id: term.id,
-        termName: term.termName,
-        applicationStart: new Date(term.applicationStart).toISOString().slice(0, 10),
-        applicationEnd: new Date(term.applicationEnd).toISOString().slice(0, 10),
-        internshipStart: new Date(term.internshipStart).toISOString().slice(0, 10),
-        internshipEnd: new Date(term.internshipEnd).toISOString().slice(0, 10),
-      })),
-      holidays: holidays.map((holiday) => ({
-        id: holiday.id,
-        name: holiday.name,
-        date: new Date(holiday.holidayDate).toISOString().slice(0, 10),
-      })),
+      terms: terms.map(mapStudentCalendarTerm),
+      holidays: holidays.map(mapStudentCalendarHoliday),
       activeWindow: activeWindow
         ? {
             id: activeWindow.id,
