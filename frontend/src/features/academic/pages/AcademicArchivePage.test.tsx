@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ToastContext } from '../../../components/ui/toast-context'
@@ -64,5 +64,42 @@ describe('AcademicArchivePage', () => {
     await waitFor(() => expect(get).toHaveBeenLastCalledWith('/academic/archive', {
       params: { search: 'Ada', result: 'PASS', termId: '2025', page: 1, limit: 15 },
     }))
+  })
+
+  it('preserves archive row values and opens the selected internship detail', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        items: [{
+          id: 'internship-1',
+          studentNumber: '2025001',
+          studentName: 'Deniz Kaya',
+          companyName: 'Örnek A.Ş.',
+          startDate: '2025-06-01',
+          endDate: '2025-06-30',
+          status: 'COMPLETED',
+          result: 'PASS',
+          finalizedAt: null,
+          academicNote: null,
+        }],
+        total: 1,
+        page: 1,
+        limit: 15,
+      },
+    } as never)
+
+    renderAcademicArchivePage()
+
+    const row = await screen.findByRole('row', { name: /Deniz Kaya/ })
+    expect(within(row).getByText('2025001')).toBeVisible()
+    expect(within(row).getByText('Örnek A.Ş.')).toBeVisible()
+    expect(within(row).getByText('2025-06-01')).toBeVisible()
+    expect(within(row).getByText('bitiş: 2025-06-30')).toBeVisible()
+    expect(within(row).getByText('Başarılı (Geçti)')).toBeVisible()
+    expect(within(row).getByText('—')).toBeVisible()
+
+    fireEvent.click(within(row).getByTitle('Detayları Görüntüle'))
+    expect(screen.getByRole('heading', { name: 'Arşivlenmiş Staj Kayıt Detayı' })).toBeVisible()
+    expect(within(screen.getByRole('dialog')).getByText('Deniz Kaya')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Staj Defteri PDF' })).toBeVisible()
   })
 })
