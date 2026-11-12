@@ -1,10 +1,8 @@
-import { Injectable } from '@nestjs/common';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { Department } from '../../../domain/entities/department.entity';
 import { IDateProvider } from '../../ports/date-provider.port';
 import { IDepartmentRepository } from '../../ports/department.repository.port';
 
-@Injectable()
 export class UpdateDepartmentUseCase {
   constructor(private readonly repository: IDepartmentRepository, private readonly dates: IDateProvider) {}
 
