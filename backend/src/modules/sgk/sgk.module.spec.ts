@@ -14,9 +14,28 @@ import { TransitionToOngoingUseCase } from '../../application/use-cases/sgk/tran
 import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port';
 import { CreateSgkRecordUseCase } from '../../application/use-cases/sgk/create-sgk-record.use-case';
 import { UploadSgkDocumentUseCase } from '../../application/use-cases/sgk/upload-sgk-document.use-case';
+import { ExportSgkRecordsUseCase } from '../../application/use-cases/sgk/export-sgk-records.use-case';
+import { ISgkRecordsWorkbookExporter } from '../../application/ports/sgk-records-workbook-exporter.port';
+import { ExcelJsSgkRecordsWorkbookExporter } from '../../infrastructure/services/exceljs-sgk-records-workbook-exporter.service';
 import { SgkModule } from './sgk.module';
 
 describe('SgkModule application wiring', () => {
+  it('binds the SGK workbook port to ExcelJS and wires the export use case', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useClass?: unknown;
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const exporterBinding = providers.find((provider) => provider.provide === ISgkRecordsWorkbookExporter);
+    const useCaseBinding = providers.find((provider) => provider.provide === ExportSgkRecordsUseCase);
+
+    expect(exporterBinding?.useClass).toBe(ExcelJsSgkRecordsWorkbookExporter);
+    expect(useCaseBinding?.inject).toEqual([ISgkTrackingRepository, ISgkRecordsWorkbookExporter]);
+    expect(useCaseBinding?.useFactory?.({}, new ExcelJsSgkRecordsWorkbookExporter()))
+      .toBeInstanceOf(ExportSgkRecordsUseCase);
+  });
+
   it('constructs SGK document upload from its existing ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Array<{
       provide?: unknown;

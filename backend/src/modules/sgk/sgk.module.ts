@@ -25,6 +25,8 @@ import { GetSgkHistoryUseCase } from '../../application/use-cases/sgk/get-sgk-hi
 import { TransitionToOngoingUseCase } from '../../application/use-cases/sgk/transition-to-ongoing.use-case';
 import { DownloadSgkDocumentUseCase } from '../../application/use-cases/sgk/download-sgk-document.use-case';
 import { ExportSgkRecordsUseCase } from '../../application/use-cases/sgk/export-sgk-records.use-case';
+import { ISgkRecordsWorkbookExporter } from '../../application/ports/sgk-records-workbook-exporter.port';
+import { ExcelJsSgkRecordsWorkbookExporter } from '../../infrastructure/services/exceljs-sgk-records-workbook-exporter.service';
 import { RolesGuard } from '../user/guards/roles.guard';
 
 import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
@@ -51,6 +53,7 @@ import { InternshipStatusHistoryEntity } from '../../infrastructure/database/ent
     { provide: IFileStorage, useClass: LocalFileStorageService },
     { provide: IDateProvider, useClass: SystemDateProvider },
     { provide: ISgkStatusPersistence, useClass: TypeOrmSgkStatusPersistence },
+    { provide: ISgkRecordsWorkbookExporter, useClass: ExcelJsSgkRecordsWorkbookExporter },
     {
       provide: CreateSgkRecordUseCase,
       useFactory: (
@@ -146,7 +149,14 @@ import { InternshipStatusHistoryEntity } from '../../infrastructure/database/ent
       ) => new DownloadSgkDocumentUseCase(trackingRepository, internshipRepository, fileStorage),
       inject: [ISgkTrackingRepository, IInternshipRepository, IFileStorage],
     },
-    ExportSgkRecordsUseCase,
+    {
+      provide: ExportSgkRecordsUseCase,
+      useFactory: (
+        repository: ISgkTrackingRepository,
+        workbookExporter: ISgkRecordsWorkbookExporter,
+      ) => new ExportSgkRecordsUseCase(repository, workbookExporter),
+      inject: [ISgkTrackingRepository, ISgkRecordsWorkbookExporter],
+    },
     RolesGuard,
   ],
   exports: [ISgkTrackingRepository, ISgkStatusHistoryRepository],
