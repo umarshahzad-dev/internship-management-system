@@ -5,8 +5,13 @@ import { RolesGuard } from '../user/guards/roles.guard';
 import { AdminController } from './admin.controller';
 import { GetAdminDashboardSummaryUseCase } from '../../application/use-cases/admin/get-admin-dashboard-summary.use-case';
 import { IReportRepository } from '../../application/ports/report.repository.port';
+import {
+  ADMIN_REPORT_WORKBOOK_GENERATOR,
+  type AdminReportWorkbookGeneratorPort,
+} from '../../application/ports/admin-report-workbook-generator.port';
 import { GenerateAdminReportUseCase } from '../../application/use-cases/admin/generate-admin-report.use-case';
 import { ListAdminCompaniesUseCase } from '../../application/use-cases/company/list-admin-companies.use-case';
+import { ExcelJsAdminReportWorkbookGenerator } from '../../infrastructure/services/exceljs-admin-report-workbook-generator';
 @Module({
   imports: [AuthModule, ReportModule],
   controllers: [AdminController],
@@ -16,7 +21,18 @@ import { ListAdminCompaniesUseCase } from '../../application/use-cases/company/l
       useFactory: (reports: IReportRepository) => new GetAdminDashboardSummaryUseCase(reports),
       inject: [IReportRepository],
     },
-    GenerateAdminReportUseCase,
+    {
+      provide: ADMIN_REPORT_WORKBOOK_GENERATOR,
+      useClass: ExcelJsAdminReportWorkbookGenerator,
+    },
+    {
+      provide: GenerateAdminReportUseCase,
+      useFactory: (
+        reports: IReportRepository,
+        workbookGenerator: AdminReportWorkbookGeneratorPort,
+      ) => new GenerateAdminReportUseCase(reports, workbookGenerator),
+      inject: [IReportRepository, ADMIN_REPORT_WORKBOOK_GENERATOR],
+    },
     ListAdminCompaniesUseCase,
     RolesGuard,
   ],
