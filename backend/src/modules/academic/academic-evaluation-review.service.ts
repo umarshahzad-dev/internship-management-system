@@ -1,18 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { IAcademicEvaluationReviewPersistence } from '../../application/ports/academic-evaluation-review-persistence.port';
 import { IAcademicEvaluationReviewQueryRepository } from '../../application/ports/academic-evaluation-review-query-repository.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { DomainException } from '../../common/exceptions/domain.exception';
-import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
-import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
-import { NotificationOutboxEntity, OutboxStatus } from '../../infrastructure/database/entities/notification-outbox.entity';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 
 @Injectable()
 export class AcademicEvaluationReviewService {
   constructor(
-    private readonly dataSource: DataSource,
     private readonly evaluationReviewQueryRepository: IAcademicEvaluationReviewQueryRepository,
+    private readonly evaluationReviewPersistence: IAcademicEvaluationReviewPersistence,
     private readonly dateProvider: IDateProvider,
   ) {}
 
@@ -46,31 +43,15 @@ export class AcademicEvaluationReviewService {
       body.result === 'PASS' ? InternshipStatus.COMPLETED : InternshipStatus.REJECTED;
     const now = this.dateProvider.now();
 
-    await this.dataSource.transaction(async (manager) => {
-      internship.status = nextStatus;
-      internship.academicFinalizedAt = now;
-      internship.academicFinalizedBy = academicId;
-      await manager.save(internship);
-
-      const history = manager.create(InternshipStatusHistoryEntity, {
-        internshipId: internship.id,
-        fromStatus: previousStatus,
-        toStatus: nextStatus,
-        reason: body.note ? `Sonuç: ${body.result} - Not: ${body.note}` : `Sonuç: ${body.result}`,
-        changedBy: academicId,
-        changedAt: now,
-      });
-      await manager.save(history);
-
-      const outbox = manager.create(NotificationOutboxEntity, {
-        recipientEmail: internship.student.email,
-        subject: 'Staj Değerlendirme Sonucunuz Açıklandı',
-        body: `Stajınız komisyon tarafından değerlendirildi ve sonuç: ${body.result === 'PASS' ? 'BAŞARILI (GEÇTİ)' : 'BAŞARISIZ (KALDI)'} olarak belirlendi.`,
-        status: OutboxStatus.PENDING,
-        retryCount: 0,
-      });
-      await manager.save(outbox);
-    });
+    await this.evaluationReviewPersistence.finalize(
+      internship,
+      academicId,
+      previousStatus,
+      nextStatus,
+      body.result,
+      body.note,
+      now,
+    );
   }
 
   async requestRevisionEvaluation(
@@ -95,36 +76,12 @@ export class AcademicEvaluationReviewService {
     const previousStatus = internship.status;
     const now = this.dateProvider.now();
 
-    await this.dataSource.transaction(async (manager) => {
-      internship.status = InternshipStatus.REVISION_REQUESTED;
-      await manager.save(internship);
-
-      // Unlock daily logs for student edit
-      await manager
-        .createQueryBuilder()
-        .update(DailyLogEntity)
-        .set({ revisionRequested: true })
-        .where('internship_id = :id', { id: internship.id })
-        .execute();
-
-      const history = manager.create(InternshipStatusHistoryEntity, {
-        internshipId: internship.id,
-        fromStatus: previousStatus,
-        toStatus: InternshipStatus.REVISION_REQUESTED,
-        reason: reason.trim(),
-        changedBy: academicId,
-        changedAt: now,
-      });
-      await manager.save(history);
-
-      const outbox = manager.create(NotificationOutboxEntity, {
-        recipientEmail: internship.student.email,
-        subject: 'Staj Günlükleri İçin Düzeltme Talebi',
-        body: `Staj defteri günlük kayıtlarınız için komisyon tarafından düzeltme talep edilmiştir. Gerekçe: ${reason.trim()}`,
-        status: OutboxStatus.PENDING,
-        retryCount: 0,
-      });
-      await manager.save(outbox);
-    });
+    await this.evaluationReviewPersistence.requestRevision(
+      internship,
+      academicId,
+      previousStatus,
+      reason.trim(),
+      now,
+    );
   }
 }

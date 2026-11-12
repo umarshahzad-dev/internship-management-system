@@ -16,6 +16,7 @@ import { IAcademicApplicationReviewQueryRepository } from '../../application/por
 import { TypeOrmAcademicApplicationReviewPersistence } from '../../infrastructure/repositories/typeorm-academic-application-review-persistence';
 import { AcademicEvaluationReviewService } from './academic-evaluation-review.service';
 import { IAcademicEvaluationReviewQueryRepository } from '../../application/ports/academic-evaluation-review-query-repository.port';
+import { TypeOrmAcademicEvaluationReviewPersistence } from '../../infrastructure/repositories/typeorm-academic-evaluation-review-persistence';
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
 import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
 import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
@@ -196,8 +197,8 @@ describe('AcademicService Unit Tests', () => {
         mockDateProvider,
       ),
       new AcademicEvaluationReviewService(
-        mockDataSource,
         mockEvaluationReviewQueryRepository as IAcademicEvaluationReviewQueryRepository,
+        new TypeOrmAcademicEvaluationReviewPersistence(mockDataSource),
         mockDateProvider,
       ),
       new AcademicApplicationQueryService({

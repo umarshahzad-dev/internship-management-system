@@ -26,6 +26,8 @@ import { IAcademicEvaluationQueryRepository } from '../../application/ports/acad
 import { TypeOrmAcademicEvaluationQueryRepository } from '../../infrastructure/repositories/typeorm-academic-evaluation-query.repository';
 import { IAcademicEvaluationReviewQueryRepository } from '../../application/ports/academic-evaluation-review-query-repository.port';
 import { TypeOrmAcademicEvaluationReviewQueryRepository } from '../../infrastructure/repositories/typeorm-academic-evaluation-review-query.repository';
+import { IAcademicEvaluationReviewPersistence } from '../../application/ports/academic-evaluation-review-persistence.port';
+import { TypeOrmAcademicEvaluationReviewPersistence } from '../../infrastructure/repositories/typeorm-academic-evaluation-review-persistence';
 import { IAcademicManualEvaluationQueryRepository } from '../../application/ports/academic-manual-evaluation-query-repository.port';
 import { TypeOrmAcademicManualEvaluationQueryRepository } from '../../infrastructure/repositories/typeorm-academic-manual-evaluation-query.repository';
 import { IAcademicApplicationReviewQueryRepository } from '../../application/ports/academic-application-review-query-repository.port';
@@ -109,6 +111,10 @@ import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tr
     {
       provide: IAcademicEvaluationReviewQueryRepository,
       useClass: TypeOrmAcademicEvaluationReviewQueryRepository,
+    },
+    {
+      provide: IAcademicEvaluationReviewPersistence,
+      useClass: TypeOrmAcademicEvaluationReviewPersistence,
     },
     {
       provide: IAcademicManualEvaluationQueryRepository,
