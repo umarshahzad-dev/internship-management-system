@@ -676,6 +676,67 @@ describe('Student Portal Frontend Features', () => {
     })
   })
 
+  it('ApplyWizard keeps the existing draft and permits retry after submission fails', async () => {
+    mockToast.addToast.mockClear()
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/student/calendar') return { data: { holidays: [] } } as never
+      if (url === '/document-types') return { data: [] } as never
+      if (url === '/student/profile') {
+        return { data: { minInternshipDays: 20, maxInternshipDays: 60 } } as never
+      }
+      if (url === '/student/internships/draft-retry-1') {
+        return {
+          data: {
+            id: 'draft-retry-1',
+            status: 'REVISION_REQUESTED',
+            startDate: '2026-06-01',
+            endDate: '2026-07-01',
+            isRemote: false,
+            isPaidInternship: true,
+            scope: ['SOFTWARE'],
+            documents: [],
+          },
+        } as never
+      }
+      return { data: {} } as never
+    })
+    let submitAttempts = 0
+    const submitRequest = vi.spyOn(api, 'post').mockImplementation(async (url) => {
+      if (url === '/student/internships/draft-retry-1/submit' && submitAttempts++ === 0) {
+        throw { response: { data: { message: 'Submission failed temporarily.' } } }
+      }
+      return { data: {} } as never
+    })
+
+    renderWithProviders(<ApplyWizard existingInternshipId="draft-retry-1" />)
+
+    const submitButton = await screen.findByRole('button', { name: 'Başvuruyu Tamamla & Gönder' })
+    await waitFor(() => expect(submitButton).toBeEnabled())
+    fireEvent.click(submitButton)
+
+    expect(await screen.findByText('Submission failed temporarily.')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(mockToast.addToast).toHaveBeenCalledWith({
+        variant: 'error',
+        title: 'Submission failed temporarily.',
+      })
+    })
+
+    fireEvent.click(submitButton)
+
+    await waitFor(() => {
+      expect(submitRequest).toHaveBeenCalledTimes(2)
+      expect(submitRequest).toHaveBeenNthCalledWith(1, '/student/internships/draft-retry-1/submit')
+      expect(submitRequest).toHaveBeenNthCalledWith(2, '/student/internships/draft-retry-1/submit')
+    })
+    await waitFor(() => {
+      expect(mockToast.addToast).toHaveBeenCalledWith({
+        variant: 'success',
+        title: 'Staj başvurunuz başarıyla komisyona iletildi!',
+      })
+    })
+  })
+
   it('ApplyWizard shows document requirements, uploaded versions, and current upload controls in revision step', async () => {
     const deleteRequest = vi.spyOn(api, 'delete').mockResolvedValue({ data: {} } as never)
     const uploadRequest = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
