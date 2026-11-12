@@ -287,7 +287,16 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
       ) => new GetInternshipHistoryUseCase(history, internships),
       inject: [IInternshipStatusHistoryRepository, IInternshipRepository],
     },
-    EmployerApproveApplicationUseCase,
+    {
+      provide: EmployerApproveApplicationUseCase,
+      useFactory: (
+        tokens: IEmployerTokenRepository,
+        internships: IInternshipRepository,
+        companies: ICompanyRepository,
+        dates: IDateProvider,
+      ) => new EmployerApproveApplicationUseCase(tokens, internships, companies, dates),
+      inject: [IEmployerTokenRepository, IInternshipRepository, ICompanyRepository, IDateProvider],
+    },
     {
       provide: CompleteInternshipUseCase,
       useFactory: (

@@ -1,4 +1,3 @@
-import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { IEmployerTokenRepository } from '../../ports/employer-token.repository.port';
@@ -15,10 +14,7 @@ export interface EmployerApproveInput {
   iban?: string;
 }
 
-@Injectable()
 export class EmployerApproveApplicationUseCase {
-  private readonly logger = new Logger(EmployerApproveApplicationUseCase.name);
-
   constructor(
     private readonly employerTokenRepository: IEmployerTokenRepository,
     private readonly internshipRepository: IInternshipRepository,

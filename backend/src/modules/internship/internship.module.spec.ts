@@ -35,6 +35,7 @@ import { ISgkTrackingRepository } from '../../application/ports/sgk-tracking.rep
 import { RejectInternshipUseCase } from '../../application/use-cases/internship/reject-internship.use-case';
 import { RequestRevisionInternshipUseCase } from '../../application/use-cases/internship/request-revision-internship.use-case';
 import { SubmitInternshipUseCase } from '../../application/use-cases/internship/submit-internship.use-case';
+import { EmployerApproveApplicationUseCase } from '../../application/use-cases/internship/employer-approve-application.use-case';
 import { InternshipModule } from './internship.module';
 
 describe('InternshipModule application wiring', () => {
@@ -317,5 +318,22 @@ describe('InternshipModule application wiring', () => {
       IApplicationLogger,
     ]);
     expect(binding?.useFactory?.({}, {}, {}, {}, {}, {}, {}, {}, {}, {})).toBeInstanceOf(SubmitInternshipUseCase);
+  });
+
+  it('constructs employer approval from its existing repository and clock ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === EmployerApproveApplicationUseCase);
+
+    expect(binding?.inject).toEqual([
+      IEmployerTokenRepository,
+      IInternshipRepository,
+      ICompanyRepository,
+      IDateProvider,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {}, {})).toBeInstanceOf(EmployerApproveApplicationUseCase);
   });
 });
