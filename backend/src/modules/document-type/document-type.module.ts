@@ -35,7 +35,12 @@ import { RolesGuard } from '../user/guards/roles.guard';
         new CreateDocumentTypeUseCase(repository, dateProvider),
       inject: [IDocumentTypeRepository, IDateProvider],
     },
-    UpdateDocumentTypeUseCase,
+    {
+      provide: UpdateDocumentTypeUseCase,
+      useFactory: (repository: IDocumentTypeRepository, dateProvider: IDateProvider) =>
+        new UpdateDocumentTypeUseCase(repository, dateProvider),
+      inject: [IDocumentTypeRepository, IDateProvider],
+    },
     {
       provide: DeleteDocumentTypeUseCase,
       useFactory: (repository: IDocumentTypeRepository) => new DeleteDocumentTypeUseCase(repository),

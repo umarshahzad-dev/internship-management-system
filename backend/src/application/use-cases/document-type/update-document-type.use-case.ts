@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { DocumentType } from '../../../domain/entities/document-type.entity';
 import { IDocumentTypeRepository } from '../../ports/document-type.repository.port';
 import { IDateProvider } from '../../ports/date-provider.port';
@@ -28,7 +27,6 @@ export interface UpdateDocumentTypeResult {
   templatePath: string | null;
 }
 
-@Injectable()
 export class UpdateDocumentTypeUseCase {
   constructor(
     private readonly documentTypeRepository: IDocumentTypeRepository,

@@ -3,11 +3,24 @@ import { describe, expect, it } from 'vitest';
 import { IDocumentTypeRepository } from '../../application/ports/document-type.repository.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { CreateDocumentTypeUseCase } from '../../application/use-cases/document-type/create-document-type.use-case';
+import { UpdateDocumentTypeUseCase } from '../../application/use-cases/document-type/update-document-type.use-case';
 import { ListDocumentTypesUseCase } from '../../application/use-cases/document-type/list-document-types.use-case';
 import { DeleteDocumentTypeUseCase } from '../../application/use-cases/document-type/delete-document-type.use-case';
 import { DocumentTypeModule } from './document-type.module';
 
 describe('DocumentTypeModule application wiring', () => {
+  it('constructs document-type updates from their existing ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, DocumentTypeModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (repository: unknown, dateProvider: unknown) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === UpdateDocumentTypeUseCase);
+
+    expect(binding?.inject).toEqual([IDocumentTypeRepository, IDateProvider]);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(UpdateDocumentTypeUseCase);
+  });
+
   it('constructs document-type creation from its existing ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, DocumentTypeModule) as Array<{
       provide?: unknown;
