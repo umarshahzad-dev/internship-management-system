@@ -64,6 +64,8 @@ import { IFileStorage } from '../../application/ports/file-storage.port';
 import { MinioFileStorageService } from '../../infrastructure/services/minio-file-storage.service';
 import { DownloadApplicationDocumentUseCase } from '../../application/use-cases/application-document/download-application-document.use-case';
 import { ListApplicationDocumentsUseCase } from '../../application/use-cases/application-document/list-application-documents.use-case';
+import { AcceptApplicationDocumentUseCase } from '../../application/use-cases/application-document/accept-application-document.use-case';
+import { RejectApplicationDocumentUseCase } from '../../application/use-cases/application-document/reject-application-document.use-case';
 import { DepartmentModule } from '../department/department.module';
 import { QrCodeService } from '../../infrastructure/services/qr-code.service';
 import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port';
@@ -124,6 +126,24 @@ import { NodeLocalFileReader } from '../../infrastructure/services/node-local-fi
         documentTypes: IDocumentTypeRepository,
       ) => new ListApplicationDocumentsUseCase(documents, internships, documentTypes),
       inject: [IApplicationDocumentRepository, IInternshipRepository, IDocumentTypeRepository],
+    },
+    {
+      provide: AcceptApplicationDocumentUseCase,
+      useFactory: (
+        documents: IApplicationDocumentRepository,
+        internships: IInternshipRepository,
+        dates: IDateProvider,
+      ) => new AcceptApplicationDocumentUseCase(documents, internships, dates),
+      inject: [IApplicationDocumentRepository, IInternshipRepository, IDateProvider],
+    },
+    {
+      provide: RejectApplicationDocumentUseCase,
+      useFactory: (
+        documents: IApplicationDocumentRepository,
+        internships: IInternshipRepository,
+        dates: IDateProvider,
+      ) => new RejectApplicationDocumentUseCase(documents, internships, dates),
+      inject: [IApplicationDocumentRepository, IInternshipRepository, IDateProvider],
     },
     {
       provide: DownloadApplicationDocumentUseCase,

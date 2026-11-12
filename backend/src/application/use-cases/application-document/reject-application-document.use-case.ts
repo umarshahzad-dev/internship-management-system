@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { ApplicationDocument } from '../../../domain/entities/application-document.entity';
 import { ApplicationDocumentStatus } from '../../../domain/enums/application-document-status.enum';
 import { IApplicationDocumentRepository } from '../../ports/application-document.repository.port';
@@ -13,7 +12,6 @@ export interface RejectApplicationDocumentInput {
   reason: string;
 }
 
-@Injectable()
 export class RejectApplicationDocumentUseCase {
   constructor(
     private readonly applicationDocumentRepository: IApplicationDocumentRepository,

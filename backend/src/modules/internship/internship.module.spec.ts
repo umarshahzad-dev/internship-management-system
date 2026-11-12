@@ -13,11 +13,38 @@ import { IDocumentTypeRepository } from '../../application/ports/document-type.r
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { DownloadApplicationDocumentUseCase } from '../../application/use-cases/application-document/download-application-document.use-case';
 import { ListApplicationDocumentsUseCase } from '../../application/use-cases/application-document/list-application-documents.use-case';
+import { AcceptApplicationDocumentUseCase } from '../../application/use-cases/application-document/accept-application-document.use-case';
+import { RejectApplicationDocumentUseCase } from '../../application/use-cases/application-document/reject-application-document.use-case';
+import { IDateProvider } from '../../application/ports/date-provider.port';
 import { GetInternshipUseCase } from '../../application/use-cases/internship/get-internship.use-case';
 import { GetInternshipHistoryUseCase } from '../../application/use-cases/internship/get-internship-history.use-case';
 import { InternshipModule } from './internship.module';
 
 describe('InternshipModule application wiring', () => {
+  it('constructs application-document acceptance from its existing repository and clock ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (documents: unknown, internships: unknown, dates: unknown) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === AcceptApplicationDocumentUseCase);
+
+    expect(binding?.inject).toEqual([IApplicationDocumentRepository, IInternshipRepository, IDateProvider]);
+    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(AcceptApplicationDocumentUseCase);
+  });
+
+  it('constructs application-document rejection from its existing repository and clock ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (documents: unknown, internships: unknown, dates: unknown) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === RejectApplicationDocumentUseCase);
+
+    expect(binding?.inject).toEqual([IApplicationDocumentRepository, IInternshipRepository, IDateProvider]);
+    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(RejectApplicationDocumentUseCase);
+  });
+
   it('constructs application-document lists from their existing repository ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
       provide?: unknown;
