@@ -48,6 +48,9 @@ import { ITokenGenerator } from '../../application/ports/token-generator.port';
 import { IJwtService } from '../../application/ports/jwt.service.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { IConfigProvider } from '../../application/ports/config-provider.port';
+import { IApplicationLogger } from '../../application/ports/application-logger.port';
+import { IEmailSender } from '../../application/ports/email-sender.port';
+import { NestApplicationLogger } from '../../infrastructure/services/nest-application-logger.service';
 import { IDepartmentNameReader } from '../../application/ports/department-name-reader.port';
 import { TypeOrmDepartmentNameReader } from '../../infrastructure/repositories/typeorm-department-name-reader';
 
@@ -161,7 +164,33 @@ import { TypeOrmDepartmentNameReader } from '../../infrastructure/repositories/t
         new GetMeUseCase(users, departments),
       inject: [IUserRepository, IDepartmentNameReader],
     },
-    PasswordResetRequestUseCase,
+    { provide: IApplicationLogger, useClass: NestApplicationLogger },
+    {
+      provide: PasswordResetRequestUseCase,
+      useFactory: (
+        users: IUserRepository,
+        resetTokens: IPasswordResetTokenRepository,
+        emailSender: IEmailSender,
+        dates: IDateProvider,
+        config: IConfigProvider,
+        logger: IApplicationLogger,
+      ) => new PasswordResetRequestUseCase(
+        users,
+        resetTokens,
+        emailSender,
+        dates,
+        config,
+        logger,
+      ),
+      inject: [
+        IUserRepository,
+        IPasswordResetTokenRepository,
+        IEmailSender,
+        IDateProvider,
+        IConfigProvider,
+        IApplicationLogger,
+      ],
+    },
     {
       provide: PasswordResetConfirmUseCase,
       useFactory: (

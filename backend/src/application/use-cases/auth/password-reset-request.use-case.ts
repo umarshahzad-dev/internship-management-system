@@ -1,4 +1,3 @@
-import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID, createHash } from 'crypto';
 import { PasswordResetToken } from '../../../domain/entities/password-reset-token.entity';
 import { Email } from '../../../domain/value-objects/email.vo';
@@ -7,21 +6,20 @@ import { IPasswordResetTokenRepository } from '../../ports/password-reset-token.
 import { IEmailSender } from '../../ports/email-sender.port';
 import { IDateProvider } from '../../ports/date-provider.port';
 import { IConfigProvider } from '../../ports/config-provider.port';
+import { IApplicationLogger } from '../../ports/application-logger.port';
 
 export interface PasswordResetRequestInput {
   email: string;
 }
 
-@Injectable()
 export class PasswordResetRequestUseCase {
-  private readonly logger = new Logger(PasswordResetRequestUseCase.name);
-
   constructor(
     private readonly userRepository: IUserRepository,
     private readonly passwordResetTokenRepository: IPasswordResetTokenRepository,
     private readonly emailSender: IEmailSender,
     private readonly dateProvider: IDateProvider,
     private readonly config: IConfigProvider,
+    private readonly logger: IApplicationLogger,
   ) {}
 
   async execute(input: PasswordResetRequestInput): Promise<void> {
@@ -66,6 +64,7 @@ export class PasswordResetRequestUseCase {
     } catch (error) {
       // Log the failure; do not reveal whether the email exists.
       this.logger.error(
+        PasswordResetRequestUseCase.name,
         `Failed to send password reset email to ${user.email.toValue()}`,
         error instanceof Error ? error.stack : error,
       );

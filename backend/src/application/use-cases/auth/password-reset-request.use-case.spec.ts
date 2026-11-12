@@ -8,6 +8,7 @@ describe('PasswordResetRequestUseCase', () => {
   let emailSender: any;
   let dateProvider: any;
   let config: any;
+  let applicationLogger: any;
 
   beforeEach(() => {
     userRepository = {
@@ -28,6 +29,7 @@ describe('PasswordResetRequestUseCase', () => {
       get: vi.fn((key, defaultValue) => Promise.resolve(defaultValue)),
       getOrThrow: vi.fn(),
     };
+    applicationLogger = { error: vi.fn(), warn: vi.fn(), log: vi.fn() };
 
     useCase = new PasswordResetRequestUseCase(
       userRepository,
@@ -35,6 +37,7 @@ describe('PasswordResetRequestUseCase', () => {
       emailSender,
       dateProvider,
       config,
+      applicationLogger,
     );
   });
 
@@ -56,5 +59,24 @@ describe('PasswordResetRequestUseCase', () => {
 
     expect(passwordResetTokenRepository.create).toHaveBeenCalled();
     expect(emailSender.send).toHaveBeenCalled();
+  });
+
+  it('logs password-reset email delivery failures without throwing', async () => {
+    userRepository.findByEmail.mockResolvedValue({
+      id: 'user1',
+      email: { toValue: () => 'student@example.com' },
+    });
+    passwordResetTokenRepository.create.mockResolvedValue({});
+    emailSender.send.mockRejectedValue(new Error('smtp unavailable'));
+
+    await expect(
+      useCase.execute({ email: 'student@example.com' }),
+    ).resolves.toBeUndefined();
+
+    expect(applicationLogger.error).toHaveBeenCalledWith(
+      'PasswordResetRequestUseCase',
+      'Failed to send password reset email to student@example.com',
+      expect.stringContaining('smtp unavailable'),
+    );
   });
 });
