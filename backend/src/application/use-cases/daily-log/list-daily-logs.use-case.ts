@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { IDailyLogRepository } from '../../ports/daily-log.repository.port';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
@@ -20,7 +19,6 @@ export interface DailyLogListItem {
   hasAttachment?: boolean;
 }
 
-@Injectable()
 export class ListDailyLogsUseCase {
   constructor(
     private readonly dailyLogRepository: IDailyLogRepository,

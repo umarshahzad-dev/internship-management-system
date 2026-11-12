@@ -13,6 +13,7 @@ import { GenerateStajDefteriUseCase } from '../../application/use-cases/daily-lo
 import { DailyLogRepository } from '../../infrastructure/repositories/daily-log.repository';
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
 import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
+import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { IPdfCompiler } from '../../application/ports/pdf-compiler.port';
 import { TypstCompilerService } from '../../infrastructure/services/typst-compiler.service';
 import { IDateProvider } from '../../application/ports/date-provider.port';
@@ -44,7 +45,12 @@ import { MinioFileStorageService } from '../../infrastructure/services/minio-fil
     { provide: IDateProvider, useClass: SystemDateProvider },
     { provide: IConfigProvider, useClass: EnvConfigProvider },
     CreateDailyLogUseCase,
-    ListDailyLogsUseCase,
+    {
+      provide: ListDailyLogsUseCase,
+      useFactory: (dailyLogRepository: IDailyLogRepository, internshipRepository: IInternshipRepository) =>
+        new ListDailyLogsUseCase(dailyLogRepository, internshipRepository),
+      inject: [IDailyLogRepository, IInternshipRepository],
+    },
     UpdateDailyLogUseCase,
     GenerateStajDefteriUseCase,
     RolesGuard,
