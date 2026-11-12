@@ -4,6 +4,7 @@ import { IHolidayRepository } from '../../application/ports/holiday.repository.p
 import { CalculateWorkingDaysUseCase } from '../../application/use-cases/holiday/calculate-working-days.use-case';
 import { ListHolidaysUseCase } from '../../application/use-cases/holiday/list-holidays.use-case';
 import { CreateHolidayUseCase } from '../../application/use-cases/holiday/create-holiday.use-case';
+import { UpdateHolidayUseCase } from '../../application/use-cases/holiday/update-holiday.use-case';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { HolidayModule } from './holiday.module';
 
@@ -30,6 +31,18 @@ describe('HolidayModule application wiring', () => {
 
     expect(binding?.inject).toEqual([IHolidayRepository]);
     expect(binding?.useFactory?.({})).toBeInstanceOf(ListHolidaysUseCase);
+  });
+
+  it('constructs holiday updates from their existing repository and date ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, HolidayModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (repository: unknown, dates: unknown) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === UpdateHolidayUseCase);
+
+    expect(binding?.inject).toEqual([IHolidayRepository, IDateProvider]);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(UpdateHolidayUseCase);
   });
 
   it('constructs the working-day calculation from the existing holiday repository port', () => {
