@@ -23,6 +23,7 @@ import { StudentInternshipSubmissionService } from './student-internship-submiss
 import { StudentApplicationDocumentService } from './student-application-document.service';
 import { StudentApplicationDraftService } from './student-application-draft.service';
 import { StudentEmployerLinkService } from './student-employer-link.service';
+import { TypeOrmStudentEmployerLinkPersistence } from '../../infrastructure/repositories/typeorm-student-employer-link-persistence';
 import { StudentLogbookSubmissionService } from './student-logbook-submission.service';
 import { StudentPdfService } from './student-pdf.service';
 import { DocumentSource } from '../../domain/enums/document-source.enum';
@@ -243,7 +244,7 @@ describe('StudentService dashboard', () => {
       tokenGenerator as any,
       dateProvider as any,
       configProvider as any,
-      dataSource as any,
+      new TypeOrmStudentEmployerLinkPersistence(dataSource as any),
     );
 
     const logbookSubmissionService = new StudentLogbookSubmissionService(

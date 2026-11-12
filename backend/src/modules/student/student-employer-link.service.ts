@@ -1,16 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { createHash } from 'crypto';
 
 import { DomainException } from '../../common/exceptions/domain.exception';
+import { IStudentEmployerLinkPersistence } from '../../application/ports/student-employer-link-persistence.port';
 import { IStudentEmployerLinkQueryRepository } from '../../application/ports/student-employer-link-query-repository.port';
 import { IConfigProvider } from '../../application/ports/config-provider.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { ITokenGenerator } from '../../application/ports/token-generator.port';
-import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
-import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity';
-import { NotificationOutboxEntity, OutboxStatus } from '../../infrastructure/database/entities/notification-outbox.entity';
 
 @Injectable()
 export class StudentEmployerLinkService {
@@ -21,7 +18,7 @@ export class StudentEmployerLinkService {
     private readonly tokenGenerator: ITokenGenerator,
     private readonly dateProvider: IDateProvider,
     private readonly configProvider: IConfigProvider,
-    private readonly dataSource: DataSource,
+    private readonly employerLinkPersistence: IStudentEmployerLinkPersistence,
   ) {}
 
   async resendEmployerLink(internshipId: string, studentId: string) {
@@ -67,44 +64,21 @@ export class StudentEmployerLinkService {
     );
     const evaluationLink = `${frontendUrls.split(',')[0].trim()}/employer/evaluate/${plainToken}`;
 
-    await this.dataSource.transaction(async (manager) => {
-      await manager.update(
-        EmployerTokenEntity,
-        { internshipId, isUsed: false },
-        { isUsed: true, usedAt: now, consumedAt: now },
+    const supervisorEmail = internship.supervisorEmail?.trim() || internship.supervisor?.email?.trim() || null;
+    if (!supervisorEmail && internship.company?.contactEmail) {
+      this.logger.warn(
+        `Supervisor email missing for internship ${internship.id}. Falling back to company.contactEmail: ${internship.company.contactEmail}`,
       );
+    }
+    const targetEmail = supervisorEmail || internship.company?.contactEmail;
 
-      const newToken = manager.create(EmployerTokenEntity, {
-        tokenHash,
-        internshipId,
-        tokenType: EmployerTokenType.EVALUATION,
-        expiresAt,
-        isUsed: false,
-        usedAt: null,
-        consumedAt: null,
-        createdAt: now,
-      });
-      await manager.save(EmployerTokenEntity, newToken);
-
-      const supervisorEmail = internship.supervisorEmail?.trim() || internship.supervisor?.email?.trim() || null;
-      if (!supervisorEmail && internship.company?.contactEmail) {
-        this.logger.warn(
-          `Supervisor email missing for internship ${internship.id}. Falling back to company.contactEmail: ${internship.company.contactEmail}`,
-        );
-      }
-      const targetEmail = supervisorEmail || internship.company?.contactEmail;
-
-      if (targetEmail) {
-        const outbox = manager.create(NotificationOutboxEntity, {
-          recipientEmail: targetEmail,
-          subject: 'Öğrenci Staj Değerlendirme Anketi (Yenilenen Bağlantı)',
-          body: `<p>Öğrencinin staj değerlendirme bağlantısı yenilendi. Anketi doldurmak için tıklayın: <a href="${evaluationLink}">${evaluationLink}</a></p>`,
-          status: OutboxStatus.PENDING,
-          retryCount: 0,
-          lastError: null,
-        });
-        await manager.save(NotificationOutboxEntity, outbox);
-      }
+    await this.employerLinkPersistence.saveRenewal({
+      internshipId,
+      tokenHash,
+      createdAt: now,
+      expiresAt,
+      recipientEmail: targetEmail,
+      evaluationLink,
     });
 
     return { success: true, expiresAt: expiresAt.toISOString() };
