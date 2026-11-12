@@ -27,7 +27,6 @@ import {
   Button,
   Badge,
   Modal,
-  Textarea,
   Pagination,
   EmptyState,
   ErrorState,
@@ -37,6 +36,7 @@ import {
 } from '../../../components/ui'
 import { useToast } from '../../../components/ui/useToast'
 import { AcademicApplicationDetailOverview } from '../components/AcademicApplicationDetailOverview'
+import { AcademicApplicationReasonModal } from '../components/AcademicApplicationReasonModal'
 
 export function AcademicApplicationsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -359,50 +359,19 @@ export function AcademicApplicationsPage() {
         ) : null}
       </Modal>
 
-      {/* REASON MODAL (Reject or Revision) */}
-      <Modal
+      <AcademicApplicationReasonModal
         open={reasonModal.open}
+        type={reasonModal.type}
+        reason={reasonText}
+        error={reasonError}
+        isPending={rejectMutation.isPending || revisionMutation.isPending}
+        onReasonChange={(reason) => {
+          setReasonText(reason)
+          if (reasonError) setReasonError(null)
+        }}
         onClose={() => setReasonModal({ open: false, type: 'REJECT', appId: null })}
-        title={reasonModal.type === 'REJECT' ? 'Başvuruyu Reddet' : 'Düzeltme Talep Et'}
-      >
-        <div className="space-y-4">
-          <p className="text-xs text-gray-600">
-            {reasonModal.type === 'REJECT'
-              ? 'Öğrencinin staj başvurusu reddedilecektir. Lütfen resmi ret gerekçesini belirtiniz (en az 10 karakter).'
-              : 'Öğrencinin başvuru formu düzenlemeye açılacak ve gerekçe e-posta ile iletilecektir (en az 10 karakter).'}
-          </p>
-
-          <div>
-            <Textarea
-              label="Gerekçe Açıklaması *"
-              rows={4}
-              value={reasonText}
-              error={reasonError || undefined}
-              onChange={(e) => {
-                setReasonText(e.target.value)
-                if (reasonError) setReasonError(null)
-              }}
-              placeholder="Gerekçenizi detaylı olarak yazınız…"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 border-t pt-3">
-            <Button
-              variant="outline"
-              onClick={() => setReasonModal({ open: false, type: 'REJECT', appId: null })}
-            >
-              Vazgeç
-            </Button>
-            <Button
-              variant={reasonModal.type === 'REJECT' ? 'danger' : 'primary'}
-              onClick={handleReasonSubmit}
-              disabled={rejectMutation.isPending || revisionMutation.isPending}
-            >
-              {reasonModal.type === 'REJECT' ? 'Reddi Onayla' : 'Düzeltme Gönder'}
-            </Button>
-          </div>
-        </div>
-      </Modal>
+        onSubmit={handleReasonSubmit}
+      />
       <DocumentPreviewModal
         open={Boolean(previewDocument)}
         onClose={() => setPreviewDocument(null)}

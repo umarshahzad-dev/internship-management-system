@@ -213,6 +213,21 @@ describe('Academic Portal Frontend Features', () => {
     expect(screen.getByText('Kabul Formu')).toBeVisible()
     expect(screen.getByText('kabul-formu.pdf (v2)')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Onayla' })).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Düzeltme İste' }))
+    expect(screen.getByText('Düzeltme Talep Et')).toBeVisible()
+    expect(screen.getByText(/en az 10 karakter/)).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Düzeltme Gönder' }))
+    expect(screen.getByText('Lütfen en az 10 karakterlik açıklayıcı bir gerekçe giriniz.')).toBeVisible()
+
+    fireEvent.change(screen.getByLabelText('Gerekçe Açıklaması *'), {
+      target: { value: 'Eksik belge bilgisi' },
+    })
+    expect(screen.queryByText('Lütfen en az 10 karakterlik açıklayıcı bir gerekçe giriniz.')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Vazgeç' }))
+    expect(screen.queryByText('Düzeltme Talep Et')).not.toBeInTheDocument()
   })
 
   it('renders AcademicDocumentTypesPage without department selector', async () => {
