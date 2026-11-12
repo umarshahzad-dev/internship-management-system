@@ -117,7 +117,35 @@ import { TypeOrmDepartmentNameReader } from '../../infrastructure/repositories/t
         IConfigProvider,
       ],
     },
-    RefreshTokenUseCase,
+    {
+      provide: RefreshTokenUseCase,
+      useFactory: (
+        refreshTokens: IRefreshTokenRepository,
+        users: IUserRepository,
+        sessions: ISessionRepository,
+        tokenGenerator: ITokenGenerator,
+        jwtService: IJwtService,
+        dates: IDateProvider,
+        config: IConfigProvider,
+      ) => new RefreshTokenUseCase(
+        refreshTokens,
+        users,
+        sessions,
+        tokenGenerator,
+        jwtService,
+        dates,
+        config,
+      ),
+      inject: [
+        IRefreshTokenRepository,
+        IUserRepository,
+        ISessionRepository,
+        ITokenGenerator,
+        IJwtService,
+        IDateProvider,
+        IConfigProvider,
+      ],
+    },
     {
       provide: LogoutUseCase,
       useFactory: (

@@ -14,6 +14,7 @@ import { IUserSecurityStateRepository } from '../../application/ports/user-secur
 import { GetMeUseCase } from '../../application/use-cases/auth/get-me.use-case';
 import { LoginUseCase } from '../../application/use-cases/auth/login.use-case';
 import { LogoutUseCase } from '../../application/use-cases/auth/logout.use-case';
+import { RefreshTokenUseCase } from '../../application/use-cases/auth/refresh-token.use-case';
 import { AuthModule } from './auth.module';
 
 describe('AuthModule application wiring', () => {
@@ -77,6 +78,30 @@ describe('AuthModule application wiring', () => {
 
     expect(binding?.inject).toEqual(dependencies);
     expect(testingModule.get(LogoutUseCase)).toBeInstanceOf(LogoutUseCase);
+
+    await testingModule.close();
+  });
+
+  it('resolves RefreshToken from its existing authentication ports through Nest DI', async () => {
+    const binding = providers.find((provider) => provider.provide === RefreshTokenUseCase);
+    const dependencies = [
+      IRefreshTokenRepository,
+      IUserRepository,
+      ISessionRepository,
+      ITokenGenerator,
+      IJwtService,
+      IDateProvider,
+      IConfigProvider,
+    ];
+    const testingModule = await Test.createTestingModule({
+      providers: [
+        ...dependencies.map((dependency) => ({ provide: dependency, useValue: {} })),
+        binding as never,
+      ],
+    }).compile();
+
+    expect(binding?.inject).toEqual(dependencies);
+    expect(testingModule.get(RefreshTokenUseCase)).toBeInstanceOf(RefreshTokenUseCase);
 
     await testingModule.close();
   });
