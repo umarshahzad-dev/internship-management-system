@@ -526,6 +526,52 @@ describe('Student Portal Frontend Features', () => {
     expect(submitBtn).toBeDisabled() // Day 2 is empty -> disabled!
   })
 
+  it('MasterDetailLogbook preserves accordion attachment fallback and revision-only editing', async () => {
+    vi.spyOn(api, 'get').mockResolvedValueOnce({
+      data: [
+        {
+          dayNumber: 1,
+          date: '2026-07-01',
+          id: 'log-1',
+          isFilled: true,
+          isRevisionFlagged: false,
+          revisionNote: null,
+          department: 'Ar-Ge',
+          content: 'İlk gün raporu.',
+          attachmentStorageKey: 'logs/log-1.pdf',
+          attachmentUrl: null,
+        },
+        {
+          dayNumber: 2,
+          date: '2026-07-02',
+          id: 'log-2',
+          isFilled: true,
+          isRevisionFlagged: true,
+          revisionNote: 'İçeriği ayrıntılandırın.',
+          department: 'Test',
+          content: 'İkinci gün raporu.',
+          attachmentStorageKey: null,
+          attachmentUrl: null,
+        },
+      ],
+    } as never)
+
+    renderWithProviders(<MasterDetailLogbook internshipId="int-1" status="REVISION_REQUESTED" />)
+
+    await screen.findByText('Staj Günleri')
+    fireEvent.click(screen.getByRole('button', { name: /Akordeon Görünümü/ }))
+
+    expect(screen.getByText('İlk gün raporu.')).toBeVisible()
+    expect(screen.getByRole('link', { name: /Ek Belgeyi Görüntüle \/ İndir/ }))
+      .toHaveAttribute('href', '/api/v1/daily-logs/log-1/attachment')
+    expect(screen.queryByRole('button', { name: 'Bu Günü Düzenle' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Gün 2/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bu Günü Düzenle' }))
+
+    expect(screen.getByRole('heading', { name: /Gün 2:/ })).toBeVisible()
+  })
+
   it('enforces role guards: student cannot open /academic/applications and sees 403', () => {
     window.history.pushState({}, '', '/academic/applications')
     render(<App isAuthenticated role="STUDENT" />)
