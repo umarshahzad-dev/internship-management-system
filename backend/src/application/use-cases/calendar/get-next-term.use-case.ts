@@ -1,9 +1,7 @@
-import { Injectable } from '@nestjs/common';
 import { IAcademicCalendarRepository } from '../../ports/academic-calendar.repository.port';
 import { IDateProvider } from '../../ports/date-provider.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 
-@Injectable()
 export class GetNextTermUseCase {
   constructor(
     private readonly calendarRepository: IAcademicCalendarRepository,
