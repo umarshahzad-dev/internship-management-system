@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { IUserRepository } from '../../ports/user.repository.port';
 import { ICompanyRepository } from '../../ports/company.repository.port';
@@ -9,7 +8,6 @@ import {
   VerifySignatureResponse,
 } from '../../mappers/public-verification.mapper';
 
-@Injectable()
 export class VerifyInternshipSignatureUseCase {
   constructor(
     private readonly internshipRepository: IInternshipRepository,

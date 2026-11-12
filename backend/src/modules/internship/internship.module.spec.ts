@@ -5,11 +5,27 @@ import { IInternshipRepository } from '../../application/ports/internship.reposi
 import { IUserRepository } from '../../application/ports/user.repository.port';
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
 import { ListInternshipsUseCase } from '../../application/use-cases/internship/list-internships.use-case';
+import { VerifyInternshipSignatureUseCase } from '../../application/use-cases/internship/verify-internship-signature.use-case';
+import { IDepartmentRepository } from '../../application/ports/department.repository.port';
 import { GetInternshipUseCase } from '../../application/use-cases/internship/get-internship.use-case';
 import { GetInternshipHistoryUseCase } from '../../application/use-cases/internship/get-internship-history.use-case';
 import { InternshipModule } from './internship.module';
 
 describe('InternshipModule application wiring', () => {
+  it('constructs public signature verification from its existing repository ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === VerifyInternshipSignatureUseCase);
+
+    expect(binding?.inject).toEqual([
+      IInternshipRepository, IUserRepository, ICompanyRepository, IDepartmentRepository,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {}, {})).toBeInstanceOf(VerifyInternshipSignatureUseCase);
+  });
+
   it('constructs internship lists from their existing repository ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
       provide?: unknown;

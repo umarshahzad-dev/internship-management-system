@@ -27,6 +27,7 @@ import { IApplicationDocumentRepository } from '../../application/ports/applicat
 import { IEmployerTokenRepository } from '../../application/ports/employer-token.repository.port';
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
 import { IUserRepository } from '../../application/ports/user.repository.port';
+import { IDepartmentRepository } from '../../application/ports/department.repository.port';
 import { ISgkTrackingRepository } from '../../application/ports/sgk-tracking.repository.port';
 import { IEmployerEvaluationRepository } from '../../application/ports/employer-evaluation.repository.port';
 import { ITokenGenerator } from '../../application/ports/token-generator.port';
@@ -147,7 +148,16 @@ import { NodeLocalFileReader } from '../../infrastructure/services/node-local-fi
     EmployerApproveApplicationUseCase,
     CompleteInternshipUseCase,
     FinalizeInternshipUseCase,
-    VerifyInternshipSignatureUseCase,
+    {
+      provide: VerifyInternshipSignatureUseCase,
+      useFactory: (
+        internships: IInternshipRepository,
+        users: IUserRepository,
+        companies: ICompanyRepository,
+        departments: IDepartmentRepository,
+      ) => new VerifyInternshipSignatureUseCase(internships, users, companies, departments),
+      inject: [IInternshipRepository, IUserRepository, ICompanyRepository, IDepartmentRepository],
+    },
     GenerateApplicationFormUseCase,
     GenerateZorunluStajBelgesiUseCase,
     GenerateSicilFisiUseCase,
