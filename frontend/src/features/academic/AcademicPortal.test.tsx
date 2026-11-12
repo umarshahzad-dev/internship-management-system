@@ -280,11 +280,15 @@ describe('Academic Portal Frontend Features', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Değerlendir' }))
 
     expect(await screen.findByText(/Staj Defteri ve Notlandırma: Deniz Arslan/)).toBeVisible()
+    expect(screen.getByText(/Örnek Savunma · 2026-07-01/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Listeye Dön' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Staj Defteri PDF' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Sicil Fişi PDF' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Düzeltme İste' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Kaldı (Başarısız)' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Geçti (Başarılı)' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Listeye Dön' }))
+    expect(await screen.findByText('Deniz Arslan')).toBeVisible()
   })
 
   it('renders AcademicDocumentTypesPage without department selector', async () => {

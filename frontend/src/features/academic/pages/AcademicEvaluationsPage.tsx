@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
 import { DocumentTitle } from '../../../routes/pages'
 import {
   downloadEvaluationDocument,
@@ -15,7 +14,6 @@ import {
   PageHeader,
   Panel,
   DataToolbar,
-  Button,
   Pagination,
   EmptyState,
   ErrorState,
@@ -28,9 +26,9 @@ import { EvaluationFinalizationModal } from '../components/EvaluationFinalizatio
 import { EvaluationRevisionModal } from '../components/EvaluationRevisionModal'
 import { ManualEvaluationModal } from '../components/ManualEvaluationModal'
 import { AcademicEmployerEvaluationSummary } from '../components/AcademicEmployerEvaluationSummary'
-import { AcademicEvaluationDocumentActions } from '../components/AcademicEvaluationDocumentActions'
 import { AcademicEvaluationActionBar } from '../components/AcademicEvaluationActionBar'
 import { AcademicEvaluationQueueTable } from '../components/AcademicEvaluationQueueTable'
+import { AcademicEvaluationDetailHeader } from '../components/AcademicEvaluationDetailHeader'
 
 export function AcademicEvaluationsPage() {
   const [activeTab] = useState('ALL')
@@ -233,34 +231,19 @@ export function AcademicEvaluationsPage() {
       <>
         <DocumentTitle title={`Staj Defteri Değerlendirme · ${detail?.student.name || ''}`} />
         <div className="space-y-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b pb-4">
-            <div className="flex items-center gap-3">
-              <Button
-                variant="outline"
-                onClick={() => setSelectedInternshipId(null)}
-                className="flex items-center gap-1.5"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <span>Listeye Dön</span>
-              </Button>
-              <div>
-                <h1 className="text-lg font-bold text-navy">
-                  Staj Defteri ve Notlandırma: {detail?.student.name} ({detail?.student.number})
-                </h1>
-                <p className="text-xs text-gray-500">
-                  {detail?.company.name} · {detail?.internship.startDate} &rarr; {detail?.internship.endDate} ({detail?.internship.totalDays} Günlük Kayıt)
-                </p>
-              </div>
-            </div>
-
-            <AcademicEvaluationDocumentActions
-              internshipId={selectedInternshipId}
-              studentNumber={detail?.student.number}
-              isCompleted={detail?.internship.status === 'COMPLETED'}
-              onDownload={(url, filename) => void handleDownloadDoc(url, filename)}
-              onPreview={setPreviewDocument}
-            />
-          </div>
+          <AcademicEvaluationDetailHeader
+            internshipId={selectedInternshipId}
+            studentName={detail?.student.name}
+            studentNumber={detail?.student.number}
+            companyName={detail?.company.name}
+            startDate={detail?.internship.startDate}
+            endDate={detail?.internship.endDate}
+            totalDays={detail?.internship.totalDays}
+            isCompleted={detail?.internship.status === 'COMPLETED'}
+            onBack={() => setSelectedInternshipId(null)}
+            onDownload={(url, filename) => void handleDownloadDoc(url, filename)}
+            onPreview={setPreviewDocument}
+          />
 
           {detailQuery.isLoading ? (
             <LoadingState label="Staj defteri ve kayıtlar yükleniyor…" />
