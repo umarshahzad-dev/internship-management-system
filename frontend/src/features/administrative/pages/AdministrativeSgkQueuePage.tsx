@@ -7,6 +7,7 @@ import { Badge, Button, DataToolbar, DocumentPreviewModal, EmptyState, ErrorStat
 import { downloadBlob } from '../../../lib/download-blob'
 import { DocumentTitle } from '../../../routes/pages'
 import { SgkProcessingModal, type SgkItemContext } from '../components/SgkProcessingModal'
+import { matchesAdministrativeSgkSearch } from '../model/administrative-sgk-search'
 import {
   exportAdministrativeSgkQueue,
   fetchAdministrativeSgkQueue,
@@ -46,12 +47,7 @@ export function AdministrativeSgkQueuePage() {
 
   // Filter by search (studentName or studentNumber) and status
   const filteredRows = allRows.filter((row) => {
-    const q = search.trim().toLocaleLowerCase('tr-TR')
-    const matchesSearch =
-      !q ||
-      (row.studentName?.toLocaleLowerCase('tr-TR').includes(q) ?? false) ||
-      (row.studentNumber?.toLocaleLowerCase('tr-TR').includes(q) ?? false) ||
-      (row.companyName?.toLocaleLowerCase('tr-TR').includes(q) ?? false)
+    const matchesSearch = matchesAdministrativeSgkSearch(row, search)
     const matchesStatus = !statusFilter || row.status === statusFilter
     return matchesSearch && matchesStatus
   })

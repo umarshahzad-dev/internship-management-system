@@ -8,6 +8,7 @@ import { downloadBlob } from '../../../lib/download-blob'
 import { DocumentTitle } from '../../../routes/pages'
 import { AdministrativeInternshipStatusBadge } from '../components/AdministrativeInternshipStatusBadge'
 import { AdministrativeInternshipsTable } from '../components/AdministrativeInternshipsTable'
+import { matchesAdministrativeSgkSearch } from '../model/administrative-sgk-search'
 import type { InternshipArchiveItem } from '../components/AdministrativeInternshipsTable'
 
 const statusOptions = [
@@ -44,12 +45,7 @@ export function AdministrativeInternshipsPage() {
   const allRows = query.data ?? []
 
   const filteredRows = allRows.filter((row) => {
-    const q = search.trim().toLocaleLowerCase('tr-TR')
-    const matchesSearch =
-      !q ||
-      (row.studentName?.toLocaleLowerCase('tr-TR').includes(q) ?? false) ||
-      (row.studentNumber?.toLocaleLowerCase('tr-TR').includes(q) ?? false) ||
-      (row.companyName?.toLocaleLowerCase('tr-TR').includes(q) ?? false)
+    const matchesSearch = matchesAdministrativeSgkSearch(row, search)
 
     const rowStatus = row.internshipStatus || row.status || ''
     const matchesStatus = !statusFilter || rowStatus === statusFilter

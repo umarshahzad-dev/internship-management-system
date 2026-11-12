@@ -55,4 +55,29 @@ describe('AdministrativeInternshipsPage', () => {
     expect(screen.getByText('Aktif Sigortalı')).toBeVisible()
     expect(screen.getByText('Bu kayıt için henüz SGK belgesi yüklenmemiş.')).toBeVisible()
   })
+
+  it('filters the administrative archive by the existing student and company search fields', async () => {
+    const otherRow = {
+      ...archiveRow,
+      id: 'sgk-row-2',
+      internshipId: 'internship-2',
+      studentId: 'student-2',
+      studentName: 'Bora Student',
+      studentNumber: '2024002',
+      companyName: 'Another Company',
+    }
+    vi.spyOn(api, 'get').mockResolvedValue({ data: [archiveRow, otherRow] } as never)
+
+    renderPage()
+
+    expect(await screen.findByRole('row', { name: /Ada Student/ })).toBeVisible()
+    expect(screen.getByRole('row', { name: /Bora Student/ })).toBeVisible()
+
+    fireEvent.change(screen.getByPlaceholderText('Öğrenci adı, numarası veya firma ara…'), {
+      target: { value: 'example ltd' },
+    })
+
+    expect(screen.getByRole('row', { name: /Ada Student/ })).toBeVisible()
+    expect(screen.queryByRole('row', { name: /Bora Student/ })).not.toBeInTheDocument()
+  })
 })
