@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { IInternshipStatusHistoryRepository } from '../../ports/internship-status-history.repository.port';
@@ -12,7 +11,6 @@ import { SgkTracking } from '../../../domain/entities/sgk-tracking.entity';
 import { DocumentSource } from '../../../domain/enums/document-source.enum';
 import { SgkStatus } from '../../../domain/enums/sgk-status.enum';
 
-@Injectable()
 export class ApproveInternshipUseCase {
   constructor(
     private readonly internshipRepository: IInternshipRepository,
