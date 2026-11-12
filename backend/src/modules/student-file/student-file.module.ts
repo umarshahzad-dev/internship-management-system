@@ -3,7 +3,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { StudentFileController } from './student-file.controller';
 import { GetStudentFileUseCase } from '../../application/use-cases/student-file/get-student-file.use-case';
-import { STUDENT_FILE_READER } from '../../application/ports/student-file-reader.port';
+import {
+  STUDENT_FILE_READER,
+  type StudentFileReaderPort,
+} from '../../application/ports/student-file-reader.port';
 import { TypeOrmStudentFileReader } from '../../infrastructure/repositories/typeorm-student-file-reader';
 import { UserEntity } from '../../infrastructure/database/entities/user.entity';
 import { DepartmentEntity } from '../../infrastructure/database/entities/department.entity';
@@ -30,8 +33,12 @@ import { FinalGradeEntity } from '../../infrastructure/database/entities/final-g
   ],
   controllers: [StudentFileController],
   providers: [
-    GetStudentFileUseCase,
     { provide: STUDENT_FILE_READER, useClass: TypeOrmStudentFileReader },
+    {
+      provide: GetStudentFileUseCase,
+      useFactory: (reader: StudentFileReaderPort) => new GetStudentFileUseCase(reader),
+      inject: [STUDENT_FILE_READER],
+    },
   ],
 })
 export class StudentFileModule {}

@@ -1,4 +1,3 @@
-import { Inject, Injectable } from '@nestjs/common';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { UserRole } from '../../../domain/value-objects/role.vo';
 import {
@@ -6,12 +5,8 @@ import {
   StudentFileReaderPort,
 } from '../../ports/student-file-reader.port';
 
-@Injectable()
 export class GetStudentFileUseCase {
-  constructor(
-    @Inject(STUDENT_FILE_READER)
-    private readonly studentFileReader: StudentFileReaderPort,
-  ) {}
+  constructor(private readonly studentFileReader: StudentFileReaderPort) {}
 
   async execute(studentId: string, role: UserRole, callerDepartmentId: string | null) {
     const student = await this.studentFileReader.findStudent(studentId);
