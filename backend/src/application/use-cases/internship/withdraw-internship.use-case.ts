@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Internship } from '../../../domain/entities/internship.entity';
 import { InternshipStatusHistory } from '../../../domain/entities/internship-status-history.entity';
@@ -8,7 +7,6 @@ import { IDateProvider } from '../../ports/date-provider.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
 
-@Injectable()
 export class WithdrawInternshipUseCase {
   constructor(
     private readonly internshipRepository: IInternshipRepository,

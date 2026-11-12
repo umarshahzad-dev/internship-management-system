@@ -203,7 +203,15 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
       inject: [IInternshipRepository, IDateProvider],
     },
     SubmitInternshipUseCase,
-    WithdrawInternshipUseCase,
+    {
+      provide: WithdrawInternshipUseCase,
+      useFactory: (
+        internships: IInternshipRepository,
+        history: IInternshipStatusHistoryRepository,
+        dates: IDateProvider,
+      ) => new WithdrawInternshipUseCase(internships, history, dates),
+      inject: [IInternshipRepository, IInternshipStatusHistoryRepository, IDateProvider],
+    },
     ApproveInternshipUseCase,
     RejectInternshipUseCase,
     RequestRevisionInternshipUseCase,
