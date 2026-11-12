@@ -4,6 +4,7 @@ import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { StudentDashboardService } from './student-dashboard.service';
 import { TypeOrmStudentDashboardQueryRepository } from '../../infrastructure/repositories/typeorm-student-dashboard-query.repository';
 import { TypeOrmStudentApplicationDocumentRepository } from '../../infrastructure/repositories/typeorm-student-application-document.repository';
+import { TypeOrmStudentInternshipWithdrawalRepository } from '../../infrastructure/repositories/typeorm-student-internship-withdrawal.repository';
 import { StudentInternshipQueryService } from './student-internship-query.service';
 import { StudentLogbookQueryService } from './student-logbook-query.service';
 import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
@@ -176,8 +177,7 @@ describe('StudentService dashboard', () => {
       workingDaysCalc as any,
     );
     const withdrawalService = new StudentInternshipWithdrawalService(
-      dataSource as any,
-      internshipRepo as any,
+      new TypeOrmStudentInternshipWithdrawalRepository(dataSource as any, internshipRepo as any),
       dateProvider as any,
     );
     const dailyLogMaintenanceRepository = {
