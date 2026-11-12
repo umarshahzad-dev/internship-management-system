@@ -2,10 +2,24 @@ import { MODULE_METADATA } from '@nestjs/common/constants';
 import { describe, expect, it } from 'vitest';
 import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
+import { IDateProvider } from '../../application/ports/date-provider.port';
 import { ListDailyLogsUseCase } from '../../application/use-cases/daily-log/list-daily-logs.use-case';
+import { UpdateDailyLogUseCase } from '../../application/use-cases/daily-log/update-daily-log.use-case';
 import { DailyLogModule } from './daily-log.module';
 
 describe('DailyLogModule application wiring', () => {
+  it('constructs the daily log update use case from its existing ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, DailyLogModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === UpdateDailyLogUseCase);
+
+    expect(binding?.inject).toEqual([IDailyLogRepository, IInternshipRepository, IDateProvider]);
+    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(UpdateDailyLogUseCase);
+  });
+
   it('constructs the daily log query from its existing repository ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, DailyLogModule) as Array<{
       provide?: unknown;

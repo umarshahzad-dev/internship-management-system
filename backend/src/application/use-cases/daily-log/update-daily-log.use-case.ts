@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { DailyLog } from '../../../domain/entities/daily-log.entity';
 import { IDailyLogRepository } from '../../ports/daily-log.repository.port';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
@@ -21,7 +20,6 @@ export interface UpdateDailyLogResult {
   updatedAt: string;
 }
 
-@Injectable()
 export class UpdateDailyLogUseCase {
   constructor(
     private readonly dailyLogRepository: IDailyLogRepository,

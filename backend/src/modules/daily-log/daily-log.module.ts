@@ -51,7 +51,15 @@ import { MinioFileStorageService } from '../../infrastructure/services/minio-fil
         new ListDailyLogsUseCase(dailyLogRepository, internshipRepository),
       inject: [IDailyLogRepository, IInternshipRepository],
     },
-    UpdateDailyLogUseCase,
+    {
+      provide: UpdateDailyLogUseCase,
+      useFactory: (
+        dailyLogRepository: IDailyLogRepository,
+        internshipRepository: IInternshipRepository,
+        dateProvider: IDateProvider,
+      ) => new UpdateDailyLogUseCase(dailyLogRepository, internshipRepository, dateProvider),
+      inject: [IDailyLogRepository, IInternshipRepository, IDateProvider],
+    },
     GenerateStajDefteriUseCase,
     RolesGuard,
   ],
