@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { IHolidayRepository } from '../../ports/holiday.repository.port';
 
 export interface HolidayListItem {
@@ -8,7 +7,6 @@ export interface HolidayListItem {
   name: string;
 }
 
-@Injectable()
 export class ListHolidaysUseCase {
   constructor(private readonly holidayRepository: IHolidayRepository) {}
 
