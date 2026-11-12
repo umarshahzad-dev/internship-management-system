@@ -7,9 +7,29 @@ import { GetSgkHistoryUseCase } from '../../application/use-cases/sgk/get-sgk-hi
 import { ISgkStatusHistoryRepository } from '../../application/ports/sgk-status-history.repository.port';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { DownloadSgkDocumentUseCase } from '../../application/use-cases/sgk/download-sgk-document.use-case';
+import { UpdateSgkStatusUseCase } from '../../application/use-cases/sgk/update-sgk-status.use-case';
+import { IDateProvider } from '../../application/ports/date-provider.port';
+import { ISgkStatusPersistence } from '../../application/ports/sgk-status-persistence.port';
 import { SgkModule } from './sgk.module';
 
 describe('SgkModule application wiring', () => {
+  it('constructs the SGK status transition from its existing ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === UpdateSgkStatusUseCase);
+
+    expect(binding?.inject).toEqual([
+      ISgkTrackingRepository,
+      IInternshipRepository,
+      IDateProvider,
+      ISgkStatusPersistence,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {}, {})).toBeInstanceOf(UpdateSgkStatusUseCase);
+  });
+
   it('constructs SGK document downloads from their existing ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Array<{
       provide?: unknown;

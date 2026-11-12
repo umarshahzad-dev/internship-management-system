@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { SgkTracking } from '../../../domain/entities/sgk-tracking.entity';
 import { SgkStatus } from '../../../domain/enums/sgk-status.enum';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
@@ -22,7 +21,6 @@ export interface UpdateSgkStatusResult {
   documentPath: string | null;
 }
 
-@Injectable()
 export class UpdateSgkStatusUseCase {
   constructor(
     private readonly sgkTrackingRepository: ISgkTrackingRepository,

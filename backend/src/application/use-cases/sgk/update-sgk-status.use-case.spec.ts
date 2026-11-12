@@ -115,6 +115,79 @@ describe('UpdateSgkStatusUseCase', () => {
     expect(statusPersistence.persistStatusChange).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [SgkStatus.PENDING, SgkStatus.SUBMITTED, false],
+    [SgkStatus.SUBMITTED, SgkStatus.ACTIVE, true],
+  ])('preserves the allowed %s to %s transition', async (fromStatus, newStatus, shouldTransitionInternship) => {
+    tracking = new SgkTracking(
+      trackingId,
+      internshipId,
+      fromStatus,
+      null,
+      tracking.createdAt,
+      tracking.updatedAt,
+    );
+    sgkTrackingRepository.findById.mockResolvedValue(tracking);
+
+    await expect(useCase.execute({
+      sgkTrackingId: trackingId,
+      newStatus,
+      userId,
+      departmentId,
+    })).resolves.toMatchObject({ status: newStatus });
+
+    expect(statusPersistence.persistStatusChange).toHaveBeenCalledWith(expect.objectContaining({
+      tracking,
+      newStatus,
+      shouldTransitionInternship,
+    }));
+  });
+
+  it.each([
+    [SgkStatus.SUBMITTED, SgkStatus.PENDING],
+    [SgkStatus.ACTIVE, SgkStatus.SUBMITTED],
+  ])('preserves rejection of the %s to %s transition', async (fromStatus, newStatus) => {
+    tracking = new SgkTracking(
+      trackingId,
+      internshipId,
+      fromStatus,
+      null,
+      tracking.createdAt,
+      tracking.updatedAt,
+    );
+    sgkTrackingRepository.findById.mockResolvedValue(tracking);
+
+    await expect(useCase.execute({
+      sgkTrackingId: trackingId,
+      newStatus,
+      userId,
+      departmentId,
+    })).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION', statusCode: 409 });
+    expect(statusPersistence.persistStatusChange).not.toHaveBeenCalled();
+  });
+
+  it('preserves missing tracking and internship errors without requesting persistence', async () => {
+    sgkTrackingRepository.findById.mockResolvedValue(null);
+    await expect(useCase.execute({
+      sgkTrackingId: trackingId,
+      newStatus: SgkStatus.ACTIVE,
+      userId,
+      departmentId,
+    })).rejects.toMatchObject({ code: 'NOT_FOUND', statusCode: 404 });
+    expect(dateProvider.now).not.toHaveBeenCalled();
+    expect(statusPersistence.persistStatusChange).not.toHaveBeenCalled();
+
+    sgkTrackingRepository.findById.mockResolvedValue(tracking);
+    internshipRepository.findById.mockResolvedValue(null);
+    await expect(useCase.execute({
+      sgkTrackingId: trackingId,
+      newStatus: SgkStatus.ACTIVE,
+      userId,
+      departmentId,
+    })).rejects.toMatchObject({ code: 'NOT_FOUND', statusCode: 404 });
+    expect(statusPersistence.persistStatusChange).not.toHaveBeenCalled();
+  });
+
   it('does not request internship transition for SGK activation in another internship state', async () => {
     internship = new Internship(
       internship.id,
