@@ -27,7 +27,11 @@ import { RolesGuard } from '../user/guards/roles.guard';
       useClass: TypeOrmDepartmentDeletionRepository,
     },
     { provide: IDateProvider, useClass: SystemDateProvider },
-    ListDepartmentsUseCase,
+    {
+      provide: ListDepartmentsUseCase,
+      useFactory: (repository: IDepartmentRepository) => new ListDepartmentsUseCase(repository),
+      inject: [IDepartmentRepository],
+    },
     CreateDepartmentUseCase,
     UpdateDepartmentUseCase,
     DeleteDepartmentUseCase,

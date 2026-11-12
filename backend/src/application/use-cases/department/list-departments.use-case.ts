@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { IDepartmentRepository } from '../../ports/department.repository.port';
 import { paginate, PaginatedResult } from '../../../common/pagination/paginate';
 
@@ -12,7 +11,6 @@ export interface DepartmentListItem {
   updatedAt: string;
 }
 
-@Injectable()
 export class ListDepartmentsUseCase {
   constructor(private readonly departmentRepository: IDepartmentRepository) {}
 
