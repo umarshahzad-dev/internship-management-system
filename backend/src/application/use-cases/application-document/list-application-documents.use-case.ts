@@ -1,4 +1,3 @@
-import { Injectable, Optional } from '@nestjs/common';
 import { IApplicationDocumentRepository } from '../../ports/application-document.repository.port';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { ApplicationDocumentStatus } from '../../../domain/enums/application-document-status.enum';
@@ -27,12 +26,11 @@ export interface ApplicationDocumentListItem {
   documentTypeSource?: string;
 }
 
-@Injectable()
 export class ListApplicationDocumentsUseCase {
   constructor(
     private readonly applicationDocumentRepository: IApplicationDocumentRepository,
     private readonly internshipRepository: IInternshipRepository,
-    @Optional() private readonly documentTypeRepository?: IDocumentTypeRepository,
+    private readonly documentTypeRepository?: IDocumentTypeRepository,
   ) {}
 
   async execute(

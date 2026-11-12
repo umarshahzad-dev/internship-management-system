@@ -63,6 +63,7 @@ import { RolesGuard } from '../user/guards/roles.guard';
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { MinioFileStorageService } from '../../infrastructure/services/minio-file-storage.service';
 import { DownloadApplicationDocumentUseCase } from '../../application/use-cases/application-document/download-application-document.use-case';
+import { ListApplicationDocumentsUseCase } from '../../application/use-cases/application-document/list-application-documents.use-case';
 import { DepartmentModule } from '../department/department.module';
 import { QrCodeService } from '../../infrastructure/services/qr-code.service';
 import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port';
@@ -115,6 +116,15 @@ import { NodeLocalFileReader } from '../../infrastructure/services/node-local-fi
     },
     { provide: IFileStorage, useClass: MinioFileStorageService },
     { provide: IPdfCompiler, useClass: TypstCompilerService },
+    {
+      provide: ListApplicationDocumentsUseCase,
+      useFactory: (
+        documents: IApplicationDocumentRepository,
+        internships: IInternshipRepository,
+        documentTypes: IDocumentTypeRepository,
+      ) => new ListApplicationDocumentsUseCase(documents, internships, documentTypes),
+      inject: [IApplicationDocumentRepository, IInternshipRepository, IDocumentTypeRepository],
+    },
     {
       provide: DownloadApplicationDocumentUseCase,
       useFactory: (

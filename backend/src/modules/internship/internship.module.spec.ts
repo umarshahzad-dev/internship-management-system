@@ -9,13 +9,29 @@ import { VerifyInternshipSignatureUseCase } from '../../application/use-cases/in
 import { VerifyZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/verify-zorunlu-staj-belgesi.use-case';
 import { IDepartmentRepository } from '../../application/ports/department.repository.port';
 import { IApplicationDocumentRepository } from '../../application/ports/application-document.repository.port';
+import { IDocumentTypeRepository } from '../../application/ports/document-type.repository.port';
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { DownloadApplicationDocumentUseCase } from '../../application/use-cases/application-document/download-application-document.use-case';
+import { ListApplicationDocumentsUseCase } from '../../application/use-cases/application-document/list-application-documents.use-case';
 import { GetInternshipUseCase } from '../../application/use-cases/internship/get-internship.use-case';
 import { GetInternshipHistoryUseCase } from '../../application/use-cases/internship/get-internship-history.use-case';
 import { InternshipModule } from './internship.module';
 
 describe('InternshipModule application wiring', () => {
+  it('constructs application-document lists from their existing repository ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (documents: unknown, internships: unknown, documentTypes: unknown) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === ListApplicationDocumentsUseCase);
+
+    expect(binding?.inject).toEqual([
+      IApplicationDocumentRepository, IInternshipRepository, IDocumentTypeRepository,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(ListApplicationDocumentsUseCase);
+  });
+
   it('constructs application-document downloads from their existing repository and storage ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
       provide?: unknown;
