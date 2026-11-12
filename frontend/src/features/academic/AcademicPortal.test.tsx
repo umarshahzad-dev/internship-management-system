@@ -5,6 +5,7 @@ import { describe, expect, it, vi, afterEach } from 'vitest'
 import { api } from '../../lib/api'
 import { AcademicDashboardPage } from './pages/AcademicDashboardPage'
 import { AcademicApplicationsPage } from './pages/AcademicApplicationsPage'
+import { AcademicEvaluationsPage } from './pages/AcademicEvaluationsPage'
 import { AcademicDocumentTypesPage } from './pages/AcademicDocumentTypesPage'
 import { AcademicResourcesPage } from './pages/AcademicResourcesPage'
 import { AcademicStudentsPage } from './pages/AcademicStudentsPage'
@@ -228,6 +229,55 @@ describe('Academic Portal Frontend Features', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Vazgeç' }))
     expect(screen.queryByText('Düzeltme Talep Et')).not.toBeInTheDocument()
+  })
+
+  it('AcademicEvaluationsPage preserves document actions and the completion-only Sicil Fişi gate', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/academic/evaluations') {
+        return {
+          data: {
+            items: [{
+              internshipId: 'internship-evaluation-1',
+              studentName: 'Deniz Arslan',
+              studentNumber: '2026010',
+              companyName: 'Örnek Savunma',
+              endDate: '2026-08-30',
+              employerEvaluationStatus: 'PENDING',
+              submittedAt: null,
+            }],
+            total: 1,
+            page: 1,
+            limit: 15,
+          },
+        } as any
+      }
+      if (url === '/academic/evaluations/internship-evaluation-1') {
+        return {
+          data: {
+            internship: {
+              id: 'internship-evaluation-1',
+              startDate: '2026-07-01',
+              endDate: '2026-08-30',
+              totalDays: 40,
+              status: 'PENDING_EVALUATION',
+            },
+            student: { name: 'Deniz Arslan', number: '2026010', department: 'Bilgisayar Mühendisliği' },
+            company: { name: 'Örnek Savunma', supervisorName: 'Ece Demir' },
+            logs: [],
+            evaluation: null,
+            documents: { basvuruFormuUrl: '', stajDefteriUrl: '', sicilFisiUrl: null },
+          },
+        } as any
+      }
+      return { data: {} } as any
+    })
+
+    renderWithProviders(<AcademicEvaluationsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Değerlendir' }))
+
+    expect(await screen.findByText(/Staj Defteri ve Notlandırma: Deniz Arslan/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Staj Defteri PDF' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Sicil Fişi PDF' })).toBeDisabled()
   })
 
   it('renders AcademicDocumentTypesPage without department selector', async () => {

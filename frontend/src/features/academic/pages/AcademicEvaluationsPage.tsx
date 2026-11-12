@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   XCircle,
   AlertTriangle,
-  FileText,
   Clock,
   ArrowLeft,
 } from 'lucide-react'
@@ -41,6 +40,7 @@ import {
   AcademicEmployerEvaluationSummary,
   EmployerEvaluationStatusBadge,
 } from '../components/AcademicEmployerEvaluationSummary'
+import { AcademicEvaluationDocumentActions } from '../components/AcademicEvaluationDocumentActions'
 
 export function AcademicEvaluationsPage() {
   const [activeTab] = useState('ALL')
@@ -314,45 +314,13 @@ export function AcademicEvaluationsPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                id="btn-download-staj-defteri"
-                onClick={() => void handleDownloadDoc(`/internships/${selectedInternshipId}/staj-defteri`, `staj-defteri-${detail?.student.number || 'belge'}.pdf`)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-navy hover:bg-gray-50 shadow-sm transition"
-              >
-                <FileText className="h-3.5 w-3.5" />
-                <span>Staj Defteri PDF</span>
-              </button>
-              <button type="button" onClick={() => setPreviewDocument({ url: `/internships/${selectedInternshipId}/staj-defteri`, filename: `staj-defteri-${detail?.student.number || 'belge'}.pdf` })} className="inline-flex items-center gap-1.5 rounded-lg border border-navy/30 bg-white px-3 py-1.5 text-xs font-semibold text-navy hover:bg-navy/5 shadow-sm transition">Görüntüle</button>
-
-              {detail?.internship.status === 'COMPLETED' ? (
-                <>
-                  <button
-                  type="button"
-                  id="btn-download-sicil-fisi"
-                  onClick={() => void handleDownloadDoc(`/internships/${selectedInternshipId}/sicil-fisi`, `sicil-fisi-${detail?.student.number || 'belge'}.pdf`)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-purple-300 bg-purple-50 px-3 py-1.5 text-xs font-semibold text-purple-800 hover:bg-purple-100 shadow-sm transition"
-                >
-                  <FileSignature className="h-3.5 w-3.5" />
-                  <span>Sicil Fişi PDF</span>
-                  </button>
-                  <button type="button" onClick={() => setPreviewDocument({ url: `/internships/${selectedInternshipId}/sicil-fisi`, filename: `sicil-fisi-${detail?.student.number || 'belge'}.pdf` })} className="inline-flex items-center gap-1.5 rounded-lg border border-purple-300 bg-purple-50 px-3 py-1.5 text-xs font-semibold text-purple-800 hover:bg-purple-100 shadow-sm transition">Görüntüle</button>
-                </>
-              ) : (
-                <span title="Staj tamamlanmadan indirilemez">
-                  <button
-                    type="button"
-                    id="btn-download-sicil-fisi-disabled"
-                    disabled
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-400 cursor-not-allowed shadow-none"
-                  >
-                    <FileSignature className="h-3.5 w-3.5" />
-                    <span>Sicil Fişi PDF</span>
-                  </button>
-                </span>
-              )}
-            </div>
+            <AcademicEvaluationDocumentActions
+              internshipId={selectedInternshipId}
+              studentNumber={detail?.student.number}
+              isCompleted={detail?.internship.status === 'COMPLETED'}
+              onDownload={(url, filename) => void handleDownloadDoc(url, filename)}
+              onPreview={setPreviewDocument}
+            />
           </div>
 
           {detailQuery.isLoading ? (
