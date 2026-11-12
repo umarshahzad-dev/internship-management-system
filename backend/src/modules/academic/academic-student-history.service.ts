@@ -2,12 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { IAcademicStudentHistoryRepository } from '../../application/ports/academic-student-history-repository.port';
 import { UserRole } from '../../domain/value-objects/role.vo';
-
-function safeDate(value: Date | string | null | undefined): string {
-  if (!value) return '';
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
-  return String(value).slice(0, 10);
-}
+import { safeDate } from './academic-formatters';
 
 @Injectable()
 export class AcademicStudentHistoryService {
