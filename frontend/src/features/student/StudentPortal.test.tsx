@@ -616,6 +616,75 @@ describe('Student Portal Frontend Features', () => {
     expect(screen.getByLabelText('Çalışılan Departman / Birim')).toHaveValue('Test')
   })
 
+  it('MasterDetailLogbook preserves editable daily-log fields and multipart update payload', async () => {
+    const updateRequest = vi.spyOn(api, 'patch').mockResolvedValue({ data: {} } as never)
+    vi.spyOn(api, 'get').mockResolvedValueOnce({
+      data: [
+        {
+          dayNumber: 1,
+          date: '2026-07-01',
+          id: 'log-1',
+          isFilled: true,
+          isRevisionFlagged: false,
+          revisionNote: null,
+          department: 'Ar-Ge',
+          content: 'Önceki rapor.',
+          attachmentStorageKey: null,
+        },
+      ],
+    } as never)
+
+    const view = renderWithProviders(<MasterDetailLogbook internshipId="int-1" status="ONGOING" />)
+
+    await screen.findByText('Staj Günleri')
+    fireEvent.click(screen.getByRole('button', { name: /Ar-Ge/ }))
+    expect(screen.getByLabelText('Çalışılan Departman / Birim')).toHaveValue('Ar-Ge')
+    expect(screen.getByLabelText('Yapılan İşler ve Kazanımlar')).toHaveValue('Önceki rapor.')
+
+    const fileInput = view.container.querySelector('input[type="file"]')
+    const file = new File(['pdf bytes'], 'gunluk.pdf', { type: 'application/pdf' })
+    fireEvent.change(fileInput!, { target: { files: [file] } })
+    fireEvent.change(screen.getByLabelText('Yapılan İşler ve Kazanımlar'), {
+      target: { value: 'Güncellenmiş rapor.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Günü Kaydet' }))
+
+    await waitFor(() => expect(updateRequest).toHaveBeenCalled())
+    expect(updateRequest.mock.calls[0][0]).toBe('/student/daily-logs/log-1')
+    const payload = updateRequest.mock.calls[0][1] as FormData
+    expect(payload.get('date')).toBe('2026-07-01')
+    expect(payload.get('department')).toBe('Ar-Ge')
+    expect(payload.get('content')).toBe('Güncellenmiş rapor.')
+    expect(payload.get('file')).toBe(file)
+  })
+
+  it('MasterDetailLogbook keeps completed-day fields read-only', async () => {
+    vi.spyOn(api, 'get').mockResolvedValueOnce({
+      data: [
+        {
+          dayNumber: 1,
+          date: '2026-07-01',
+          id: 'log-1',
+          isFilled: true,
+          isRevisionFlagged: false,
+          revisionNote: null,
+          department: 'Ar-Ge',
+          content: 'Tamamlanmış rapor.',
+          attachmentStorageKey: null,
+        },
+      ],
+    } as never)
+
+    renderWithProviders(<MasterDetailLogbook internshipId="int-1" status="COMPLETED" />)
+
+    await screen.findByText('Staj Günleri')
+    expect(screen.getByLabelText('Çalışılan Departman / Birim')).toBeDisabled()
+    expect(screen.getByLabelText('Yapılan İşler ve Kazanımlar')).toBeDisabled()
+    expect(screen.getByText('Bu gün salt okunur durumdadır.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Günü Kaydet' })).not.toBeInTheDocument()
+    expect(document.querySelector('input[type="file"]')).not.toBeInTheDocument()
+  })
+
   it('enforces role guards: student cannot open /academic/applications and sees 403', () => {
     window.history.pushState({}, '', '/academic/applications')
     render(<App isAuthenticated role="STUDENT" />)
