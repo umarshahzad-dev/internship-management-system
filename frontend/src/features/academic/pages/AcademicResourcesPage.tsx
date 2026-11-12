@@ -7,6 +7,7 @@ import {
   FileText,
 } from 'lucide-react'
 import { DocumentTitle } from '../../../routes/pages'
+import { AcademicResourceUploadForm } from '../components/AcademicResourceUploadForm'
 import {
   deleteResource,
   downloadResource,
@@ -19,9 +20,6 @@ import {
   PageHeader,
   Panel,
   Button,
-  Modal,
-  Input,
-  Textarea,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -212,65 +210,19 @@ export function AcademicResourcesPage() {
       </div>
 
       {/* UPLOAD MODAL */}
-      <Modal
+      <AcademicResourceUploadForm
         open={uploadModalOpen}
         onClose={() => setUploadModalOpen(false)}
-        title="Yardımcı Doküman Yükle"
-      >
-        <form onSubmit={handleUploadSubmit} className="space-y-4">
-          <Input
-            label="Doküman Başlığı *"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Örn: 2026 Yaz Stajı Kılavuzu ve Yönerge"
-          />
-
-          <Textarea
-            label="Açıklama (İsteğe Bağlı)"
-            rows={3}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Öğrenciler için dokümanın içeriğine dair kısa bilgi…"
-          />
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Dosya Seçiniz *
-            </label>
-            <input
-              type="file"
-              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-              className="block w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-navy file:text-white hover:file:bg-navy/90"
-            />
-            {selectedFile && (
-              <p className="mt-1 text-xs text-emerald-600">
-                Seçilen: {selectedFile.name} ({formatBytes(selectedFile.size)})
-              </p>
-            )}
-          </div>
-
-          {uploadError && (
-            <p className="text-xs text-red">{uploadError}</p>
-          )}
-
-          <div className="flex justify-end gap-2 border-t pt-3">
-            <Button
-              variant="outline"
-              type="button"
-              onClick={() => setUploadModalOpen(false)}
-            >
-              Vazgeç
-            </Button>
-            <Button
-              variant="primary"
-              type="submit"
-              disabled={uploadMutation.isPending}
-            >
-              Yüklemeyi Başlat
-            </Button>
-          </div>
-        </form>
-      </Modal>
+        title={title}
+        description={description}
+        selectedFile={selectedFile}
+        uploadError={uploadError}
+        isUploading={uploadMutation.isPending}
+        onTitleChange={setTitle}
+        onDescriptionChange={setDescription}
+        onFileChange={setSelectedFile}
+        onSubmit={handleUploadSubmit}
+      />
 
       {/* DELETE CONFIRM */}
       <ConfirmDialog
