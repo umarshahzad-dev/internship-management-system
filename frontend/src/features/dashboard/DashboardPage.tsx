@@ -16,6 +16,7 @@ import { useAdminDepartment } from '../departments/department-context'
 import { fetchDashboardOperations } from './api/dashboard'
 import { useCompanies, useInternships } from '../internships/internship.queries'
 import { internshipStatusLabels } from '../internships/internship.types'
+import { enrichInternshipCompanyNames } from '../internships/model/enrich-company-names'
 import { getDashboardMetrics, type DashboardMetricIcon } from './model/dashboard-metrics'
 
 const roleCopy: Record<UserRole, { title: string; description: string; accent: string }> = {
@@ -58,11 +59,7 @@ export function DashboardPage({ role }: { role: UserRole }) {
     queryKey: ['dashboard', 'operations', role],
     queryFn: () => fetchDashboardOperations(role),
   })
-  const rows = (internships.data ?? []).map((item) => ({
-    ...item,
-    companyName:
-      item.companyName ?? companies.data?.find((company) => company.id === item.companyId)?.name,
-  }))
+  const rows = enrichInternshipCompanyNames(internships.data ?? [], companies.data ?? [])
   const cards = getDashboardMetrics(role, rows)
 
   return (

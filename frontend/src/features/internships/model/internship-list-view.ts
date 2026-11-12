@@ -1,5 +1,6 @@
 import type { CompanyListItem } from '../api/internships'
 import type { InternshipListItem } from '../internship.types'
+import { enrichInternshipCompanyNames } from './enrich-company-names'
 
 interface InternshipListViewInput {
   internships: InternshipListItem[]
@@ -24,12 +25,7 @@ export function buildInternshipListView({
   page,
   pageSize,
 }: InternshipListViewInput): InternshipListView {
-  const rows = internships
-    .map((row) => ({
-      ...row,
-      companyName:
-        row.companyName ?? companies.find((company) => company.id === row.companyId)?.name,
-    }))
+  const rows = enrichInternshipCompanyNames(internships, companies)
     .filter((row) =>
       `${row.companyName ?? ''} ${row.studentName ?? ''} ${row.studentNumber ?? ''} ${row.status}`
         .toLowerCase()

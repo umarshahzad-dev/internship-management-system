@@ -146,4 +146,15 @@ describe('DashboardPage metrics', () => {
     expectMetric('İşlem bekleyen', 3)
     expectMetric('Belge kontrolü', 3)
   })
+
+  it('fills a missing company name from the existing company query', async () => {
+    mocks.fetchInternships.mockResolvedValue([
+      { ...internship('internship-1', 'ONGOING'), companyId: 'company-1' },
+    ])
+    mocks.fetchCompanies.mockResolvedValue([{ id: 'company-1', name: 'Acme Systems' }])
+
+    renderDashboard('STUDENT')
+
+    expect(await screen.findByRole('link', { name: /Acme Systems/ })).toBeVisible()
+  })
 })
