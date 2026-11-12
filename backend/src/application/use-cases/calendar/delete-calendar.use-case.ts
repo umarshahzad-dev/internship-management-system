@@ -1,8 +1,6 @@
-import { Injectable } from '@nestjs/common';
 import { IAcademicCalendarRepository } from '../../ports/academic-calendar.repository.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 
-@Injectable()
 export class DeleteCalendarUseCase {
   constructor(
     private readonly calendarRepository: IAcademicCalendarRepository,
