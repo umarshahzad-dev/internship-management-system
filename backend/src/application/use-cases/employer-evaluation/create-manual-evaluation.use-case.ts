@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import * as path from 'path';
 import {
@@ -30,7 +29,6 @@ export interface CreateManualEvaluationResult {
   submittedAt: string;
 }
 
-@Injectable()
 export class CreateManualEvaluationUseCase {
   constructor(
     private readonly employerEvaluationRepository: IEmployerEvaluationRepository,

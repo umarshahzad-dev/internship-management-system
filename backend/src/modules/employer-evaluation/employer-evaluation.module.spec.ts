@@ -12,8 +12,27 @@ import { ICompanyRepository } from '../../application/ports/company.repository.p
 import { IUserRepository } from '../../application/ports/user.repository.port';
 import { GenerateEvaluationLinkUseCase } from '../../application/use-cases/employer-evaluation/generate-evaluation-link.use-case';
 import { IDateProvider } from '../../application/ports/date-provider.port';
+import { CreateManualEvaluationUseCase } from '../../application/use-cases/employer-evaluation/create-manual-evaluation.use-case';
+import { IFileStorage } from '../../application/ports/file-storage.port';
 
 describe('EmployerEvaluationModule application wiring', () => {
+  it('constructs manual evaluation from its evaluation, internship, storage, and clock ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, EmployerEvaluationModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === CreateManualEvaluationUseCase);
+
+    expect(binding?.inject).toEqual([
+      IEmployerEvaluationRepository,
+      IInternshipRepository,
+      IFileStorage,
+      IDateProvider,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {}, {})).toBeInstanceOf(CreateManualEvaluationUseCase);
+  });
+
   it('constructs evaluation-link generation from its existing token, internship, and clock ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, EmployerEvaluationModule) as Array<{
       provide?: unknown;
