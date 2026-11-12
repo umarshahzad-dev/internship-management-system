@@ -1,4 +1,4 @@
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, Archive, CalendarDays, Download } from 'lucide-react'
 import { Badge, Button, ErrorState, LoadingState, PageHeader, Panel } from '../../../components/ui'
@@ -14,6 +14,7 @@ import {
 } from '../api'
 import type { AdminDashboardSummary, HistoricalTerm } from '../api'
 import { AdminDashboardKpiCards } from '../components/AdminDashboardKpiCards'
+import { AdminDashboardDepartmentDistribution } from '../components/AdminDashboardDepartmentDistribution'
 import { AdminDashboardStatusDistribution } from '../components/AdminDashboardStatusDistribution'
 
 type LegacySummary = {
@@ -72,7 +73,9 @@ export function AdminDashboardPage() {
       <AdminDashboardKpiCards kpis={kpis} />
       {warnings.length > 0 ? <div className="mt-4 flex flex-wrap items-center gap-3 border-l-4 border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-950"><AlertTriangle className="h-5 w-5 shrink-0" aria-hidden="true" /><strong>{warnings[0]}</strong><Badge variant="warning">YÜKSEK ÖNCELİK</Badge><Badge variant="warning">Son İşlem: {summary.data?.lastSyncAt ? new Date(summary.data.lastSyncAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '—'}</Badge></div> : null}
       <div className="mt-4 grid gap-4 xl:grid-cols-2"><AdminDashboardStatusDistribution items={statusDistribution} maxCount={maxStatus} activePipelinePercentage={summary.data?.activePipelinePercentage ?? 0} totalFiles={summary.data?.totalFiles ?? 0} />
-        {!selectedDepartment ? <Panel title="Bölüm Dağılımı" description="Bölümlere göre staj süreçlerinin görünümü." actions={<Badge variant="info">Fakülte</Badge>}><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b border-gray-200 text-[11px] uppercase tracking-wide text-gray-500"><tr><th className="py-2">BÖLÜM</th><th className="py-2 text-right">TOPLAM</th><th className="py-2 text-right">AKTİF</th><th className="py-2 text-right">TAMAMLANAN</th></tr></thead><tbody>{departmentDistribution.map((item) => <tr key={item.departmentId} className="border-b border-gray-100"><td className="py-2 font-medium text-gray-700">{item.name}</td><td className="py-2 text-right tabular-nums">{item.total}</td><td className="py-2 text-right tabular-nums">{item.active}</td><td className="py-2 text-right tabular-nums">{item.completed}</td></tr>)}</tbody><tfoot className="font-bold text-navy"><tr><td className="py-3">Fakülte Toplamı</td><td className="py-3 text-right">{totalRows?.total ?? 0}</td><td className="py-3 text-right">{totalRows?.active ?? 0}</td><td className="py-3 text-right">{totalRows?.completed ?? 0}</td></tr></tfoot></table></div><p className="mt-3 text-xs text-gray-500">Fakülte Kapsamı: {departmentDistribution.length} Bölüm Aktif <span className="mx-1">·</span><Link to="/departments" className="font-semibold text-navy underline">Bölüm Detay Raporunu Görüntüle →</Link></p></Panel> : null}
+        {!selectedDepartment ? (
+          <AdminDashboardDepartmentDistribution departments={departmentDistribution} totals={totalRows} />
+        ) : null}
       </div>
     </>}
     <Panel className="mt-4" title="Geçmiş Dönem Raporları" description="Önceki akademik dönemlere ait konsolide staj ve başvuru kayıtları." actions={<Badge variant="neutral">Arşiv Doğrulama Anahtarı: SHA-256</Badge>}>

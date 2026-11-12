@@ -31,6 +31,11 @@ describe('AdminDashboardPage', () => {
     expect(screen.getByText('Öğrenci Başvuru Taslağı')).toBeVisible()
     expect(screen.getByText('84')).toBeVisible()
     expect(screen.getByText(/Aktif Pipeline Yükü:/)).toHaveTextContent('%92.4')
+    expect(screen.getByText('Bilgisayar Mühendisliği')).toBeVisible()
+    expect(screen.getByRole('link', { name: /Bölüm Detay Raporunu Görüntüle/ })).toHaveAttribute(
+      'href',
+      '/departments',
+    )
     for (const label of ['SGK BEKLEYEN', 'AKTİF STAJLAR', 'TAMAMLANAN', 'AKTİF FİRMA SAYISI', 'İŞLEM BEKLEYEN', 'REDDEDİLEN BAŞVURU', 'SİSTEM KULLANICI SAYISI']) expect(screen.getAllByText(label)[0]).toBeVisible()
     expect(screen.queryByText('KAYITLI FİRMA SAYISI')).not.toBeInTheDocument()
     expect(screen.queryByText('SİSTEM KULLANICI SAYISI')).toBeVisible()
