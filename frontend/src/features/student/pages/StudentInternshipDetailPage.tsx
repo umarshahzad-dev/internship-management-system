@@ -3,19 +3,14 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
-  RotateCw,
   ArrowLeft,
-  XCircle,
-  CheckCircle2,
-  Clock,
 } from 'lucide-react'
 import { DocumentTitle } from '../../../routes/pages'
 import { DocumentPreviewModal, useToast } from '../../../components/ui'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
 import { PipelineTracker } from '../components/PipelineTracker'
-import { MasterDetailLogbook } from '../components/MasterDetailLogbook'
 import { StudentInternshipDetailHeader } from '../components/StudentInternshipDetailHeader'
-import { StudentInternshipCompletedReport } from '../components/StudentInternshipCompletedReport'
+import { StudentInternshipStatusPanels } from '../components/StudentInternshipStatusPanels'
 import type { StudentInternshipDetail } from '../types'
 import {
   fetchStudentInternshipDetail,
@@ -141,14 +136,6 @@ export function StudentInternshipDetailPage() {
     )
   }
 
-  const isPendingCommission = internship.status === 'PENDING_COMMISSION'
-  const isRevision = internship.status === 'REVISION_REQUESTED'
-  const isOngoing = internship.status === 'ONGOING'
-  const isPendingEvaluation =
-    internship.status === 'PENDING_EVALUATION' || internship.status === 'EVALUATION'
-  const isCompleted = internship.status === 'COMPLETED'
-  const isRejected = internship.status === 'REJECTED'
-
   return (
     <div className="space-y-6">
       <DocumentTitle title={`${internship.company?.name || 'Staj'} Detayı`} />
@@ -192,174 +179,16 @@ export function StudentInternshipDetailPage() {
       {/* Pipeline Tracker */}
       <PipelineTracker status={internship.status} />
 
-      {/* STATE-SPECIFIC INTERFACES */}
-
-      {/* 1. If PENDING_COMMISSION: Read-only summary + Withdraw Button */}
-      {isPendingCommission && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-2xl bg-white border border-gray-200 shadow-sm">
-          <div>
-            <h3 className="text-sm font-bold text-navy">Başvuru İncelemede</h3>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Başvurunuz komisyon onayındadır. Karar verilmeden önce başvurunuzu geri çekebilirsiniz.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            id="withdraw-application-btn"
-            disabled={withdrawMutation.isPending}
-            onClick={() => setShowWithdrawConfirm(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-rose-300 bg-rose-50 text-xs font-bold text-rose-800 hover:bg-rose-100 transition shadow-sm shrink-0"
-          >
-            <XCircle className="h-4 w-4 text-rose-600" />
-            Başvuruyu Geri Çek
-          </button>
-        </div>
-      )}
-
-      {/* 2. If REVISION_REQUESTED on application: revision note + button to edit wizard */}
-      {isRevision && (
-        <div className="p-5 rounded-2xl bg-rose-50 border border-rose-200 shadow-sm space-y-3">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
-              <div>
-                <h4 className="text-sm font-bold text-rose-950">Komisyon Revizyon İstedi</h4>
-                <p className="text-xs text-rose-800 mt-0.5">
-                  Başvurunuzda düzeltilmesi gereken hususlar mevcuttur.
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => navigate(`/student/apply?id=${internship.id}`)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-700 text-white text-xs font-bold hover:bg-rose-800 transition shadow-sm shrink-0"
-            >
-              Başvuruyu Düzenle
-            </button>
-          </div>
-
-          {internship.academicNote && (
-            <div className="p-3 rounded-xl bg-white border border-rose-200 text-xs text-rose-900">
-              <span className="font-bold">Komisyon Notu:</span> {internship.academicNote}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 3. If ONGOING, PENDING_EVALUATION, or COMPLETED: Master-Detail Logbook Interface */}
-      {(isOngoing || isPendingEvaluation || isCompleted) && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-navy">Staj Günlüğü & Defteri</h2>
-            {isPendingEvaluation && (
-              <span className="text-xs font-semibold text-amber-800 px-3 py-1 rounded-full bg-amber-100">
-                Defter Kilitli — İşveren Değerlendirmesi Bekleniyor
-              </span>
-            )}
-          </div>
-
-          <MasterDetailLogbook
-            internshipId={internship.id}
-            status={internship.status}
-            onSubmitted={() => void refetch()}
-          />
-        </div>
-      )}
-
-      {/* 4. If PENDING_EVALUATION: Employer Evaluation Card & Resend Token Button */}
-      {isPendingEvaluation && (
-        <div className="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-4">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
-            <div>
-              <h3 className="text-base font-bold text-navy">İşveren Değerlendirme Süreci</h3>
-              <p className="text-xs text-gray-500 mt-0.5">
-                Staj defteriniz tamamlandıktan sonra kurum yetkilinize değerlendirme bağlantısı gönderilmiştir.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-gray-500">Durum:</span>
-              {internship.employerEvaluationStatus === 'SUBMITTED' ? (
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Onaylandı
-                </span>
-              ) : internship.employerEvaluationStatus === 'EXPIRED' ? (
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
-                  <AlertTriangle className="h-3.5 w-3.5" />
-                  Süresi Doldu
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
-                  <Clock className="h-3.5 w-3.5" />
-                  Bekliyor
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-gray-600">
-            <div>
-              <p>
-                <span className="font-semibold text-gray-800">Yetkili E-posta:</span>{' '}
-                {internship.company?.contactEmail}
-              </p>
-              {internship.employerTokenExpiresAt && (
-                <p className="mt-1">
-                  <span className="font-semibold text-gray-800">Bağlantı Geçerlilik Tarihi:</span>{' '}
-                  {new Date(internship.employerTokenExpiresAt).toLocaleString('tr-TR')}
-                </p>
-              )}
-            </div>
-
-            {/* Resend button if expired or waiting */}
-            <button
-              type="button"
-              id="resend-employer-link-btn"
-              disabled={resendLinkMutation.isPending}
-              onClick={() => resendLinkMutation.mutate()}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-navy/30 bg-white text-navy font-bold text-xs hover:bg-navy/5 transition shadow-sm shrink-0"
-            >
-              <RotateCw
-                className={`h-3.5 w-3.5 ${resendLinkMutation.isPending ? 'animate-spin' : ''}`}
-              />
-              Değerlendirme Linkini Yeniden Gönder
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 5. If COMPLETED: Final Result, Employer Grades, Academic Outcome */}
-      {isCompleted && (
-        <StudentInternshipCompletedReport internship={internship} />
-      )}
-
-      {/* 6. If REJECTED: Read-only + rejection reason + "Yeni Staj Başlat" button */}
-      {isRejected && (
-        <div className="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-4">
-          <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-3">
-            <XCircle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
-            <div>
-              <h4 className="text-sm font-bold text-rose-950">Komisyon Kararı: BAŞARISIZ (REJECTED)</h4>
-              <p className="text-xs text-rose-800 mt-1">
-                {internship.academicNote || 'Staj başvurunuz veya defteriniz komisyonca reddedilmiştir.'}
-              </p>
-            </div>
-          </div>
-
-          <div className="pt-2 flex justify-end">
-            <button
-              type="button"
-              onClick={() => navigate('/student/apply')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-navy text-white text-xs font-bold hover:bg-navy-light transition shadow-sm"
-            >
-              Yeni Staj Başlat
-            </button>
-          </div>
-        </div>
-      )}
+      <StudentInternshipStatusPanels
+        internship={internship}
+        isWithdrawing={withdrawMutation.isPending}
+        isResendingEmployerLink={resendLinkMutation.isPending}
+        onWithdraw={() => setShowWithdrawConfirm(true)}
+        onEditApplication={() => navigate(`/student/apply?id=${internship.id}`)}
+        onStartNewInternship={() => navigate('/student/apply')}
+        onResendEmployerLink={() => resendLinkMutation.mutate()}
+        onLogbookSubmitted={() => void refetch()}
+      />
 
       {/* Withdraw Confirm Dialog */}
       <ConfirmDialog
