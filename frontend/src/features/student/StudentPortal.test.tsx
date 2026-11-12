@@ -81,7 +81,16 @@ describe('Student Portal Frontend Features', () => {
               employerEvaluationStatus: 'PENDING',
               employerTokenExpiresAt: null,
             },
-            history: [],
+            history: [
+              {
+                id: 'internship-history-1',
+                companyName: 'Önceki Kurum A.Ş.',
+                startDate: '2025-06-01',
+                endDate: '2025-06-30',
+                status: 'COMPLETED',
+                outcome: 'PASS',
+              },
+            ],
             announcements: [
               {
                 id: 'ann-1',
@@ -94,7 +103,11 @@ describe('Student Portal Frontend Features', () => {
             upcomingCalendar: {
               terms: [],
               holidays: [{ id: 'hol-1', name: '15 Temmuz Demokrasi Bayramı', date: '2026-07-15' }],
-              activeWindow: null,
+              activeWindow: {
+                termName: '2026 Yaz Dönemi',
+                applicationStart: '2026-04-01',
+                applicationEnd: '2026-05-15',
+              },
             },
           },
         } as never
@@ -108,6 +121,10 @@ describe('Student Portal Frontend Features', () => {
     expect(screen.getByRole('button', { name: /Zorunlu Staj Belgesi İndir/i })).toBeInTheDocument()
     expect(await screen.findByText(/Teknoloji A.Ş./i)).toBeInTheDocument()
     expect(screen.getByText('Staj Başvuruları Başladı')).toBeInTheDocument()
+    expect(screen.getByText('2026 Yaz Dönemi — Başvuru Açık')).toBeInTheDocument()
+    expect(screen.getByText('Önceki Kurum A.Ş.')).toBeInTheDocument()
+    expect(screen.getByText('BAŞARILI')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tümünü Gör' })).toBeInTheDocument()
   })
 
   it('renders StudentInternshipsPage with paginated history and Yeni Staj Başlat button', async () => {
