@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { DocumentType } from '../../../domain/entities/document-type.entity';
 import { IDocumentTypeRepository } from '../../ports/document-type.repository.port';
@@ -27,7 +26,6 @@ export interface CreateDocumentTypeResult {
   templatePath: string | null;
 }
 
-@Injectable()
 export class CreateDocumentTypeUseCase {
   constructor(
     private readonly documentTypeRepository: IDocumentTypeRepository,
