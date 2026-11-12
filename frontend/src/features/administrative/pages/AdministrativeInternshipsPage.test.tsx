@@ -21,11 +21,11 @@ const archiveRow = {
   documentPath: null,
 }
 
-function renderPage() {
+function renderPage(initialEntry = '/') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <AdministrativeInternshipsPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -79,5 +79,49 @@ describe('AdministrativeInternshipsPage', () => {
 
     expect(screen.getByRole('row', { name: /Ada Student/ })).toBeVisible()
     expect(screen.queryByRole('row', { name: /Bora Student/ })).not.toBeInTheDocument()
+  })
+
+  it('keeps the ending-within filter inclusive and limited to ongoing internships', async () => {
+    const dateAfterDays = (days: number) => {
+      const date = new Date()
+      date.setHours(12, 0, 0, 0)
+      date.setDate(date.getDate() + days)
+      const month = String(date.getMonth() + 1).padStart(2, '0')
+      const day = String(date.getDate()).padStart(2, '0')
+      return `${date.getFullYear()}-${month}-${day}T12:00:00`
+    }
+    const rows = [
+      {
+        ...archiveRow,
+        id: 'ending-window-inclusive',
+        internshipId: 'ending-window-inclusive',
+        studentName: 'Window Inclusive',
+        internshipStatus: 'ONGOING',
+        endDate: dateAfterDays(5),
+      },
+      {
+        ...archiveRow,
+        id: 'ending-window-outside',
+        internshipId: 'ending-window-outside',
+        studentName: 'Window Outside',
+        internshipStatus: 'ONGOING',
+        endDate: dateAfterDays(6),
+      },
+      {
+        ...archiveRow,
+        id: 'ending-window-not-ongoing',
+        internshipId: 'ending-window-not-ongoing',
+        studentName: 'Window Not Ongoing',
+        internshipStatus: 'COMPLETED',
+        endDate: dateAfterDays(3),
+      },
+    ]
+    vi.spyOn(api, 'get').mockResolvedValue({ data: rows } as never)
+
+    renderPage('/?endingWithin=5')
+
+    expect(await screen.findByRole('row', { name: /Window Inclusive/ })).toBeVisible()
+    expect(screen.queryByRole('row', { name: /Window Outside/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('row', { name: /Window Not Ongoing/ })).not.toBeInTheDocument()
   })
 })

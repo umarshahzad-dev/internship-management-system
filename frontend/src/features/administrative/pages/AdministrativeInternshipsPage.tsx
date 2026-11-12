@@ -8,6 +8,7 @@ import { downloadBlob } from '../../../lib/download-blob'
 import { DocumentTitle } from '../../../routes/pages'
 import { AdministrativeInternshipStatusBadge } from '../components/AdministrativeInternshipStatusBadge'
 import { AdministrativeInternshipsTable } from '../components/AdministrativeInternshipsTable'
+import { matchesInternshipEndingWindow } from '../model/internship-ending-window'
 import { matchesAdministrativeSgkSearch } from '../model/administrative-sgk-search'
 import type { InternshipArchiveItem } from '../components/AdministrativeInternshipsTable'
 
@@ -50,16 +51,11 @@ export function AdministrativeInternshipsPage() {
     const rowStatus = row.internshipStatus || row.status || ''
     const matchesStatus = !statusFilter || rowStatus === statusFilter
     const matchesTerm = !termFilter || (row.startDate?.startsWith(termFilter) ?? false)
-    const matchesEndingWindow = !endingWithin || (() => {
-      if (rowStatus !== 'ONGOING' || !row.endDate) return false
-      const today = new Date()
-      today.setHours(0, 0, 0, 0)
-      const deadline = new Date(today)
-      deadline.setDate(deadline.getDate() + endingWithin)
-      const end = new Date(row.endDate)
-      end.setHours(0, 0, 0, 0)
-      return end >= today && end <= deadline
-    })()
+    const matchesEndingWindow = matchesInternshipEndingWindow(
+      rowStatus,
+      row.endDate,
+      endingWithin,
+    )
 
     return matchesSearch && matchesStatus && matchesTerm && matchesEndingWindow
   })
