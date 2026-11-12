@@ -4,7 +4,10 @@ import { IStudentInternshipQueryRepository } from '../../application/ports/stude
 import { WorkingDaysCalculator } from '../../application/services/working-days.calculator';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
-import { mapStudentInternshipDetail } from './student-internship-detail.mapper';
+import {
+  mapStudentInternshipDetail,
+  mapStudentInternshipListItem,
+} from './student-internship-detail.mapper';
 
 @Injectable()
 export class StudentInternshipQueryService {
@@ -30,16 +33,7 @@ export class StudentInternshipQueryService {
     const { items, total } = await this.queryRepository.findPage(studentId, skip, take);
 
     return {
-      data: items.map((item) => ({
-        id: item.id,
-        status: item.status,
-        companyName: item.company?.name || 'Belirtilmedi',
-        companyIsVerified: Boolean(item.company?.isVerified),
-        startDate: new Date(item.startDate).toISOString().slice(0, 10),
-        endDate: new Date(item.endDate).toISOString().slice(0, 10),
-        isRemote: item.isRemote,
-        createdAt: item.createdAt,
-      })),
+      data: items.map(mapStudentInternshipListItem),
       meta: {
         total,
         page: Number(page) || 1,

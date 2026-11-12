@@ -4,8 +4,22 @@ import type {
   StudentInternshipDocumentRecord,
   StudentInternshipEvaluationRecord,
   StudentInternshipHistoryRecord,
+  StudentInternshipListRecord,
   StudentInternshipTokenRecord,
 } from '../../application/ports/student-internship-query-repository.port';
+
+export function mapStudentInternshipListItem(internship: StudentInternshipListRecord) {
+  return {
+    id: internship.id,
+    status: internship.status,
+    companyName: internship.company?.name || 'Belirtilmedi',
+    companyIsVerified: Boolean(internship.company?.isVerified),
+    startDate: new Date(internship.startDate).toISOString().slice(0, 10),
+    endDate: new Date(internship.endDate).toISOString().slice(0, 10),
+    isRemote: internship.isRemote,
+    createdAt: internship.createdAt,
+  };
+}
 
 export function mapStudentInternshipDetail(
   internship: StudentInternshipDetailRecord,
