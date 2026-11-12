@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, Archive, CalendarDays, Download } from 'lucide-react'
-import { Badge, Button, ErrorState, LoadingState, PageHeader, Panel } from '../../../components/ui'
+import { AlertTriangle, CalendarDays, Download } from 'lucide-react'
+import { Badge, Button, ErrorState, LoadingState, PageHeader } from '../../../components/ui'
 import { downloadBlob } from '../../../lib/download-blob'
 import { useAdminDepartment } from '../../departments/department-context'
 import { DocumentTitle } from '../../../routes/pages'
@@ -15,6 +15,7 @@ import {
 import type { AdminDashboardSummary, HistoricalTerm } from '../api'
 import { AdminDashboardKpiCards } from '../components/AdminDashboardKpiCards'
 import { AdminDashboardDepartmentDistribution } from '../components/AdminDashboardDepartmentDistribution'
+import { AdminDashboardHistoricalReportsPanel } from '../components/AdminDashboardHistoricalReportsPanel'
 import { AdminDashboardStatusDistribution } from '../components/AdminDashboardStatusDistribution'
 
 type LegacySummary = {
@@ -78,8 +79,12 @@ export function AdminDashboardPage() {
         ) : null}
       </div>
     </>}
-    <Panel className="mt-4" title="Geçmiş Dönem Raporları" description="Önceki akademik dönemlere ait konsolide staj ve başvuru kayıtları." actions={<Badge variant="neutral">Arşiv Doğrulama Anahtarı: SHA-256</Badge>}>
-      {history.isLoading ? <LoadingState label="Arşiv yükleniyor" /> : history.isError ? <ErrorState title="Arşiv alınamadı" message="Geçmiş dönem kayıtları kullanılamıyor." onRetry={() => void history.refetch()} /> : <><div className="max-h-72 overflow-y-auto"><table className="w-full text-left text-sm"><thead className="sticky top-0 bg-white text-[11px] uppercase tracking-wide text-gray-500"><tr><th className="py-2">DÖNEM ADI</th><th className="py-2 text-right">TOPLAM BAŞVURU</th><th className="py-2 text-right">İŞLEM</th></tr></thead><tbody>{(history.data ?? []).slice(0, 5).map((term) => <tr key={term.id} className="border-t border-gray-100"><td className="py-3"><span className="inline-flex items-center gap-2 font-medium text-gray-700"><Archive className="h-4 w-4 text-gray-400" aria-hidden="true" />{term.name}</span><Badge className="ml-2" variant="neutral">Arşivlendi</Badge></td><td className="py-3 text-right font-bold tabular-nums text-navy">{term.totalApplications.toLocaleString('tr-TR')}</td><td className="py-3 text-right"><Button variant="outline" className="px-3" onClick={() => void downloadHistorical(term.id, term.name)}><Download className="h-4 w-4" aria-hidden="true" />İndir</Button></td></tr>)}</tbody></table></div><div className="mt-3 flex flex-wrap justify-between gap-2 border-t border-gray-200 pt-3 text-xs text-gray-500"><span>Tüm arşiv verileri KTÜN Bilgi İşlem Daire Başkanlığı sunucularında mühürlü saklanmaktadır.</span><span>Toplam Kayıt: {(history.data ?? []).length} Akademik Yarıyıl</span></div></>}
-    </Panel>
+    <AdminDashboardHistoricalReportsPanel
+      terms={history.data}
+      isLoading={history.isLoading}
+      isError={history.isError}
+      onRetry={() => void history.refetch()}
+      onDownload={(term) => void downloadHistorical(term.id, term.name)}
+    />
   </>
 }

@@ -54,4 +54,27 @@ describe('AdminDashboardPage', () => {
     expect(await screen.findByText('SGK girişi için bekleyen 14 başvuru var.')).toBeVisible()
     expect(screen.getByText('YÜKSEK ÖNCELİK')).toBeVisible()
   })
+
+  it('shows at most five archived terms while reporting the full archive count', async () => {
+    const terms = Array.from({ length: 6 }, (_, index) => ({
+      id: `term-${index + 1}`,
+      name: `Term ${index + 1}`,
+      totalApplications: index + 10,
+      archivedAt: '2026-09-01',
+    }))
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/departments') return { data: [] } as never
+      if (url === '/admin/dashboard-summary') return { data: summary } as never
+      if (url === '/admin/historical-terms') return { data: terms } as never
+      return { data: [] } as never
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<MemoryRouter><QueryClientProvider client={client}><AdminDepartmentProvider><AdminDashboardPage /></AdminDepartmentProvider></QueryClientProvider></MemoryRouter>)
+
+    expect(await screen.findByText('Term 1')).toBeVisible()
+    expect(screen.getByText('Term 5')).toBeVisible()
+    expect(screen.queryByText('Term 6')).not.toBeInTheDocument()
+    expect(screen.getByText('Toplam Kayıt: 6 Akademik Yarıyıl')).toBeVisible()
+    expect(screen.getAllByRole('button', { name: 'İndir' })).toHaveLength(5)
+  })
 })
