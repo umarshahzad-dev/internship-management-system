@@ -1,25 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { NotificationOutboxEntity } from '../../infrastructure/database/entities/notification-outbox.entity';
+import { INotificationInboxRepository } from '../../application/ports/notification-inbox.repository.port';
 
 @Injectable()
 export class NotificationService {
   constructor(
-    @InjectRepository(NotificationOutboxEntity)
-    private readonly outboxRepo: Repository<NotificationOutboxEntity>,
+    private readonly inboxRepository: INotificationInboxRepository,
   ) {}
 
   async getMyNotifications(userId: string, email: string) {
-    const notifications = await this.outboxRepo
-      .createQueryBuilder('n')
-      .where('(n.recipient_user_id = :userId OR n.recipient_email = :email)', {
-        userId,
-        email,
-      })
-      .orderBy('n.created_at', 'DESC')
-      .take(50)
-      .getMany();
+    const notifications = await this.inboxRepository.findLatestForRecipients(userId, email);
 
     const unreadCount = notifications.filter((n) => !n.readAt).length;
 
@@ -38,33 +27,12 @@ export class NotificationService {
   }
 
   async markRead(id: string, userId: string, email: string) {
-    const notification = await this.outboxRepo
-      .createQueryBuilder('n')
-      .where('n.id = :id AND (n.recipient_user_id = :userId OR n.recipient_email = :email)', {
-        id,
-        userId,
-        email,
-      })
-      .getOne();
-
-    if (notification && !notification.readAt) {
-      notification.readAt = new Date();
-      await this.outboxRepo.save(notification);
-    }
+    await this.inboxRepository.markReadForRecipient(id, userId, email);
     return { success: true };
   }
 
   async markAllRead(userId: string, email: string) {
-    await this.outboxRepo
-      .createQueryBuilder()
-      .update(NotificationOutboxEntity)
-      .set({ readAt: new Date() })
-      .where(
-        '(recipient_user_id = :userId OR recipient_email = :email) AND read_at IS NULL',
-        { userId, email },
-      )
-      .execute();
-
+    await this.inboxRepository.markAllReadForRecipients(userId, email);
     return { success: true };
   }
 }

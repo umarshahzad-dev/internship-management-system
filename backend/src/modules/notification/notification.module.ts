@@ -10,6 +10,8 @@ import { EnvConfigProvider } from '../../infrastructure/services/env-config-prov
 import { NotificationController } from './notification.controller';
 import { NotificationService } from './notification.service';
 import { AuthModule } from '../auth/auth.module';
+import { INotificationInboxRepository } from '../../application/ports/notification-inbox.repository.port';
+import { TypeOrmNotificationInboxRepository } from '../../infrastructure/repositories/typeorm-notification-inbox.repository';
 
 @Global()
 @Module({
@@ -20,6 +22,7 @@ import { AuthModule } from '../auth/auth.module';
   controllers: [NotificationController],
   providers: [
     NotificationService,
+    { provide: INotificationInboxRepository, useClass: TypeOrmNotificationInboxRepository },
     {
       provide: IEmailSender,
       useClass: OutboxEmailSenderService,
