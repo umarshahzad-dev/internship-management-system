@@ -1,8 +1,6 @@
-import { Injectable } from '@nestjs/common';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { AdminCompanyFilters, AdminCompanyRow, IReportRepository } from '../../ports/report.repository.port';
 
-@Injectable()
 export class ListAdminCompaniesUseCase {
   constructor(private readonly reports: IReportRepository) {}
 

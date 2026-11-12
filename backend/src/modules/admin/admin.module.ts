@@ -33,7 +33,11 @@ import { ExcelJsAdminReportWorkbookGenerator } from '../../infrastructure/servic
       ) => new GenerateAdminReportUseCase(reports, workbookGenerator),
       inject: [IReportRepository, ADMIN_REPORT_WORKBOOK_GENERATOR],
     },
-    ListAdminCompaniesUseCase,
+    {
+      provide: ListAdminCompaniesUseCase,
+      useFactory: (reports: IReportRepository) => new ListAdminCompaniesUseCase(reports),
+      inject: [IReportRepository],
+    },
     RolesGuard,
   ],
 })
