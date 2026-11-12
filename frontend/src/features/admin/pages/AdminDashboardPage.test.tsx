@@ -28,6 +28,9 @@ describe('AdminDashboardPage', () => {
     render(<MemoryRouter><QueryClientProvider client={client}><AdminDepartmentProvider><AdminDashboardPage /></AdminDepartmentProvider></QueryClientProvider></MemoryRouter>)
 
     expect((await screen.findAllByText('TOPLAM BAŞVURU'))[0]).toBeVisible()
+    expect(screen.getByText('Öğrenci Başvuru Taslağı')).toBeVisible()
+    expect(screen.getByText('84')).toBeVisible()
+    expect(screen.getByText(/Aktif Pipeline Yükü:/)).toHaveTextContent('%92.4')
     for (const label of ['SGK BEKLEYEN', 'AKTİF STAJLAR', 'TAMAMLANAN', 'AKTİF FİRMA SAYISI', 'İŞLEM BEKLEYEN', 'REDDEDİLEN BAŞVURU', 'SİSTEM KULLANICI SAYISI']) expect(screen.getAllByText(label)[0]).toBeVisible()
     expect(screen.queryByText('KAYITLI FİRMA SAYISI')).not.toBeInTheDocument()
     expect(screen.queryByText('SİSTEM KULLANICI SAYISI')).toBeVisible()

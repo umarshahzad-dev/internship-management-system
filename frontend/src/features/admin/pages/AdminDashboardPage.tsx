@@ -14,6 +14,7 @@ import {
 } from '../api'
 import type { AdminDashboardSummary, HistoricalTerm } from '../api'
 import { AdminDashboardKpiCards } from '../components/AdminDashboardKpiCards'
+import { AdminDashboardStatusDistribution } from '../components/AdminDashboardStatusDistribution'
 
 type LegacySummary = {
   totalInternships?: number
@@ -23,8 +24,6 @@ type LegacySummary = {
   byStatus?: Record<string, number>
   byDepartment?: Array<{ departmentId: string; departmentName: string; count: number }>
 }
-
-const statusTone = (status: string) => ['GRADED', 'COMPLETED'].includes(status) ? 'success' : status === 'APPROVED_PENDING_SGK' || status === 'REJECTED' ? 'danger' : ['PENDING_EMPLOYER', 'PENDING_COMMISSION', 'REVISION'].includes(status) ? 'warning' : 'info'
 
 export function AdminDashboardPage() {
   const [params, setParams] = useSearchParams()
@@ -72,7 +71,7 @@ export function AdminDashboardPage() {
     {summary.isLoading ? <LoadingState label="Yönetim özeti yükleniyor" /> : summary.isError ? <ErrorState title="Yönetim özeti alınamadı" message="Konsol verileri geçici olarak kullanılamıyor." onRetry={() => void summary.refetch()} /> : <>
       <AdminDashboardKpiCards kpis={kpis} />
       {warnings.length > 0 ? <div className="mt-4 flex flex-wrap items-center gap-3 border-l-4 border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-950"><AlertTriangle className="h-5 w-5 shrink-0" aria-hidden="true" /><strong>{warnings[0]}</strong><Badge variant="warning">YÜKSEK ÖNCELİK</Badge><Badge variant="warning">Son İşlem: {summary.data?.lastSyncAt ? new Date(summary.data.lastSyncAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '—'}</Badge></div> : null}
-      <div className="mt-4 grid gap-4 xl:grid-cols-2"><Panel title="Durum Dağılımı" description="Sistemdeki tüm süreçlerin anlık aşamaları." actions={<Badge variant="info">10 AŞAMA</Badge>}><div className="space-y-3">{statusDistribution.map((item, index) => <div key={item.status} className={`rounded px-2 py-1.5 ${item.status === 'APPROVED_PENDING_SGK' ? 'bg-red/5' : ['GRADED', 'COMPLETED'].includes(item.status) ? 'bg-emerald-50' : ''}`}><div className="flex items-center justify-between gap-3 text-sm"><span className="flex min-w-0 items-center gap-2"><span className="w-5 text-xs font-bold text-gray-400">{String(index + 1).padStart(2, '0')}</span><span className="truncate font-medium text-gray-700">{item.label}</span></span><strong className="tabular-nums text-navy">{item.count}</strong></div><div className="mt-1 h-1 rounded bg-gray-100"><div className={`h-1 rounded ${statusTone(item.status) === 'danger' ? 'bg-red' : statusTone(item.status) === 'success' ? 'bg-emerald-500' : statusTone(item.status) === 'warning' ? 'bg-gold' : 'bg-navy'}`} style={{ width: `${Math.round((item.count / maxStatus) * 100)}%` }} /></div></div>)}</div><div className="mt-4 flex flex-wrap justify-between border-t border-gray-200 pt-3 text-xs text-gray-500"><span>Aktif Pipeline Yükü: <strong className="text-navy">%{summary.data?.activePipelinePercentage ?? 0}</strong></span><span>Net Dosya: <strong className="text-navy">{(summary.data?.totalFiles ?? 0).toLocaleString('tr-TR')} Adet</strong></span></div></Panel>
+      <div className="mt-4 grid gap-4 xl:grid-cols-2"><AdminDashboardStatusDistribution items={statusDistribution} maxCount={maxStatus} activePipelinePercentage={summary.data?.activePipelinePercentage ?? 0} totalFiles={summary.data?.totalFiles ?? 0} />
         {!selectedDepartment ? <Panel title="Bölüm Dağılımı" description="Bölümlere göre staj süreçlerinin görünümü." actions={<Badge variant="info">Fakülte</Badge>}><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b border-gray-200 text-[11px] uppercase tracking-wide text-gray-500"><tr><th className="py-2">BÖLÜM</th><th className="py-2 text-right">TOPLAM</th><th className="py-2 text-right">AKTİF</th><th className="py-2 text-right">TAMAMLANAN</th></tr></thead><tbody>{departmentDistribution.map((item) => <tr key={item.departmentId} className="border-b border-gray-100"><td className="py-2 font-medium text-gray-700">{item.name}</td><td className="py-2 text-right tabular-nums">{item.total}</td><td className="py-2 text-right tabular-nums">{item.active}</td><td className="py-2 text-right tabular-nums">{item.completed}</td></tr>)}</tbody><tfoot className="font-bold text-navy"><tr><td className="py-3">Fakülte Toplamı</td><td className="py-3 text-right">{totalRows?.total ?? 0}</td><td className="py-3 text-right">{totalRows?.active ?? 0}</td><td className="py-3 text-right">{totalRows?.completed ?? 0}</td></tr></tfoot></table></div><p className="mt-3 text-xs text-gray-500">Fakülte Kapsamı: {departmentDistribution.length} Bölüm Aktif <span className="mx-1">·</span><Link to="/departments" className="font-semibold text-navy underline">Bölüm Detay Raporunu Görüntüle →</Link></p></Panel> : null}
       </div>
     </>}
