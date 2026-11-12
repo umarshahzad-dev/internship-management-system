@@ -3,8 +3,9 @@ import { StudentProfileService } from './student-profile.service';
 
 function createService(user: Record<string, any> | null) {
   const userRepository = {
-    findOne: vi.fn().mockResolvedValue(user),
-    save: vi.fn().mockImplementation(async (savedUser) => savedUser),
+    findById: vi.fn().mockResolvedValue(user),
+    findByIdWithDepartment: vi.fn().mockResolvedValue(user),
+    save: vi.fn().mockResolvedValue(undefined),
   };
   return {
     service: new StudentProfileService(userRepository as never),
@@ -43,10 +44,7 @@ describe('StudentProfileService', () => {
       tcKimlik: 'Belirtilmedi',
       profilePhotoPath: null,
     });
-    expect(userRepository.findOne).toHaveBeenCalledWith({
-      where: { id: 'student-1' },
-      relations: { department: true },
-    });
+    expect(userRepository.findByIdWithDepartment).toHaveBeenCalledWith('student-1');
   });
 
   it('preserves department-specific internship limits and contact fields', async () => {
@@ -108,11 +106,8 @@ describe('StudentProfileService', () => {
     expect(user.phone).toBe('  +90 555 000 00 00  ');
     expect(user.address).toBe('  New address  ');
     expect(userRepository.save).toHaveBeenCalledWith(user);
-    expect(userRepository.findOne).toHaveBeenNthCalledWith(1, { where: { id: 'student-1' } });
-    expect(userRepository.findOne).toHaveBeenNthCalledWith(2, {
-      where: { id: 'student-1' },
-      relations: { department: true },
-    });
+    expect(userRepository.findById).toHaveBeenCalledWith('student-1');
+    expect(userRepository.findByIdWithDepartment).toHaveBeenCalledWith('student-1');
   });
 
   it('returns the existing not-found error when the student is absent', async () => {

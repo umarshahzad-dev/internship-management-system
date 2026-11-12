@@ -150,6 +150,8 @@ describe('AcademicService Unit Tests', () => {
     mockOutboxRepo = {};
     mockUserRepo = {
       findOne: vi.fn(),
+      findById: vi.fn(),
+      findByIdWithDepartment: vi.fn(),
       save: vi.fn().mockImplementation(async (user) => user),
     };
     mockCompanyRepo = {};
@@ -1437,7 +1439,7 @@ describe('AcademicService Unit Tests', () => {
 
   describe('Profile', () => {
     it('returns the existing academic profile projection and fallback values', async () => {
-      mockUserRepo.findOne.mockResolvedValue({
+      mockUserRepo.findByIdWithDepartment.mockResolvedValue({
         id: academicId,
         email: 'academic@ktun.edu.tr',
         firstName: 'Ada',
@@ -1465,10 +1467,7 @@ describe('AcademicService Unit Tests', () => {
         tcKimlik: '',
         profilePhotoPath: null,
       });
-      expect(mockUserRepo.findOne).toHaveBeenCalledWith({
-        where: { id: academicId },
-        relations: { department: true },
-      });
+      expect(mockUserRepo.findByIdWithDepartment).toHaveBeenCalledWith(academicId);
     });
 
     it('trims profile fields, saves them, and returns the refreshed projection', async () => {
@@ -1485,9 +1484,9 @@ describe('AcademicService Unit Tests', () => {
         tcKimlik: null,
         profilePhotoPath: null,
       };
-      mockUserRepo.findOne
+      mockUserRepo.findById
         .mockResolvedValueOnce(user)
-        .mockResolvedValueOnce(user);
+      mockUserRepo.findByIdWithDepartment.mockResolvedValueOnce(user);
 
       await expect(service.updateProfile(academicId, {
         phone: ' +90 (555) 123-45-67 ',
@@ -1500,15 +1499,12 @@ describe('AcademicService Unit Tests', () => {
       expect(mockUserRepo.save).toHaveBeenCalledWith(user);
       expect(user.phone).toBe('+90 (555) 123-45-67');
       expect(user.address).toBe('Yeni adres');
-      expect(mockUserRepo.findOne).toHaveBeenNthCalledWith(1, { where: { id: academicId } });
-      expect(mockUserRepo.findOne).toHaveBeenNthCalledWith(2, {
-        where: { id: academicId },
-        relations: { department: true },
-      });
+      expect(mockUserRepo.findById).toHaveBeenCalledWith(academicId);
+      expect(mockUserRepo.findByIdWithDepartment).toHaveBeenCalledWith(academicId);
     });
 
     it('rejects invalid phone text before saving profile changes', async () => {
-      mockUserRepo.findOne.mockResolvedValue({
+      mockUserRepo.findById.mockResolvedValue({
         id: academicId,
         phone: null,
         address: null,

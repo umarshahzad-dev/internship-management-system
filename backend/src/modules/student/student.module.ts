@@ -58,6 +58,8 @@ import { IInternshipRepository } from '../../application/ports/internship.reposi
 import { InternshipRepository } from '../../infrastructure/repositories/internship.repository';
 import { IUserRepository } from '../../application/ports/user.repository.port';
 import { UserRepository } from '../../infrastructure/repositories/user.repository';
+import { IUserProfileRepository } from '../../application/ports/user-profile-repository.port';
+import { TypeOrmUserProfileRepository } from '../../infrastructure/repositories/typeorm-user-profile.repository';
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
 import { CompanyRepository } from '../../infrastructure/repositories/company.repository';
 import { IDepartmentRepository } from '../../application/ports/department.repository.port';
@@ -141,6 +143,7 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     { provide: IPdfCompiler, useClass: TypstCompilerService },
     { provide: IInternshipRepository, useClass: InternshipRepository },
     { provide: IUserRepository, useClass: UserRepository },
+    { provide: IUserProfileRepository, useClass: TypeOrmUserProfileRepository },
     { provide: ICompanyRepository, useClass: CompanyRepository },
     { provide: IDepartmentRepository, useClass: DepartmentRepository },
     { provide: IDailyLogRepository, useClass: DailyLogRepository },

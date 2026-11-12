@@ -1,22 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { DomainException } from '../../common/exceptions/domain.exception';
-import { UserEntity } from '../../infrastructure/database/entities/user.entity';
+import { IUserProfileRepository } from '../../application/ports/user-profile-repository.port';
 import { UpdateStudentProfileDto } from './dto/student.dto';
 
 @Injectable()
 export class StudentProfileService {
   constructor(
-    @InjectRepository(UserEntity)
-    private readonly userRepository: Repository<UserEntity>,
+    private readonly userRepository: IUserProfileRepository,
   ) {}
 
   async getProfile(studentId: string) {
-    const user = await this.userRepository.findOne({
-      where: { id: studentId },
-      relations: { department: true },
-    });
+    const user = await this.userRepository.findByIdWithDepartment(studentId);
     if (!user) throw new DomainException('NOT_FOUND', 'Kullanıcı bulunamadı', 404);
 
     return {
@@ -38,7 +32,7 @@ export class StudentProfileService {
   }
 
   async updateProfile(studentId: string, dto: UpdateStudentProfileDto) {
-    const user = await this.userRepository.findOne({ where: { id: studentId } });
+    const user = await this.userRepository.findById(studentId);
     if (!user) throw new DomainException('NOT_FOUND', 'Kullanıcı bulunamadı', 404);
 
     if (dto.phone !== undefined) user.phone = dto.phone;

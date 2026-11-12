@@ -1,21 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { DomainException } from '../../common/exceptions/domain.exception';
-import { UserEntity } from '../../infrastructure/database/entities/user.entity';
+import { IUserProfileRepository } from '../../application/ports/user-profile-repository.port';
 
 @Injectable()
 export class AcademicProfileService {
   constructor(
-    @InjectRepository(UserEntity)
-    private readonly userRepository: Repository<UserEntity>,
+    private readonly userRepository: IUserProfileRepository,
   ) {}
 
   async getProfile(userId: string) {
-    const user = await this.userRepository.findOne({
-      where: { id: userId },
-      relations: { department: true },
-    });
+    const user = await this.userRepository.findByIdWithDepartment(userId);
     if (!user) {
       throw new DomainException('NOT_FOUND', 'Kullanıcı bulunamadı', 404);
     }
@@ -36,7 +30,7 @@ export class AcademicProfileService {
   }
 
   async updateProfile(userId: string, dto: { phone?: string; address?: string }) {
-    const user = await this.userRepository.findOne({ where: { id: userId } });
+    const user = await this.userRepository.findById(userId);
     if (!user) {
       throw new DomainException('NOT_FOUND', 'Kullanıcı bulunamadı', 404);
     }
