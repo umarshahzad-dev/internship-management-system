@@ -572,6 +572,50 @@ describe('Student Portal Frontend Features', () => {
     expect(screen.getByRole('heading', { name: /Gün 2:/ })).toBeVisible()
   })
 
+  it('MasterDetailLogbook keeps week collapse and day selection behavior', async () => {
+    vi.spyOn(api, 'get').mockResolvedValueOnce({
+      data: [
+        {
+          dayNumber: 1,
+          date: '2026-07-01',
+          id: 'log-1',
+          isFilled: true,
+          isRevisionFlagged: false,
+          revisionNote: null,
+          department: 'Ar-Ge',
+          content: 'İlk gün raporu.',
+          attachmentStorageKey: null,
+        },
+        {
+          dayNumber: 2,
+          date: '2026-07-08',
+          id: 'log-2',
+          isFilled: true,
+          isRevisionFlagged: false,
+          revisionNote: null,
+          department: 'Test',
+          content: 'İkinci gün raporu.',
+          attachmentStorageKey: null,
+        },
+      ],
+    } as never)
+
+    renderWithProviders(<MasterDetailLogbook internshipId="int-1" status="ONGOING" />)
+
+    await screen.findByText('Staj Günleri')
+    const weekButton = screen.getByRole('button', { name: /2\. Hafta/ })
+    expect(screen.getByText('Test')).toBeVisible()
+
+    fireEvent.click(weekButton)
+    expect(screen.queryByText('Test')).not.toBeInTheDocument()
+
+    fireEvent.click(weekButton)
+    fireEvent.click(screen.getByRole('button', { name: /Test/ }))
+
+    expect(screen.getByRole('heading', { name: /Gün 2:/ })).toBeVisible()
+    expect(screen.getByLabelText('Çalışılan Departman / Birim')).toHaveValue('Test')
+  })
+
   it('enforces role guards: student cannot open /academic/applications and sees 403', () => {
     window.history.pushState({}, '', '/academic/applications')
     render(<App isAuthenticated role="STUDENT" />)
