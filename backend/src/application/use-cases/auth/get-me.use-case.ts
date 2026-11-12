@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { IUserRepository } from '../../ports/user.repository.port';
 import { UserRole } from '../../../domain/value-objects/role.vo';
 import { IDepartmentNameReader } from '../../ports/department-name-reader.port';
@@ -21,7 +20,6 @@ export interface GetMeResult {
   address: string | null;
 }
 
-@Injectable()
 export class GetMeUseCase {
   constructor(
     private readonly userRepository: IUserRepository,

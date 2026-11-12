@@ -85,7 +85,12 @@ import { TypeOrmDepartmentNameReader } from '../../infrastructure/repositories/t
     LoginUseCase,
     RefreshTokenUseCase,
     LogoutUseCase,
-    GetMeUseCase,
+    {
+      provide: GetMeUseCase,
+      useFactory: (users: IUserRepository, departments: IDepartmentNameReader) =>
+        new GetMeUseCase(users, departments),
+      inject: [IUserRepository, IDepartmentNameReader],
+    },
     PasswordResetRequestUseCase,
     PasswordResetConfirmUseCase,
     ChangePasswordUseCase,
