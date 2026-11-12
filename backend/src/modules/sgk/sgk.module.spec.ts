@@ -12,9 +12,26 @@ import { IDateProvider } from '../../application/ports/date-provider.port';
 import { ISgkStatusPersistence } from '../../application/ports/sgk-status-persistence.port';
 import { TransitionToOngoingUseCase } from '../../application/use-cases/sgk/transition-to-ongoing.use-case';
 import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port';
+import { CreateSgkRecordUseCase } from '../../application/use-cases/sgk/create-sgk-record.use-case';
 import { SgkModule } from './sgk.module';
 
 describe('SgkModule application wiring', () => {
+  it('constructs SGK record creation from its existing repository and date ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === CreateSgkRecordUseCase);
+
+    expect(binding?.inject).toEqual([
+      ISgkTrackingRepository,
+      IInternshipRepository,
+      IDateProvider,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(CreateSgkRecordUseCase);
+  });
+
   it('constructs the internship transition from its existing repository and date ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Array<{
       provide?: unknown;

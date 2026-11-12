@@ -51,7 +51,15 @@ import { InternshipStatusHistoryEntity } from '../../infrastructure/database/ent
     { provide: IFileStorage, useClass: LocalFileStorageService },
     { provide: IDateProvider, useClass: SystemDateProvider },
     { provide: ISgkStatusPersistence, useClass: TypeOrmSgkStatusPersistence },
-    CreateSgkRecordUseCase,
+    {
+      provide: CreateSgkRecordUseCase,
+      useFactory: (
+        trackingRepository: ISgkTrackingRepository,
+        internshipRepository: IInternshipRepository,
+        dateProvider: IDateProvider,
+      ) => new CreateSgkRecordUseCase(trackingRepository, internshipRepository, dateProvider),
+      inject: [ISgkTrackingRepository, IInternshipRepository, IDateProvider],
+    },
     {
       provide: ListSgkRecordsUseCase,
       useFactory: (repository: ISgkTrackingRepository) => new ListSgkRecordsUseCase(repository),
