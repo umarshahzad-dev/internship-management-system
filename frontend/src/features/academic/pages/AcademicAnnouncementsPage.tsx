@@ -17,6 +17,7 @@ import {
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
 import { useAuth } from '../../auth/auth-context'
+import { matchesAnnouncementSearch } from '../../announcement/model/announcement-search'
 import {
   useAdminAnnouncements,
   useCreateAnnouncement,
@@ -56,9 +57,7 @@ export function AcademicAnnouncementsPage() {
 
   // Filter for own department and search query
   const items = source.filter((item) => {
-    const matchesSearch = `${item.title} ${item.content}`
-      .toLocaleLowerCase('tr-TR')
-      .includes(search.toLocaleLowerCase('tr-TR'))
+    const matchesSearch = matchesAnnouncementSearch(item, search)
     const matchesStatus = active === '' || String(item.isActive !== false) === active
     // Academic sees their department's announcements
     const matchesDept = !item.departmentId || item.departmentId === auth.user?.departmentId

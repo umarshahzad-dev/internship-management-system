@@ -17,6 +17,7 @@ import {
 import { DocumentTitle } from '../../../routes/pages'
 import { useAuth } from '../../auth/auth-context'
 import { useDepartments } from '../../departments/hooks/useDepartments'
+import { matchesAnnouncementSearch } from '../model/announcement-search'
 import {
   useAdminAnnouncements,
   useCreateAnnouncement,
@@ -58,9 +59,7 @@ export function AdminAnnouncementsPage() {
     : ((list.data as unknown as { items?: Announcement[] } | undefined)?.items ?? [])
   const items = source.filter(
     (item) =>
-      `${item.title} ${item.content}`
-        .toLocaleLowerCase('tr-TR')
-        .includes(search.toLocaleLowerCase('tr-TR')) &&
+      matchesAnnouncementSearch(item, search) &&
       (active === '' || String(item.isActive !== false) === active),
   )
 
