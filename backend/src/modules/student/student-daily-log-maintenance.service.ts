@@ -1,23 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
 import * as path from 'path';
-import { Repository } from 'typeorm';
+import { IStudentDailyLogMaintenanceRepository } from '../../application/ports/student-daily-log-maintenance-repository.port';
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { assertMimeType } from '../../common/files/validate-upload';
-import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
 import { CreateDailyLogDto, UpdateDailyLogDto } from './dto/student.dto';
 
 @Injectable()
 export class StudentDailyLogMaintenanceService {
   constructor(
-    @InjectRepository(InternshipEntity)
-    private readonly internshipRepo: Repository<InternshipEntity>,
-    @InjectRepository(DailyLogEntity)
-    private readonly dailyLogRepo: Repository<DailyLogEntity>,
+    private readonly dailyLogRepository: IStudentDailyLogMaintenanceRepository,
     private readonly fileStorage: IFileStorage,
   ) {}
 
@@ -27,9 +21,7 @@ export class StudentDailyLogMaintenanceService {
     dto: CreateDailyLogDto,
     file?: Express.Multer.File,
   ) {
-    const internship = await this.internshipRepo.findOne({
-      where: { id: internshipId },
-    });
+    const internship = await this.dailyLogRepository.findInternship(internshipId);
     if (!internship) throw new DomainException('NOT_FOUND', 'Staj bulunamadı', 404);
     if (internship.studentId !== studentId) {
       throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
@@ -72,9 +64,7 @@ export class StudentDailyLogMaintenanceService {
       );
     }
 
-    const existing = await this.dailyLogRepo.findOne({
-      where: { internshipId, logDate },
-    });
+    const existing = await this.dailyLogRepository.findByInternshipAndDate(internshipId, logDate);
     if (existing) {
       throw new DomainException('CONFLICT', 'Bu tarih için zaten kayıt girilmiş', 409);
     }
@@ -91,7 +81,7 @@ export class StudentDailyLogMaintenanceService {
       );
     }
 
-    const log = this.dailyLogRepo.create({
+    const log = this.dailyLogRepository.create({
       internshipId,
       logDate,
       department: dto.department || null,
@@ -101,7 +91,7 @@ export class StudentDailyLogMaintenanceService {
       revisionRequested: false,
     });
 
-    const saved = await this.dailyLogRepo.save(log);
+    const saved = await this.dailyLogRepository.save(log);
     return {
       id: saved.id,
       internshipId: saved.internshipId,
@@ -118,10 +108,7 @@ export class StudentDailyLogMaintenanceService {
     dto: UpdateDailyLogDto,
     file?: Express.Multer.File,
   ) {
-    const log = await this.dailyLogRepo.findOne({
-      where: { id: logId },
-      relations: { internship: true },
-    });
+    const log = await this.dailyLogRepository.findByIdWithInternship(logId);
     if (!log) throw new DomainException('NOT_FOUND', 'Kayıt bulunamadı', 404);
     if (log.internship.studentId !== studentId) {
       throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
@@ -159,7 +146,7 @@ export class StudentDailyLogMaintenanceService {
       log.revisionRequested = false;
     }
 
-    const saved = await this.dailyLogRepo.save(log);
+    const saved = await this.dailyLogRepository.save(log);
     return {
       id: saved.id,
       date: new Date(saved.logDate).toISOString().slice(0, 10),
@@ -170,10 +157,7 @@ export class StudentDailyLogMaintenanceService {
   }
 
   async deleteDailyLog(logId: string, studentId: string) {
-    const log = await this.dailyLogRepo.findOne({
-      where: { id: logId },
-      relations: { internship: true },
-    });
+    const log = await this.dailyLogRepository.findByIdWithInternship(logId);
     if (!log) throw new DomainException('NOT_FOUND', 'Kayıt bulunamadı', 404);
     if (log.internship.studentId !== studentId) {
       throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
@@ -195,7 +179,7 @@ export class StudentDailyLogMaintenanceService {
       }
     }
 
-    await this.dailyLogRepo.delete({ id: log.id });
+    await this.dailyLogRepository.deleteById(log.id);
     return { success: true };
   }
 }

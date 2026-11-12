@@ -72,6 +72,8 @@ import { IStudentInternshipQueryRepository } from '../../application/ports/stude
 import { TypeOrmStudentInternshipQueryRepository } from '../../infrastructure/repositories/typeorm-student-internship-query.repository';
 import { IStudentLogbookQueryRepository } from '../../application/ports/student-logbook-query-repository.port';
 import { TypeOrmStudentLogbookQueryRepository } from '../../infrastructure/repositories/typeorm-student-logbook-query.repository';
+import { IStudentDailyLogMaintenanceRepository } from '../../application/ports/student-daily-log-maintenance-repository.port';
+import { TypeOrmStudentDailyLogMaintenanceRepository } from '../../infrastructure/repositories/typeorm-student-daily-log-maintenance.repository';
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
 import { CompanyRepository } from '../../infrastructure/repositories/company.repository';
 import { IDepartmentRepository } from '../../application/ports/department.repository.port';
@@ -168,6 +170,10 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
       useClass: TypeOrmStudentInternshipQueryRepository,
     },
     { provide: IStudentLogbookQueryRepository, useClass: TypeOrmStudentLogbookQueryRepository },
+    {
+      provide: IStudentDailyLogMaintenanceRepository,
+      useClass: TypeOrmStudentDailyLogMaintenanceRepository,
+    },
     { provide: ICompanyRepository, useClass: CompanyRepository },
     { provide: IDepartmentRepository, useClass: DepartmentRepository },
     { provide: IDailyLogRepository, useClass: DailyLogRepository },

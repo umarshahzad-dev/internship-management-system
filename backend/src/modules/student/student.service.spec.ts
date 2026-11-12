@@ -176,9 +176,20 @@ describe('StudentService dashboard', () => {
       internshipRepo as any,
       dateProvider as any,
     );
+    const dailyLogMaintenanceRepository = {
+      findInternship: (id: string) => internshipRepo.findOne({ where: { id } }),
+      findByInternshipAndDate: (id: string, logDate: Date) => dailyLogRepo.findOne({
+        where: { internshipId: id, logDate },
+      }),
+      create: (log: Record<string, unknown>) => dailyLogRepo.create(log),
+      save: (log: Record<string, unknown>) => dailyLogRepo.save(log),
+      findByIdWithInternship: (id: string) => dailyLogRepo.findOne({
+        where: { id }, relations: { internship: true },
+      }),
+      deleteById: (id: string) => dailyLogRepo.delete({ id }),
+    };
     const dailyLogMaintenanceService = new StudentDailyLogMaintenanceService(
-      internshipRepo as any,
-      dailyLogRepo as any,
+      dailyLogMaintenanceRepository as any,
       fileStorage as any,
     );
     const internshipSubmissionService = new StudentInternshipSubmissionService(
