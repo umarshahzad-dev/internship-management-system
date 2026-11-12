@@ -111,6 +111,8 @@ import { OutboxEmailSenderService } from '../../infrastructure/services/outbox-e
 
 import { CompleteInternshipUseCase } from '../../application/use-cases/internship/complete-internship.use-case';
 import { IInternshipCompletionPersistence } from '../../application/ports/internship-completion-persistence.port';
+import { IApplicationLogger } from '../../application/ports/application-logger.port';
+import { NestApplicationLogger } from '../../infrastructure/services/nest-application-logger.service';
 import { TypeOrmInternshipCompletionPersistence } from '../../infrastructure/repositories/typeorm-internship-completion-persistence';
 import { GenerateApplicationFormUseCase } from '../../application/use-cases/internship/generate-application-form.use-case';
 import { GenerateStajDefteriUseCase } from '../../application/use-cases/daily-log/generate-staj-defteri.use-case';
@@ -162,7 +164,35 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
       provide: WorkingDaysCalculator,
       useFactory: () => new WorkingDaysCalculator(),
     },
-    CompleteInternshipUseCase,
+    {
+      provide: CompleteInternshipUseCase,
+      useFactory: (
+        internships: IInternshipRepository,
+        history: IInternshipStatusHistoryRepository,
+        tokens: IEmployerTokenRepository,
+        companies: ICompanyRepository,
+        tokenGenerator: ITokenGenerator,
+        emailSender: IEmailSender,
+        config: IConfigProvider,
+        dates: IDateProvider,
+        logger: IApplicationLogger,
+        completion: IInternshipCompletionPersistence,
+      ) => new CompleteInternshipUseCase(
+        internships, history, tokens, companies, tokenGenerator, emailSender, config, dates, logger, completion,
+      ),
+      inject: [
+        IInternshipRepository,
+        IInternshipStatusHistoryRepository,
+        IEmployerTokenRepository,
+        ICompanyRepository,
+        ITokenGenerator,
+        IEmailSender,
+        IConfigProvider,
+        IDateProvider,
+        IApplicationLogger,
+        IInternshipCompletionPersistence,
+      ],
+    },
     {
       provide: IInternshipCompletionPersistence,
       useClass: TypeOrmInternshipCompletionPersistence,
@@ -177,6 +207,7 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     { provide: ITokenGenerator, useClass: CryptoTokenGeneratorService },
     { provide: IDateProvider, useClass: SystemDateProvider },
     { provide: IConfigProvider, useClass: EnvConfigProvider },
+    { provide: IApplicationLogger, useClass: NestApplicationLogger },
     { provide: IPdfCompiler, useClass: TypstCompilerService },
     { provide: IInternshipRepository, useClass: InternshipRepository },
     { provide: IUserRepository, useClass: UserRepository },

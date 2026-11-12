@@ -13,6 +13,7 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
   let mockEmailSender: any;
   let mockConfig: any;
   let mockDateProvider: any;
+  let mockLogger: any;
   let mockCompletionPersistence: any;
 
   const studentId = 'student-uuid-1';
@@ -62,6 +63,7 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
     mockDateProvider = {
       now: vi.fn().mockReturnValue(new Date('2026-08-01T10:00:00Z')),
     };
+    mockLogger = { log: vi.fn() };
 
     mockCompletionPersistence = {
       persistTransaction: vi.fn().mockResolvedValue(undefined),
@@ -76,6 +78,7 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
       mockEmailSender,
       mockConfig,
       mockDateProvider,
+      mockLogger,
       mockCompletionPersistence,
     );
   });
@@ -101,6 +104,10 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
         evaluationLink:
           'http://localhost:5173/employer/evaluate/mock-plain-token-32-chars-long',
       }),
+    );
+    expect(mockLogger.log).toHaveBeenCalledWith(
+      'CompleteInternshipUseCase',
+      `Employer evaluation token generated: mock-plain-token-32-chars-long (expires: ${result.expiresAt.toISOString()})`,
     );
   });
 
@@ -140,6 +147,7 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
       mockEmailSender,
       mockConfig,
       mockDateProvider,
+      mockLogger,
     );
 
     const result = await fallbackUseCase.execute(internshipId, studentId);
@@ -167,6 +175,7 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
       mockEmailSender,
       mockConfig,
       mockDateProvider,
+      mockLogger,
     );
     const emailError = new Error('email provider unavailable');
     mockEmailSender.send.mockRejectedValueOnce(emailError);

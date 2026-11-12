@@ -31,6 +31,7 @@ import { IDepartmentRepository } from '../../application/ports/department.reposi
 import { ISgkTrackingRepository } from '../../application/ports/sgk-tracking.repository.port';
 import { IEmployerEvaluationRepository } from '../../application/ports/employer-evaluation.repository.port';
 import { ITokenGenerator } from '../../application/ports/token-generator.port';
+import { IEmailSender } from '../../application/ports/email-sender.port';
 import { IConfigProvider } from '../../application/ports/config-provider.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { IPdfCompiler } from '../../application/ports/pdf-compiler.port';
@@ -72,6 +73,8 @@ import { QrCodeService } from '../../infrastructure/services/qr-code.service';
 import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port';
 import { ILocalFileReader } from '../../application/ports/local-file-reader.port';
 import { NodeLocalFileReader } from '../../infrastructure/services/node-local-file-reader.service';
+import { IApplicationLogger } from '../../application/ports/application-logger.port';
+import { NestApplicationLogger } from '../../infrastructure/services/nest-application-logger.service';
 
 @Module({
   imports: [
@@ -113,6 +116,7 @@ import { NodeLocalFileReader } from '../../infrastructure/services/node-local-fi
     { provide: ITokenGenerator, useClass: CryptoTokenGeneratorService },
     { provide: IConfigProvider, useClass: EnvConfigProvider },
     { provide: IDateProvider, useClass: SystemDateProvider },
+    { provide: IApplicationLogger, useClass: NestApplicationLogger },
     {
       provide: IInternshipCompletionPersistence,
       useClass: TypeOrmInternshipCompletionPersistence,
@@ -202,7 +206,35 @@ import { NodeLocalFileReader } from '../../infrastructure/services/node-local-fi
       inject: [IInternshipStatusHistoryRepository, IInternshipRepository],
     },
     EmployerApproveApplicationUseCase,
-    CompleteInternshipUseCase,
+    {
+      provide: CompleteInternshipUseCase,
+      useFactory: (
+        internships: IInternshipRepository,
+        history: IInternshipStatusHistoryRepository,
+        tokens: IEmployerTokenRepository,
+        companies: ICompanyRepository,
+        tokenGenerator: ITokenGenerator,
+        emailSender: IEmailSender,
+        config: IConfigProvider,
+        dates: IDateProvider,
+        logger: IApplicationLogger,
+        completion: IInternshipCompletionPersistence,
+      ) => new CompleteInternshipUseCase(
+        internships, history, tokens, companies, tokenGenerator, emailSender, config, dates, logger, completion,
+      ),
+      inject: [
+        IInternshipRepository,
+        IInternshipStatusHistoryRepository,
+        IEmployerTokenRepository,
+        ICompanyRepository,
+        ITokenGenerator,
+        IEmailSender,
+        IConfigProvider,
+        IDateProvider,
+        IApplicationLogger,
+        IInternshipCompletionPersistence,
+      ],
+    },
     FinalizeInternshipUseCase,
     {
       provide: VerifyInternshipSignatureUseCase,

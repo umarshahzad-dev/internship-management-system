@@ -1,4 +1,3 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
 import { createHash, randomUUID } from 'crypto';
 import { EmployerToken } from '../../../domain/entities/employer-token.entity';
 import { EmployerTokenType } from '../../../domain/enums/employer-token-type.enum';
@@ -12,6 +11,7 @@ import { IEmailSender } from '../../ports/email-sender.port';
 import { IConfigProvider } from '../../ports/config-provider.port';
 import { IDateProvider } from '../../ports/date-provider.port';
 import { IInternshipCompletionPersistence } from '../../ports/internship-completion-persistence.port';
+import { IApplicationLogger } from '../../ports/application-logger.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { InternshipStatusHistory } from '../../../domain/entities/internship-status-history.entity';
 
@@ -21,10 +21,7 @@ export interface CompleteInternshipResult {
   status: InternshipStatus;
 }
 
-@Injectable()
 export class CompleteInternshipUseCase {
-  private readonly logger = new Logger(CompleteInternshipUseCase.name);
-
   constructor(
     private readonly internshipRepository: IInternshipRepository,
     private readonly historyRepository: IInternshipStatusHistoryRepository,
@@ -34,7 +31,7 @@ export class CompleteInternshipUseCase {
     private readonly emailSender: IEmailSender,
     private readonly config: IConfigProvider,
     private readonly dateProvider: IDateProvider,
-    @Optional()
+    private readonly logger: IApplicationLogger,
     private readonly completionPersistence?: IInternshipCompletionPersistence,
   ) {}
 
@@ -116,6 +113,7 @@ export class CompleteInternshipUseCase {
     }
 
     this.logger.log(
+      CompleteInternshipUseCase.name,
       `Employer evaluation token generated: ${plainToken} (expires: ${expiresAt.toISOString()})`,
     );
 

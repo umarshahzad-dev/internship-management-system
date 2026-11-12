@@ -19,6 +19,13 @@ import { UploadApplicationDocumentUseCase } from '../../application/use-cases/ap
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { GetInternshipUseCase } from '../../application/use-cases/internship/get-internship.use-case';
 import { GetInternshipHistoryUseCase } from '../../application/use-cases/internship/get-internship-history.use-case';
+import { CompleteInternshipUseCase } from '../../application/use-cases/internship/complete-internship.use-case';
+import { IEmployerTokenRepository } from '../../application/ports/employer-token.repository.port';
+import { ITokenGenerator } from '../../application/ports/token-generator.port';
+import { IConfigProvider } from '../../application/ports/config-provider.port';
+import { IEmailSender } from '../../application/ports/email-sender.port';
+import { IApplicationLogger } from '../../application/ports/application-logger.port';
+import { IInternshipCompletionPersistence } from '../../application/ports/internship-completion-persistence.port';
 import { InternshipModule } from './internship.module';
 
 describe('InternshipModule application wiring', () => {
@@ -146,5 +153,30 @@ describe('InternshipModule application wiring', () => {
 
     expect(binding?.inject).toEqual([IInternshipStatusHistoryRepository, IInternshipRepository]);
     expect(binding?.useFactory?.({}, {})).toBeInstanceOf(GetInternshipHistoryUseCase);
+  });
+
+  it('constructs internship completion from its existing ports and transaction adapter', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === CompleteInternshipUseCase);
+
+    expect(binding?.inject).toEqual([
+      IInternshipRepository,
+      IInternshipStatusHistoryRepository,
+      IEmployerTokenRepository,
+      ICompanyRepository,
+      ITokenGenerator,
+      IEmailSender,
+      IConfigProvider,
+      IDateProvider,
+      IApplicationLogger,
+      IInternshipCompletionPersistence,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {}, {}, {}, {}, {}, {}, {}, {})).toBeInstanceOf(
+      CompleteInternshipUseCase,
+    );
   });
 });
