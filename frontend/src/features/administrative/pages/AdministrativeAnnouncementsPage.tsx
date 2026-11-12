@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Badge, DataToolbar, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Table } from '../../../components/ui'
 import { announcementApi, type AdministrativeAnnouncement } from '../../announcement/api/announcement.api'
+import { matchesAnnouncementSearch } from '../../announcement/model/announcement-search'
 import { DocumentTitle } from '../../../routes/pages'
 
 export function AdministrativeAnnouncementsPage() {
@@ -16,14 +17,9 @@ export function AdministrativeAnnouncementsPage() {
 
   const allItems = query.data ?? []
 
-  const filteredItems = allItems.filter((item) => {
-    const q = search.trim().toLocaleLowerCase('tr-TR')
-    if (!q) return true
-    return (
-      item.title.toLocaleLowerCase('tr-TR').includes(q) ||
-      item.content.toLocaleLowerCase('tr-TR').includes(q)
-    )
-  })
+  const filteredItems = allItems.filter((item) =>
+    matchesAnnouncementSearch(item, search.trim()),
+  )
 
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize))
   const paginatedItems = filteredItems.slice((page - 1) * pageSize, page * pageSize)
