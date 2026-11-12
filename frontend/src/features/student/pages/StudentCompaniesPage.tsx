@@ -4,10 +4,6 @@ import {
   Building2,
   Search,
   CheckCircle2,
-  X,
-  Phone,
-  Mail,
-  Globe,
   MapPin,
   ChevronLeft,
   ChevronRight,
@@ -15,6 +11,7 @@ import {
 import { DocumentTitle } from '../../../routes/pages'
 import type { StudentCompany } from '../types'
 import { fetchStudentCompanies, type StudentCompaniesResponse } from '../api/companies'
+import { StudentCompanyDetailModal } from '../components/StudentCompanyDetailModal'
 
 export function StudentCompaniesPage() {
   const [search, setSearch] = useState('')
@@ -172,102 +169,11 @@ export function StudentCompaniesPage() {
         </div>
       )}
 
-      {/* Detail Modal */}
       {selectedCompany && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-in fade-in-50">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl space-y-5 animate-in zoom-in-95">
-            <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-lg font-bold text-navy">{selectedCompany.name}</h3>
-                  {selectedCompany.isVerified && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                      Doğrulanmış
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-gray-500 mt-0.5">{selectedCompany.industry}</p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedCompany(null)}
-                className="text-gray-400 hover:text-navy p-1 rounded-lg hover:bg-gray-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 rounded-xl bg-gray-50">
-                  <span className="text-gray-400 block font-medium">Vergi Kimlik No:</span>
-                  <p className="font-bold text-navy mt-0.5">{selectedCompany.taxNumber}</p>
-                </div>
-                <div className="p-3 rounded-xl bg-gray-50">
-                  <span className="text-gray-400 block font-medium">SGK Sicil No:</span>
-                  <p className="font-bold text-navy mt-0.5">
-                    {selectedCompany.sgkNumber || 'Belirtilmedi'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-gray-50 space-y-2">
-                <p className="flex items-center gap-2 text-gray-700">
-                  <MapPin className="h-4 w-4 text-navy shrink-0" />
-                  <span>
-                    {selectedCompany.address}, {selectedCompany.city}
-                  </span>
-                </p>
-
-                <p className="flex items-center gap-2 text-gray-700">
-                  <Mail className="h-4 w-4 text-navy shrink-0" />
-                  <a
-                    href={`mailto:${selectedCompany.contactEmail}`}
-                    className="text-navy font-bold hover:underline"
-                  >
-                    {selectedCompany.contactEmail}
-                  </a>
-                </p>
-
-                {selectedCompany.contactPhone && (
-                  <p className="flex items-center gap-2 text-gray-700">
-                    <Phone className="h-4 w-4 text-navy shrink-0" />
-                    <span>{selectedCompany.contactPhone}</span>
-                  </p>
-                )}
-
-                {selectedCompany.website && (
-                  <p className="flex items-center gap-2 text-gray-700">
-                    <Globe className="h-4 w-4 text-navy shrink-0" />
-                    <a
-                      href={
-                        selectedCompany.website.startsWith('http')
-                          ? selectedCompany.website
-                          : `https://${selectedCompany.website}`
-                      }
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-navy font-bold hover:underline"
-                    >
-                      {selectedCompany.website}
-                    </a>
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="border-t border-gray-100 pt-4 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelectedCompany(null)}
-                className="px-5 py-2 rounded-xl bg-gray-100 text-xs font-bold text-gray-700 hover:bg-gray-200 transition"
-              >
-                Kapat
-              </button>
-            </div>
-          </div>
-        </div>
+        <StudentCompanyDetailModal
+          company={selectedCompany}
+          onClose={() => setSelectedCompany(null)}
+        />
       )}
     </div>
   )
