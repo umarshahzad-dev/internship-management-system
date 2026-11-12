@@ -29,6 +29,7 @@ import { AcademicApplicationQueryService } from './academic-application-query.se
 import { AcademicEvaluationQueryService } from './academic-evaluation-query.service';
 import { AcademicManualEvaluationService } from './academic-manual-evaluation.service';
 import { IAcademicManualEvaluationQueryRepository } from '../../application/ports/academic-manual-evaluation-query-repository.port';
+import { TypeOrmAcademicManualEvaluationPersistence } from '../../infrastructure/repositories/typeorm-academic-manual-evaluation-persistence';
 import { AcademicEmployerLinkService } from './academic-employer-link.service';
 import { IAcademicEmployerLinkQueryRepository } from '../../application/ports/academic-employer-link-query-repository.port';
 import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity';
@@ -236,7 +237,7 @@ describe('AcademicService Unit Tests', () => {
         mockFileStorage,
       ),
       new AcademicManualEvaluationService(
-        mockDataSource,
+        new TypeOrmAcademicManualEvaluationPersistence(mockDataSource),
         {
           findInternshipWithCompany: (id: string) => mockInternshipRepo.findOne({
             where: { id },
