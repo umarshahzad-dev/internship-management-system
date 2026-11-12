@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 
 import { IReportRepository } from '../../application/ports/report.repository.port';
+import { renderReportCsv } from './report-csv-renderer';
 
 export type ReportExportFile =
   | {
@@ -43,68 +44,15 @@ export class ReportExportService {
     const timestamp = new Date().toISOString().slice(0, 10);
 
     if (format === 'csv' && type !== 'all') {
-      const escape = (value: string | null | undefined) => {
-        const stringValue = String(value ?? 'N/A');
-        if (
-          stringValue.includes(',') ||
-          stringValue.includes('"') ||
-          stringValue.includes('\n')
-        ) {
-          return '"' + stringValue.replace(/"/g, '""') + '"';
-        }
-        return stringValue;
-      };
-
-      let csvContent = '';
-      if (type === 'internships') {
-        const headers = ['Öğrenci Adı', 'Öğrenci No', 'Bölüm', 'Firma Adı', 'Başlangıç', 'Bitiş', 'Durum', 'Akademik Not'];
-        const rows = [headers.join(',')];
-        for (const internship of filteredInternships) {
-          rows.push([
-            escape(internship.studentName),
-            escape(internship.studentNumber),
-            escape(internship.departmentName),
-            escape(internship.companyName),
-            escape(internship.startDate),
-            escape(internship.endDate),
-            escape(internship.status),
-            escape(internship.academicGrade),
-          ].join(','));
-        }
-        csvContent = '\uFEFF' + rows.join('\n');
-      } else if (type === 'users') {
-        const headers = ['Ad Soyad', 'Email', 'Rol', 'Bölüm', 'Aktif mi'];
-        const rows = [headers.join(',')];
-        for (const user of filteredUsers) {
-          rows.push([
-            escape(user.fullName),
-            escape(user.email),
-            escape(user.role),
-            escape(user.departmentName),
-            user.isActive ? 'Evet' : 'Hayır',
-          ].join(','));
-        }
-        csvContent = '\uFEFF' + rows.join('\n');
-      } else if (type === 'companies') {
-        const headers = ['Firma Adı', 'Vergi No', 'SGK No', 'Sektör', 'Şehir'];
-        const rows = [headers.join(',')];
-        for (const company of data.companies) {
-          rows.push([
-            escape(company.name),
-            escape(company.taxNumber),
-            escape(company.sgkNumber),
-            escape(company.industry),
-            escape(company.city),
-          ].join(','));
-        }
-        csvContent = '\uFEFF' + rows.join('\n');
-      }
-
       return {
         format: 'csv',
         contentType: 'text/csv; charset=utf-8',
         filename: `rapor_${type}_${timestamp}.csv`,
-        content: csvContent,
+        content: renderReportCsv(type, {
+          ...data,
+          internships: filteredInternships,
+          users: filteredUsers,
+        }),
       };
     }
 
