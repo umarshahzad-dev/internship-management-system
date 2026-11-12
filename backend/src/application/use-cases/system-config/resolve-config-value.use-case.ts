@@ -1,12 +1,10 @@
-import { Injectable } from '@nestjs/common'
 import { randomUUID } from 'crypto'
 import { DepartmentConfig } from '../../../domain/entities/department-config.entity'
 import { IDepartmentConfigRepository } from '../../ports/department-config.repository.port'
 import { ISystemConfigRepository, SystemConfigData } from '../../ports/system-config.repository.port'
 import { DomainException } from '../../../common/exceptions/domain.exception'
-import { validateSystemConfigValue } from './manage-system-config.use-case'
+import { validateSystemConfigValue } from '../../services/system-config-validation'
 
-@Injectable()
 export class ResolveConfigValueUseCase {
   private cache = new Map<string, { expiresAt: number; value: Array<SystemConfigData & { globalValue: string; effectiveValue: string; isOverridden: boolean }> }>()
   constructor(private readonly globals: ISystemConfigRepository, private readonly overrides: IDepartmentConfigRepository) {}
