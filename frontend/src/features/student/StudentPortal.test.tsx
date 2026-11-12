@@ -492,6 +492,42 @@ describe('Student Portal Frontend Features', () => {
     expect(screen.getByText('+ Yeni Firma Ekle')).toBeInTheDocument()
   })
 
+  it('ApplyWizard creates a draft then updates that same draft with the existing sparse payload', async () => {
+    mockToast.addToast.mockClear()
+    vi.spyOn(api, 'get').mockResolvedValue({ data: {} } as never)
+    const createDraft = vi.spyOn(api, 'post').mockResolvedValue({ data: { id: 'draft-1' } } as never)
+    const updateDraft = vi.spyOn(api, 'patch').mockResolvedValue({ data: { id: 'draft-1' } } as never)
+
+    renderWithProviders(<ApplyWizard />)
+
+    const saveButton = screen.getByRole('button', { name: 'Taslak Olarak Kaydet' })
+    fireEvent.click(saveButton)
+
+    await waitFor(() => {
+      expect(createDraft).toHaveBeenCalledWith('/student/internships/draft', {
+        isRemote: false,
+        isPaidInternship: true,
+        scope: ['SOFTWARE'],
+      })
+    })
+    await waitFor(() => {
+      expect(mockToast.addToast).toHaveBeenCalledWith({
+        variant: 'success',
+        title: 'Başvuru taslağı kaydedildi.',
+      })
+    })
+
+    fireEvent.click(saveButton)
+
+    await waitFor(() => {
+      expect(updateDraft).toHaveBeenCalledWith('/student/internships/draft-1/draft', {
+        isRemote: false,
+        isPaidInternship: true,
+        scope: ['SOFTWARE'],
+      })
+    })
+  })
+
   it('ApplyWizard keeps the existing Step 1 and Step 2 navigation gates', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url) => {
       if (url === '/student/companies?limit=100') {
