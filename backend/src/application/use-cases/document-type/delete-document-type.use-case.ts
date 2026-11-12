@@ -1,8 +1,6 @@
-import { Injectable } from '@nestjs/common';
 import { IDocumentTypeRepository } from '../../ports/document-type.repository.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 
-@Injectable()
 export class DeleteDocumentTypeUseCase {
   constructor(
     private readonly documentTypeRepository: IDocumentTypeRepository,

@@ -31,7 +31,11 @@ import { RolesGuard } from '../user/guards/roles.guard';
     },
     CreateDocumentTypeUseCase,
     UpdateDocumentTypeUseCase,
-    DeleteDocumentTypeUseCase,
+    {
+      provide: DeleteDocumentTypeUseCase,
+      useFactory: (repository: IDocumentTypeRepository) => new DeleteDocumentTypeUseCase(repository),
+      inject: [IDocumentTypeRepository],
+    },
     UploadTemplateUseCase,
     DownloadTemplateUseCase,
     RolesGuard,
