@@ -12,17 +12,12 @@ import {
   useToast,
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
-import {
-  Mail,
-  Building,
-  Lock,
-  Shield,
-} from 'lucide-react'
-import { ProfilePhotoUpload } from '../../profile/components/ProfilePhotoUpload'
+import { Lock } from 'lucide-react'
 import { changePassword } from '../../auth/auth.service'
 import { fetchAcademicProfile, updateAcademicProfile } from '../api'
 import type { AcademicProfileData } from '../api'
 import { AcademicContactForm } from '../components/AcademicContactForm'
+import { AcademicIdentityCard } from '../components/AcademicIdentityCard'
 
 export const AcademicProfilePage: React.FC = () => {
   const { addToast } = useToast()
@@ -151,65 +146,7 @@ export const AcademicProfilePage: React.FC = () => {
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Identity Card */}
-          <Panel title="Kurumsal Kimlik" className="lg:col-span-1">
-            <div className="flex flex-col items-center text-center p-4">
-              <div className="mb-4">
-                <ProfilePhotoUpload
-                  currentPhotoPath={profile.profilePhotoPath}
-                  initials={`${profile.firstName?.[0] || ''}${profile.lastName?.[0] || ''}`}
-                  size="md"
-                />
-              </div>
-              <h3 className="text-lg font-bold text-gray-900">
-                {profile.firstName} {profile.lastName}
-              </h3>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 mt-1">
-                <Shield className="w-3.5 h-3.5" />
-                Öğretim Elemanı
-              </span>
-
-              <div className="w-full mt-6 space-y-3 text-left border-t border-gray-100 pt-4 text-sm">
-                <div>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                    Fakülte
-                  </span>
-                  <p className="font-medium text-gray-900 flex items-center gap-2 mt-0.5">
-                    <Building className="w-4 h-4 text-gray-400 shrink-0" />
-                    {profile.facultyName}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                    Birim / Bölüm
-                  </span>
-                  <p className="font-medium text-navy flex items-center gap-2 mt-0.5">
-                    <Building className="w-4 h-4 text-gray-400 shrink-0" />
-                    {profile.departmentName ? `${profile.departmentName} / Akademik` : 'Üniversite Geneli / Akademik'}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                    Kurumsal E-posta
-                  </span>
-                  <p className="font-medium text-gray-900 flex items-center gap-2 mt-0.5 break-all">
-                    <Mail className="w-4 h-4 text-gray-400 shrink-0" />
-                    {profile.email}
-                  </p>
-                </div>
-                {profile.tcKimlik && (
-                  <div>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                      T.C. Kimlik No
-                    </span>
-                    <p className="font-mono text-gray-900 mt-0.5">
-                      {profile.tcKimlik.slice(0, 3)}*****{profile.tcKimlik.slice(-2)}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </Panel>
+          <AcademicIdentityCard profile={profile} />
 
           {/* Contact and Security Details */}
           <div className="lg:col-span-2 space-y-6">
