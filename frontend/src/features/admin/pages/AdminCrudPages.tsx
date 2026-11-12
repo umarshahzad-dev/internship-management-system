@@ -30,6 +30,7 @@ import { AdminCrudFormModal } from '../components/AdminCrudFormModal'
 import { AdminCrudRecordsTable } from '../components/AdminCrudRecordsTable'
 import { AdminCompanyImportModal } from '../components/AdminCompanyImportModal'
 import { AdminCrudToolbar } from '../components/AdminCrudToolbar'
+import { buildAdminCrudPayload } from '../admin-crud-payload'
 import {
   adminCrudConfigs as configs,
   type AdminCrudDomain,
@@ -120,23 +121,7 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
       if (!validate()) {
         throw new Error('Lütfen zorunlu alanları kontrol ediniz.')
       }
-      const cleaned = Object.fromEntries(
-        Object.entries(form).filter(([, v]) => !(typeof v === 'string' && !v.trim())),
-      )
-      const payload =
-        domain === 'document-types'
-          ? {
-              ...cleaned,
-              allowedFileTypes:
-                typeof cleaned.allowedFileTypes === 'string'
-                  ? String(cleaned.allowedFileTypes)
-                      .split(',')
-                      .map((item) => item.trim())
-                      .filter(Boolean)
-                  : cleaned.allowedFileTypes,
-              maxFileSize: cleaned.maxFileSize ? Number(cleaned.maxFileSize) : undefined,
-            }
-          : cleaned
+      const payload = buildAdminCrudPayload(domain, form)
 
       return editing
         ? updateAdminRecord(config.endpoint, String(editing.id), payload)

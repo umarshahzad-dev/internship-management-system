@@ -43,6 +43,31 @@ describe('AdminCrudPage form', () => {
     expect(screen.getByLabelText('Zorunlu')).not.toBeChecked()
   })
 
+  it('preserves document type payload cleanup and field conversion on save', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { items: [], total: 0 } } as never)
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
+
+    renderAdminCrudPage('document-types')
+    fireEvent.click(await screen.findByRole('button', { name: 'Yeni kayıt ekle' }))
+    fireEvent.change(screen.getByLabelText('Belge adı'), { target: { value: 'Transcript' } })
+    fireEvent.change(screen.getByLabelText('Kaynak'), { target: { value: 'EXTERNAL_UPLOAD' } })
+    fireEvent.change(screen.getByLabelText('Açıklama'), { target: { value: '   ' } })
+    fireEvent.change(screen.getByLabelText('Dosya türleri'), { target: { value: '.pdf, image/png, , .jpg' } })
+    fireEvent.change(screen.getByLabelText('Maksimum boyut'), { target: { value: '2048' } })
+    fireEvent.click(screen.getByLabelText('Zorunlu'))
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }))
+
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith('/document-types', {
+        name: 'Transcript',
+        source: 'EXTERNAL_UPLOAD',
+        allowedFileTypes: ['.pdf', 'image/png', '.jpg'],
+        maxFileSize: 2048,
+        isRequired: true,
+      })
+    })
+  })
+
   it('preserves academic calendar date field types and empty defaults', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({ data: { items: [], total: 0 } } as never)
 
