@@ -3,13 +3,12 @@ import { useQuery } from '@tanstack/react-query'
 import { DataToolbar, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Table } from '../../../components/ui'
 import { fetchAdministrativeSgkRows } from '../../sgk/api/sgk'
 import { DocumentTitle } from '../../../routes/pages'
-
-interface DepartmentCompanyItem {
-  name: string
-  taxNumber: string
-  sgkNumber: string
-  city: string
-}
+import {
+  buildDepartmentCompanyList,
+  filterDepartmentCompanies,
+  paginateDepartmentCompanies,
+} from '../model/department-companies'
+import type { DepartmentCompanyItem } from '../model/department-companies'
 
 export function AdministrativeCompaniesPage() {
   const [search, setSearch] = useState('')
@@ -25,37 +24,14 @@ export function AdministrativeCompaniesPage() {
         sgkNumber?: string | null
         city?: string | null
       }>(300)
-      const uniqueMap = new Map<string, DepartmentCompanyItem>()
-      items.forEach((item) => {
-        const key = item.taxNumber || item.companyName || ''
-        if (key && !uniqueMap.has(key)) {
-          uniqueMap.set(key, {
-            name: item.companyName || '—',
-            taxNumber: item.taxNumber || '—',
-            sgkNumber: item.sgkNumber || '—',
-            city: item.city || '—',
-          })
-        }
-      })
-      return Array.from(uniqueMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'tr-TR'))
+      return buildDepartmentCompanyList(items)
     },
   })
 
   const allCompanies = query.data ?? []
 
-  const filteredCompanies = allCompanies.filter((company) => {
-    const q = search.trim().toLocaleLowerCase('tr-TR')
-    if (!q) return true
-    return (
-      company.name.toLocaleLowerCase('tr-TR').includes(q) ||
-      company.taxNumber.includes(q) ||
-      company.sgkNumber.toLocaleLowerCase('tr-TR').includes(q) ||
-      company.city.toLocaleLowerCase('tr-TR').includes(q)
-    )
-  })
-
-  const totalPages = Math.max(1, Math.ceil(filteredCompanies.length / pageSize))
-  const paginatedCompanies = filteredCompanies.slice((page - 1) * pageSize, page * pageSize)
+  const filteredCompanies = filterDepartmentCompanies(allCompanies, search)
+  const { totalPages, pageItems } = paginateDepartmentCompanies(filteredCompanies, page, pageSize)
 
   const columns = [
     {
@@ -121,7 +97,7 @@ export function AdministrativeCompaniesPage() {
               <Table
                 caption="Bölüm firma kayıtları"
                 columns={columns}
-                data={paginatedCompanies}
+                data={pageItems}
                 rowKey={(c) => `${c.taxNumber}-${c.name}`}
               />
             </div>
