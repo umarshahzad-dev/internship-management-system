@@ -15,7 +15,11 @@ import { ReportExportService } from './report-export.service';
   providers: [
     { provide: IReportRepository, useClass: ReportRepository },
     GenerateInternshipCsvUseCase,
-    GetInternshipSummaryUseCase,
+    {
+      provide: GetInternshipSummaryUseCase,
+      useFactory: (repository: IReportRepository) => new GetInternshipSummaryUseCase(repository),
+      inject: [IReportRepository],
+    },
     ReportExportService,
     RolesGuard,
   ],

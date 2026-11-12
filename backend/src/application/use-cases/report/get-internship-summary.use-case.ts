@@ -1,8 +1,6 @@
-import { Injectable } from '@nestjs/common';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { IReportRepository, InternshipSummary } from '../../ports/report.repository.port';
 
-@Injectable()
 export class GetInternshipSummaryUseCase {
   constructor(private readonly reportRepository: IReportRepository) {}
 
