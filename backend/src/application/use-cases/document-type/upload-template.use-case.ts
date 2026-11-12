@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import * as path from 'path';
 import { IDocumentTypeRepository } from '../../ports/document-type.repository.port';
@@ -8,7 +7,6 @@ import { DomainException } from '../../../common/exceptions/domain.exception';
 import { DocumentType } from '../../../domain/entities/document-type.entity';
 import { assertMimeType } from '../../../common/files/validate-upload';
 
-@Injectable()
 export class UploadTemplateUseCase {
   constructor(
     private readonly documentTypeRepository: IDocumentTypeRepository,
