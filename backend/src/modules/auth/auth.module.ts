@@ -162,7 +162,32 @@ import { TypeOrmDepartmentNameReader } from '../../infrastructure/repositories/t
       inject: [IUserRepository, IDepartmentNameReader],
     },
     PasswordResetRequestUseCase,
-    PasswordResetConfirmUseCase,
+    {
+      provide: PasswordResetConfirmUseCase,
+      useFactory: (
+        resetTokens: IPasswordResetTokenRepository,
+        users: IUserRepository,
+        passwordHasher: IPasswordHasher,
+        sessions: ISessionRepository,
+        refreshTokens: IRefreshTokenRepository,
+        dates: IDateProvider,
+      ) => new PasswordResetConfirmUseCase(
+        resetTokens,
+        users,
+        passwordHasher,
+        sessions,
+        refreshTokens,
+        dates,
+      ),
+      inject: [
+        IPasswordResetTokenRepository,
+        IUserRepository,
+        IPasswordHasher,
+        ISessionRepository,
+        IRefreshTokenRepository,
+        IDateProvider,
+      ],
+    },
     {
       provide: ChangePasswordUseCase,
       useFactory: (users: IUserRepository, passwordHasher: IPasswordHasher) =>

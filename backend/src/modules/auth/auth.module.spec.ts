@@ -6,6 +6,7 @@ import { IConfigProvider } from '../../application/ports/config-provider.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { IJwtService } from '../../application/ports/jwt.service.port';
 import { IPasswordHasher } from '../../application/ports/password-hasher.port';
+import { IPasswordResetTokenRepository } from '../../application/ports/password-reset-token.repository.port';
 import { IRefreshTokenRepository } from '../../application/ports/refresh-token.repository.port';
 import { ISessionRepository } from '../../application/ports/session.repository.port';
 import { ITokenGenerator } from '../../application/ports/token-generator.port';
@@ -16,6 +17,7 @@ import { LoginUseCase } from '../../application/use-cases/auth/login.use-case';
 import { LogoutUseCase } from '../../application/use-cases/auth/logout.use-case';
 import { RefreshTokenUseCase } from '../../application/use-cases/auth/refresh-token.use-case';
 import { ChangePasswordUseCase } from '../../application/use-cases/auth/change-password.use-case';
+import { PasswordResetConfirmUseCase } from '../../application/use-cases/auth/password-reset-confirm.use-case';
 import { AuthModule } from './auth.module';
 
 describe('AuthModule application wiring', () => {
@@ -119,6 +121,29 @@ describe('AuthModule application wiring', () => {
 
     expect(binding?.inject).toEqual(dependencies);
     expect(testingModule.get(ChangePasswordUseCase)).toBeInstanceOf(ChangePasswordUseCase);
+
+    await testingModule.close();
+  });
+
+  it('resolves PasswordResetConfirm from its existing token, user, hash, session, refresh, and date ports', async () => {
+    const binding = providers.find((provider) => provider.provide === PasswordResetConfirmUseCase);
+    const dependencies = [
+      IPasswordResetTokenRepository,
+      IUserRepository,
+      IPasswordHasher,
+      ISessionRepository,
+      IRefreshTokenRepository,
+      IDateProvider,
+    ];
+    const testingModule = await Test.createTestingModule({
+      providers: [
+        ...dependencies.map((dependency) => ({ provide: dependency, useValue: {} })),
+        binding as never,
+      ],
+    }).compile();
+
+    expect(binding?.inject).toEqual(dependencies);
+    expect(testingModule.get(PasswordResetConfirmUseCase)).toBeInstanceOf(PasswordResetConfirmUseCase);
 
     await testingModule.close();
   });

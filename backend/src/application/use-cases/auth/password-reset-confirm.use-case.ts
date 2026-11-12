@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { Password } from '../../../domain/value-objects/password.vo';
 import { IPasswordResetTokenRepository } from '../../ports/password-reset-token.repository.port';
@@ -14,7 +13,6 @@ export interface PasswordResetConfirmInput {
   newPassword: string;
 }
 
-@Injectable()
 export class PasswordResetConfirmUseCase {
   constructor(
     private readonly passwordResetTokenRepository: IPasswordResetTokenRepository,
