@@ -13,7 +13,6 @@ import {
   Panel,
   Pagination,
   Select,
-  Table,
   useToast,
 } from '../../../components/ui'
 import { normalizeApiError } from '../../../lib/api'
@@ -23,6 +22,7 @@ import { useAuth } from '../../auth/auth-context'
 import { DocumentTitle } from '../../../routes/pages'
 import { DepartmentSelect } from '../../departments/components/DepartmentSelect'
 import { AdminOperationFormModal } from '../components/AdminOperationFormModal'
+import { AdminOperationsTable } from '../components/AdminOperationsTable'
 import {
   createAdminOperation,
   deleteAdminDepartment,
@@ -270,70 +270,6 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
     }
   }
 
-  const columns = isUsers
-    ? [
-        {
-          key: 'name',
-          header: 'Ad Soyad',
-          render: (r: Row) => `${String(r.firstName ?? '')} ${String(r.lastName ?? '')}`.trim() || '—',
-        },
-        { key: 'email', header: 'E-posta' },
-        {
-          key: 'role',
-          header: 'Rol',
-          render: (r: Row) => roles.find((x) => x.value === r.role)?.label ?? String(r.role ?? '—'),
-        },
-        {
-          key: 'department',
-          header: 'Bölüm',
-          render: (r: Row) => String(r.role === 'ADMIN' ? '—' : departments.data?.find((d) => d.id === r.departmentId)?.name ?? '—'),
-        },
-        { key: 'isActive', header: 'Durum', render: (r: Row) => (r.isActive === false ? 'Pasif' : 'Aktif') },
-        {
-          key: 'actions',
-          header: 'İşlemler',
-          render: (r: Row) => (
-            <div className="flex gap-2">
-              <Button variant="secondary" onClick={() => openEdit(r)}>
-                Düzenle
-              </Button>
-              {String(r.id) !== String(auth.user?.id) ? (
-                <Button variant={r.isActive === false ? 'outline' : 'secondary'} onClick={() => void toggleActive(r)}>
-                  {r.isActive === false ? 'Aktifleştir' : 'Pasife Al'}
-                </Button>
-              ) : null}
-            </div>
-          ),
-        },
-      ]
-    : [
-        { key: 'name', header: 'Bölüm' },
-        { key: 'facultyName', header: 'Fakülte' },
-        {
-          key: 'days',
-          header: 'Staj Günleri',
-          render: (r: Row) => (
-            <span className="text-xs font-semibold px-2 py-1 bg-slate-100 rounded text-slate-700">
-              {String(r.minInternshipDays ?? 20)} – {String(r.maxInternshipDays ?? 60)} gün
-            </span>
-          ),
-        },
-        {
-          key: 'actions',
-          header: 'İşlemler',
-          render: (r: Row) => (
-            <div className="flex gap-2">
-              <Button variant="secondary" onClick={() => openEdit(r)}>
-                Düzenle
-              </Button>
-              <Button variant="danger" onClick={() => setDeletingDepartment(r)}>
-                Sil
-              </Button>
-            </div>
-          ),
-        },
-      ]
-
   return (
     <>
       <DocumentTitle title={isUsers ? 'Kullanıcılar' : 'Bölümler'} />
@@ -393,7 +329,16 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
           <EmptyState title="Kayıt bulunamadı" message="Yeni kayıt eklemek için üstteki düğmeyi kullanın." />
         ) : (
           <>
-            <Table caption={isUsers ? 'Kullanıcılar' : 'Bölümler'} columns={columns} data={rows} rowKey={(row, index) => String(row.id ?? index)} />
+            <AdminOperationsTable
+              mode={mode}
+              rows={rows}
+              departments={departments.data ?? []}
+              roles={roles}
+              currentUserId={auth.user?.id}
+              onEdit={openEdit}
+              onToggleActive={(row) => void toggleActive(row)}
+              onDeleteDepartment={setDeletingDepartment}
+            />
             <Pagination className="mt-4 justify-end" page={Math.min(table.page, totalPages)} totalPages={totalPages} onPageChange={(page) => table.update({ page })} />
           </>
         )}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -81,5 +81,59 @@ describe('AdminOperationsPage', () => {
     expect(screen.getByLabelText('Asgari Staj Günü')).toHaveValue(20)
     expect(screen.getByLabelText('Azami Staj Günü')).toHaveValue(60)
     expect(screen.queryByLabelText('E-posta')).not.toBeInTheDocument()
+  })
+
+  it('preserves user table values and prevents the current admin from changing their own active status', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/users') {
+        return {
+          data: {
+            items: [
+              { id: 'admin-1', firstName: 'Ada', lastName: 'Yılmaz', email: 'admin@example.test', role: 'ADMIN', isActive: true },
+              { id: 'student-1', firstName: 'Deniz', lastName: 'Kaya', email: 'deniz@example.test', role: 'STUDENT', isActive: true, departmentId: 'department-1' },
+            ],
+            total: 2,
+            page: 1,
+            pageSize: 20,
+          },
+        } as never
+      }
+      if (url === '/departments') {
+        return { data: { items: [{ id: 'department-1', name: 'Bilgisayar Mühendisliği' }], total: 1, page: 1, pageSize: 100 } } as never
+      }
+      return { data: {} } as never
+    })
+
+    renderAdminOperationsPage('users')
+
+    const selfRow = await screen.findByRole('row', { name: /Ada Yılmaz/ })
+    const studentRow = screen.getByRole('row', { name: /Deniz Kaya/ })
+    expect(within(selfRow).getByText('Yönetici')).toBeVisible()
+    expect(within(selfRow).getByText('—')).toBeVisible()
+    expect(within(selfRow).getAllByRole('button', { name: 'Düzenle' })).toHaveLength(1)
+    expect(within(selfRow).queryByRole('button', { name: /Pasife Al|Aktifleştir/ })).not.toBeInTheDocument()
+    expect(within(studentRow).getByText('Öğrenci')).toBeVisible()
+    expect(within(studentRow).getByText('Bilgisayar Mühendisliği')).toBeVisible()
+    expect(within(studentRow).getByRole('button', { name: 'Pasife Al' })).toBeVisible()
+  })
+
+  it('preserves department day-range display and delete confirmation text', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        items: [{ id: 'department-1', name: 'Bilgisayar Mühendisliği', facultyName: 'Mühendislik ve Doğa Bilimleri Fakültesi', minInternshipDays: 20, maxInternshipDays: 60 }],
+        total: 1,
+        page: 1,
+        pageSize: 20,
+      },
+    } as never)
+
+    renderAdminOperationsPage('departments')
+
+    const departmentRow = await screen.findByRole('row', { name: /Bilgisayar Mühendisliği/ })
+    expect(within(departmentRow).getByText('20 – 60 gün')).toBeVisible()
+    fireEvent.click(within(departmentRow).getByRole('button', { name: 'Sil' }))
+
+    expect(screen.getByRole('heading', { name: 'Bölümü Sil' })).toBeVisible()
+    expect(screen.getByText(/Bölüme atanmış kullanıcı veya staj varsa işlem engellenecektir/)).toBeVisible()
   })
 })
