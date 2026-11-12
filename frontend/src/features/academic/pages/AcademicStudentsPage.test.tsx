@@ -65,4 +65,47 @@ describe('AcademicStudentsPage', () => {
     expect(screen.getAllByText('Değerlendirme Aşamasında')).toHaveLength(2)
     expect(get).toHaveBeenCalledWith('/academic/students/student-1/history')
   })
+
+  it('passes the URL status filter to the API and filters returned rows by that status', async () => {
+    const get = vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        items: [
+          {
+            id: 'student-ongoing',
+            studentNumber: '2024001',
+            fullName: 'Ada Ongoing',
+            classYear: '3',
+            currentInternshipStatus: 'ONGOING',
+            lastInternshipAt: null,
+          },
+          {
+            id: 'student-pending',
+            studentNumber: '2024002',
+            fullName: 'Bora Pending',
+            classYear: '2',
+            currentInternshipStatus: 'PENDING_EVALUATION',
+            lastInternshipAt: null,
+          },
+        ],
+        total: 2,
+        page: 1,
+        limit: 15,
+      },
+    } as never)
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/academic/students?status=ONGOING']}>
+          <AcademicStudentsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Ada Ongoing')).toBeInTheDocument()
+    expect(screen.queryByText('Bora Pending')).not.toBeInTheDocument()
+    expect(get).toHaveBeenCalledWith('/academic/students', {
+      params: { search: undefined, status: 'ONGOING', page: 1, limit: 15 },
+    })
+  })
 })
