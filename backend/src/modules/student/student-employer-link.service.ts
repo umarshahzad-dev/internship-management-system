@@ -1,16 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, MoreThan, Repository } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { createHash } from 'crypto';
 
 import { DomainException } from '../../common/exceptions/domain.exception';
+import { IStudentEmployerLinkQueryRepository } from '../../application/ports/student-employer-link-query-repository.port';
 import { IConfigProvider } from '../../application/ports/config-provider.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { ITokenGenerator } from '../../application/ports/token-generator.port';
 import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity';
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
 import { NotificationOutboxEntity, OutboxStatus } from '../../infrastructure/database/entities/notification-outbox.entity';
 
 @Injectable()
@@ -18,10 +17,7 @@ export class StudentEmployerLinkService {
   private readonly logger = new Logger('StudentService');
 
   constructor(
-    @InjectRepository(InternshipEntity)
-    private readonly internshipRepo: Repository<InternshipEntity>,
-    @InjectRepository(EmployerTokenEntity)
-    private readonly tokenRepo: Repository<EmployerTokenEntity>,
+    private readonly employerLinkQueryRepository: IStudentEmployerLinkQueryRepository,
     private readonly tokenGenerator: ITokenGenerator,
     private readonly dateProvider: IDateProvider,
     private readonly configProvider: IConfigProvider,
@@ -29,10 +25,7 @@ export class StudentEmployerLinkService {
   ) {}
 
   async resendEmployerLink(internshipId: string, studentId: string) {
-    const internship = await this.internshipRepo.findOne({
-      where: { id: internshipId },
-      relations: { company: true },
-    });
+    const internship = await this.employerLinkQueryRepository.findInternshipWithContactDetails(internshipId);
     if (!internship) throw new DomainException('NOT_FOUND', 'Staj bulunamadı', 404);
     if (internship.studentId !== studentId) {
       throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
@@ -50,12 +43,10 @@ export class StudentEmployerLinkService {
     }
 
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
-    const tokensInLastHour = await this.tokenRepo.count({
-      where: {
-        internshipId,
-        createdAt: MoreThan(oneHourAgo),
-      },
-    });
+    const tokensInLastHour = await this.employerLinkQueryRepository.countTokensCreatedAfter(
+      internshipId,
+      oneHourAgo,
+    );
 
     if (tokensInLastHour >= 3) {
       throw new DomainException(

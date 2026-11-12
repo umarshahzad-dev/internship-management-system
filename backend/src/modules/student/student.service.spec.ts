@@ -84,6 +84,13 @@ describe('StudentService dashboard', () => {
     const evaluationRepo = { findOne: vi.fn().mockResolvedValue(null) };
     const historyRepo = { findOne: vi.fn().mockResolvedValue(null), find: vi.fn().mockResolvedValue([]) };
     const tokenRepo = { findOne: vi.fn().mockResolvedValue(null), count: vi.fn().mockResolvedValue(0) };
+    const employerLinkQueryRepository = {
+      findInternshipWithContactDetails: vi.fn().mockImplementation((id) => internshipRepo.findOne({
+        where: { id },
+        relations: { company: true },
+      })),
+      countTokensCreatedAfter: vi.fn().mockResolvedValue(0),
+    };
     const announcementRepo = { find: vi.fn().mockResolvedValue([]) };
     const calendarRepo = { find: vi.fn().mockResolvedValue([]) };
     const workingDaysCalc = {
@@ -232,8 +239,7 @@ describe('StudentService dashboard', () => {
       workingDaysCalc as any,
     );
     const employerLinkService = new StudentEmployerLinkService(
-      internshipRepo as any,
-      tokenRepo as any,
+      employerLinkQueryRepository as any,
       tokenGenerator as any,
       dateProvider as any,
       configProvider as any,
@@ -296,6 +302,7 @@ describe('StudentService dashboard', () => {
       evaluationRepo,
       historyRepo,
       tokenRepo,
+      employerLinkQueryRepository,
       tokenGenerator,
       configProvider,
       announcementRepo,
@@ -1368,7 +1375,7 @@ describe('StudentService dashboard', () => {
     const {
       service,
       internshipRepo,
-      tokenRepo,
+      employerLinkQueryRepository,
       tokenGenerator,
       configProvider,
       dataSource,
@@ -1388,8 +1395,10 @@ describe('StudentService dashboard', () => {
       expiresAt: '2026-11-26T10:00:00.000Z',
     });
 
-    expect(tokenRepo.count).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ internshipId: 'internship-26' }) }),
+    expect(employerLinkQueryRepository.findInternshipWithContactDetails).toHaveBeenCalledWith('internship-26');
+    expect(employerLinkQueryRepository.countTokensCreatedAfter).toHaveBeenCalledWith(
+      'internship-26',
+      expect.any(Date),
     );
     expect(tokenGenerator.generateRandomToken).toHaveBeenCalledWith(32);
     expect(configProvider.get).toHaveBeenCalledWith('FRONTEND_URLS', 'http://localhost:5173');
@@ -1428,13 +1437,13 @@ describe('StudentService dashboard', () => {
   });
 
   it('blocks employer-link resend after the existing hourly limit', async () => {
-    const { service, internshipRepo, tokenRepo, tokenGenerator, dataSource } = createService();
-    internshipRepo.findOne.mockResolvedValue({
+    const { service, employerLinkQueryRepository, tokenGenerator, dataSource } = createService();
+    employerLinkQueryRepository.findInternshipWithContactDetails.mockResolvedValue({
       id: 'internship-27',
       studentId,
       status: InternshipStatus.EVALUATION,
     });
-    tokenRepo.count.mockResolvedValue(3);
+    employerLinkQueryRepository.countTokensCreatedAfter.mockResolvedValue(3);
 
     await expect(service.resendEmployerLink('internship-27', studentId)).rejects.toMatchObject({
       code: 'TOO_MANY_REQUESTS',
