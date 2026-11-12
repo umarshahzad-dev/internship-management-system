@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { IAcademicCalendarRepository } from '../../application/ports/academic-calendar.repository.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { GetNextTermUseCase } from '../../application/use-cases/calendar/get-next-term.use-case';
+import { ListCalendarsUseCase } from '../../application/use-cases/calendar/list-calendars.use-case';
 import { AcademicCalendarModule } from './academic-calendar.module';
 
 describe('AcademicCalendarModule application wiring', () => {
@@ -16,5 +17,17 @@ describe('AcademicCalendarModule application wiring', () => {
 
     expect(binding?.inject).toEqual([IAcademicCalendarRepository, IDateProvider]);
     expect(binding?.useFactory?.({}, {})).toBeInstanceOf(GetNextTermUseCase);
+  });
+
+  it('constructs ListCalendarsUseCase from the existing repository port', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, AcademicCalendarModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (repository: unknown) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === ListCalendarsUseCase);
+
+    expect(binding?.inject).toEqual([IAcademicCalendarRepository]);
+    expect(binding?.useFactory?.({})).toBeInstanceOf(ListCalendarsUseCase);
   });
 });
