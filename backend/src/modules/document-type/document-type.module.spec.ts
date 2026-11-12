@@ -6,11 +6,24 @@ import { IFileStorage } from '../../application/ports/file-storage.port';
 import { CreateDocumentTypeUseCase } from '../../application/use-cases/document-type/create-document-type.use-case';
 import { UpdateDocumentTypeUseCase } from '../../application/use-cases/document-type/update-document-type.use-case';
 import { UploadTemplateUseCase } from '../../application/use-cases/document-type/upload-template.use-case';
+import { DownloadTemplateUseCase } from '../../application/use-cases/document-type/download-template.use-case';
 import { ListDocumentTypesUseCase } from '../../application/use-cases/document-type/list-document-types.use-case';
 import { DeleteDocumentTypeUseCase } from '../../application/use-cases/document-type/delete-document-type.use-case';
 import { DocumentTypeModule } from './document-type.module';
 
 describe('DocumentTypeModule application wiring', () => {
+  it('constructs template download from its existing ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, DocumentTypeModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (repository: unknown, fileStorage: unknown) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === DownloadTemplateUseCase);
+
+    expect(binding?.inject).toEqual([IDocumentTypeRepository, IFileStorage]);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(DownloadTemplateUseCase);
+  });
+
   it('constructs template upload from its existing ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, DocumentTypeModule) as Array<{
       provide?: unknown;

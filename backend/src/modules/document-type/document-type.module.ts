@@ -55,7 +55,12 @@ import { RolesGuard } from '../user/guards/roles.guard';
       ) => new UploadTemplateUseCase(repository, fileStorage, dateProvider),
       inject: [IDocumentTypeRepository, IFileStorage, IDateProvider],
     },
-    DownloadTemplateUseCase,
+    {
+      provide: DownloadTemplateUseCase,
+      useFactory: (repository: IDocumentTypeRepository, fileStorage: IFileStorage) =>
+        new DownloadTemplateUseCase(repository, fileStorage),
+      inject: [IDocumentTypeRepository, IFileStorage],
+    },
     RolesGuard,
   ],
   exports: [IDocumentTypeRepository],

@@ -1,9 +1,7 @@
-import { Injectable } from '@nestjs/common';
 import { IDocumentTypeRepository } from '../../ports/document-type.repository.port';
 import { IFileStorage } from '../../ports/file-storage.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 
-@Injectable()
 export class DownloadTemplateUseCase {
   constructor(
     private readonly documentTypeRepository: IDocumentTypeRepository,
