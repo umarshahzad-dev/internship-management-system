@@ -24,7 +24,11 @@ import { RolesGuard } from '../user/guards/roles.guard';
     CreateHolidayUseCase,
     UpdateHolidayUseCase,
     DeleteHolidayUseCase,
-    CalculateWorkingDaysUseCase,
+    {
+      provide: CalculateWorkingDaysUseCase,
+      useFactory: (repository: IHolidayRepository) => new CalculateWorkingDaysUseCase(repository),
+      inject: [IHolidayRepository],
+    },
     RolesGuard,
   ],
   exports: [IHolidayRepository],
