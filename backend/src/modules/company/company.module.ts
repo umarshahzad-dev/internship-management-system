@@ -26,7 +26,12 @@ import { RolesGuard } from '../user/guards/roles.guard';
       useFactory: (repository: ICompanyRepository) => new ListCompaniesUseCase(repository),
       inject: [ICompanyRepository],
     },
-    CreateCompanyUseCase,
+    {
+      provide: CreateCompanyUseCase,
+      useFactory: (repository: ICompanyRepository, dates: IDateProvider) =>
+        new CreateCompanyUseCase(repository, dates),
+      inject: [ICompanyRepository, IDateProvider],
+    },
     UpdateCompanyUseCase,
     {
       provide: DeactivateCompanyUseCase,

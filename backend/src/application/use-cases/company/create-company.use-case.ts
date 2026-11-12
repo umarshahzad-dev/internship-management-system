@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Company } from '../../../domain/entities/company.entity';
 import { ICompanyRepository } from '../../ports/company.repository.port';
@@ -32,7 +31,6 @@ export interface CreateCompanyResult {
   isActive: boolean;
 }
 
-@Injectable()
 export class CreateCompanyUseCase {
   constructor(
     private readonly companyRepository: ICompanyRepository,

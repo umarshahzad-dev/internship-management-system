@@ -5,9 +5,22 @@ import { IDateProvider } from '../../application/ports/date-provider.port';
 import { ListCompaniesUseCase } from '../../application/use-cases/company/list-companies.use-case';
 import { DeactivateCompanyUseCase } from '../../application/use-cases/company/deactivate-company.use-case';
 import { VerifyCompanyUseCase } from '../../application/use-cases/company/verify-company.use-case';
+import { CreateCompanyUseCase } from '../../application/use-cases/company/create-company.use-case';
 import { CompanyModule } from './company.module';
 
 describe('CompanyModule application wiring', () => {
+  it('constructs the company creation use case from its existing ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, CompanyModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (repository: unknown, dates: unknown) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === CreateCompanyUseCase);
+
+    expect(binding?.inject).toEqual([ICompanyRepository, IDateProvider]);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(CreateCompanyUseCase);
+  });
+
   it.each([DeactivateCompanyUseCase, VerifyCompanyUseCase])('constructs %s from existing ports', (useCase) => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, CompanyModule) as Array<{
       provide?: unknown;
