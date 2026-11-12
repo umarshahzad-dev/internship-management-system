@@ -34,7 +34,12 @@ import { RolesGuard } from '../user/guards/roles.guard';
     },
     CreateDepartmentUseCase,
     UpdateDepartmentUseCase,
-    DeleteDepartmentUseCase,
+    {
+      provide: DeleteDepartmentUseCase,
+      useFactory: (repository: IDepartmentDeletionRepository) =>
+        new DeleteDepartmentUseCase(repository),
+      inject: [IDepartmentDeletionRepository],
+    },
     RolesGuard,
   ],
   exports: [IDepartmentRepository],

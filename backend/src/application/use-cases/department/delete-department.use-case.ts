@@ -1,8 +1,6 @@
-import { Injectable } from '@nestjs/common';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { IDepartmentDeletionRepository } from '../../ports/department-deletion.repository.port';
 
-@Injectable()
 export class DeleteDepartmentUseCase {
   constructor(
     private readonly departmentDeletionRepository: IDepartmentDeletionRepository,
