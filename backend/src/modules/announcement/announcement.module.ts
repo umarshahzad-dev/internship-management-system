@@ -26,7 +26,12 @@ import { ListAnnouncementsForUserUseCase } from '../../application/use-cases/ann
         new CreateAnnouncementUseCase(repo, dates),
       inject: [IAnnouncementRepository, IDateProvider],
     },
-    UpdateAnnouncementUseCase,
+    {
+      provide: UpdateAnnouncementUseCase,
+      useFactory: (repo: IAnnouncementRepository, dates: IDateProvider) =>
+        new UpdateAnnouncementUseCase(repo, dates),
+      inject: [IAnnouncementRepository, IDateProvider],
+    },
     DeleteAnnouncementUseCase,
     {
       provide: ListAnnouncementsForAdminUseCase,
