@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   XCircle,
   AlertTriangle,
-  Eye,
 } from 'lucide-react'
 import { normalizeApiError } from '../../../lib/api'
 import {
@@ -16,16 +15,13 @@ import {
   rejectApplication,
   requestApplicationRevision,
 } from '../api'
-import type { ApplicationListItem } from '../api'
 import { downloadBlob } from '../../../lib/download-blob'
 import { DocumentTitle } from '../../../routes/pages'
 import {
   PageHeader,
   Panel,
   DataToolbar,
-  Table,
   Button,
-  Badge,
   Modal,
   Pagination,
   EmptyState,
@@ -36,7 +32,9 @@ import {
 } from '../../../components/ui'
 import { useToast } from '../../../components/ui/useToast'
 import { AcademicApplicationDetailOverview } from '../components/AcademicApplicationDetailOverview'
+import { AcademicApplicationStatusBadge } from '../components/AcademicApplicationStatusBadge'
 import { AcademicApplicationReasonModal } from '../components/AcademicApplicationReasonModal'
+import { AcademicApplicationsTable } from '../components/AcademicApplicationsTable'
 
 export function AcademicApplicationsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -156,78 +154,6 @@ export function AcademicApplicationsPage() {
     }
   }
 
-  const statusBadge = (st: string) => {
-    switch (st) {
-      case 'PENDING_COMMISSION':
-        return <Badge variant="warning">Komisyon Onayı Bekliyor</Badge>
-      case 'REVISION_REQUESTED':
-      case 'REVISION':
-        return <Badge variant="warning">Düzeltme İstendi</Badge>
-      case 'APPROVED_PENDING_SGK':
-        return <Badge variant="info">SGK Bekliyor</Badge>
-      case 'ONGOING':
-        return <Badge variant="success">Staj Devam Ediyor</Badge>
-      case 'REJECTED':
-        return <Badge variant="danger">Reddedildi</Badge>
-      case 'COMPLETED':
-        return <Badge variant="success">Tamamlandı</Badge>
-      default:
-        return <Badge variant="neutral">{st}</Badge>
-    }
-  }
-
-  const columns = [
-    {
-      key: 'studentNumber',
-      header: 'ÖĞRENCİ NO',
-      render: (row: ApplicationListItem) => (
-        <span className="font-mono text-sm font-semibold text-navy">{row.studentNumber}</span>
-      ),
-    },
-    {
-      key: 'studentName',
-      header: 'AD SOYAD',
-      render: (row: ApplicationListItem) => (
-        <span className="font-semibold text-gray-900">{row.studentName}</span>
-      ),
-    },
-    {
-      key: 'companyName',
-      header: 'FİRMA',
-      render: (row: ApplicationListItem) => (
-        <span className="text-gray-700">{row.companyName}</span>
-      ),
-    },
-    {
-      key: 'dates',
-      header: 'TARİH ARALIĞI',
-      render: (row: ApplicationListItem) => (
-        <span className="tabular-nums text-xs text-gray-600">
-          {row.startDate} &rarr; {row.endDate}
-        </span>
-      ),
-    },
-    {
-      key: 'status',
-      header: 'DURUM',
-      render: (row: ApplicationListItem) => statusBadge(row.status),
-    },
-    {
-      key: 'actions',
-      header: 'İŞLEMLER',
-      render: (row: ApplicationListItem) => (
-        <Button
-          variant="outline"
-          onClick={() => setSelectedAppId(row.id)}
-          className="flex items-center gap-1.5"
-        >
-          <Eye className="h-3.5 w-3.5" />
-          <span>İncele</span>
-        </Button>
-      ),
-    },
-  ]
-
   const tabs = [
     { id: 'PENDING_COMMISSION', label: 'Onay Bekleyenler' },
     { id: 'REVISION_REQUESTED', label: 'Düzeltme İstenenler' },
@@ -287,7 +213,10 @@ export function AcademicApplicationsPage() {
             />
           ) : (
             <div className="mt-4 space-y-4">
-              <Table columns={columns} data={data?.items ?? []} />
+              <AcademicApplicationsTable
+                applications={data?.items ?? []}
+                onReview={setSelectedAppId}
+              />
               <Pagination
                 page={page}
                 totalPages={totalPages}
@@ -310,7 +239,7 @@ export function AcademicApplicationsPage() {
           <div className="space-y-6">
             <AcademicApplicationDetailOverview
               application={detailQuery.data}
-              statusBadge={statusBadge(detailQuery.data.status)}
+              statusBadge={<AcademicApplicationStatusBadge status={detailQuery.data.status} />}
               onPreviewDocument={(url, filename) => setPreviewDocument({ url, filename })}
               onDownloadDocument={(url, filename) => void handleDownloadDoc(url, filename)}
             />
