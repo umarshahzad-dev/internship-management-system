@@ -3,9 +3,22 @@ import { describe, expect, it } from 'vitest';
 import { IAnnouncementRepository } from '../../application/ports/announcement.repository.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { ListAnnouncementsForUserUseCase } from '../../application/use-cases/announcement/list-announcements-for-user.use-case';
+import { ListAnnouncementsForAdminUseCase } from '../../application/use-cases/announcement/list-announcements-for-admin.use-case';
 import { AnnouncementModule } from './announcement.module';
 
 describe('AnnouncementModule application wiring', () => {
+  it('constructs the admin announcement query from its existing repository port', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, AnnouncementModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (repository: unknown) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === ListAnnouncementsForAdminUseCase);
+
+    expect(binding?.inject).toEqual([IAnnouncementRepository]);
+    expect(binding?.useFactory?.({})).toBeInstanceOf(ListAnnouncementsForAdminUseCase);
+  });
+
   it('constructs the user announcement query from its existing ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, AnnouncementModule) as Array<{
       provide?: unknown;

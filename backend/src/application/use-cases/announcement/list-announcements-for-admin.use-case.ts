@@ -1,11 +1,9 @@
-import { Injectable } from '@nestjs/common';
 import { IAnnouncementRepository } from '../../ports/announcement.repository.port';
 import { UserRole } from '../../../domain/value-objects/role.vo';
 import { paginate, PaginatedResult } from '../../../common/pagination/paginate';
 
 export interface AnnouncementListItem { id: string; title: string; content: string; targetRoles: UserRole[]; departmentId: string | null; expiresAt: string | null; isActive: boolean; createdAt: string; updatedAt: string }
 
-@Injectable()
 export class ListAnnouncementsForAdminUseCase {
   constructor(private readonly repo: IAnnouncementRepository) {}
   async execute(role: UserRole = UserRole.ADMIN, departmentId: string | null = null, options: { search?: string; page?: string; pageSize?: string; sortBy?: string; sortDir?: string } = {}): Promise<PaginatedResult<AnnouncementListItem>> {
