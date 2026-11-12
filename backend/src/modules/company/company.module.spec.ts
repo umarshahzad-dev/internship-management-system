@@ -1,10 +1,25 @@
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { describe, expect, it } from 'vitest';
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
+import { IDateProvider } from '../../application/ports/date-provider.port';
 import { ListCompaniesUseCase } from '../../application/use-cases/company/list-companies.use-case';
+import { DeactivateCompanyUseCase } from '../../application/use-cases/company/deactivate-company.use-case';
+import { VerifyCompanyUseCase } from '../../application/use-cases/company/verify-company.use-case';
 import { CompanyModule } from './company.module';
 
 describe('CompanyModule application wiring', () => {
+  it.each([DeactivateCompanyUseCase, VerifyCompanyUseCase])('constructs %s from existing ports', (useCase) => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, CompanyModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (repository: unknown, dateProvider: unknown) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === useCase);
+
+    expect(binding?.inject).toEqual([ICompanyRepository, IDateProvider]);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(useCase);
+  });
+
   it('constructs the company list query from the existing repository port', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, CompanyModule) as Array<{
       provide?: unknown;

@@ -28,8 +28,18 @@ import { RolesGuard } from '../user/guards/roles.guard';
     },
     CreateCompanyUseCase,
     UpdateCompanyUseCase,
-    DeactivateCompanyUseCase,
-    VerifyCompanyUseCase,
+    {
+      provide: DeactivateCompanyUseCase,
+      useFactory: (repository: ICompanyRepository, dates: IDateProvider) =>
+        new DeactivateCompanyUseCase(repository, dates),
+      inject: [ICompanyRepository, IDateProvider],
+    },
+    {
+      provide: VerifyCompanyUseCase,
+      useFactory: (repository: ICompanyRepository, dates: IDateProvider) =>
+        new VerifyCompanyUseCase(repository, dates),
+      inject: [ICompanyRepository, IDateProvider],
+    },
     ImportCompaniesUseCase,
     RolesGuard,
   ],
