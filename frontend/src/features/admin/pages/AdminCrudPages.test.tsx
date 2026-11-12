@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -65,5 +65,41 @@ describe('AdminCrudPage form', () => {
     expect(screen.getByLabelText('Vergi numarası')).toHaveValue('')
     expect(screen.getByLabelText('SGK numarası (İsteğe bağlı)')).toHaveValue('')
     expect(screen.getByLabelText('İrtibat e-postası')).toHaveValue('')
+  })
+
+  it('preserves company verification confirmation and endpoint', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        items: [{ id: 'company-1', name: 'Test Company', taxNumber: '123', isVerified: false, isActive: true }],
+        total: 1,
+      },
+    } as never)
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
+
+    renderAdminCrudPage('companies')
+    fireEvent.click(await screen.findByRole('button', { name: 'Doğrula' }))
+
+    expect(screen.getByRole('heading', { name: 'Firma doğrulama' })).toBeInTheDocument()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Doğrula' }))
+
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/companies/company-1/verify'))
+  })
+
+  it('preserves the catalog delete confirmation without issuing a mutation', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { items: [{ id: 'type-1', name: 'Transcript', source: 'student' }], total: 1 },
+    } as never)
+    const post = vi.spyOn(api, 'post')
+    const patch = vi.spyOn(api, 'patch')
+    const remove = vi.spyOn(api, 'delete')
+
+    renderAdminCrudPage('document-types')
+    fireEvent.click(await screen.findByRole('button', { name: 'Sil' }))
+    expect(screen.getByRole('heading', { name: 'Kaydı sil' })).toBeInTheDocument()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sil' }))
+
+    expect(post).not.toHaveBeenCalled()
+    expect(patch).not.toHaveBeenCalled()
+    expect(remove).not.toHaveBeenCalled()
   })
 })

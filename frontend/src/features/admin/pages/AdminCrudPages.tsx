@@ -26,12 +26,12 @@ import {
   Panel,
   Pagination,
   Select,
-  Table,
   useToast,
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
 import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
 import { AdminCrudFormModal } from '../components/AdminCrudFormModal'
+import { AdminCrudRecordsTable } from '../components/AdminCrudRecordsTable'
 import {
   adminCrudConfigs as configs,
   type AdminCrudDomain,
@@ -222,82 +222,6 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
     setModal(true)
   }
 
-  const displayColumns =
-    domain === 'companies'
-      ? [
-          { key: 'name', header: 'Firma adı' },
-          { key: 'taxNumber', header: 'Vergi no' },
-          { key: 'sgkNumber', header: 'SGK no' },
-          { key: 'industry', header: 'Sektör' },
-          { key: 'city', header: 'Şehir' },
-          { key: 'contactPerson', header: 'İrtibat kişisi' },
-          {
-            key: 'isVerified',
-            header: 'Doğrulandı',
-            render: (row: AdminCrudRow) => (row.isVerified ? '✓' : '—'),
-          },
-          {
-            key: 'actions',
-            header: 'İşlemler',
-            render: (row: AdminCrudRow) => (
-              <div className="flex gap-2">
-                <Button variant="secondary" onClick={() => open(row)}>
-                  Düzenle
-                </Button>
-                {!row.isVerified ? (
-                  <Button
-                    variant="outline"
-                    loading={verify.isPending}
-                    onClick={() => setDeleting(`verify:${String(row.id)}`)}
-                  >
-                    Doğrula
-                  </Button>
-                ) : null}
-                {row.isActive === false ? (
-                  <Button
-                    variant="success"
-                    loading={activate.isPending}
-                    onClick={() => setDeleting(`activate:${String(row.id)}`)}
-                  >
-                    Aktifleştir
-                  </Button>
-                ) : (
-                  <Button
-                    variant="danger"
-                    loading={deactivate.isPending}
-                    onClick={() => setDeleting(`deactivate:${String(row.id)}`)}
-                  >
-                    Pasifleştir
-                  </Button>
-                )}
-              </div>
-            ),
-          },
-        ]
-      : [
-          ...config.fields
-            .filter((field) => field.type !== 'checkbox')
-            .map((field) => ({
-              key: field.key,
-              header: field.label,
-              render: (row: AdminCrudRow) => String(row[field.key] ?? '—') || '—',
-            })),
-          {
-            key: 'actions',
-            header: 'İşlemler',
-            render: (row: AdminCrudRow) => (
-              <div className="flex gap-2">
-                <Button variant="secondary" onClick={() => open(row)}>
-                  Düzenle
-                </Button>
-                <Button variant="danger" onClick={() => setDeleting(`delete:${String(row.id)}`)}>
-                  Sil
-                </Button>
-              </div>
-            ),
-          },
-        ]
-
   const chooseCsv = (files: File[]) => {
     const file = files[0]
     if (!file) return
@@ -387,7 +311,20 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
           <EmptyState title="Kayıt bulunamadı" message="Yeni kayıt eklemek için üstteki düğmeyi kullanın." />
         ) : (
           <>
-            <Table caption={config.title} columns={displayColumns} data={rows} rowKey={(row) => String(row.id)} />
+            <AdminCrudRecordsTable
+              domain={domain}
+              caption={config.title}
+              fields={config.fields}
+              rows={rows}
+              onEdit={open}
+              onDelete={(id) => setDeleting(`delete:${id}`)}
+              onVerify={(id) => setDeleting(`verify:${id}`)}
+              onActivate={(id) => setDeleting(`activate:${id}`)}
+              onDeactivate={(id) => setDeleting(`deactivate:${id}`)}
+              isVerifying={verify.isPending}
+              isActivating={activate.isPending}
+              isDeactivating={deactivate.isPending}
+            />
             <Pagination
               className="mt-4 justify-end"
               page={Math.min(table.page, totalPages)}
