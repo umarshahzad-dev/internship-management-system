@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { IUserRepository } from '../../ports/user.repository.port';
 import { IDepartmentRepository } from '../../ports/department.repository.port';
 import { IPdfCompiler } from '../../ports/pdf-compiler.port';
@@ -7,7 +6,6 @@ import { IConfigProvider } from '../../ports/config-provider.port';
 import { IQrCodeGenerator } from '../../ports/qr-code-generator.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 
-@Injectable()
 export class GenerateZorunluStajBelgesiUseCase {
   constructor(
     private readonly userRepository: IUserRepository,

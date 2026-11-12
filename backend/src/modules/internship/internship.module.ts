@@ -372,7 +372,18 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
         IFileStorage,
       ],
     },
-    GenerateZorunluStajBelgesiUseCase,
+    {
+      provide: GenerateZorunluStajBelgesiUseCase,
+      useFactory: (
+        users: IUserRepository,
+        departments: IDepartmentRepository,
+        pdfCompiler: IPdfCompiler,
+        dates: IDateProvider,
+        config: IConfigProvider,
+        qrCode: IQrCodeGenerator,
+      ) => new GenerateZorunluStajBelgesiUseCase(users, departments, pdfCompiler, dates, config, qrCode),
+      inject: [IUserRepository, IDepartmentRepository, IPdfCompiler, IDateProvider, IConfigProvider, IQrCodeGenerator],
+    },
     GenerateSicilFisiUseCase,
     {
       provide: VerifyZorunluStajBelgesiUseCase,

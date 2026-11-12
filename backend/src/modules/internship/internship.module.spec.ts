@@ -37,6 +37,7 @@ import { RequestRevisionInternshipUseCase } from '../../application/use-cases/in
 import { SubmitInternshipUseCase } from '../../application/use-cases/internship/submit-internship.use-case';
 import { EmployerApproveApplicationUseCase } from '../../application/use-cases/internship/employer-approve-application.use-case';
 import { GenerateApplicationFormUseCase } from '../../application/use-cases/internship/generate-application-form.use-case';
+import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/generate-zorunlu-staj-belgesi.use-case';
 import { IPdfCompiler } from '../../application/ports/pdf-compiler.port';
 import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port';
 import { ILocalFileReader } from '../../application/ports/local-file-reader.port';
@@ -363,5 +364,24 @@ describe('InternshipModule application wiring', () => {
     expect(binding?.useFactory?.({}, {}, {}, {}, {}, {}, {}, {}, {})).toBeInstanceOf(
       GenerateApplicationFormUseCase,
     );
+  });
+
+  it('constructs mandatory-internship certificate generation from existing PDF ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === GenerateZorunluStajBelgesiUseCase);
+
+    expect(binding?.inject).toEqual([
+      IUserRepository,
+      IDepartmentRepository,
+      IPdfCompiler,
+      IDateProvider,
+      IConfigProvider,
+      IQrCodeGenerator,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {}, {}, {}, {})).toBeInstanceOf(GenerateZorunluStajBelgesiUseCase);
   });
 });
