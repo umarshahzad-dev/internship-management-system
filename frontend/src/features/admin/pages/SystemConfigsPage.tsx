@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, ConfirmDialog, DataToolbar, EmptyState, ErrorState, Input, LoadingState, Modal, PageHeader, Panel, Select, Table, useToast } from '../../../components/ui'
+import { Button, ConfirmDialog, DataToolbar, EmptyState, ErrorState, Input, LoadingState, Modal, PageHeader, Panel, Select, useToast } from '../../../components/ui'
 import { normalizeApiError } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
 import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
@@ -11,6 +11,7 @@ import {
   saveSystemConfig,
 } from '../api/system-configs'
 import type { SystemConfig } from '../api/system-configs'
+import { SystemConfigsTable } from '../components/SystemConfigsTable'
 const validate = (key: string, value: string, configs: SystemConfig[]) => {
   if (key === 'ACADEMIC_YEAR' && !/^\d{4}-\d{4}$/.test(value)) return 'YYYY-YYYY formatı gerekli'
   if (key === 'ACTIVE_SEMESTER' && !['GÜZ', 'BAHAR', 'YAZ'].includes(value)) return 'GÜZ, BAHAR veya YAZ girin'
@@ -50,7 +51,30 @@ export function SystemConfigsPage({ role }: { role: 'ADMIN' | 'PUBLIC' | string 
       />
       <Panel>
         <DataToolbar search={{ value: table.search, onChange: (next) => table.update({ search: next }), placeholder: 'Ayar ara' }} filters={isAdmin ? <Select label="Kapsam" value={departmentId} placeholder="Tüm Üniversite" onChange={(event) => setDepartmentId(event.target.value)} options={[{ value: '', label: 'Tüm Üniversite' }, ...departments.map((department) => ({ value: department.id, label: department.name }))]} /> : null} />
-        {query.isLoading ? <LoadingState label="Ayarlar yükleniyor" /> : query.isError ? <ErrorState title="Ayarlar alınamadı" message="Tekrar deneyin." onRetry={() => void query.refetch()} /> : rows.length === 0 ? <EmptyState title="Ayar bulunamadı" message="Arama ölçütünü değiştirip tekrar deneyin." /> : <Table caption="Sistem ayarları" columns={[{ key: 'key', header: 'Anahtar' }, { key: 'value', header: 'Değer', render: (row: SystemConfig) => <span className="flex items-center gap-2">{row.key === 'MAINTENANCE_MODE' ? <input aria-label="Bakım modu" type="checkbox" checked={Boolean(maintenance ?? visibleValue(row) === 'true')} disabled={!isAdmin} onChange={() => setMaintenance((current) => !Boolean(current ?? visibleValue(row) === 'true'))} /> : null}{visibleValue(row)}{row.isOverridden ? <span className="rounded bg-yellow-100 px-1.5 py-0.5 text-xs">Özel Değer</span> : null}</span> }, { key: 'description', header: 'Açıklama', render: (row: SystemConfig) => row.description ?? '—' }, ...(isAdmin ? [{ key: 'actions', header: 'İşlem', render: (row: SystemConfig) => <span className="flex gap-2"><Button onClick={() => open(row)}>Güncelle</Button>{departmentId && row.isOverridden ? <Button variant="outline" onClick={() => void removeOverride.mutateAsync(row)}>Varsayılana Dön</Button> : null}</span> }] : [])]} data={rows} rowKey={(row) => row.key} />}
+        {query.isLoading ? (
+          <LoadingState label="Ayarlar yükleniyor" />
+        ) : query.isError ? (
+          <ErrorState
+            title="Ayarlar alınamadı"
+            message="Tekrar deneyin."
+            onRetry={() => void query.refetch()}
+          />
+        ) : rows.length === 0 ? (
+          <EmptyState title="Ayar bulunamadı" message="Arama ölçütünü değiştirip tekrar deneyin." />
+        ) : (
+          <SystemConfigsTable
+            rows={rows}
+            isAdmin={isAdmin}
+            departmentId={departmentId}
+            maintenance={maintenance}
+            visibleValue={visibleValue}
+            onToggleMaintenance={(row) =>
+              setMaintenance((current) => !Boolean(current ?? visibleValue(row) === 'true'))
+            }
+            onEdit={open}
+            onRemoveOverride={(row) => void removeOverride.mutateAsync(row)}
+          />
+        )}
       </Panel>
 
       {/* Edit Config Modal */}
