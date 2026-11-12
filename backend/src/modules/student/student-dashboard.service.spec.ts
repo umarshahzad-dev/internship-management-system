@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
+import { In, IsNull } from 'typeorm';
 import { StudentDashboardService } from './student-dashboard.service';
 
 const now = new Date('2026-06-15T12:00:00.000Z');
@@ -34,17 +35,55 @@ function createService(options: {
   };
   const dateProvider = { now: vi.fn().mockReturnValue(now) };
 
+  const dashboardRepository = {
+    findStudent: (id: string) => userRepository.findOne({ where: { id }, relations: { department: true } }),
+    findActiveInternship: (studentId: string, statuses: readonly InternshipStatus[]) => internshipRepository.findOne({
+      where: { studentId, status: In([...statuses]) },
+      relations: { company: true },
+      order: { createdAt: 'DESC' },
+    }),
+    findWorkingHolidays: (departmentId: string | null) => holidayRepository.find({
+      where: departmentId
+        ? [{ departmentId }, { departmentId: IsNull() }]
+        : [{ departmentId: IsNull() }],
+    }),
+    countDailyLogs: (internshipId: string) => dailyLogRepository.count({ where: { internshipId } }),
+    findEvaluation: (internshipId: string) => evaluationRepository.findOne({ where: { internshipId } }),
+    findLatestRevision: (internshipId: string) => historyRepository.findOne({
+      where: { internshipId, toStatus: InternshipStatus.REVISION_REQUESTED },
+      order: { changedAt: 'DESC' },
+    }),
+    findLatestEvaluationToken: (internshipId: string) => tokenRepository.findOne({
+      where: { internshipId, tokenType: EmployerTokenType.EVALUATION },
+      order: { createdAt: 'DESC' },
+    }),
+    findHistory: (studentId: string, statuses: readonly InternshipStatus[]) => internshipRepository.find({
+      where: { studentId, status: In([...statuses]) },
+      relations: { company: true },
+      order: { createdAt: 'DESC' },
+    }),
+    findActiveAnnouncements: (departmentId: string | null) => announcementRepository.find({
+      where: departmentId
+        ? [
+            { isActive: true, departmentId },
+            { isActive: true, departmentId: IsNull() },
+          ]
+        : [{ isActive: true, departmentId: IsNull() }],
+      order: { createdAt: 'DESC' },
+      take: 5,
+    }),
+    findCalendarTerms: () => calendarRepository.find({ order: { applicationStart: 'ASC' } }),
+    findCalendarHolidays: (departmentId: string | null) => holidayRepository.find({
+      where: departmentId
+        ? [{ departmentId }, { departmentId: IsNull() }]
+        : [{ departmentId: IsNull() }],
+      order: { holidayDate: 'ASC' },
+    }),
+  };
+
   return {
     service: new StudentDashboardService(
-      userRepository as never,
-      internshipRepository as never,
-      holidayRepository as never,
-      dailyLogRepository as never,
-      evaluationRepository as never,
-      historyRepository as never,
-      tokenRepository as never,
-      announcementRepository as never,
-      calendarRepository as never,
+      dashboardRepository as never,
       workingDaysCalculator as never,
       dateProvider as never,
     ),

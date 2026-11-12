@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { StudentService } from './student.service';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { StudentDashboardService } from './student-dashboard.service';
+import { TypeOrmStudentDashboardQueryRepository } from '../../infrastructure/repositories/typeorm-student-dashboard-query.repository';
 import { StudentInternshipQueryService } from './student-internship-query.service';
 import { StudentLogbookQueryService } from './student-logbook-query.service';
 import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
@@ -112,15 +113,17 @@ describe('StudentService dashboard', () => {
       execute: vi.fn().mockResolvedValue(Buffer.from('certificate pdf')),
     };
     const dashboardService = new StudentDashboardService(
-      userRepo as any,
-      internshipRepo as any,
-      holidayRepo as any,
-      dailyLogRepo as any,
-      evaluationRepo as any,
-      historyRepo as any,
-      tokenRepo as any,
-      announcementRepo as any,
-      calendarRepo as any,
+      new TypeOrmStudentDashboardQueryRepository(
+        userRepo as any,
+        internshipRepo as any,
+        holidayRepo as any,
+        dailyLogRepo as any,
+        evaluationRepo as any,
+        historyRepo as any,
+        tokenRepo as any,
+        announcementRepo as any,
+        calendarRepo as any,
+      ),
       workingDaysCalc as any,
       dateProvider as any,
     );

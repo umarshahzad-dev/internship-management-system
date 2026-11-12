@@ -1,7 +1,10 @@
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
-import { AcademicCalendarEntity } from '../../infrastructure/database/entities/academic-calendar.entity';
-import { HolidayEntity } from '../../infrastructure/database/entities/holiday.entity';
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
+import {
+  StudentDashboardHistoryRecord,
+  StudentDashboardHolidayRecord,
+  StudentDashboardInternshipRecord,
+  StudentDashboardTermRecord,
+} from '../../application/ports/student-dashboard-query-repository.port';
 
 export type StudentDashboardNextAction =
   | 'UPLOAD_DOCUMENTS'
@@ -41,7 +44,7 @@ export function getStudentDashboardNextAction(
 }
 
 export function mapStudentDashboardActiveInternship(
-  internship: InternshipEntity,
+  internship: StudentDashboardInternshipRecord,
   workingDaysCount: number,
   nextAction: StudentDashboardNextAction,
   revisionNote: string | null,
@@ -63,7 +66,7 @@ export function mapStudentDashboardActiveInternship(
   };
 }
 
-export function mapStudentDashboardHistory(internships: InternshipEntity[]) {
+export function mapStudentDashboardHistory(internships: StudentDashboardHistoryRecord[]) {
   return internships.map((internship) => {
     let outcome: string | null = null;
     if (internship.status === InternshipStatus.COMPLETED) outcome = 'PASS';
@@ -80,8 +83,8 @@ export function mapStudentDashboardHistory(internships: InternshipEntity[]) {
 }
 
 export function mapStudentDashboardCalendar(
-  terms: AcademicCalendarEntity[],
-  holidays: HolidayEntity[],
+  terms: StudentDashboardTermRecord[],
+  holidays: StudentDashboardHolidayRecord[],
   now: Date,
 ) {
   const activeWindow = terms.find((term) => {
