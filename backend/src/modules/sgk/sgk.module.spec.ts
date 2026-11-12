@@ -13,9 +13,28 @@ import { ISgkStatusPersistence } from '../../application/ports/sgk-status-persis
 import { TransitionToOngoingUseCase } from '../../application/use-cases/sgk/transition-to-ongoing.use-case';
 import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port';
 import { CreateSgkRecordUseCase } from '../../application/use-cases/sgk/create-sgk-record.use-case';
+import { UploadSgkDocumentUseCase } from '../../application/use-cases/sgk/upload-sgk-document.use-case';
 import { SgkModule } from './sgk.module';
 
 describe('SgkModule application wiring', () => {
+  it('constructs SGK document upload from its existing ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === UploadSgkDocumentUseCase);
+
+    expect(binding?.inject).toEqual([
+      ISgkTrackingRepository,
+      ISgkStatusHistoryRepository,
+      IInternshipRepository,
+      IFileStorage,
+      IDateProvider,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {}, {}, {})).toBeInstanceOf(UploadSgkDocumentUseCase);
+  });
+
   it('constructs SGK record creation from its existing repository and date ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Array<{
       provide?: unknown;

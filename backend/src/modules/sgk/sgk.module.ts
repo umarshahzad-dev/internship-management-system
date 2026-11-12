@@ -65,7 +65,29 @@ import { InternshipStatusHistoryEntity } from '../../infrastructure/database/ent
       useFactory: (repository: ISgkTrackingRepository) => new ListSgkRecordsUseCase(repository),
       inject: [ISgkTrackingRepository],
     },
-    UploadSgkDocumentUseCase,
+    {
+      provide: UploadSgkDocumentUseCase,
+      useFactory: (
+        trackingRepository: ISgkTrackingRepository,
+        historyRepository: ISgkStatusHistoryRepository,
+        internshipRepository: IInternshipRepository,
+        fileStorage: IFileStorage,
+        dateProvider: IDateProvider,
+      ) => new UploadSgkDocumentUseCase(
+        trackingRepository,
+        historyRepository,
+        internshipRepository,
+        fileStorage,
+        dateProvider,
+      ),
+      inject: [
+        ISgkTrackingRepository,
+        ISgkStatusHistoryRepository,
+        IInternshipRepository,
+        IFileStorage,
+        IDateProvider,
+      ],
+    },
     {
       provide: UpdateSgkStatusUseCase,
       useFactory: (

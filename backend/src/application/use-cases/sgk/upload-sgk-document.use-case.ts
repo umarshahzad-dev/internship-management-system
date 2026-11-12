@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import * as path from 'path';
 import { SgkTracking } from '../../../domain/entities/sgk-tracking.entity';
@@ -26,7 +25,6 @@ export interface UploadSgkDocumentResult {
   documentPath: string;
 }
 
-@Injectable()
 export class UploadSgkDocumentUseCase {
   constructor(
     private readonly sgkTrackingRepository: ISgkTrackingRepository,
