@@ -15,6 +15,8 @@ import { IApplicationLogger } from '../../application/ports/application-logger.p
 import { IInternshipCompletionPersistence } from '../../application/ports/internship-completion-persistence.port';
 import { GenerateApplicationFormUseCase } from '../../application/use-cases/internship/generate-application-form.use-case';
 import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/generate-zorunlu-staj-belgesi.use-case';
+import { GenerateSicilFisiUseCase } from '../../application/use-cases/internship/generate-sicil-fisi.use-case';
+import { IEmployerEvaluationRepository } from '../../application/ports/employer-evaluation.repository.port';
 import { IUserRepository } from '../../application/ports/user.repository.port';
 import { IDepartmentRepository } from '../../application/ports/department.repository.port';
 import { IFileStorage } from '../../application/ports/file-storage.port';
@@ -99,5 +101,26 @@ describe('StudentModule application wiring', () => {
       IQrCodeGenerator,
     ]);
     expect(binding?.useFactory?.({}, {}, {}, {}, {}, {})).toBeInstanceOf(GenerateZorunluStajBelgesiUseCase);
+  });
+
+  it('constructs the internship record form from its existing PDF and evaluation ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, StudentModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === GenerateSicilFisiUseCase);
+
+    expect(binding?.inject).toEqual([
+      IInternshipRepository,
+      IUserRepository,
+      ICompanyRepository,
+      IDepartmentRepository,
+      IEmployerEvaluationRepository,
+      IPdfCompiler,
+      IConfigProvider,
+      IQrCodeGenerator,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {}, {}, {}, {}, {}, {})).toBeInstanceOf(GenerateSicilFisiUseCase);
   });
 });

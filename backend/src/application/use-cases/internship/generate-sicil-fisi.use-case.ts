@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { IUserRepository } from '../../ports/user.repository.port';
 import { ICompanyRepository } from '../../ports/company.repository.port';
@@ -9,7 +8,6 @@ import { IConfigProvider } from '../../ports/config-provider.port';
 import { IQrCodeGenerator } from '../../ports/qr-code-generator.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 
-@Injectable()
 export class GenerateSicilFisiUseCase {
   constructor(
     private readonly internshipRepository: IInternshipRepository,

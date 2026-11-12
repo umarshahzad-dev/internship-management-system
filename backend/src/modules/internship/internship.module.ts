@@ -384,7 +384,31 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
       ) => new GenerateZorunluStajBelgesiUseCase(users, departments, pdfCompiler, dates, config, qrCode),
       inject: [IUserRepository, IDepartmentRepository, IPdfCompiler, IDateProvider, IConfigProvider, IQrCodeGenerator],
     },
-    GenerateSicilFisiUseCase,
+    {
+      provide: GenerateSicilFisiUseCase,
+      useFactory: (
+        internships: IInternshipRepository,
+        users: IUserRepository,
+        companies: ICompanyRepository,
+        departments: IDepartmentRepository,
+        evaluations: IEmployerEvaluationRepository,
+        pdfCompiler: IPdfCompiler,
+        config: IConfigProvider,
+        qrCode: IQrCodeGenerator,
+      ) => new GenerateSicilFisiUseCase(
+        internships, users, companies, departments, evaluations, pdfCompiler, config, qrCode,
+      ),
+      inject: [
+        IInternshipRepository,
+        IUserRepository,
+        ICompanyRepository,
+        IDepartmentRepository,
+        IEmployerEvaluationRepository,
+        IPdfCompiler,
+        IConfigProvider,
+        IQrCodeGenerator,
+      ],
+    },
     {
       provide: VerifyZorunluStajBelgesiUseCase,
       useFactory: (users: IUserRepository, departments: IDepartmentRepository) =>
