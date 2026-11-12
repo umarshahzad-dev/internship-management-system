@@ -598,6 +598,84 @@ describe('Student Portal Frontend Features', () => {
     expect(screen.getByText('Adım 3: Zorunlu ve Ek Belgeler')).toBeInTheDocument()
   })
 
+  it('ApplyWizard creates the completed draft before submitting it with the existing payload', async () => {
+    mockToast.addToast.mockClear()
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/student/companies?limit=100') {
+        return {
+          data: {
+            items: [{ id: 'company-1', name: 'Test Tech', isVerified: true }],
+          },
+        } as never
+      }
+      if (url === '/student/calendar') {
+        return {
+          data: {
+            holidays: [],
+            activeWindow: {
+              termName: '2026 Yaz',
+              applicationStart: '2026-04-01',
+              applicationEnd: '2026-06-01',
+              internshipStart: '2026-06-01',
+              internshipEnd: '2026-09-01',
+            },
+          },
+        } as never
+      }
+      if (url === '/document-types') return { data: [] } as never
+      if (url === '/student/profile') {
+        return { data: { minInternshipDays: 20, maxInternshipDays: 60 } } as never
+      }
+      return { data: {} } as never
+    })
+    const postRequest = vi.spyOn(api, 'post').mockImplementation(async (url) => {
+      return { data: { id: url === '/student/internships/draft' ? 'draft-submit-1' : undefined } } as never
+    })
+
+    const view = renderWithProviders(<ApplyWizard />)
+    fireEvent.click(await screen.findByRole('button', { name: /Test Tech/ }))
+    fireEvent.change(screen.getByPlaceholderText('Örn: Dr. Ahmet Yılmaz'), {
+      target: { value: 'Ada Yılmaz' },
+    })
+    fireEvent.change(screen.getByPlaceholderText('Örn: Kıdemli Yazılım Mühendisi'), {
+      target: { value: 'Engineer' },
+    })
+    fireEvent.change(screen.getByPlaceholderText('ahmet@firma.example'), {
+      target: { value: 'ada@example.test' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'İleri' }))
+
+    const dateInputs = view.container.querySelectorAll('input[type="date"]')
+    fireEvent.change(dateInputs[0], { target: { value: '2026-06-01' } })
+    fireEvent.change(dateInputs[1], { target: { value: '2026-07-01' } })
+    fireEvent.click(screen.getByRole('button', { name: 'İleri' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Başvuruyu Tamamla & Gönder' }))
+
+    await waitFor(() => {
+      expect(postRequest).toHaveBeenNthCalledWith(1, '/student/internships/draft', {
+        supervisor: {
+          fullName: 'Ada Yılmaz',
+          branch: 'Yazılım',
+          title: 'Engineer',
+          email: 'ada@example.test',
+        },
+        startDate: '2026-06-01',
+        endDate: '2026-07-01',
+        scope: ['SOFTWARE'],
+        scopeOtherNote: null,
+        isRemote: false,
+        companyId: 'company-1',
+      })
+      expect(postRequest).toHaveBeenNthCalledWith(2, '/student/internships/draft-submit-1/submit')
+    })
+    await waitFor(() => {
+      expect(mockToast.addToast).toHaveBeenCalledWith({
+        variant: 'success',
+        title: 'Staj başvurunuz başarıyla komisyona iletildi!',
+      })
+    })
+  })
+
   it('ApplyWizard shows document requirements, uploaded versions, and current upload controls in revision step', async () => {
     const deleteRequest = vi.spyOn(api, 'delete').mockResolvedValue({ data: {} } as never)
     const uploadRequest = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
