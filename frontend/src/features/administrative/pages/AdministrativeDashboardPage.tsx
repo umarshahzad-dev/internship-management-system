@@ -6,6 +6,7 @@ import { Button, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Table 
 import { fetchAdministrativeSgkRows } from '../../sgk/api/sgk'
 import { DocumentTitle } from '../../../routes/pages'
 import { SgkProcessingModal, type SgkItemContext } from '../components/SgkProcessingModal'
+import { getAdministrativeDashboardSummary } from '../model/dashboard-summary'
 
 interface SgkRow extends SgkItemContext {
   documentPath?: string | null
@@ -23,22 +24,8 @@ export function AdministrativeDashboardPage() {
   })
 
   const rows = query.data ?? []
-
-  // 1. SGK Bekleyen: pending records awaiting completion
-  const pendingRows = rows.filter((r) => r.status !== 'ACTIVE' || r.internshipStatus === 'APPROVED_PENDING_SGK')
-  const pendingCount = pendingRows.length
-
-  // 2. Aktif Stajlar: ongoing / active records
-  const activeCount = rows.filter((r) => r.internshipStatus === 'ONGOING').length
-
-  // 3. Yaklaşan Bitişler: records where endDate is within the next 14 days
-  const now = new Date()
-  const in14Days = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000)
-  const upcomingEndingCount = rows.filter((r) => {
-    if (!r.endDate) return false
-    const end = new Date(r.endDate)
-    return end >= now && end <= in14Days
-  }).length
+  const { pendingRows, pendingCount, activeCount, upcomingEndingCount } =
+    getAdministrativeDashboardSummary(rows)
 
   const handleOpenModal = (row: SgkRow) => {
     setSelectedRow(row)
