@@ -38,6 +38,8 @@ import { IAcademicApplicationReviewPersistence } from '../../application/ports/a
 import { TypeOrmAcademicApplicationReviewPersistence } from '../../infrastructure/repositories/typeorm-academic-application-review-persistence';
 import { IAcademicEmployerLinkQueryRepository } from '../../application/ports/academic-employer-link-query-repository.port';
 import { TypeOrmAcademicEmployerLinkQueryRepository } from '../../infrastructure/repositories/typeorm-academic-employer-link-query.repository';
+import { IAcademicEmployerLinkPersistence } from '../../application/ports/academic-employer-link-persistence.port';
+import { TypeOrmAcademicEmployerLinkPersistence } from '../../infrastructure/repositories/typeorm-academic-employer-link-persistence';
 import { IAcademicApplicationQueryRepository } from '../../application/ports/academic-application-query-repository.port';
 import { TypeOrmAcademicApplicationQueryRepository } from '../../infrastructure/repositories/typeorm-academic-application-query.repository';
 import { IAcademicArchiveZipQueryRepository } from '../../application/ports/academic-archive-zip-query-repository.port';
@@ -137,6 +139,10 @@ import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tr
     {
       provide: IAcademicEmployerLinkQueryRepository,
       useClass: TypeOrmAcademicEmployerLinkQueryRepository,
+    },
+    {
+      provide: IAcademicEmployerLinkPersistence,
+      useClass: TypeOrmAcademicEmployerLinkPersistence,
     },
     {
       provide: IAcademicApplicationQueryRepository,

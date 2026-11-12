@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MoreThanOrEqual } from 'typeorm';
+import { TypeOrmAcademicEmployerLinkPersistence } from '../../infrastructure/repositories/typeorm-academic-employer-link-persistence';
 import { AcademicService } from './academic.service';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { DomainException } from '../../common/exceptions/domain.exception';
@@ -257,8 +258,7 @@ describe('AcademicService Unit Tests', () => {
             where: { internshipId: id, createdAt: MoreThanOrEqual(createdAt) },
           }),
         } as IAcademicEmployerLinkQueryRepository,
-        mockDataSource,
-        mockConfig,
+        new TypeOrmAcademicEmployerLinkPersistence(mockDataSource, mockConfig),
         mockDateProvider,
       ),
       new AcademicArchiveExcelService(mockAcademicRepo),

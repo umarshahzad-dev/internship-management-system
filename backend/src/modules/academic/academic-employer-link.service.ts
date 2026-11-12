@@ -1,14 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { createHash, randomUUID } from 'crypto';
-import { DataSource } from 'typeorm';
 
+import { IAcademicEmployerLinkPersistence } from '../../application/ports/academic-employer-link-persistence.port';
 import { IAcademicEmployerLinkQueryRepository } from '../../application/ports/academic-employer-link-query-repository.port';
-import { IConfigProvider } from '../../application/ports/config-provider.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { DomainException } from '../../common/exceptions/domain.exception';
-import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
-import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity';
-import { NotificationOutboxEntity, OutboxStatus } from '../../infrastructure/database/entities/notification-outbox.entity';
 
 @Injectable()
 export class AcademicEmployerLinkService {
@@ -16,8 +12,7 @@ export class AcademicEmployerLinkService {
 
   constructor(
     private readonly employerLinkQueryRepository: IAcademicEmployerLinkQueryRepository,
-    private readonly dataSource: DataSource,
-    private readonly config: IConfigProvider,
+    private readonly employerLinkPersistence: IAcademicEmployerLinkPersistence,
     private readonly dateProvider: IDateProvider,
   ) {}
 
@@ -52,51 +47,24 @@ export class AcademicEmployerLinkService {
     const tokenHash = createHash('sha256').update(plainToken).digest('hex');
     const expiresAt = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000); // 15 days expiry
 
-    await this.dataSource.transaction(async (manager) => {
-      // Invalidate old unused tokens
-      await manager
-        .createQueryBuilder()
-        .update(EmployerTokenEntity)
-        .set({ isUsed: true })
-        .where('internship_id = :id AND is_used = false', { id })
-        .execute();
+    const supervisorEmail =
+      internship.supervisorEmail?.trim() ||
+      internship.supervisor?.email?.trim() ||
+      null;
+    if (!supervisorEmail && internship.company?.contactEmail) {
+      this.logger.warn(
+        `Supervisor email missing for internship ${internship.id}. Falling back to company.contactEmail: ${internship.company.contactEmail}`,
+      );
+    }
+    const targetEmail = supervisorEmail || internship.company?.contactEmail;
 
-      // Create new token
-      const token = manager.create(EmployerTokenEntity, {
-        tokenHash,
-        internshipId: id,
-        tokenType: EmployerTokenType.EVALUATION,
-        expiresAt,
-        isUsed: false,
-        usedAt: null,
-      });
-      await manager.save(token);
-
-      const frontendUrls = await this.config.get<string>('FRONTEND_URLS', 'http://localhost:5183');
-      const frontend = frontendUrls.split(',')[0].trim();
-      const magicLink = `${frontend}/employer/evaluate?token=${plainToken}`;
-
-      const supervisorEmail =
-        internship.supervisorEmail?.trim() ||
-        internship.supervisor?.email?.trim() ||
-        null;
-      if (!supervisorEmail && internship.company?.contactEmail) {
-        this.logger.warn(
-          `Supervisor email missing for internship ${internship.id}. Falling back to company.contactEmail: ${internship.company.contactEmail}`,
-        );
-      }
-      const targetEmail = supervisorEmail || internship.company?.contactEmail;
-
-      if (targetEmail) {
-        const outbox = manager.create(NotificationOutboxEntity, {
-          recipientEmail: targetEmail,
-          subject: 'Stajyer Değerlendirme Formu (Yeniden Gönderildi)',
-          body: `Sayın yetkili, stajyer değerlendirme bağlantınız: ${magicLink}`,
-          status: OutboxStatus.PENDING,
-          retryCount: 0,
-        });
-        await manager.save(outbox);
-      }
+    await this.employerLinkPersistence.saveRenewal({
+      internshipId: id,
+      tokenHash,
+      plainToken,
+      createdAt: now,
+      expiresAt,
+      recipientEmail: targetEmail,
     });
 
     return { success: true, message: 'İşveren değerlendirme bağlantısı başarıyla yeniden gönderildi.' };
