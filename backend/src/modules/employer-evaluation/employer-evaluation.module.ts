@@ -63,7 +63,14 @@ import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cas
       ) => new GetEmployerEvaluationUseCase(evaluations, internships),
       inject: [IEmployerEvaluationRepository, IInternshipRepository],
     },
-    GetEmployerEvaluationDailyLogsUseCase,
+    {
+      provide: GetEmployerEvaluationDailyLogsUseCase,
+      useFactory: (
+        validateToken: ValidateEmployerTokenUseCase,
+        dailyLogs: IDailyLogRepository,
+      ) => new GetEmployerEvaluationDailyLogsUseCase(validateToken, dailyLogs),
+      inject: [ValidateEmployerTokenUseCase, IDailyLogRepository],
+    },
     RolesGuard,
   ],
   exports: [IEmployerEvaluationRepository],

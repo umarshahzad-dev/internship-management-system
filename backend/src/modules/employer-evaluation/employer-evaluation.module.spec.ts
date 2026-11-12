@@ -4,8 +4,23 @@ import { IEmployerEvaluationRepository } from '../../application/ports/employer-
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { GetEmployerEvaluationUseCase } from '../../application/use-cases/employer-evaluation/get-employer-evaluation.use-case';
 import { EmployerEvaluationModule } from './employer-evaluation.module';
+import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cases/employer-evaluation/get-employer-evaluation-daily-logs.use-case';
+import { ValidateEmployerTokenUseCase } from '../../application/use-cases/employer-evaluation/validate-employer-token.use-case';
+import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
 
 describe('EmployerEvaluationModule application wiring', () => {
+  it('constructs employer daily-log queries from the validated token and daily-log port', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, EmployerEvaluationModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (validateToken: unknown, dailyLogs: unknown) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === GetEmployerEvaluationDailyLogsUseCase);
+
+    expect(binding?.inject).toEqual([ValidateEmployerTokenUseCase, IDailyLogRepository]);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(GetEmployerEvaluationDailyLogsUseCase);
+  });
+
   it('constructs evaluation queries from their existing repository ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, EmployerEvaluationModule) as Array<{
       provide?: unknown;
