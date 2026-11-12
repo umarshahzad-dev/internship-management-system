@@ -44,7 +44,15 @@ import { MinioFileStorageService } from '../../infrastructure/services/minio-fil
     { provide: IPdfCompiler, useClass: TypstCompilerService },
     { provide: IDateProvider, useClass: SystemDateProvider },
     { provide: IConfigProvider, useClass: EnvConfigProvider },
-    CreateDailyLogUseCase,
+    {
+      provide: CreateDailyLogUseCase,
+      useFactory: (
+        dailyLogRepository: IDailyLogRepository,
+        internshipRepository: IInternshipRepository,
+        dateProvider: IDateProvider,
+      ) => new CreateDailyLogUseCase(dailyLogRepository, internshipRepository, dateProvider),
+      inject: [IDailyLogRepository, IInternshipRepository, IDateProvider],
+    },
     {
       provide: ListDailyLogsUseCase,
       useFactory: (dailyLogRepository: IDailyLogRepository, internshipRepository: IInternshipRepository) =>
