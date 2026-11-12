@@ -8,7 +8,7 @@ import { internshipStatusLabels } from './internship.types'
 import type { UserRole } from '../auth/auth.types'
 import { EmployerEvaluationPanel } from '../academic/components/EmployerEvaluationPanel'
 import { groupDailyLogs } from './priority3'
-import { canManageEmployerEvaluation, canRoleViewDailyLogs } from './priority5'
+import { canManageEmployerEvaluation, canRoleViewDailyLogs, getDailyLogEditPolicy } from './priority5'
 
 export function InternshipDetailPage({ role }: { role: UserRole }) {
   const { id } = useParams<{ id: string }>()
@@ -29,12 +29,7 @@ export function InternshipDetailPage({ role }: { role: UserRole }) {
   if (detail.isError || !detail.data) return <><DocumentTitle title="Staj detayı" /><ErrorState title="Staj bulunamadı" message="Staj bilgileri yüklenirken bir sorun oluştu." onRetry={() => void detail.refetch()} /></>
   const item = detail.data
   const companyName = item.companyName ?? item.company?.name ?? companies.data?.find((company) => company.id === item.companyId)?.name
-  const canEditLogs = role === 'STUDENT' && !['EVALUATION', 'GRADED', 'COMPLETED'].includes(item.status)
-  const logsDescription = canEditLogs
-    ? 'Staj günlerinizi düzenli olarak kaydedin.'
-    : ['EVALUATION', 'GRADED', 'COMPLETED'].includes(item.status)
-      ? 'Staj tamamlandığı için günlük kayıtlar salt okunurdur.'
-      : 'Bu rolde günlük kayıtlar salt okunurdur.'
+  const { canEdit: canEditLogs, description: logsDescription } = getDailyLogEditPolicy(role, item.status)
   const logsRestricted = role === 'ACADEMIC' && !canRoleViewDailyLogs(role, item.status)
   const groupedLogs = groupDailyLogs(logs.data ?? [])
   const activeLogDay = groupedLogs.find((day) => day.date === selectedLogDate) ?? groupedLogs[0]
