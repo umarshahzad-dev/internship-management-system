@@ -15,8 +15,8 @@ import type { UserRole } from '../auth/auth.types'
 import { useAdminDepartment } from '../departments/department-context'
 import { fetchDashboardOperations } from './api/dashboard'
 import { useCompanies, useInternships } from '../internships/internship.queries'
-import type { InternshipListItem } from '../internships/internship.types'
 import { internshipStatusLabels } from '../internships/internship.types'
+import { getDashboardMetrics, type DashboardMetricIcon } from './model/dashboard-metrics'
 
 const roleCopy: Record<UserRole, { title: string; description: string; accent: string }> = {
   STUDENT: {
@@ -41,9 +41,13 @@ const roleCopy: Record<UserRole, { title: string; description: string; accent: s
   },
 }
 
-function countByStatus(items: InternshipListItem[], statuses: string[]) {
-  return items.filter((item) => statuses.includes(item.status)).length
-}
+const metricIcons = {
+  briefcase: BriefcaseBusiness,
+  activity: Activity,
+  complete: CheckCircle2,
+  clock: Clock3,
+  document: FileCheck2,
+} satisfies Record<DashboardMetricIcon, typeof BriefcaseBusiness>
 
 export function DashboardPage({ role }: { role: UserRole }) {
   const copy = roleCopy[role]
@@ -59,58 +63,7 @@ export function DashboardPage({ role }: { role: UserRole }) {
     companyName:
       item.companyName ?? companies.data?.find((company) => company.id === item.companyId)?.name,
   }))
-  const cards =
-    role === 'STUDENT'
-      ? [
-          { label: 'Toplam staj', value: rows.length, icon: BriefcaseBusiness },
-          {
-            label: 'Aktif süreç',
-            value: countByStatus(rows, ['ONGOING', 'EVALUATION']),
-            icon: Activity,
-          },
-          {
-            label: 'Tamamlanan',
-            value: countByStatus(rows, ['COMPLETED', 'GRADED']),
-            icon: CheckCircle2,
-          },
-        ]
-      : role === 'ADMIN'
-        ? [
-            { label: 'Toplam başvuru', value: rows.length, icon: BriefcaseBusiness },
-            {
-              label: 'Onay bekleyen',
-              value: countByStatus(rows, [
-                'PENDING_EMPLOYER',
-                'PENDING_COMMISSION',
-                'SUBMITTED',
-              ]),
-              icon: Clock3,
-            },
-            {
-              label: 'Tamamlanan',
-              value: countByStatus(rows, ['COMPLETED']),
-              icon: CheckCircle2,
-            },
-          ]
-        : [
-            { label: 'Bölüm başvuruları', value: rows.length, icon: BriefcaseBusiness },
-            {
-              label: 'İşlem bekleyen',
-              value: countByStatus(rows, [
-                'PENDING_EMPLOYER',
-                'PENDING_COMMISSION',
-                'APPROVED_PENDING_SGK',
-                'EVALUATION',
-                'SUBMITTED',
-              ]),
-              icon: Clock3,
-            },
-            {
-              label: 'Belge kontrolü',
-              value: countByStatus(rows, ['APPROVED', 'APPROVED_PENDING_SGK', 'ONGOING']),
-              icon: FileCheck2,
-            },
-          ]
+  const cards = getDashboardMetrics(role, rows)
 
   return (
     <>
@@ -128,21 +81,24 @@ export function DashboardPage({ role }: { role: UserRole }) {
         }
       />
       <div className="grid gap-4 sm:grid-cols-3">
-        {cards.map(({ label, value, icon: Icon }) => (
-          <Panel key={label} className="p-4">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  {label}
-                </p>
-                <p className="mt-2 text-3xl font-bold text-navy">
-                  {internships.isLoading ? '—' : value}
-                </p>
+        {cards.map(({ label, value, icon }) => {
+          const Icon = metricIcons[icon]
+          return (
+            <Panel key={label} className="p-4">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    {label}
+                  </p>
+                  <p className="mt-2 text-3xl font-bold text-navy">
+                    {internships.isLoading ? '—' : value}
+                  </p>
+                </div>
+                <Icon aria-hidden="true" className="h-5 w-5 text-red" />
               </div>
-              <Icon aria-hidden="true" className="h-5 w-5 text-red" />
-            </div>
-          </Panel>
-        ))}
+            </Panel>
+          )
+        })}
       </div>
       {role !== 'ADMIN' ? (
         <div className="mt-4">

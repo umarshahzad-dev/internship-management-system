@@ -32,7 +32,10 @@ vi.mock('./api/dashboard', () => ({
   fetchDashboardOperations: mocks.fetchDashboardOperations,
 }))
 
-function renderDashboard(role: 'STUDENT' | 'ACADEMIC' | 'ADMINISTRATIVE') {
+function renderDashboard(
+  role: 'STUDENT' | 'ACADEMIC' | 'ADMINISTRATIVE' | 'ADMIN',
+  initialDepartmentId?: string,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   })
@@ -40,7 +43,7 @@ function renderDashboard(role: 'STUDENT' | 'ACADEMIC' | 'ADMINISTRATIVE') {
   return render(
     <MemoryRouter>
       <QueryClientProvider client={client}>
-        <AdminDepartmentProvider queryClient={client}>
+        <AdminDepartmentProvider queryClient={client} initialDepartmentId={initialDepartmentId}>
           <DashboardPage role={role} />
         </AdminDepartmentProvider>
       </QueryClientProvider>
@@ -107,5 +110,40 @@ describe('DashboardPage metrics', () => {
     expectMetric('İşlem bekleyen', 5)
     expectMetric('Belge kontrolü', 3)
     expect(mocks.fetchCompanies).not.toHaveBeenCalled()
+  })
+
+  it('counts only COMPLETED as completed for the administrator dashboard', async () => {
+    mocks.fetchInternships.mockResolvedValue([
+      internship('one', 'PENDING_EMPLOYER'),
+      internship('two', 'PENDING_COMMISSION'),
+      internship('three', 'SUBMITTED'),
+      internship('four', 'COMPLETED'),
+      internship('five', 'GRADED'),
+    ])
+
+    renderDashboard('ADMIN', 'department-1')
+
+    await screen.findByText('5')
+    expectMetric('Toplam başvuru', 5)
+    expectMetric('Onay bekleyen', 3)
+    expectMetric('Tamamlanan', 1)
+  })
+
+  it('uses the department status counts for academic users', async () => {
+    mocks.fetchInternships.mockResolvedValue([
+      internship('one', 'APPROVED_PENDING_SGK'),
+      internship('two', 'EVALUATION'),
+      internship('three', 'SUBMITTED'),
+      internship('four', 'APPROVED'),
+      internship('five', 'ONGOING'),
+      internship('six', 'GRADED'),
+    ])
+
+    renderDashboard('ACADEMIC')
+
+    await screen.findByText('6')
+    expectMetric('Bölüm başvuruları', 6)
+    expectMetric('İşlem bekleyen', 3)
+    expectMetric('Belge kontrolü', 3)
   })
 })
