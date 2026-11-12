@@ -14,6 +14,10 @@ import { DailyLogRepository } from '../../infrastructure/repositories/daily-log.
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
 import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
+import { IUserRepository } from '../../application/ports/user.repository.port';
+import { ICompanyRepository } from '../../application/ports/company.repository.port';
+import { IDepartmentRepository } from '../../application/ports/department.repository.port';
+import { IEmployerEvaluationRepository } from '../../application/ports/employer-evaluation.repository.port';
 import { IPdfCompiler } from '../../application/ports/pdf-compiler.port';
 import { TypstCompilerService } from '../../infrastructure/services/typst-compiler.service';
 import { IDateProvider } from '../../application/ports/date-provider.port';
@@ -68,7 +72,41 @@ import { MinioFileStorageService } from '../../infrastructure/services/minio-fil
       ) => new UpdateDailyLogUseCase(dailyLogRepository, internshipRepository, dateProvider),
       inject: [IDailyLogRepository, IInternshipRepository, IDateProvider],
     },
-    GenerateStajDefteriUseCase,
+    {
+      provide: GenerateStajDefteriUseCase,
+      useFactory: (
+        dailyLogRepository: IDailyLogRepository,
+        internshipRepository: IInternshipRepository,
+        userRepository: IUserRepository,
+        companyRepository: ICompanyRepository,
+        departmentRepository: IDepartmentRepository,
+        evaluationRepository: IEmployerEvaluationRepository,
+        pdfCompiler: IPdfCompiler,
+        config: IConfigProvider,
+        qrCodeGenerator: IQrCodeGenerator,
+      ) => new GenerateStajDefteriUseCase(
+        dailyLogRepository,
+        internshipRepository,
+        userRepository,
+        companyRepository,
+        departmentRepository,
+        evaluationRepository,
+        pdfCompiler,
+        config,
+        qrCodeGenerator,
+      ),
+      inject: [
+        IDailyLogRepository,
+        IInternshipRepository,
+        IUserRepository,
+        ICompanyRepository,
+        IDepartmentRepository,
+        IEmployerEvaluationRepository,
+        IPdfCompiler,
+        IConfigProvider,
+        IQrCodeGenerator,
+      ],
+    },
     RolesGuard,
   ],
   exports: [IDailyLogRepository],

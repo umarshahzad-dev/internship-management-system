@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { IDailyLogRepository } from '../../ports/daily-log.repository.port';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { IUserRepository } from '../../ports/user.repository.port';
@@ -11,7 +10,6 @@ import { IQrCodeGenerator } from '../../ports/qr-code-generator.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
 
-@Injectable()
 export class GenerateStajDefteriUseCase {
   constructor(
     private readonly dailyLogRepository: IDailyLogRepository,
