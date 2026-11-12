@@ -17,11 +17,22 @@ function createService(options: {
     save: vi.fn().mockImplementation(async (notification) => notification),
   };
   const dateProvider = { now: vi.fn().mockReturnValue(new Date('2026-01-02T03:04:05.000Z')) };
+  const notificationPort = {
+    findStudentEmail: vi.fn().mockImplementation((studentId) => userRepository.findOne({ where: { id: studentId } })),
+    findForRecipient: vi.fn().mockImplementation((recipientEmail) => notificationRepository.find({
+      where: { recipientEmail },
+      order: { createdAt: 'DESC' },
+      take: 20,
+    })),
+    findOneForRecipient: vi.fn().mockImplementation((notificationId, recipientEmail) => notificationRepository.findOne({
+      where: { id: notificationId, recipientEmail },
+    })),
+    save: vi.fn().mockImplementation((notification) => notificationRepository.save(notification)),
+  };
 
   return {
     service: new StudentNotificationsService(
-      userRepository as never,
-      notificationRepository as never,
+      notificationPort as never,
       dateProvider as never,
     ),
     userRepository,

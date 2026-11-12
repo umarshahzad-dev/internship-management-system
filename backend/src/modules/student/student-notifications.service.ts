@@ -1,29 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IStudentNotificationRepository } from '../../application/ports/student-notification-repository.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
-import { UserEntity } from '../../infrastructure/database/entities/user.entity';
-import { NotificationOutboxEntity } from '../../infrastructure/database/entities/notification-outbox.entity';
 
 @Injectable()
 export class StudentNotificationsService {
   constructor(
-    @InjectRepository(UserEntity)
-    private readonly userRepository: Repository<UserEntity>,
-    @InjectRepository(NotificationOutboxEntity)
-    private readonly notificationRepository: Repository<NotificationOutboxEntity>,
+    private readonly notificationRepository: IStudentNotificationRepository,
     private readonly dateProvider: IDateProvider,
   ) {}
 
   async getNotifications(studentId: string) {
-    const student = await this.userRepository.findOne({ where: { id: studentId } });
+    const student = await this.notificationRepository.findStudentEmail(studentId);
     if (!student) return { notifications: [], unreadCount: 0 };
 
-    const notifications = await this.notificationRepository.find({
-      where: { recipientEmail: student.email },
-      order: { createdAt: 'DESC' },
-      take: 20,
-    });
+    const notifications = await this.notificationRepository.findForRecipient(student.email);
 
     const unreadCount = notifications.filter((notification) => !notification.readAt).length;
 
@@ -40,12 +30,10 @@ export class StudentNotificationsService {
   }
 
   async markNotificationRead(notificationId: string, studentId: string) {
-    const student = await this.userRepository.findOne({ where: { id: studentId } });
+    const student = await this.notificationRepository.findStudentEmail(studentId);
     if (!student) return { success: false };
 
-    const notification = await this.notificationRepository.findOne({
-      where: { id: notificationId, recipientEmail: student.email },
-    });
+    const notification = await this.notificationRepository.findOneForRecipient(notificationId, student.email);
     if (notification && !notification.readAt) {
       notification.readAt = this.dateProvider.now();
       await this.notificationRepository.save(notification);
