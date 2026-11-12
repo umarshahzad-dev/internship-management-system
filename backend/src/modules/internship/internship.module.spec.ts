@@ -26,6 +26,7 @@ import { IConfigProvider } from '../../application/ports/config-provider.port';
 import { IEmailSender } from '../../application/ports/email-sender.port';
 import { IApplicationLogger } from '../../application/ports/application-logger.port';
 import { IInternshipCompletionPersistence } from '../../application/ports/internship-completion-persistence.port';
+import { FinalizeInternshipUseCase } from '../../application/use-cases/internship/finalize-internship.use-case';
 import { InternshipModule } from './internship.module';
 
 describe('InternshipModule application wiring', () => {
@@ -178,5 +179,21 @@ describe('InternshipModule application wiring', () => {
     expect(binding?.useFactory?.({}, {}, {}, {}, {}, {}, {}, {}, {}, {})).toBeInstanceOf(
       CompleteInternshipUseCase,
     );
+  });
+
+  it('constructs internship finalization from its existing repository and clock ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === FinalizeInternshipUseCase);
+
+    expect(binding?.inject).toEqual([
+      IInternshipRepository,
+      IInternshipStatusHistoryRepository,
+      IDateProvider,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(FinalizeInternshipUseCase);
   });
 });

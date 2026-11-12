@@ -235,7 +235,15 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
         IInternshipCompletionPersistence,
       ],
     },
-    FinalizeInternshipUseCase,
+    {
+      provide: FinalizeInternshipUseCase,
+      useFactory: (
+        internships: IInternshipRepository,
+        history: IInternshipStatusHistoryRepository,
+        dates: IDateProvider,
+      ) => new FinalizeInternshipUseCase(internships, history, dates),
+      inject: [IInternshipRepository, IInternshipStatusHistoryRepository, IDateProvider],
+    },
     {
       provide: VerifyInternshipSignatureUseCase,
       useFactory: (
