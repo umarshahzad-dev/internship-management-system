@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { AcademicCalendar } from '../../../domain/entities/academic-calendar.entity';
 import { IAcademicCalendarRepository } from '../../ports/academic-calendar.repository.port';
 import { IDateProvider } from '../../ports/date-provider.port';
@@ -22,7 +21,6 @@ export interface UpdateCalendarResult {
   internshipEnd: string;
 }
 
-@Injectable()
 export class UpdateCalendarUseCase {
   constructor(
     private readonly calendarRepository: IAcademicCalendarRepository,
