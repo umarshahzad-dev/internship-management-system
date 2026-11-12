@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { Company } from '../../../domain/entities/company.entity';
 import { ICompanyRepository } from '../../ports/company.repository.port';
 import { IDateProvider } from '../../ports/date-provider.port';
@@ -32,7 +31,6 @@ export interface UpdateCompanyResult {
   isActive: boolean;
 }
 
-@Injectable()
 export class UpdateCompanyUseCase {
   constructor(
     private readonly companyRepository: ICompanyRepository,
