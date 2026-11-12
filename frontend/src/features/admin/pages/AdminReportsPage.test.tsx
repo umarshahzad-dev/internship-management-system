@@ -1,0 +1,80 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { api } from '../../../lib/api'
+import { AdminReportsPage } from './AdminReportsPage'
+
+const { mockDownloadBlob } = vi.hoisted(() => ({ mockDownloadBlob: vi.fn() }))
+vi.mock('../../../lib/download-blob', () => ({ downloadBlob: mockDownloadBlob }))
+
+function renderAdminReportsPage() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <AdminReportsPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('AdminReportsPage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    mockDownloadBlob.mockReset()
+  })
+
+  it('preserves scope-dependent filters, export requests, and filenames', async () => {
+    const blob = new Blob(['report'])
+    const get = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/reports/summary') {
+        return { data: { totalApplications: 10, pendingApplications: 3, completedApplications: 4 } } as never
+      }
+      if (url === '/departments') {
+        return { data: [{ id: 'department-1', name: 'Bilgisayar Mühendisliği' }] } as never
+      }
+      if (url === '/admin/historical-terms') return { data: [] } as never
+      if (url === '/reports/export') return { data: blob } as never
+      return { data: {} } as never
+    })
+
+    renderAdminReportsPage()
+    await screen.findByText('Toplam Başvuru')
+
+    fireEvent.click(screen.getByRole('button', { name: /Sadece Stajlar/ }))
+    expect(screen.getByLabelText('Staj Durumu')).toBeEnabled()
+    expect(screen.getByLabelText('Kullanıcı Rolü')).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Bölüm Filtresi'), { target: { value: 'department-1' } })
+    fireEvent.change(screen.getByLabelText('Staj Durumu'), { target: { value: 'ONGOING' } })
+    fireEvent.click(screen.getByRole('button', { name: 'CSV (.csv)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Raporu Oluştur ve İndir' }))
+
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/reports/export', {
+      params: { type: 'internships', format: 'csv', departmentId: 'department-1', status: 'ONGOING' },
+      responseType: 'blob',
+    }))
+    expect(mockDownloadBlob).toHaveBeenLastCalledWith(
+      blob,
+      `KTUN_IMAS_INTERNSHIPS_Rapor_${new Date().toISOString().slice(0, 10)}.csv`,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Sadece Kullanıcılar/ }))
+    expect(screen.getByLabelText('Staj Durumu')).toBeDisabled()
+    expect(screen.getByLabelText('Kullanıcı Rolü')).toBeEnabled()
+    fireEvent.change(screen.getByLabelText('Kullanıcı Rolü'), { target: { value: 'ACADEMIC' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Raporu Oluştur ve İndir' }))
+
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/reports/export', {
+      params: { type: 'users', format: 'csv', departmentId: 'department-1', role: 'ACADEMIC' },
+      responseType: 'blob',
+    }))
+    expect(mockDownloadBlob).toHaveBeenLastCalledWith(
+      blob,
+      `KTUN_IMAS_USERS_Rapor_${new Date().toISOString().slice(0, 10)}.csv`,
+    )
+  })
+})
