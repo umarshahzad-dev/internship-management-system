@@ -1,46 +1,31 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { randomUUID } from 'crypto';
 
+import { IStudentInternshipSubmissionQueryRepository } from '../../application/ports/student-internship-submission-query-repository.port';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { WorkingDaysCalculator } from '../../application/services/working-days.calculator';
 import { IDateProvider } from '../../application/ports/date-provider.port';
-import { DocumentSource } from '../../domain/enums/document-source.enum';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { UserRole } from '../../domain/value-objects/role.vo';
-import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
-import { DepartmentEntity } from '../../infrastructure/database/entities/department.entity';
-import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
-import { HolidayEntity } from '../../infrastructure/database/entities/holiday.entity';
 import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
 import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
 import { NotificationOutboxEntity, OutboxStatus } from '../../infrastructure/database/entities/notification-outbox.entity';
 import { UserEntity } from '../../infrastructure/database/entities/user.entity';
-import { getHolidayWhere } from './student-holiday-scope';
 
 @Injectable()
 export class StudentInternshipSubmissionService {
   private readonly logger = new Logger('StudentService');
 
   constructor(
-    @InjectRepository(InternshipEntity)
-    private readonly internshipRepo: Repository<InternshipEntity>,
-    @InjectRepository(DocumentTypeEntity)
-    private readonly docTypeRepo: Repository<DocumentTypeEntity>,
-    @InjectRepository(ApplicationDocumentEntity)
-    private readonly appDocRepo: Repository<ApplicationDocumentEntity>,
-    @InjectRepository(HolidayEntity)
-    private readonly holidayRepo: Repository<HolidayEntity>,
+    private readonly submissionQueryRepository: IStudentInternshipSubmissionQueryRepository,
     private readonly workingDaysCalc: WorkingDaysCalculator,
     private readonly dataSource: DataSource,
     private readonly dateProvider: IDateProvider,
   ) {}
 
   async submitInternship(internshipId: string, studentId: string): Promise<void> {
-    const internship = await this.internshipRepo.findOne({
-      where: { id: internshipId },
-    });
+    const internship = await this.submissionQueryRepository.findInternship(internshipId);
     if (!internship) throw new DomainException('NOT_FOUND', 'Staj bulunamadı', 404);
     if (internship.studentId !== studentId) {
       throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
@@ -57,18 +42,10 @@ export class StudentInternshipSubmissionService {
       );
     }
 
-    const requiredTypes = await this.docTypeRepo.find({
-      where: {
-        departmentId: internship.departmentId,
-        source: DocumentSource.EXTERNAL_UPLOAD,
-        isRequired: true,
-      },
-    });
+    const requiredTypes = await this.submissionQueryRepository.findRequiredDocumentTypes(internship.departmentId);
 
     if (requiredTypes.length > 0) {
-      const uploadedDocs = await this.appDocRepo.find({
-        where: { internshipId: internship.id },
-      });
+      const uploadedDocs = await this.submissionQueryRepository.findUploadedDocuments(internship.id);
       const uploadedTypeIds = new Set(uploadedDocs.map((document) => document.documentTypeId));
       for (const requiredType of requiredTypes) {
         const isIssizlik =
@@ -87,18 +64,14 @@ export class StudentInternshipSubmissionService {
       }
     }
 
-    const holidays = await this.holidayRepo.find({
-      where: getHolidayWhere(internship.departmentId),
-    });
+    const holidays = await this.submissionQueryRepository.findHolidays(internship.departmentId);
     const holidayDates = holidays.map((holiday) => holiday.holidayDate);
     const daysResult = this.workingDaysCalc.calculate(
       new Date(internship.startDate),
       new Date(internship.endDate),
       holidayDates,
     );
-    const department = await this.dataSource
-      .getRepository(DepartmentEntity)
-      .findOne({ where: { id: internship.departmentId } });
+    const department = await this.submissionQueryRepository.findDepartmentRules(internship.departmentId);
     const minDays = department?.minInternshipDays ?? 20;
     const maxDays = department?.maxInternshipDays ?? 60;
     this.workingDaysCalc.validateWorkingDays(daysResult.workingDaysCount, minDays, maxDays);
