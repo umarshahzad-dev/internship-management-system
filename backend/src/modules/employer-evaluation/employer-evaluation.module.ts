@@ -53,7 +53,15 @@ import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cas
     { provide: IFileStorage, useClass: MinioFileStorageService },
     { provide: IDateProvider, useClass: SystemDateProvider },
     { provide: IDailyLogRepository, useClass: DailyLogRepository },
-    GenerateEvaluationLinkUseCase,
+    {
+      provide: GenerateEvaluationLinkUseCase,
+      useFactory: (
+        tokens: IEmployerTokenRepository,
+        internships: IInternshipRepository,
+        dates: IDateProvider,
+      ) => new GenerateEvaluationLinkUseCase(tokens, internships, dates),
+      inject: [IEmployerTokenRepository, IInternshipRepository, IDateProvider],
+    },
     {
       provide: ValidateEmployerTokenUseCase,
       useFactory: (

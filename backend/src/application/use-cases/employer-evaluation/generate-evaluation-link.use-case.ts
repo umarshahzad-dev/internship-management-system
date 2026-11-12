@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomBytes, createHash } from 'crypto';
 import { EmployerToken } from '../../../domain/entities/employer-token.entity';
 import { IEmployerTokenRepository } from '../../ports/employer-token.repository.port';
@@ -19,7 +18,6 @@ export interface GenerateEvaluationLinkResult {
   expiresAt: string;
 }
 
-@Injectable()
 export class GenerateEvaluationLinkUseCase {
   constructor(
     private readonly employerTokenRepository: IEmployerTokenRepository,
