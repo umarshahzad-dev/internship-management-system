@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -19,6 +19,92 @@ describe('public employer and verification pages', () => {
     renderRoute(<EmployerEvaluationPage />, '/employer/evaluate/token-1')
     await waitFor(() => expect(screen.getByText(/Ayşe Yılmaz/)).toBeVisible())
     expect(screen.getByText('İlk gün')).toBeVisible()
+  })
+
+  it('submits all seven grades with the existing trimmed name and raw optional comments, then shows the returned timestamp', async () => {
+    vi.spyOn(publicApi, 'get').mockImplementation(async (url) => ({
+      data: url.includes('daily-logs')
+        ? []
+        : { valid: true, internshipId: 'i-1', studentName: 'Ayşe Yılmaz', companyName: 'KTÜN', startDate: '2026-07-01', endDate: '2026-07-30' },
+    } as never))
+    const post = vi.spyOn(publicApi, 'post').mockResolvedValue({
+      data: { employerLogsApprovedAt: '2026-08-02T10:00:00.000Z' },
+    } as never)
+
+    renderRoute(<EmployerEvaluationPage />, '/employer/evaluate/token-1')
+
+    const submitButton = await screen.findByRole('button', { name: 'Değerlendirmeyi Gönder ve İmzala' })
+    expect(submitButton).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Yetkili Amir Adı Soyadı'), {
+      target: { value: '  Ada Yılmaz  ' },
+    })
+
+    const criteria = [
+      ['attendance', 'Devam durumu'],
+      ['effort', 'Çaba ve sorumluluk'],
+      ['timeliness', 'Zamanında tamamlama'],
+      ['conduct', 'Mesleki davranış'],
+      ['teamwork', 'Takım çalışması'],
+      ['ethics', 'Etik ve güvenilirlik'],
+      ['self_improvement', 'Kendini geliştirme'],
+    ] as const
+    for (const [, label] of criteria) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: 'A' } })
+    }
+    fireEvent.change(screen.getByLabelText('İşveren Genel Görüş ve Yorumları (İsteğe Bağlı)'), {
+      target: { value: '  Başarılı bir staj dönemi  ' },
+    })
+
+    expect(submitButton).toBeEnabled()
+    fireEvent.click(submitButton)
+
+    await screen.findByRole('heading', { name: 'Değerlendirme Başarıyla Alındı' })
+    expect(post).toHaveBeenCalledWith('/employer-evaluation/submit', {
+      token: 'token-1',
+      employerName: 'Ada Yılmaz',
+      grades: {
+        attendance: 'A',
+        effort: 'A',
+        timeliness: 'A',
+        conduct: 'A',
+        teamwork: 'A',
+        ethics: 'A',
+        self_improvement: 'A',
+      },
+      comments: '  Başarılı bir staj dönemi  ',
+    })
+    expect(screen.getByText(/Dijital İmza Zaman Damgası:/)).toBeVisible()
+  })
+
+  it('keeps the current form visible and displays the normalized error when submission fails', async () => {
+    vi.spyOn(publicApi, 'get').mockImplementation(async (url) => ({
+      data: url.includes('daily-logs')
+        ? []
+        : { valid: true, internshipId: 'i-1', studentName: 'Ayşe Yılmaz', companyName: 'KTÜN', startDate: '2026-07-01', endDate: '2026-07-30' },
+    } as never))
+    vi.spyOn(publicApi, 'post').mockRejectedValue({ response: { data: { message: 'Token süresi doldu' } } })
+
+    renderRoute(<EmployerEvaluationPage />, '/employer/evaluate/token-1')
+    fireEvent.change(await screen.findByLabelText('Yetkili Amir Adı Soyadı'), {
+      target: { value: 'Ada Yılmaz' },
+    })
+    for (const label of [
+      'Devam durumu',
+      'Çaba ve sorumluluk',
+      'Zamanında tamamlama',
+      'Mesleki davranış',
+      'Takım çalışması',
+      'Etik ve güvenilirlik',
+      'Kendini geliştirme',
+    ]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: 'B' } })
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Değerlendirmeyi Gönder ve İmzala' }))
+
+    expect(await screen.findByText('Token süresi doldu')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Değerlendirmeyi Gönder ve İmzala' })).toBeEnabled()
+    expect(screen.getByLabelText('Yetkili Amir Adı Soyadı')).toHaveValue('Ada Yılmaz')
   })
 
   it('renders a public verification result with digital approval stamp', async () => {
