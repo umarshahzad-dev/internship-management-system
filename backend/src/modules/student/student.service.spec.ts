@@ -156,10 +156,19 @@ describe('StudentService dashboard', () => {
       workingDaysCalc as any,
       dateProvider as any,
     );
+    const logbookQueryRepository = {
+      findInternship: (id: string) => internshipRepo.findOne({ where: { id } }),
+      findHolidays: (departmentId: string | null) => holidayRepo.find({
+        where: departmentId
+          ? [{ departmentId }, { departmentId: expect.anything() }]
+          : [{ departmentId: expect.anything() }],
+      }),
+      findDailyLogs: (id: string) => dailyLogRepo.find({
+        where: { internshipId: id }, order: { logDate: 'ASC' },
+      }),
+    };
     const logbookQueryService = new StudentLogbookQueryService(
-      internshipRepo as any,
-      holidayRepo as any,
-      dailyLogRepo as any,
+      logbookQueryRepository as any,
       workingDaysCalc as any,
     );
     const withdrawalService = new StudentInternshipWithdrawalService(
