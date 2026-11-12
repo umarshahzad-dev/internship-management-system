@@ -5,6 +5,7 @@ import { StudentDashboardService } from './student-dashboard.service';
 import { TypeOrmStudentDashboardQueryRepository } from '../../infrastructure/repositories/typeorm-student-dashboard-query.repository';
 import { TypeOrmStudentApplicationDocumentRepository } from '../../infrastructure/repositories/typeorm-student-application-document.repository';
 import { TypeOrmStudentInternshipWithdrawalRepository } from '../../infrastructure/repositories/typeorm-student-internship-withdrawal.repository';
+import { TypeOrmStudentLogbookSubmissionRepository } from '../../infrastructure/repositories/typeorm-student-logbook-submission.repository';
 import { StudentInternshipQueryService } from './student-internship-query.service';
 import { StudentLogbookQueryService } from './student-logbook-query.service';
 import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
@@ -233,9 +234,11 @@ describe('StudentService dashboard', () => {
     );
 
     const logbookSubmissionService = new StudentLogbookSubmissionService(
-      internshipRepo as any,
-      holidayRepo as any,
-      dailyLogRepo as any,
+      new TypeOrmStudentLogbookSubmissionRepository(
+        internshipRepo as any,
+        holidayRepo as any,
+        dailyLogRepo as any,
+      ),
       workingDaysCalc as any,
       completeInternshipUseCase as any,
       generateStajDefteriUseCase as any,

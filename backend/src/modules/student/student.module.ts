@@ -80,6 +80,8 @@ import { IStudentApplicationDocumentRepository } from '../../application/ports/s
 import { TypeOrmStudentApplicationDocumentRepository } from '../../infrastructure/repositories/typeorm-student-application-document.repository';
 import { IStudentInternshipWithdrawalRepository } from '../../application/ports/student-internship-withdrawal-repository.port';
 import { TypeOrmStudentInternshipWithdrawalRepository } from '../../infrastructure/repositories/typeorm-student-internship-withdrawal.repository';
+import { IStudentLogbookSubmissionRepository } from '../../application/ports/student-logbook-submission-repository.port';
+import { TypeOrmStudentLogbookSubmissionRepository } from '../../infrastructure/repositories/typeorm-student-logbook-submission.repository';
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
 import { CompanyRepository } from '../../infrastructure/repositories/company.repository';
 import { IDepartmentRepository } from '../../application/ports/department.repository.port';
@@ -191,6 +193,10 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     {
       provide: IStudentInternshipWithdrawalRepository,
       useClass: TypeOrmStudentInternshipWithdrawalRepository,
+    },
+    {
+      provide: IStudentLogbookSubmissionRepository,
+      useClass: TypeOrmStudentLogbookSubmissionRepository,
     },
     { provide: ICompanyRepository, useClass: CompanyRepository },
     { provide: IDepartmentRepository, useClass: DepartmentRepository },
