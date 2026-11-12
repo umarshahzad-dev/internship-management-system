@@ -20,7 +20,12 @@ import { ListAnnouncementsForUserUseCase } from '../../application/use-cases/ann
     { provide: IAnnouncementRepository, useClass: AnnouncementRepository },
     { provide: IDateProvider, useClass: SystemDateProvider },
     RolesGuard,
-    CreateAnnouncementUseCase,
+    {
+      provide: CreateAnnouncementUseCase,
+      useFactory: (repo: IAnnouncementRepository, dates: IDateProvider) =>
+        new CreateAnnouncementUseCase(repo, dates),
+      inject: [IAnnouncementRepository, IDateProvider],
+    },
     UpdateAnnouncementUseCase,
     DeleteAnnouncementUseCase,
     {
