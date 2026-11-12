@@ -59,4 +59,24 @@ describe('SystemConfigsPage', () => {
       value: 'false',
     }))
   })
+
+  it('preserves maintenance-mode confirmation and stored value', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        items: [{ key: 'MAINTENANCE_MODE', value: 'false', description: 'Maintenance flag' }],
+        total: 1,
+      },
+    } as never)
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: {} } as never)
+
+    renderSystemConfigsPage('ADMIN')
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Bakım modu' }))
+    expect(screen.getByRole('heading', { name: 'Bakım modu' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Devam et' }))
+
+    await waitFor(() => expect(patch).toHaveBeenCalledWith('/system-configs/MAINTENANCE_MODE', {
+      value: 'true',
+    }))
+  })
 })
