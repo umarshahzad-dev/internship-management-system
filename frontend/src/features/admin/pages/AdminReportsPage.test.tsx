@@ -49,6 +49,9 @@ describe('AdminReportsPage', () => {
 
     renderAdminReportsPage()
     await screen.findByText('Toplam Başvuru')
+    expect(screen.getByText('10')).toBeVisible()
+    expect(screen.getByText('3')).toBeVisible()
+    expect(screen.getByText('4')).toBeVisible()
 
     fireEvent.click(screen.getByRole('button', { name: /Sadece Stajlar/ }))
     expect(screen.getByLabelText('Staj Durumu')).toBeEnabled()

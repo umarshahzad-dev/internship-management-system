@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { FolderOpen, Clock, CheckCircle2 } from 'lucide-react'
-import { ErrorState, LoadingState, PageHeader, Panel, Badge } from '../../../components/ui'
+import { Badge, ErrorState, LoadingState, PageHeader, Panel } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
 import { downloadBlob } from '../../../lib/download-blob'
 import { AdminReportExportConsole, type AdminReportFormat, type AdminReportExportType } from '../components/AdminReportExportConsole'
 import { AdminHistoricalReportsTable } from '../components/AdminHistoricalReportsTable'
+import { AdminReportSummaryPanel } from '../components/AdminReportSummaryPanel'
 import {
   downloadHistoricalReport,
   exportAdminReport,
@@ -81,54 +81,12 @@ export function AdminReportsPage() {
         backLabel="Panele dön"
       />
 
-      {/* Summary KPI Cards */}
-      <Panel title="Canlı Özet İstatistikler">
-        {summaryQuery.isLoading ? (
-          <LoadingState label="Rapor özeti yükleniyor..." />
-        ) : summaryQuery.isError || !summaryQuery.data ? (
-          <ErrorState
-            title="Rapor özeti alınamadı"
-            message="Rapor verileri yüklenirken bir hata oluştu."
-            onRetry={() => void summaryQuery.refetch()}
-          />
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-blue-50 p-2.5 text-navy">
-                  <FolderOpen className="h-6 w-6" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Toplam Başvuru</p>
-                  <p className="text-3xl font-bold text-navy mt-0.5">{summaryQuery.data.totalApplications}</p>
-                </div>
-              </div>
-            </div>
-            <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-amber-50 p-2.5 text-amber-600">
-                  <Clock className="h-6 w-6" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Bekleyen Başvuru</p>
-                  <p className="text-3xl font-bold text-amber-600 mt-0.5">{summaryQuery.data.pendingApplications}</p>
-                </div>
-              </div>
-            </div>
-            <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-emerald-50 p-2.5 text-emerald-600">
-                  <CheckCircle2 className="h-6 w-6" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Tamamlanan Başvuru</p>
-                  <p className="text-3xl font-bold text-emerald-600 mt-0.5">{summaryQuery.data.completedApplications}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </Panel>
+      <AdminReportSummaryPanel
+        isLoading={summaryQuery.isLoading}
+        isError={summaryQuery.isError}
+        summary={summaryQuery.data}
+        onRetry={() => void summaryQuery.refetch()}
+      />
 
       <Panel
         title="Veri Dışa Aktarma Konsolu"
