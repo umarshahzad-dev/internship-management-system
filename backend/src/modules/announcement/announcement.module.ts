@@ -13,5 +13,24 @@ import { UpdateAnnouncementUseCase } from '../../application/use-cases/announcem
 import { DeleteAnnouncementUseCase } from '../../application/use-cases/announcement/delete-announcement.use-case';
 import { ListAnnouncementsForAdminUseCase } from '../../application/use-cases/announcement/list-announcements-for-admin.use-case';
 import { ListAnnouncementsForUserUseCase } from '../../application/use-cases/announcement/list-announcements-for-user.use-case';
-@Module({ imports: [AuthModule, TypeOrmModule.forFeature([AnnouncementEntity])], controllers: [AnnouncementController], providers: [{ provide: IAnnouncementRepository, useClass: AnnouncementRepository }, { provide: IDateProvider, useClass: SystemDateProvider }, RolesGuard, CreateAnnouncementUseCase, UpdateAnnouncementUseCase, DeleteAnnouncementUseCase, ListAnnouncementsForAdminUseCase, ListAnnouncementsForUserUseCase], exports: [IAnnouncementRepository] })
+@Module({
+  imports: [AuthModule, TypeOrmModule.forFeature([AnnouncementEntity])],
+  controllers: [AnnouncementController],
+  providers: [
+    { provide: IAnnouncementRepository, useClass: AnnouncementRepository },
+    { provide: IDateProvider, useClass: SystemDateProvider },
+    RolesGuard,
+    CreateAnnouncementUseCase,
+    UpdateAnnouncementUseCase,
+    DeleteAnnouncementUseCase,
+    ListAnnouncementsForAdminUseCase,
+    {
+      provide: ListAnnouncementsForUserUseCase,
+      useFactory: (repo: IAnnouncementRepository, dates: IDateProvider) =>
+        new ListAnnouncementsForUserUseCase(repo, dates),
+      inject: [IAnnouncementRepository, IDateProvider],
+    },
+  ],
+  exports: [IAnnouncementRepository],
+})
 export class AnnouncementModule {}
