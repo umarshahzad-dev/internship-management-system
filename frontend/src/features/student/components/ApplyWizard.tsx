@@ -1,11 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import {
-  AlertTriangle,
-  Save,
-  Send,
-} from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import { useToast } from '../../../components/ui'
 import type { StudentCompany, StudentInternshipDetail } from '../types'
 import {
@@ -45,6 +41,7 @@ import {
   SupervisorInformationSection,
   type SupervisorInformation,
 } from './SupervisorInformationSection'
+import { ApplicationWizardFooter } from './ApplicationWizardFooter'
 
 interface ApplyWizardProps {
   existingInternshipId?: string | null
@@ -454,70 +451,20 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
         </div>
       )}
 
-      {/* Footer Navigation Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-5 rounded-2xl bg-white border border-gray-200 shadow-sm">
-        <div>
-          {step > 1 && (
-            <button
-              type="button"
-              onClick={() => {
-                setSubmitError(null)
-                setStep((prev) => (prev - 1) as 1 | 2 | 3)
-              }}
-              className="px-4 py-2.5 rounded-xl border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition"
-            >
-              Geri
-            </button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-3">
-          {/* Save Draft Button (Secondary) */}
-          <button
-            type="button"
-            id="save-draft-btn"
-            disabled={saveDraftMutation.isPending}
-            onClick={() => saveDraftMutation.mutate()}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-300 bg-white text-sm font-semibold text-navy hover:bg-gray-50 transition shadow-sm"
-          >
-            <Save className="h-4 w-4" />
-            {saveDraftMutation.isPending ? 'Kaydediliyor...' : 'Taslak Olarak Kaydet'}
-          </button>
-
-          {/* Next Step / Complete Application Button */}
-          {step < 3 ? (
-            <button
-              type="button"
-              id="wizard-next-btn"
-              disabled={
-                (step === 1 && !isStep1Valid) ||
-                (step === 2 && !isStep2Valid)
-              }
-              onClick={handleNextStep}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-navy text-white text-sm font-bold hover:bg-navy-light disabled:opacity-40 transition shadow-sm"
-            >
-              İleri
-            </button>
-          ) : (
-            <button
-              type="button"
-              id="submit-application-btn"
-              disabled={
-                !allRequiredDocsUploaded ||
-                !isWorkingDaysValid ||
-                submitApplicationMutation.isPending
-              }
-              onClick={() => submitApplicationMutation.mutate()}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-700 text-white text-sm font-bold hover:bg-emerald-800 disabled:opacity-40 transition shadow-md"
-            >
-              <Send className="h-4 w-4" />
-              {submitApplicationMutation.isPending
-                ? 'İletiliyor...'
-                : 'Başvuruyu Tamamla & Gönder'}
-            </button>
-          )}
-        </div>
-      </div>
+      <ApplicationWizardFooter
+        step={step}
+        isSavingDraft={saveDraftMutation.isPending}
+        isSubmitting={submitApplicationMutation.isPending}
+        isNextDisabled={(step === 1 && !isStep1Valid) || (step === 2 && !isStep2Valid)}
+        isSubmitDisabled={!allRequiredDocsUploaded || !isWorkingDaysValid}
+        onPrevious={() => {
+          setSubmitError(null)
+          setStep((previous) => (previous - 1) as 1 | 2 | 3)
+        }}
+        onSaveDraft={() => saveDraftMutation.mutate()}
+        onNext={handleNextStep}
+        onSubmit={() => submitApplicationMutation.mutate()}
+      />
     </div>
   )
 }
