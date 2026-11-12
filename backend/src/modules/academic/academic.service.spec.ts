@@ -174,7 +174,21 @@ describe('AcademicService Unit Tests', () => {
         mockEvaluationRepo,
         mockDateProvider,
       ),
-      new AcademicApplicationQueryService(mockInternshipRepo, mockDocumentRepo, mockHistoryRepo),
+      new AcademicApplicationQueryService({
+        findInternshipWithDetails: (id: string) => mockInternshipRepo.findOne({
+          where: { id },
+          relations: { student: true, company: true, department: true },
+        }),
+        findDocuments: (internshipId: string) => mockDocumentRepo.find({
+          where: { internshipId },
+          relations: { documentType: true },
+          order: { uploadedAt: 'DESC' },
+        }),
+        findStatusHistory: (internshipId: string) => mockHistoryRepo.find({
+          where: { internshipId },
+          order: { changedAt: 'ASC' },
+        }),
+      } as any),
       new AcademicEvaluationQueryService(
         {
           findInternshipWithDetails: (id: string) => mockInternshipRepo.findOne({

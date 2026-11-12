@@ -1,29 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-
+import { IAcademicApplicationQueryRepository } from '../../application/ports/academic-application-query-repository.port';
 import { DomainException } from '../../common/exceptions/domain.exception';
-import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
-import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
 import { safeDate } from './academic-formatters';
 
 @Injectable()
 export class AcademicApplicationQueryService {
   constructor(
-    @InjectRepository(InternshipEntity)
-    private readonly internshipRepository: Repository<InternshipEntity>,
-    @InjectRepository(ApplicationDocumentEntity)
-    private readonly documentRepository: Repository<ApplicationDocumentEntity>,
-    @InjectRepository(InternshipStatusHistoryEntity)
-    private readonly historyRepository: Repository<InternshipStatusHistoryEntity>,
+    private readonly applicationQueryRepository: IAcademicApplicationQueryRepository,
   ) {}
 
   async getApplicationDetail(id: string, departmentId: string) {
-    const internship = await this.internshipRepository.findOne({
-      where: { id },
-      relations: { student: true, company: true, department: true },
-    });
+    const internship = await this.applicationQueryRepository.findInternshipWithDetails(id);
 
     if (!internship) {
       throw new DomainException('NOT_FOUND', 'Internship not found', 404);
@@ -33,15 +20,8 @@ export class AcademicApplicationQueryService {
     }
 
     const [documents, statusHistory] = await Promise.all([
-      this.documentRepository.find({
-        where: { internshipId: id },
-        relations: { documentType: true },
-        order: { uploadedAt: 'DESC' },
-      }),
-      this.historyRepository.find({
-        where: { internshipId: id },
-        order: { changedAt: 'ASC' },
-      }),
+      this.applicationQueryRepository.findDocuments(id),
+      this.applicationQueryRepository.findStatusHistory(id),
     ]);
 
     return {
