@@ -5,12 +5,7 @@ import {
   CheckCircle2,
   XCircle,
   AlertTriangle,
-  Download,
   Eye,
-  FileText,
-  Building2,
-  User,
-  Calendar,
 } from 'lucide-react'
 import { normalizeApiError } from '../../../lib/api'
 import {
@@ -41,6 +36,7 @@ import {
   DocumentPreviewModal,
 } from '../../../components/ui'
 import { useToast } from '../../../components/ui/useToast'
+import { AcademicApplicationDetailOverview } from '../components/AcademicApplicationDetailOverview'
 
 export function AcademicApplicationsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -312,91 +308,12 @@ export function AcademicApplicationsPage() {
           <LoadingState label="Başvuru detayları yükleniyor…" />
         ) : detailQuery.data ? (
           <div className="space-y-6">
-            {/* Student & Company info grid */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="rounded-lg border border-gray-200 p-4 bg-gray-50/50">
-                <div className="flex items-center gap-2 font-bold text-navy text-sm border-b pb-2">
-                  <User className="h-4 w-4 text-navy" />
-                  <span>Öğrenci Bilgileri</span>
-                </div>
-                <div className="mt-3 space-y-1.5 text-xs">
-                  <p><strong className="text-gray-600">Ad Soyad:</strong> {detailQuery.data.student.name}</p>
-                  <p><strong className="text-gray-600">Öğrenci No:</strong> {detailQuery.data.student.studentNumber}</p>
-                  <p><strong className="text-gray-600">E-posta:</strong> {detailQuery.data.student.email}</p>
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-gray-200 p-4 bg-gray-50/50">
-                <div className="flex items-center gap-2 font-bold text-navy text-sm border-b pb-2">
-                  <Building2 className="h-4 w-4 text-navy" />
-                  <span>İşletme / Kurum Bilgileri</span>
-                </div>
-                <div className="mt-3 space-y-1.5 text-xs">
-                  <p><strong className="text-gray-600">Firma Adı:</strong> {detailQuery.data.company.name}</p>
-                  <p><strong className="text-gray-600">Vergi No:</strong> {detailQuery.data.company.taxNumber}</p>
-                  <p><strong className="text-gray-600">SGK No:</strong> {detailQuery.data.company.sgkNumber || '—'}</p>
-                  <p><strong className="text-gray-600">Şehir:</strong> {detailQuery.data.company.city}</p>
-                  <p><strong className="text-gray-600">İletişim:</strong> {detailQuery.data.company.contactEmail || '—'}</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Dates & Status */}
-            <div className="rounded-lg border border-gray-200 p-4">
-              <div className="flex items-center justify-between border-b pb-2">
-                <div className="flex items-center gap-2 font-bold text-navy text-sm">
-                  <Calendar className="h-4 w-4 text-navy" />
-                  <span>Staj Dönemi ve Durumu</span>
-                </div>
-                {statusBadge(detailQuery.data.status)}
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-4 text-xs">
-                <div>
-                  <span className="text-gray-500">Başlangıç Tarihi:</span>
-                  <p className="font-semibold text-gray-900 mt-0.5">{detailQuery.data.startDate}</p>
-                </div>
-                <div>
-                  <span className="text-gray-500">Bitiş Tarihi:</span>
-                  <p className="font-semibold text-gray-900 mt-0.5">{detailQuery.data.endDate}</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Documents List */}
-            <div className="rounded-lg border border-gray-200 p-4">
-              <div className="flex items-center gap-2 font-bold text-navy text-sm border-b pb-2">
-                <FileText className="h-4 w-4 text-navy" />
-                <span>Yüklenen Başvuru Belgeleri</span>
-              </div>
-              <div className="mt-3 divide-y divide-gray-100">
-                {detailQuery.data.documents.length === 0 ? (
-                  <p className="py-2 text-xs text-gray-500">Henüz belge yüklenmemiş.</p>
-                ) : (
-                  detailQuery.data.documents.map((doc) => (
-                    <div key={doc.id} className="flex items-center justify-between py-2.5 text-xs">
-                      <div>
-                        <p className="font-semibold text-gray-900">{doc.documentTypeName}</p>
-                        <p className="text-[11px] text-gray-500">{doc.originalFilename} (v{doc.versionNumber})</p>
-                        {doc.rejectionReason && (
-                          <p className="text-[11px] text-red-600 mt-0.5">Revizyon gerekçesi: {doc.rejectionReason}</p>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button type="button" onClick={() => setPreviewDocument({ url: doc.downloadUrl, filename: doc.originalFilename })} className="inline-flex items-center gap-1 rounded border border-navy/30 px-2.5 py-1 text-xs font-semibold text-navy hover:bg-navy/5 transition">Görüntüle</button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDownloadDoc(doc.downloadUrl, doc.originalFilename)}
-                          className="inline-flex items-center gap-1 rounded border border-gray-300 px-2.5 py-1 text-xs font-semibold text-navy hover:bg-gray-50 transition"
-                        >
-                          <Download className="h-3 w-3" />
-                          <span>İndir</span>
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
+            <AcademicApplicationDetailOverview
+              application={detailQuery.data}
+              statusBadge={statusBadge(detailQuery.data.status)}
+              onPreviewDocument={(url, filename) => setPreviewDocument({ url, filename })}
+              onDownloadDocument={(url, filename) => void handleDownloadDoc(url, filename)}
+            />
 
             {/* Action Bar */}
             {detailQuery.data.status === 'PENDING_COMMISSION' && (

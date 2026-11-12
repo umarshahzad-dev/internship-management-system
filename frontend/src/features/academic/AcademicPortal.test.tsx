@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi, afterEach } from 'vitest'
@@ -139,6 +139,80 @@ describe('Academic Portal Frontend Features', () => {
       expect(screen.getByText('Aselsan')).toBeVisible()
       expect(screen.getByText('İncele')).toBeVisible()
     })
+  })
+
+  it('AcademicApplicationsPage preserves the selected application detail content', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/academic/applications') {
+        return {
+          data: {
+            items: [{
+              id: 'app-detail-1',
+              studentNumber: '2026007',
+              studentName: 'Zeynep Kaya',
+              companyName: 'Örnek Teknoloji',
+              startDate: '2026-07-01',
+              endDate: '2026-07-30',
+              submittedAt: '2026-06-15T10:00:00Z',
+              status: 'PENDING_COMMISSION',
+            }],
+            total: 1,
+            page: 1,
+            limit: 15,
+          },
+        } as any
+      }
+      if (url === '/academic/applications/app-detail-1') {
+        return {
+          data: {
+            id: 'app-detail-1',
+            status: 'PENDING_COMMISSION',
+            startDate: '2026-07-01',
+            endDate: '2026-07-30',
+            createdAt: '2026-06-15T10:00:00Z',
+            updatedAt: '2026-06-15T10:00:00Z',
+            student: {
+              id: 'student-1',
+              name: 'Zeynep Kaya',
+              studentNumber: '2026007',
+              email: 'zeynep@example.test',
+            },
+            company: {
+              id: 'company-1',
+              name: 'Örnek Teknoloji',
+              taxNumber: '1234567890',
+              sgkNumber: null,
+              city: 'Konya',
+              contactEmail: null,
+            },
+            documents: [{
+              id: 'document-1',
+              documentTypeId: 'type-1',
+              documentTypeName: 'Kabul Formu',
+              originalFilename: 'kabul-formu.pdf',
+              status: 'APPROVED',
+              versionNumber: 2,
+              rejectionReason: null,
+              downloadUrl: '/api/v1/documents/document-1/download',
+            }],
+            statusHistory: [],
+          },
+        } as any
+      }
+      return { data: {} } as any
+    })
+
+    renderWithProviders(<AcademicApplicationsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: /İncele/ }))
+
+    expect(await screen.findByText('zeynep@example.test')).toBeVisible()
+    expect(screen.getAllByText('Örnek Teknoloji').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('1234567890')).toBeVisible()
+    expect(screen.getByText('Staj Dönemi ve Durumu')).toBeVisible()
+    expect(screen.getAllByText('Komisyon Onayı Bekliyor').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('Kabul Formu')).toBeVisible()
+    expect(screen.getByText('kabul-formu.pdf (v2)')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Onayla' })).toBeVisible()
   })
 
   it('renders AcademicDocumentTypesPage without department selector', async () => {
