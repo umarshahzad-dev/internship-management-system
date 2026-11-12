@@ -50,7 +50,11 @@ import { InternshipStatusHistoryEntity } from '../../infrastructure/database/ent
     { provide: IDateProvider, useClass: SystemDateProvider },
     { provide: ISgkStatusPersistence, useClass: TypeOrmSgkStatusPersistence },
     CreateSgkRecordUseCase,
-    ListSgkRecordsUseCase,
+    {
+      provide: ListSgkRecordsUseCase,
+      useFactory: (repository: ISgkTrackingRepository) => new ListSgkRecordsUseCase(repository),
+      inject: [ISgkTrackingRepository],
+    },
     UploadSgkDocumentUseCase,
     UpdateSgkStatusUseCase,
     GetSgkHistoryUseCase,
