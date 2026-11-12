@@ -1,11 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
-import {
-  History,
-  Building2,
-  Calendar,
-} from 'lucide-react'
+import { History } from 'lucide-react'
 import { DocumentTitle } from '../../../routes/pages'
 import {
   fetchAcademicStudentHistory,
@@ -18,14 +14,14 @@ import {
   DataToolbar,
   Table,
   Button,
-  Badge,
-  Modal,
   Pagination,
   EmptyState,
   ErrorState,
   LoadingState,
   Select,
 } from '../../../components/ui'
+import { AcademicInternshipStatusBadge } from '../components/AcademicInternshipStatusBadge'
+import { AcademicStudentHistoryModal } from '../components/AcademicStudentHistoryModal'
 
 export function AcademicStudentsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -65,29 +61,6 @@ export function AcademicStudentsPage() {
     enabled: Boolean(selectedStudentId),
   })
 
-  const statusBadge = (st: string | null) => {
-    if (!st) return <span className="text-gray-400 text-xs">Staj Kaydı Yok</span>
-    switch (st) {
-      case 'PENDING_COMMISSION':
-        return <Badge variant="warning">Onay Bekliyor</Badge>
-      case 'APPROVED_PENDING_SGK':
-        return <Badge variant="info">SGK Bekliyor</Badge>
-      case 'ONGOING':
-        return <Badge variant="success">Staj Devam Ediyor</Badge>
-      case 'PENDING_EVALUATION':
-      case 'EVALUATION':
-        return <Badge variant="info">Değerlendirme Aşamasında</Badge>
-      case 'COMPLETED':
-        return <Badge variant="success">Tamamlandı</Badge>
-      case 'REJECTED':
-        return <Badge variant="danger">Reddedildi</Badge>
-      case 'REVISION_REQUESTED':
-        return <Badge variant="warning">Revizyon İstendi</Badge>
-      default:
-        return <Badge variant="neutral">{st}</Badge>
-    }
-  }
-
   // Filter if status URL parameter exists (e.g. from KPI card "Aktif Stajlar")
   const filteredItems = (data?.items ?? []).filter((item) => {
     if (!filterStatus) return true
@@ -119,7 +92,9 @@ export function AcademicStudentsPage() {
     {
       key: 'status',
       header: 'GÜNCEL STAJ DURUMU',
-      render: (row: AcademicStudentListItem) => statusBadge(row.currentInternshipStatus),
+      render: (row: AcademicStudentListItem) => (
+        <AcademicInternshipStatusBadge status={row.currentInternshipStatus} />
+      ),
     },
     {
       key: 'lastDate',
@@ -228,59 +203,12 @@ export function AcademicStudentsPage() {
         </Panel>
       </div>
 
-      {/* STUDENT HISTORY MODAL */}
-      <Modal
+      <AcademicStudentHistoryModal
         open={Boolean(selectedStudentId)}
+        isLoading={historyQuery.isLoading}
+        history={historyQuery.data ?? undefined}
         onClose={() => setSelectedStudentId(null)}
-        title="Öğrenci Staj Geçmişi"
-      >
-        {historyQuery.isLoading ? (
-          <LoadingState label="Staj geçmişi yükleniyor…" />
-        ) : historyQuery.data ? (
-          <div className="space-y-5">
-            <div className="rounded-lg border bg-gray-50/70 p-4">
-              <h3 className="text-sm font-bold text-navy">{historyQuery.data.student.fullName}</h3>
-              <p className="text-xs text-gray-500 mt-0.5">
-                Öğrenci No: {historyQuery.data.student.studentNumber} · E-posta: {historyQuery.data.student.email}
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500">
-                Tüm Staj Kayıtları ({historyQuery.data.internships.length})
-              </h4>
-
-              {historyQuery.data.internships.length === 0 ? (
-                <EmptyState title="Kayıt Yok" message="Bu öğrenciye ait staj başvurusu bulunmamaktadır." />
-              ) : (
-                <div className="divide-y rounded-lg border border-gray-200 bg-white">
-                  {historyQuery.data.internships.map((intern) => (
-                    <div key={intern.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <Building2 className="h-4 w-4 text-navy" />
-                          <span className="font-semibold text-sm text-navy">{intern.companyName}</span>
-                        </div>
-                        <p className="text-xs text-gray-500 mt-1 flex items-center gap-2">
-                          <Calendar className="h-3.5 w-3.5" />
-                          <span>{intern.startDate} &rarr; {intern.endDate}</span>
-                          {intern.academicFinalizedAt && (
-                            <span className="text-emerald-700 font-medium">
-                              (Sonuç: {new Date(intern.academicFinalizedAt).toLocaleDateString('tr-TR')})
-                            </span>
-                          )}
-                        </p>
-                      </div>
-
-                      <div>{statusBadge(intern.status)}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        ) : null}
-      </Modal>
+      />
     </>
   )
 }
