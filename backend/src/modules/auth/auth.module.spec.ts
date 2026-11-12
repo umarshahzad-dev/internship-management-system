@@ -2,17 +2,27 @@ import { MODULE_METADATA } from '@nestjs/common/constants';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it } from 'vitest';
 import { IDepartmentNameReader } from '../../application/ports/department-name-reader.port';
+import { IConfigProvider } from '../../application/ports/config-provider.port';
+import { IDateProvider } from '../../application/ports/date-provider.port';
+import { IJwtService } from '../../application/ports/jwt.service.port';
+import { IPasswordHasher } from '../../application/ports/password-hasher.port';
+import { IRefreshTokenRepository } from '../../application/ports/refresh-token.repository.port';
+import { ISessionRepository } from '../../application/ports/session.repository.port';
+import { ITokenGenerator } from '../../application/ports/token-generator.port';
 import { IUserRepository } from '../../application/ports/user.repository.port';
+import { IUserSecurityStateRepository } from '../../application/ports/user-security-state.repository.port';
 import { GetMeUseCase } from '../../application/use-cases/auth/get-me.use-case';
+import { LoginUseCase } from '../../application/use-cases/auth/login.use-case';
 import { AuthModule } from './auth.module';
 
 describe('AuthModule application wiring', () => {
+  const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, AuthModule) as Array<{
+    provide?: unknown;
+    inject?: unknown[];
+    useFactory?: (...dependencies: unknown[]) => unknown;
+  }>;
+
   it('resolves GetMe from its existing repository and department-name ports', async () => {
-    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, AuthModule) as Array<{
-      provide?: unknown;
-      inject?: unknown[];
-      useFactory?: (users: unknown, departments: unknown) => unknown;
-    }>;
     const binding = providers.find((provider) => provider.provide === GetMeUseCase);
     const testingModule = await Test.createTestingModule({
       providers: [
@@ -24,6 +34,32 @@ describe('AuthModule application wiring', () => {
 
     expect(binding?.inject).toEqual([IUserRepository, IDepartmentNameReader]);
     expect(testingModule.get(GetMeUseCase)).toBeInstanceOf(GetMeUseCase);
+
+    await testingModule.close();
+  });
+
+  it('resolves Login from its existing authentication ports through Nest DI', async () => {
+    const binding = providers.find((provider) => provider.provide === LoginUseCase);
+    const dependencies = [
+      IUserRepository,
+      IUserSecurityStateRepository,
+      IPasswordHasher,
+      ITokenGenerator,
+      IJwtService,
+      ISessionRepository,
+      IRefreshTokenRepository,
+      IDateProvider,
+      IConfigProvider,
+    ];
+    const testingModule = await Test.createTestingModule({
+      providers: [
+        ...dependencies.map((dependency) => ({ provide: dependency, useValue: {} })),
+        binding as never,
+      ],
+    }).compile();
+
+    expect(binding?.inject).toEqual(dependencies);
+    expect(testingModule.get(LoginUseCase)).toBeInstanceOf(LoginUseCase);
 
     await testingModule.close();
   });

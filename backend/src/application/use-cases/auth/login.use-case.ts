@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID, createHash } from 'crypto';
 import { Session } from '../../../domain/entities/session.entity';
 import { RefreshToken } from '../../../domain/entities/refresh-token.entity';
@@ -39,7 +38,6 @@ export interface LoginResult {
   refreshToken?: string;
 }
 
-@Injectable()
 export class LoginUseCase {
   constructor(
     private readonly userRepository: IUserRepository,
