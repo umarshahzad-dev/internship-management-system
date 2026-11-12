@@ -3,14 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { GenerateInternshipCsvUseCase } from '../../application/use-cases/report/generate-internship-csv.use-case';
 import { GetInternshipSummaryUseCase } from '../../application/use-cases/report/get-internship-summary.use-case';
 import { IReportRepository } from '../../application/ports/report.repository.port';
+import { REPORT_WORKBOOK_GENERATOR } from '../../application/ports/report-workbook-generator.port';
+import { ExcelJsReportWorkbookGenerator } from '../../infrastructure/services/exceljs-report-workbook-generator';
 import { ReportModule } from './report.module';
+import { ReportExportService } from './report-export.service';
 
 describe('ReportModule application wiring', () => {
   function getProvider(token: unknown) {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, ReportModule) as Array<{
       provide?: unknown;
       inject?: unknown[];
-      useFactory?: (repository: unknown) => unknown;
+      useClass?: unknown;
+      useFactory?: (...dependencies: unknown[]) => unknown;
     }>;
     return providers.find((provider) => provider.provide === token);
   }
@@ -23,5 +27,17 @@ describe('ReportModule application wiring', () => {
 
     expect(binding?.inject).toEqual([IReportRepository]);
     expect(binding?.useFactory?.({})).toBeInstanceOf(useCase);
+  });
+
+  it('binds the workbook port to the ExcelJS adapter', () => {
+    expect(getProvider(REPORT_WORKBOOK_GENERATOR)?.useClass)
+      .toBe(ExcelJsReportWorkbookGenerator);
+  });
+
+  it('constructs report export from the repository and workbook ports', () => {
+    const binding = getProvider(ReportExportService);
+
+    expect(binding?.inject).toEqual([IReportRepository, REPORT_WORKBOOK_GENERATOR]);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(ReportExportService);
   });
 });
