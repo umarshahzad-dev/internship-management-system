@@ -3,23 +3,20 @@ import { AcademicStudentHistoryService } from './academic-student-history.servic
 import { UserRole } from '../../domain/value-objects/role.vo';
 
 function createService(student: Record<string, any> | null, internships: Array<Record<string, any>> = []) {
-  const userRepository = {
-    findOne: vi.fn().mockResolvedValue(student),
-  };
-  const internshipRepository = {
-    find: vi.fn().mockResolvedValue(internships),
+  const historyRepository = {
+    findStudent: vi.fn().mockResolvedValue(student),
+    findInternships: vi.fn().mockResolvedValue(internships),
   };
 
   return {
-    service: new AcademicStudentHistoryService(userRepository as never, internshipRepository as never),
-    userRepository,
-    internshipRepository,
+    service: new AcademicStudentHistoryService(historyRepository as never),
+    historyRepository,
   };
 }
 
 describe('AcademicStudentHistoryService', () => {
   it('requires the requested student to belong to the academic department', async () => {
-    const { service, userRepository, internshipRepository } = createService(null);
+    const { service, historyRepository } = createService(null);
 
     await expect(service.getStudentHistory('student-1', 'department-1')).rejects.toMatchObject({
       code: 'NOT_FOUND',
@@ -27,10 +24,12 @@ describe('AcademicStudentHistoryService', () => {
       message: 'Öğrenci bulunamadı veya bölümünüze ait değil',
     });
 
-    expect(userRepository.findOne).toHaveBeenCalledWith({
-      where: { id: 'student-1', departmentId: 'department-1', role: UserRole.STUDENT },
-    });
-    expect(internshipRepository.find).not.toHaveBeenCalled();
+    expect(historyRepository.findStudent).toHaveBeenCalledWith(
+      'student-1',
+      'department-1',
+      UserRole.STUDENT,
+    );
+    expect(historyRepository.findInternships).not.toHaveBeenCalled();
   });
 
   it('returns the existing student and newest-first internship projection', async () => {
@@ -52,7 +51,7 @@ describe('AcademicStudentHistoryService', () => {
       academicFinalizedAt: finalizedAt,
       createdAt,
     }];
-    const { service, internshipRepository } = createService(student, internships);
+    const { service, historyRepository } = createService(student, internships);
 
     await expect(service.getStudentHistory('student-1', 'department-1')).resolves.toEqual({
       student: {
@@ -71,11 +70,7 @@ describe('AcademicStudentHistoryService', () => {
         createdAt,
       }],
     });
-    expect(internshipRepository.find).toHaveBeenCalledWith({
-      where: { studentId: 'student-1' },
-      relations: { company: true },
-      order: { createdAt: 'DESC' },
-    });
+    expect(historyRepository.findInternships).toHaveBeenCalledWith('student-1');
   });
 
   it('keeps empty date strings for missing internship dates', async () => {

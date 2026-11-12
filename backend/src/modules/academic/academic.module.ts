@@ -20,6 +20,8 @@ import { IAcademicDocumentTypeRepository } from '../../application/ports/academi
 import { TypeOrmAcademicDocumentTypeRepository } from '../../infrastructure/repositories/typeorm-academic-document-type.repository';
 import { IAcademicResourceRepository } from '../../application/ports/academic-resource-repository.port';
 import { TypeOrmAcademicResourceRepository } from '../../infrastructure/repositories/typeorm-academic-resource.repository';
+import { IAcademicStudentHistoryRepository } from '../../application/ports/academic-student-history-repository.port';
+import { TypeOrmAcademicStudentHistoryRepository } from '../../infrastructure/repositories/typeorm-academic-student-history.repository';
 import { IUserProfileRepository } from '../../application/ports/user-profile-repository.port';
 import { TypeOrmUserProfileRepository } from '../../infrastructure/repositories/typeorm-user-profile.repository';
 import { IAcademicRepository } from '../../application/ports/academic.repository.port';
@@ -84,6 +86,10 @@ import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tr
       useClass: TypeOrmAcademicDocumentTypeRepository,
     },
     { provide: IAcademicResourceRepository, useClass: TypeOrmAcademicResourceRepository },
+    {
+      provide: IAcademicStudentHistoryRepository,
+      useClass: TypeOrmAcademicStudentHistoryRepository,
+    },
     { provide: IUserProfileRepository, useClass: TypeOrmUserProfileRepository },
     { provide: IAcademicRepository, useClass: AcademicRepository },
     { provide: IFileStorage, useClass: MinioFileStorageService },

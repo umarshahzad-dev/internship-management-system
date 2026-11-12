@@ -50,6 +50,7 @@ describe('AcademicService Unit Tests', () => {
   let mockAuditLogRepo: any;
   let mockOutboxRepo: any;
   let mockUserRepo: any;
+  let mockAcademicHistoryRepo: any;
   let mockCompanyRepo: any;
 
   const deptA = '11111111-1111-1111-1111-111111111111';
@@ -154,6 +155,10 @@ describe('AcademicService Unit Tests', () => {
       findByIdWithDepartment: vi.fn(),
       save: vi.fn().mockImplementation(async (user) => user),
     };
+    mockAcademicHistoryRepo = {
+      findStudent: vi.fn(),
+      findInternships: vi.fn().mockResolvedValue([]),
+    };
     mockCompanyRepo = {};
 
     service = new AcademicService(
@@ -161,7 +166,7 @@ describe('AcademicService Unit Tests', () => {
       new AcademicDocumentTypesService(mockDocumentTypeRepo),
       new AcademicResourcesService(mockResourceRepo, mockFileStorage),
       new AcademicProfileService(mockUserRepo),
-      new AcademicStudentHistoryService(mockUserRepo, mockInternshipRepo),
+      new AcademicStudentHistoryService(mockAcademicHistoryRepo),
       new AcademicApplicationReviewService(mockDataSource, mockInternshipRepo, mockDateProvider),
       new AcademicEvaluationReviewService(
         mockDataSource,

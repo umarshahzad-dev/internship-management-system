@@ -1,9 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { DomainException } from '../../common/exceptions/domain.exception';
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
-import { UserEntity } from '../../infrastructure/database/entities/user.entity';
+import { IAcademicStudentHistoryRepository } from '../../application/ports/academic-student-history-repository.port';
 import { UserRole } from '../../domain/value-objects/role.vo';
 
 function safeDate(value: Date | string | null | undefined): string {
@@ -15,25 +12,20 @@ function safeDate(value: Date | string | null | undefined): string {
 @Injectable()
 export class AcademicStudentHistoryService {
   constructor(
-    @InjectRepository(UserEntity)
-    private readonly userRepository: Repository<UserEntity>,
-    @InjectRepository(InternshipEntity)
-    private readonly internshipRepository: Repository<InternshipEntity>,
+    private readonly historyRepository: IAcademicStudentHistoryRepository,
   ) {}
 
   async getStudentHistory(studentId: string, departmentId: string) {
-    const student = await this.userRepository.findOne({
-      where: { id: studentId, departmentId, role: UserRole.STUDENT },
-    });
+    const student = await this.historyRepository.findStudent(
+      studentId,
+      departmentId,
+      UserRole.STUDENT,
+    );
     if (!student) {
       throw new DomainException('NOT_FOUND', 'Öğrenci bulunamadı veya bölümünüze ait değil', 404);
     }
 
-    const internships = await this.internshipRepository.find({
-      where: { studentId },
-      relations: { company: true },
-      order: { createdAt: 'DESC' },
-    });
+    const internships = await this.historyRepository.findInternships(studentId);
 
     return {
       student: {
