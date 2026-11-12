@@ -37,7 +37,12 @@ describe('AdminReportsPage', () => {
       if (url === '/departments') {
         return { data: [{ id: 'department-1', name: 'Bilgisayar Mühendisliği' }] } as never
       }
-      if (url === '/admin/historical-terms') return { data: [] } as never
+      if (url === '/admin/historical-terms') {
+        return {
+          data: [{ id: 'term-1', name: '2025 Bahar', totalApplications: 18, archivedAt: '2025-07-01T00:00:00.000Z' }],
+        } as never
+      }
+      if (url === '/admin/reports/historical/term-1') return { data: blob } as never
       if (url === '/reports/export') return { data: blob } as never
       return { data: {} } as never
     })
@@ -75,6 +80,17 @@ describe('AdminReportsPage', () => {
     expect(mockDownloadBlob).toHaveBeenLastCalledWith(
       blob,
       `KTUN_IMAS_USERS_Rapor_${new Date().toISOString().slice(0, 10)}.csv`,
+    )
+
+    expect(screen.getByText('2025 Bahar')).toBeVisible()
+    expect(screen.getByText('18')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Excel İndir' }))
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/admin/reports/historical/term-1', {
+      responseType: 'blob',
+    }))
+    expect(mockDownloadBlob).toHaveBeenLastCalledWith(
+      blob,
+      'KTUN_IMAS_Rapor_Arsiv_2025-Bahar.xlsx',
     )
   })
 })
