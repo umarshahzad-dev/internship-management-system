@@ -16,14 +16,12 @@ import { downloadBlob } from '../../../lib/download-blob'
 import {
   Button,
   ConfirmDialog,
-  DataToolbar,
   EmptyState,
   ErrorState,
   LoadingState,
   PageHeader,
   Panel,
   Pagination,
-  Select,
   useToast,
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
@@ -31,6 +29,7 @@ import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
 import { AdminCrudFormModal } from '../components/AdminCrudFormModal'
 import { AdminCrudRecordsTable } from '../components/AdminCrudRecordsTable'
 import { AdminCompanyImportModal } from '../components/AdminCompanyImportModal'
+import { AdminCrudToolbar } from '../components/AdminCrudToolbar'
 import {
   adminCrudConfigs as configs,
   type AdminCrudDomain,
@@ -267,40 +266,16 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
         }
       />
       <Panel>
-        <DataToolbar
-          search={{
-            value: table.search,
-            onChange: (value) => table.update({ search: value, page: 1 }),
-            placeholder: 'Kayıtlarda ara',
-          }}
-          filters={
-            domain === 'companies' ? (
-              <div className="flex gap-2">
-                <Select
-                  label="Şehir"
-                  value={String(table.filters.city ?? '')}
-                  onChange={(event) => table.update({ filters: { city: event.target.value }, page: 1 })}
-                  options={[{ value: '', label: 'Tüm şehirler' }, ...cities.map((city) => ({ value: city, label: city }))]}
-                />
-                <Select
-                  label="Sektör"
-                  value={String(table.filters.industry ?? '')}
-                  onChange={(event) => table.update({ filters: { industry: event.target.value }, page: 1 })}
-                  options={[{ value: '', label: 'Tüm sektörler' }, ...industries.map((industry) => ({ value: industry, label: industry }))]}
-                />
-                <Select
-                  label="Doğrulama"
-                  value={String(table.filters.isVerified ?? '')}
-                  onChange={(event) => table.update({ filters: { isVerified: event.target.value }, page: 1 })}
-                  options={[
-                    { value: '', label: 'Tümü' },
-                    { value: 'true', label: 'Doğrulanmış' },
-                    { value: 'false', label: 'Doğrulanmamış' },
-                  ]}
-                />
-              </div>
-            ) : null
-          }
+        <AdminCrudToolbar
+          showCompanyFilters={domain === 'companies'}
+          search={table.search}
+          city={String(table.filters.city ?? '')}
+          industry={String(table.filters.industry ?? '')}
+          isVerified={String(table.filters.isVerified ?? '')}
+          cities={cities}
+          industries={industries}
+          onSearchChange={(value) => table.update({ search: value, page: 1 })}
+          onFilterChange={(key, value) => table.update({ filters: { [key]: value }, page: 1 })}
         />
         {query.isLoading ? (
           <LoadingState label="Kayıtlar yükleniyor" />

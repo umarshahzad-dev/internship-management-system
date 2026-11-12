@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ToastContext } from '../../../components/ui/toast-context'
 import { api } from '../../../lib/api'
+import { AdminCrudToolbar } from '../components/AdminCrudToolbar'
 import { AdminCrudPage } from './AdminCrudPages'
 
 const mockToast = {
@@ -65,6 +66,33 @@ describe('AdminCrudPage form', () => {
     expect(screen.getByLabelText('Vergi numarası')).toHaveValue('')
     expect(screen.getByLabelText('SGK numarası (İsteğe bağlı)')).toHaveValue('')
     expect(screen.getByLabelText('İrtibat e-postası')).toHaveValue('')
+  })
+
+  it('preserves company-only list filters and reports selected filter values', async () => {
+    const onFilterChange = vi.fn()
+    const props = {
+      showCompanyFilters: true,
+      search: '',
+      city: '',
+      industry: '',
+      isVerified: '',
+      cities: ['Ankara'],
+      industries: ['Technology'],
+      onSearchChange: vi.fn(),
+      onFilterChange,
+    }
+    const { unmount } = render(<AdminCrudToolbar {...props} />)
+
+    fireEvent.change(screen.getByLabelText('Şehir'), { target: { value: 'Ankara' } })
+    expect(onFilterChange).toHaveBeenCalledWith('city', 'Ankara')
+    expect(screen.getByLabelText('Sektör')).toBeInTheDocument()
+    expect(screen.getByLabelText('Doğrulama')).toBeInTheDocument()
+
+    unmount()
+    render(<AdminCrudToolbar {...props} showCompanyFilters={false} />)
+    expect(screen.queryByLabelText('Şehir')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Sektör')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Doğrulama')).not.toBeInTheDocument()
   })
 
   it('preserves company verification confirmation and endpoint', async () => {
