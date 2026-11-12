@@ -3,9 +3,10 @@ import { useQuery } from '@tanstack/react-query'
 import { Badge, ErrorState, LoadingState, PageHeader, Panel } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
 import { downloadBlob } from '../../../lib/download-blob'
-import { AdminReportExportConsole, type AdminReportFormat, type AdminReportExportType } from '../components/AdminReportExportConsole'
+import { AdminReportExportConsole } from '../components/AdminReportExportConsole'
 import { AdminHistoricalReportsTable } from '../components/AdminHistoricalReportsTable'
 import { AdminReportSummaryPanel } from '../components/AdminReportSummaryPanel'
+import { buildAdminReportExportOptions, type AdminReportFormat, type AdminReportExportType } from '../model/report-export'
 import {
   downloadHistoricalReport,
   exportAdminReport,
@@ -40,14 +41,13 @@ export function AdminReportsPage() {
   const handleExport = async () => {
     setIsExporting(true)
     try {
-      const activeFormat = exportType === 'all' ? 'xlsx' : format
-      const params: Record<string, string> = {
-        type: exportType,
-        format: activeFormat,
-      }
-      if (departmentId) params.departmentId = departmentId
-      if (status && (exportType === 'all' || exportType === 'internships')) params.status = status
-      if (userRole && (exportType === 'all' || exportType === 'users')) params.role = userRole
+      const { activeFormat, params } = buildAdminReportExportOptions({
+        exportType,
+        format,
+        departmentId,
+        status,
+        userRole,
+      })
 
       const data = await exportAdminReport(params)
 

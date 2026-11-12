@@ -8,9 +8,8 @@ import {
 } from 'lucide-react'
 import { Button } from '../../../components/ui'
 import type { DepartmentOption } from '../api'
-
-export type AdminReportExportType = 'all' | 'internships' | 'users' | 'companies'
-export type AdminReportFormat = 'xlsx' | 'csv'
+import type { AdminReportExportType, AdminReportFormat } from '../model/report-export'
+export type { AdminReportExportType, AdminReportFormat } from '../model/report-export'
 
 interface AdminReportExportConsoleProps {
   exportType: AdminReportExportType

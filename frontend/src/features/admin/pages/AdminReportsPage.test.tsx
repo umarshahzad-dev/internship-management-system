@@ -96,4 +96,33 @@ describe('AdminReportsPage', () => {
       'KTUN_IMAS_Rapor_Arsiv_2025-Bahar.xlsx',
     )
   })
+
+  it('omits status and role filters when exporting companies after they were selected', async () => {
+    const blob = new Blob(['companies'])
+    const get = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/reports/summary') return { data: {} } as never
+      if (url === '/departments') return { data: [{ id: 'department-1', name: 'Computer Science' }] } as never
+      if (url === '/admin/historical-terms') return { data: [] } as never
+      if (url === '/reports/export') return { data: blob } as never
+      return { data: {} } as never
+    })
+
+    renderAdminReportsPage()
+    await screen.findByText('Toplam Başvuru')
+
+    fireEvent.change(screen.getByLabelText('Bölüm Filtresi'), { target: { value: 'department-1' } })
+    fireEvent.change(screen.getByLabelText('Staj Durumu'), { target: { value: 'ONGOING' } })
+    fireEvent.change(screen.getByLabelText('Kullanıcı Rolü'), { target: { value: 'ACADEMIC' } })
+    fireEvent.click(screen.getByRole('button', { name: /Sadece Firmalar/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Raporu Oluştur ve İndir' }))
+
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/reports/export', {
+      params: { type: 'companies', format: 'xlsx', departmentId: 'department-1' },
+      responseType: 'blob',
+    }))
+    expect(mockDownloadBlob).toHaveBeenLastCalledWith(
+      blob,
+      `KTUN_IMAS_COMPANIES_Rapor_${new Date().toISOString().slice(0, 10)}.xlsx`,
+    )
+  })
 })
