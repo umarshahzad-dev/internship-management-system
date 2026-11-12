@@ -10,10 +10,10 @@ import {
   XCircle,
   FolderArchive,
   Eye,
-  Info,
 } from 'lucide-react'
-import { useToast, Button, Panel, Modal } from '../../../components/ui'
+import { useToast, Button, Panel } from '../../../components/ui'
 import { downloadBlob } from '../../../lib/download-blob'
+import { AcademicArchiveDetailModal } from '../components/AcademicArchiveDetailModal'
 import { AcademicArchiveFilters } from '../components/AcademicArchiveFilters'
 import {
   downloadArchiveDocument,
@@ -323,105 +323,11 @@ export function AcademicArchivePage() {
         )}
       </Panel>
 
-      {/* DETAIL MODAL */}
-      <Modal
-        open={Boolean(selectedDetail)}
+      <AcademicArchiveDetailModal
+        item={selectedDetail}
         onClose={() => setSelectedDetail(null)}
-        title="Arşivlenmiş Staj Kayıt Detayı"
-      >
-        {selectedDetail && (
-          <div className="space-y-4 text-xs">
-            <div className="grid grid-cols-2 gap-3 rounded-xl bg-gray-50 p-3 border border-gray-200/70">
-              <div>
-                <span className="text-gray-400 block text-[10px] uppercase font-bold">Öğrenci</span>
-                <span className="font-semibold text-navy text-sm">{selectedDetail.studentName}</span>
-                <span className="text-gray-500 block">{selectedDetail.studentNumber || '—'}</span>
-              </div>
-              <div>
-                <span className="text-gray-400 block text-[10px] uppercase font-bold">Kurum</span>
-                <span className="font-semibold text-gray-800">{selectedDetail.companyName}</span>
-              </div>
-              <div>
-                <span className="text-gray-400 block text-[10px] uppercase font-bold">Tarihler</span>
-                <span className="text-gray-700 font-medium">
-                  {selectedDetail.startDate} — {selectedDetail.endDate}
-                </span>
-              </div>
-              <div>
-                <span className="text-gray-400 block text-[10px] uppercase font-bold">Sonuç</span>
-                {selectedDetail.result === 'PASS' ? (
-                  <span className="font-bold text-emerald-700">BAŞARILI (GEÇTİ)</span>
-                ) : (
-                  <span className="font-bold text-rose-700">BAŞARISIZ (KALDI)</span>
-                )}
-              </div>
-            </div>
-
-            {selectedDetail.academicNote && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3">
-                <div className="flex items-center gap-1.5 font-semibold text-amber-900 mb-1">
-                  <Info className="h-3.5 w-3.5" />
-                  Komisyon Değerlendirme Notu
-                </div>
-                <p className="text-gray-700">{selectedDetail.academicNote}</p>
-              </div>
-            )}
-
-            <div className="space-y-2 pt-2 border-t border-gray-100">
-              <span className="font-bold text-gray-700 block">Arşiv Belgeleri</span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    void handleDownloadDoc(
-                      `/internships/${selectedDetail.id}/staj-defteri`,
-                      `staj-defteri-${selectedDetail.studentNumber || 'ogrenci'}.pdf`,
-                    )
-                  }
-                  className="w-full flex items-center justify-center gap-1.5 text-xs"
-                >
-                  <FileText className="h-3.5 w-3.5 text-navy" />
-                  <span>Staj Defteri PDF</span>
-                </Button>
-
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    void handleDownloadDoc(
-                      `/internships/${selectedDetail.id}/sicil-fisi`,
-                      `sicil-fisi-${selectedDetail.studentNumber || 'ogrenci'}.pdf`,
-                    )
-                  }
-                  className="w-full flex items-center justify-center gap-1.5 text-xs text-purple-800 border-purple-200 bg-purple-50/50"
-                >
-                  <FileSignature className="h-3.5 w-3.5 text-purple-700" />
-                  <span>Sicil Fişi PDF</span>
-                </Button>
-
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    void handleDownloadDoc(
-                      `/academic/archive/${selectedDetail.id}/export-zip`,
-                      `staj-arsiv-${selectedDetail.studentNumber || 'ogrenci'}.zip`,
-                    )
-                  }
-                  className="w-full flex items-center justify-center gap-1.5 text-xs"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Tümünü ZIP İndir</span>
-                </Button>
-              </div>
-            </div>
-
-            <div className="pt-3 flex justify-end">
-              <Button variant="outline" onClick={() => setSelectedDetail(null)}>
-                Kapat
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
+        onDownloadDocument={(url, filename) => void handleDownloadDoc(url, filename)}
+      />
     </div>
   )
 }
