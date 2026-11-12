@@ -6,7 +6,6 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Modal,
   PageHeader,
   Panel,
   useToast,
@@ -17,6 +16,7 @@ import { invalidateDomainQueries } from '../../../lib/mutation-invalidation'
 import { queryClient } from '../../../lib/query-client'
 import { queryKeys } from '../../../lib/query-keys'
 import { ProfilePhotoUpload } from '../components/ProfilePhotoUpload'
+import { ProfilePasswordChangeModal } from '../components/ProfilePasswordChangeModal'
 import { Building, Lock, Mail, Shield } from 'lucide-react'
 import { changePassword } from '../../auth/auth.service'
 import { fetchCurrentUserProfile, fetchProfileDepartments, updateUserProfile } from '../api/user-profile'
@@ -309,76 +309,19 @@ export function ProfilePage() {
         </div>
       </div>
 
-      {/* Password Change Modal */}
-      <Modal
+      <ProfilePasswordChangeModal
         open={isPasswordModalOpen}
+        currentPassword={currentPassword}
+        newPassword={newPassword}
+        confirmPassword={confirmPassword}
+        error={passwordError}
+        isChanging={isChangingPassword}
+        onCurrentPasswordChange={setCurrentPassword}
+        onNewPasswordChange={setNewPassword}
+        onConfirmPasswordChange={setConfirmPassword}
         onClose={() => setIsPasswordModalOpen(false)}
-        title="Şifre Değiştirme"
-      >
-        <form onSubmit={handlePasswordChange} className="space-y-4">
-          {passwordError && (
-            <div className="p-3 bg-red/10 border border-red/20 rounded text-xs text-red">
-              {passwordError}
-            </div>
-          )}
-
-          <Input
-            label="Mevcut Şifre"
-            type="password"
-            id="current-password-input"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            required
-          />
-
-          <Input
-            label="Yeni Şifre"
-            type="password"
-            id="new-password-input"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            helperText="En az 8 karakter; büyük harf, küçük harf ve rakam içermelidir."
-            required
-          />
-
-          <Input
-            label="Yeni Şifre (Tekrar)"
-            type="password"
-            id="confirm-password-input"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            error={
-              confirmPassword && newPassword !== confirmPassword
-                ? 'Şifreler birbiriyle eşleşmiyor'
-                : undefined
-            }
-            required
-          />
-
-          <div className="flex justify-end gap-2 pt-4 border-t border-gray-100">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsPasswordModalOpen(false)}
-            >
-              Vazgeç
-            </Button>
-            <Button
-              type="submit"
-              id="submit-password-btn"
-              loading={isChangingPassword}
-              disabled={
-                !currentPassword ||
-                !newPassword ||
-                newPassword !== confirmPassword ||
-                isChangingPassword
-              }
-            >
-              Şifreyi Güncelle
-            </Button>
-          </div>
-        </form>
-      </Modal>
+        onSubmit={handlePasswordChange}
+      />
     </>
   )
 }
