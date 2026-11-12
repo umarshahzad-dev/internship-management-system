@@ -25,7 +25,12 @@ import { RolesGuard } from '../user/guards/roles.guard';
       useFactory: (repository: IHolidayRepository) => new ListHolidaysUseCase(repository),
       inject: [IHolidayRepository],
     },
-    CreateHolidayUseCase,
+    {
+      provide: CreateHolidayUseCase,
+      useFactory: (repository: IHolidayRepository, dates: IDateProvider) =>
+        new CreateHolidayUseCase(repository, dates),
+      inject: [IHolidayRepository, IDateProvider],
+    },
     UpdateHolidayUseCase,
     DeleteHolidayUseCase,
     {
