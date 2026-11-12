@@ -1,28 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
-import { AnnouncementEntity } from '../../infrastructure/database/entities/announcement.entity';
-import { UserEntity } from '../../infrastructure/database/entities/user.entity';
+import { IStudentAnnouncementRepository } from '../../application/ports/student-announcement-repository.port';
 
 @Injectable()
 export class StudentAnnouncementsService {
   constructor(
-    @InjectRepository(UserEntity)
-    private readonly userRepository: Repository<UserEntity>,
-    @InjectRepository(AnnouncementEntity)
-    private readonly announcementRepository: Repository<AnnouncementEntity>,
+    private readonly announcementRepository: IStudentAnnouncementRepository,
   ) {}
 
   async getAnnouncements(studentId: string) {
-    const student = await this.userRepository.findOne({ where: { id: studentId } });
-    return this.announcementRepository.find({
-      where: student?.departmentId
-        ? [
-            { isActive: true, departmentId: student.departmentId },
-            { isActive: true, departmentId: IsNull() },
-          ]
-        : [{ isActive: true, departmentId: IsNull() }],
-      order: { createdAt: 'DESC' },
-    });
+    const departmentId = await this.announcementRepository.findDepartmentIdForStudent(studentId);
+    return this.announcementRepository.findActiveForDepartment(departmentId);
   }
 }
