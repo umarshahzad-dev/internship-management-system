@@ -34,6 +34,11 @@ import {
   updateAdminUserActiveStatus,
 } from '../api/operations'
 import { getAdminOperationRequiredFields, validateTurkishIdentityNumber } from '../model/admin-operations-validation'
+import {
+  buildAdminDepartmentPayload,
+  buildAdminUserCreatePayload,
+  buildAdminUserUpdatePayload,
+} from '../model/admin-operations-payload'
 // KTUN faculty-department structure loaded from ktunData
 
 type Row = Record<string, unknown>
@@ -104,37 +109,13 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
       if (!validate()) throw new Error('Lütfen zorunlu alanları doldurun.')
       if (modal === "edit") {
         const payload = isUsers
-          ? {
-              firstName: String(form.firstName ?? "").trim() || undefined,
-              lastName: String(form.lastName ?? "").trim() || undefined,
-              role: form.role,
-              isActive: form.isActive !== false,
-              studentNumber: String(form.studentNumber ?? "").trim() || null,
-              departmentId: form.departmentId
-                ? String(form.departmentId)
-                : null,
-            }
-          : {
-              name: String(form.name ?? "").trim(),
-              facultyName: String(form.facultyName ?? "").trim(),
-              minInternshipDays: Number(form.minInternshipDays) || 20,
-              maxInternshipDays: Number(form.maxInternshipDays) || 60,
-            };
+          ? buildAdminUserUpdatePayload(form)
+          : buildAdminDepartmentPayload(form)
         return updateAdminOperation(mode, String(editing?.id), payload)
       }
       const payload = isUsers
-        ? {
-            ...form,
-            departmentId: role === 'ADMIN' ? null : form.departmentId || undefined,
-            studentNumber: role === 'STUDENT' ? form.studentNumber || undefined : undefined,
-            tcKimlik: form.tcKimlik ? String(form.tcKimlik).trim() : undefined,
-          }
-        : {
-            name: String(form.name ?? '').trim(),
-            facultyName: String(form.facultyName ?? '').trim(),
-            minInternshipDays: Number(form.minInternshipDays) || 20,
-            maxInternshipDays: Number(form.maxInternshipDays) || 60,
-          }
+        ? buildAdminUserCreatePayload(form, role)
+        : buildAdminDepartmentPayload(form)
       return createAdminOperation(mode, payload)
     },
     onSuccess: async () => {
