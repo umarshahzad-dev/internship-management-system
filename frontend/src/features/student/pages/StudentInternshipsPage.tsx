@@ -6,6 +6,7 @@ import { DocumentTitle } from '../../../routes/pages'
 import type { StudentInternshipListItem, StudentDashboardData } from '../types'
 import { fetchStudentDashboard } from '../api/dashboard'
 import { fetchStudentInternships, type StudentInternshipsResponse } from '../api/internships'
+import { getInternshipListStatusPresentation } from '../model/internship-list-presentation'
 
 export function StudentInternshipsPage() {
   const navigate = useNavigate()
@@ -95,7 +96,9 @@ export function StudentInternshipsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {internships.map((item) => (
+                  {internships.map((item) => {
+                    const statusPresentation = getInternshipListStatusPresentation(item.status)
+                    return (
                     <tr
                       key={item.id}
                       onClick={() => navigate(`/student/internships/${item.id}`)}
@@ -122,30 +125,16 @@ export function StudentInternshipsPage() {
 
                       <td className="py-4 px-6">
                         <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                            item.status === 'COMPLETED'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : item.status === 'REJECTED'
-                              ? 'bg-rose-100 text-rose-800'
-                              : item.status === 'ONGOING'
-                              ? 'bg-blue-100 text-blue-800'
-                              : item.status === 'REVISION_REQUESTED'
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-gray-100 text-gray-700'
-                          }`}
+                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold ${statusPresentation.badgeClassName}`}
                         >
                           {item.status}
                         </span>
                       </td>
 
                       <td className="py-4 px-6">
-                        {item.status === 'COMPLETED' ? (
-                          <span className="font-bold text-emerald-700">BAŞARILI (PASS)</span>
-                        ) : item.status === 'REJECTED' ? (
-                          <span className="font-bold text-rose-700">BAŞARISIZ (FAIL)</span>
-                        ) : (
-                          <span className="text-gray-400">Devam Ediyor</span>
-                        )}
+                        <span className={statusPresentation.resultClassName}>
+                          {statusPresentation.resultLabel}
+                        </span>
                       </td>
 
                       <td className="py-4 px-6 text-right">
@@ -162,7 +151,8 @@ export function StudentInternshipsPage() {
                         </button>
                       </td>
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
