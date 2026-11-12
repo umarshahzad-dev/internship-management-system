@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDailyLogAttachmentHeaders } from './attachment-response';
+import { buildDailyLogAttachmentHeaders } from './daily-log-attachment-response';
 
 describe('buildDailyLogAttachmentHeaders', () => {
   it('preserves known MIME types, lowercase extensions, encoded date filenames, and length', () => {

@@ -25,7 +25,7 @@ import { UserRole } from '../../domain/value-objects/role.vo';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
-import { buildDailyLogAttachmentHeaders } from './attachment-response';
+import { buildDailyLogAttachmentHeaders } from '../../common/http/daily-log-attachment-response';
 
 @Controller()
 @UseGuards(AuthGuard)

@@ -9,7 +9,7 @@ import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cas
 import { Public } from '../../common/decorators/public.decorator';
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
-import { buildDailyLogAttachmentHeaders } from '../daily-log/attachment-response';
+import { buildDailyLogAttachmentHeaders } from '../../common/http/daily-log-attachment-response';
 
 @Public()
 @Controller('employer-evaluation')
