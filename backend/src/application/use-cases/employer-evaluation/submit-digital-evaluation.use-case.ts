@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID, createHash } from 'crypto';
 import {
   EmployerEvaluation,
@@ -28,7 +27,6 @@ export interface SubmitDigitalEvaluationResult {
   employerLogsApprovedAt: string;
 }
 
-@Injectable()
 export class SubmitDigitalEvaluationUseCase {
   constructor(
     private readonly employerTokenRepository: IEmployerTokenRepository,

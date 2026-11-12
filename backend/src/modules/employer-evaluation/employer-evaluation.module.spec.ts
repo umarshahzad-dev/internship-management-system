@@ -14,8 +14,26 @@ import { GenerateEvaluationLinkUseCase } from '../../application/use-cases/emplo
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { CreateManualEvaluationUseCase } from '../../application/use-cases/employer-evaluation/create-manual-evaluation.use-case';
 import { IFileStorage } from '../../application/ports/file-storage.port';
+import { SubmitDigitalEvaluationUseCase } from '../../application/use-cases/employer-evaluation/submit-digital-evaluation.use-case';
 
 describe('EmployerEvaluationModule application wiring', () => {
+  it('constructs digital evaluation from its token, evaluation, internship, and clock ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, EmployerEvaluationModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === SubmitDigitalEvaluationUseCase);
+
+    expect(binding?.inject).toEqual([
+      IEmployerTokenRepository,
+      IEmployerEvaluationRepository,
+      IInternshipRepository,
+      IDateProvider,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {}, {})).toBeInstanceOf(SubmitDigitalEvaluationUseCase);
+  });
+
   it('constructs manual evaluation from its evaluation, internship, storage, and clock ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, EmployerEvaluationModule) as Array<{
       provide?: unknown;

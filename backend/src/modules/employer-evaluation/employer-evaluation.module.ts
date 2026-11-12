@@ -72,7 +72,21 @@ import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cas
       ) => new ValidateEmployerTokenUseCase(tokens, internships, companies, users),
       inject: [IEmployerTokenRepository, IInternshipRepository, ICompanyRepository, IUserRepository],
     },
-    SubmitDigitalEvaluationUseCase,
+    {
+      provide: SubmitDigitalEvaluationUseCase,
+      useFactory: (
+        tokens: IEmployerTokenRepository,
+        evaluations: IEmployerEvaluationRepository,
+        internships: IInternshipRepository,
+        dates: IDateProvider,
+      ) => new SubmitDigitalEvaluationUseCase(tokens, evaluations, internships, dates),
+      inject: [
+        IEmployerTokenRepository,
+        IEmployerEvaluationRepository,
+        IInternshipRepository,
+        IDateProvider,
+      ],
+    },
     {
       provide: CreateManualEvaluationUseCase,
       useFactory: (
