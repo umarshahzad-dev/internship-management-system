@@ -7,7 +7,7 @@ function createService(options: {
   resource?: any | null;
 } = {}) {
   const userRepo = {
-    findOne: vi.fn().mockResolvedValue(options.student === undefined
+    findById: vi.fn().mockResolvedValue(options.student === undefined
       ? { departmentId: 'department-1' }
       : options.student),
   };

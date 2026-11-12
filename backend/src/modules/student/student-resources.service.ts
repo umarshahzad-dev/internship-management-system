@@ -1,22 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { IAcademicResourceRepository } from '../../application/ports/academic-resource-repository.port';
-import { UserEntity } from '../../infrastructure/database/entities/user.entity';
+import { IUserProfileRepository } from '../../application/ports/user-profile-repository.port';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { IFileStorage } from '../../application/ports/file-storage.port';
 
 @Injectable()
 export class StudentResourcesService {
   constructor(
-    @InjectRepository(UserEntity)
-    private readonly userRepo: Repository<UserEntity>,
+    private readonly userRepo: IUserProfileRepository,
     private readonly resourceRepo: IAcademicResourceRepository,
     private readonly fileStorage: IFileStorage,
   ) {}
 
   async getResources(studentId: string) {
-    const student = await this.userRepo.findOne({ where: { id: studentId } });
+    const student = await this.userRepo.findById(studentId);
     if (!student?.departmentId) return [];
 
     const resources = await this.resourceRepo.findByDepartment(student.departmentId);
@@ -36,7 +33,7 @@ export class StudentResourcesService {
     id: string,
     studentId: string,
   ): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
-    const student = await this.userRepo.findOne({ where: { id: studentId } });
+    const student = await this.userRepo.findById(studentId);
     if (!student?.departmentId) {
       throw new DomainException('FORBIDDEN', 'Öğrencinin bölüm kaydı bulunamadı', 403);
     }
