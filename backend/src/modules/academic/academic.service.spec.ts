@@ -12,6 +12,7 @@ import { NotificationOutboxEntity } from '../../infrastructure/database/entities
 import { UserEntity } from '../../infrastructure/database/entities/user.entity';
 import { AcademicApplicationReviewService } from './academic-application-review.service';
 import { AcademicEvaluationReviewService } from './academic-evaluation-review.service';
+import { IAcademicEvaluationReviewQueryRepository } from '../../application/ports/academic-evaluation-review-query-repository.port';
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
 import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
 import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
@@ -52,6 +53,7 @@ describe('AcademicService Unit Tests', () => {
   let mockUserRepo: any;
   let mockAcademicHistoryRepo: any;
   let mockCompanyRepo: any;
+  let mockEvaluationReviewQueryRepository: any;
 
   const deptA = '11111111-1111-1111-1111-111111111111';
   const deptB = '22222222-2222-2222-2222-222222222222';
@@ -134,6 +136,13 @@ describe('AcademicService Unit Tests', () => {
     mockEvaluationRepo = {
       findOne: vi.fn(),
     };
+    mockEvaluationReviewQueryRepository = {
+      findInternshipWithStudent: (id: string) => mockInternshipRepo.findOne({
+        where: { id },
+        relations: { student: true },
+      }),
+      findEvaluation: (id: string) => mockEvaluationRepo.findOne({ where: { internshipId: id } }),
+    };
 
     mockTokenRepo = {
       count: vi.fn().mockResolvedValue(0),
@@ -170,8 +179,7 @@ describe('AcademicService Unit Tests', () => {
       new AcademicApplicationReviewService(mockDataSource, mockInternshipRepo, mockDateProvider),
       new AcademicEvaluationReviewService(
         mockDataSource,
-        mockInternshipRepo,
-        mockEvaluationRepo,
+        mockEvaluationReviewQueryRepository as IAcademicEvaluationReviewQueryRepository,
         mockDateProvider,
       ),
       new AcademicApplicationQueryService({

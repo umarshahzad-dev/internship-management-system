@@ -1,11 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource } from 'typeorm';
+import { IAcademicEvaluationReviewQueryRepository } from '../../application/ports/academic-evaluation-review-query-repository.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
-import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
 import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
 import { NotificationOutboxEntity, OutboxStatus } from '../../infrastructure/database/entities/notification-outbox.entity';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
@@ -14,10 +12,7 @@ import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 export class AcademicEvaluationReviewService {
   constructor(
     private readonly dataSource: DataSource,
-    @InjectRepository(InternshipEntity)
-    private readonly internshipRepository: Repository<InternshipEntity>,
-    @InjectRepository(EmployerEvaluationEntity)
-    private readonly evaluationRepository: Repository<EmployerEvaluationEntity>,
+    private readonly evaluationReviewQueryRepository: IAcademicEvaluationReviewQueryRepository,
     private readonly dateProvider: IDateProvider,
   ) {}
 
@@ -27,10 +22,7 @@ export class AcademicEvaluationReviewService {
     academicId: string,
     body: { result: 'PASS' | 'FAIL'; note?: string },
   ): Promise<void> {
-    const internship = await this.internshipRepository.findOne({
-      where: { id },
-      relations: { student: true },
-    });
+    const internship = await this.evaluationReviewQueryRepository.findInternshipWithStudent(id);
 
     if (!internship) {
       throw new DomainException('NOT_FOUND', 'Internship not found', 404);
@@ -39,9 +31,7 @@ export class AcademicEvaluationReviewService {
       throw new DomainException('FORBIDDEN', 'Access denied to other department records', 403);
     }
 
-    const evaluation = await this.evaluationRepository.findOne({
-      where: { internshipId: id },
-    });
+    const evaluation = await this.evaluationReviewQueryRepository.findEvaluation(id);
 
     if (internship.status !== InternshipStatus.PENDING_EVALUATION || !evaluation) {
       throw new DomainException(
@@ -93,10 +83,7 @@ export class AcademicEvaluationReviewService {
       throw new DomainException('VALIDATION_ERROR', 'Düzeltme gerekçesi en az 10 karakter olmalıdır', 400);
     }
 
-    const internship = await this.internshipRepository.findOne({
-      where: { id },
-      relations: { student: true },
-    });
+    const internship = await this.evaluationReviewQueryRepository.findInternshipWithStudent(id);
 
     if (!internship) {
       throw new DomainException('NOT_FOUND', 'Internship not found', 404);
