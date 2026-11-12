@@ -1,4 +1,3 @@
-import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import * as Papa from 'papaparse';
 import { Company } from '../../../domain/entities/company.entity';
@@ -11,10 +10,7 @@ export interface ImportResult {
   errors: Array<{ row: number; message: string }>;
 }
 
-@Injectable()
 export class ImportCompaniesUseCase {
-  private readonly logger = new Logger(ImportCompaniesUseCase.name);
-
   constructor(
     private readonly companyRepository: ICompanyRepository,
     private readonly dateProvider: IDateProvider,

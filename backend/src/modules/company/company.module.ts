@@ -50,7 +50,12 @@ import { RolesGuard } from '../user/guards/roles.guard';
         new VerifyCompanyUseCase(repository, dates),
       inject: [ICompanyRepository, IDateProvider],
     },
-    ImportCompaniesUseCase,
+    {
+      provide: ImportCompaniesUseCase,
+      useFactory: (repository: ICompanyRepository, dates: IDateProvider) =>
+        new ImportCompaniesUseCase(repository, dates),
+      inject: [ICompanyRepository, IDateProvider],
+    },
     RolesGuard,
   ],
   exports: [ICompanyRepository],
