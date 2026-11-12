@@ -6,9 +6,7 @@ import {
   DataToolbar,
   EmptyState,
   ErrorState,
-  FileUpload,
   LoadingState,
-  Modal,
   PageHeader,
   Panel,
   Pagination,
@@ -23,6 +21,7 @@ import { DocumentTitle } from '../../../routes/pages'
 import { DepartmentSelect } from '../../departments/components/DepartmentSelect'
 import { AdminOperationFormModal } from '../components/AdminOperationFormModal'
 import { AdminOperationsTable } from '../components/AdminOperationsTable'
+import { AdminUserImportModal } from '../components/AdminUserImportModal'
 import {
   createAdminOperation,
   deleteAdminDepartment,
@@ -360,22 +359,16 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
         onSave={() => void save.mutateAsync()}
       />
 
-      <Modal
+      <AdminUserImportModal
         open={modal === 'import'}
-        title="CSV İçe Aktar"
+        file={file}
+        error={error}
+        isImporting={importUsers.isPending}
         onClose={() => setModal(null)}
-        description="Ad, Soyad, E-posta, Rol, Bölüm, Öğrenci Numarası sütunlarını kullanın."
-      >
-        <button type="button" className="mb-3 text-sm font-semibold text-navy underline cursor-pointer" onClick={() => void downloadTemplate()}>
-          Şablonu İndir
-        </button>
-        <FileUpload label="CSV dosyası" hint="CSV dosyası seçin (maks. 5 MB)" accept=".csv,text/csv" onFilesSelected={selectCsv} />
-        {file ? <p className="mt-2 text-xs text-gray-600">{file.name}</p> : null}
-        {error ? <p className="mt-2 text-sm text-red-700">{error}</p> : null}
-        <Button className="mt-4" loading={importUsers.isPending} disabled={!file} onClick={() => void importUsers.mutateAsync()}>
-          İçe aktar
-        </Button>
-      </Modal>
+        onDownloadTemplate={() => void downloadTemplate()}
+        onFilesSelected={selectCsv}
+        onImport={() => void importUsers.mutateAsync()}
+      />
 
       <ConfirmDialog
         open={Boolean(deletingDepartment)}

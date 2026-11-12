@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -135,5 +135,31 @@ describe('AdminOperationsPage', () => {
 
     expect(screen.getByRole('heading', { name: 'Bölümü Sil' })).toBeVisible()
     expect(screen.getByText(/Bölüme atanmış kullanıcı veya staj varsa işlem engellenecektir/)).toBeVisible()
+  })
+
+  it('preserves user CSV file validation and upload endpoint', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/users') return { data: { items: [], total: 0, page: 1, pageSize: 20 } } as never
+      if (url === '/departments') return { data: { items: [], total: 0, page: 1, pageSize: 100 } } as never
+      return { data: {} } as never
+    })
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
+
+    renderAdminOperationsPage('users')
+    fireEvent.click(await screen.findByRole('button', { name: 'CSV İçe Aktar' }))
+    const fileInput = screen.getByLabelText('CSV dosyası')
+
+    fireEvent.change(fileInput, { target: { files: [new File(['data'], 'users.txt')] } })
+    expect(screen.getByText('Sadece CSV dosyaları kabul edilir.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'İçe aktar' })).toBeDisabled()
+
+    const file = new File(['email,role\nstudent@example.test,STUDENT'], 'users.csv', { type: 'text/csv' })
+    fireEvent.change(fileInput, { target: { files: [file] } })
+    expect(screen.getAllByText('users.csv')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'İçe aktar' }))
+
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/users/import', expect.any(FormData)))
+    const payload = post.mock.calls[0][1] as FormData
+    expect(payload.get('file')).toBe(file)
   })
 })
