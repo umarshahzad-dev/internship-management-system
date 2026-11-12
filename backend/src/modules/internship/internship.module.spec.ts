@@ -33,6 +33,7 @@ import { WithdrawInternshipUseCase } from '../../application/use-cases/internshi
 import { ApproveInternshipUseCase } from '../../application/use-cases/internship/approve-internship.use-case';
 import { ISgkTrackingRepository } from '../../application/ports/sgk-tracking.repository.port';
 import { RejectInternshipUseCase } from '../../application/use-cases/internship/reject-internship.use-case';
+import { RequestRevisionInternshipUseCase } from '../../application/use-cases/internship/request-revision-internship.use-case';
 import { InternshipModule } from './internship.module';
 
 describe('InternshipModule application wiring', () => {
@@ -276,5 +277,21 @@ describe('InternshipModule application wiring', () => {
       IDateProvider,
     ]);
     expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(RejectInternshipUseCase);
+  });
+
+  it('constructs revision requests from their existing repository and clock ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === RequestRevisionInternshipUseCase);
+
+    expect(binding?.inject).toEqual([
+      IInternshipRepository,
+      IInternshipStatusHistoryRepository,
+      IDateProvider,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(RequestRevisionInternshipUseCase);
   });
 });
