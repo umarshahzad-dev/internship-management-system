@@ -1,5 +1,4 @@
 import { createHash } from 'crypto';
-import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Internship } from '../../../domain/entities/internship.entity';
 import { DocumentSource } from '../../../domain/enums/document-source.enum';
@@ -56,6 +55,7 @@ function createUseCase(options: {
   const emailSender = { send: vi.fn().mockResolvedValue(undefined) };
   const config = { get: vi.fn().mockResolvedValue('https://portal.example.test,https://backup.example.test') };
   const dateProvider = { now: vi.fn().mockReturnValue(now) };
+  const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const useCase = new SubmitInternshipUseCase(
     internshipRepository as never,
     employerTokenRepository as never,
@@ -66,6 +66,7 @@ function createUseCase(options: {
     emailSender as never,
     config as never,
     dateProvider as never,
+    logger as never,
   );
 
   return {
@@ -80,6 +81,7 @@ function createUseCase(options: {
     emailSender,
     config,
     dateProvider,
+    logger,
   };
 }
 
@@ -116,7 +118,6 @@ describe('SubmitInternshipUseCase', () => {
   });
 
   it('moves a draft to employer review, creates a 72-hour hashed token, and sends the first configured frontend link', async () => {
-    const logger = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     const {
       useCase,
       internship,
@@ -127,6 +128,7 @@ describe('SubmitInternshipUseCase', () => {
       emailSender,
       config,
       dateProvider,
+      logger,
     } = createUseCase();
 
     await useCase.execute({ internshipId: internship.id, currentUserId: 'student-1' });
@@ -150,6 +152,53 @@ describe('SubmitInternshipUseCase', () => {
       subject: 'Staj Başvurusu Onayı Gerekiyor',
       html: expect.stringContaining('https://portal.example.test/employer/approve/test-token-value-for-unit-test'),
     });
-    expect(logger).toHaveBeenCalled();
+    expect(logger.log).toHaveBeenCalledWith(
+      'SubmitInternshipUseCase',
+      `Employer approval token: ${plainToken}`,
+    );
+  });
+
+  it('keeps the existing state and token writes when the company lookup fails afterward', async () => {
+    const { useCase, internshipRepository, employerTokenRepository, companyRepository, emailSender } = createUseCase();
+    companyRepository.findById.mockResolvedValue(null);
+
+    await expect(useCase.execute({ internshipId: 'internship-1', currentUserId: 'student-1' }))
+      .rejects.toMatchObject({ code: 'NOT_FOUND', statusCode: 404 });
+
+    expect(internshipRepository.update).toHaveBeenCalledOnce();
+    expect(employerTokenRepository.create).toHaveBeenCalledOnce();
+    expect(emailSender.send).not.toHaveBeenCalled();
+  });
+
+  it('warns and returns when the company has no contact email', async () => {
+    const { useCase, companyRepository, emailSender, logger } = createUseCase();
+    companyRepository.findById.mockResolvedValue({
+      id: 'company-1',
+      name: 'Example Company',
+      contactEmail: null,
+    });
+
+    await expect(useCase.execute({ internshipId: 'internship-1', currentUserId: 'student-1' }))
+      .resolves.toBeUndefined();
+
+    expect(emailSender.send).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      'SubmitInternshipUseCase',
+      expect.stringContaining('Company Example Company has no contact email.'),
+    );
+  });
+
+  it('swallows email delivery errors and logs the current failure message', async () => {
+    const { useCase, emailSender, logger } = createUseCase();
+    emailSender.send.mockRejectedValueOnce(new Error('mail service unavailable'));
+
+    await expect(useCase.execute({ internshipId: 'internship-1', currentUserId: 'student-1' }))
+      .resolves.toBeUndefined();
+
+    expect(logger.error).toHaveBeenCalledWith(
+      'SubmitInternshipUseCase',
+      'Failed to send employer approval email to employer@example.test',
+      expect.any(String),
+    );
   });
 });

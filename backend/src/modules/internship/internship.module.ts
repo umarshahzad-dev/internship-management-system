@@ -202,7 +202,35 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
         new UpdateDraftInternshipUseCase(internships, dates),
       inject: [IInternshipRepository, IDateProvider],
     },
-    SubmitInternshipUseCase,
+    {
+      provide: SubmitInternshipUseCase,
+      useFactory: (
+        internships: IInternshipRepository,
+        tokens: IEmployerTokenRepository,
+        companies: ICompanyRepository,
+        documentTypes: IDocumentTypeRepository,
+        documents: IApplicationDocumentRepository,
+        tokenGenerator: ITokenGenerator,
+        emailSender: IEmailSender,
+        config: IConfigProvider,
+        dates: IDateProvider,
+        logger: IApplicationLogger,
+      ) => new SubmitInternshipUseCase(
+        internships, tokens, companies, documentTypes, documents, tokenGenerator, emailSender, config, dates, logger,
+      ),
+      inject: [
+        IInternshipRepository,
+        IEmployerTokenRepository,
+        ICompanyRepository,
+        IDocumentTypeRepository,
+        IApplicationDocumentRepository,
+        ITokenGenerator,
+        IEmailSender,
+        IConfigProvider,
+        IDateProvider,
+        IApplicationLogger,
+      ],
+    },
     {
       provide: WithdrawInternshipUseCase,
       useFactory: (

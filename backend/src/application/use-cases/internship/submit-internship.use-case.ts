@@ -1,4 +1,3 @@
-import { Injectable, Logger } from '@nestjs/common';
 import { createHash, randomUUID } from 'crypto';
 import { EmployerToken } from '../../../domain/entities/employer-token.entity';
 import { EmployerTokenType } from '../../../domain/enums/employer-token-type.enum';
@@ -14,16 +13,14 @@ import { DomainException } from '../../../common/exceptions/domain.exception';
 import { IDocumentTypeRepository } from '../../ports/document-type.repository.port';
 import { IApplicationDocumentRepository } from '../../ports/application-document.repository.port';
 import { DocumentSource } from '../../../domain/enums/document-source.enum';
+import { IApplicationLogger } from '../../ports/application-logger.port';
 
 export interface SubmitInternshipInput {
   internshipId: string;
   currentUserId: string;
 }
 
-@Injectable()
 export class SubmitInternshipUseCase {
-  private readonly logger = new Logger(SubmitInternshipUseCase.name);
-
   constructor(
     private readonly internshipRepository: IInternshipRepository,
     private readonly employerTokenRepository: IEmployerTokenRepository,
@@ -34,6 +31,7 @@ export class SubmitInternshipUseCase {
     private readonly emailSender: IEmailSender,
     private readonly config: IConfigProvider,
     private readonly dateProvider: IDateProvider,
+    private readonly logger: IApplicationLogger,
   ) {}
 
   async execute(input: SubmitInternshipInput): Promise<void> {
@@ -91,7 +89,7 @@ export class SubmitInternshipUseCase {
     await this.employerTokenRepository.create(token);
 
     // Log the plain token for development testing
-    this.logger.log('Employer approval token: ' + plainToken);
+    this.logger.log(SubmitInternshipUseCase.name, 'Employer approval token: ' + plainToken);
 
     // 3. Send email to employer (company contact email)
     const company = await this.companyRepository.findById(internship.companyId);
@@ -109,6 +107,7 @@ export class SubmitInternshipUseCase {
 
     if (!recipientEmail) {
       this.logger.warn(
+        SubmitInternshipUseCase.name,
         `Company ${company.name} has no contact email. Approval link: ${approvalLink}`,
       );
       return;
@@ -122,6 +121,7 @@ export class SubmitInternshipUseCase {
       });
     } catch (error) {
       this.logger.error(
+        SubmitInternshipUseCase.name,
         `Failed to send employer approval email to ${recipientEmail}`,
         error instanceof Error ? error.stack : error,
       );
