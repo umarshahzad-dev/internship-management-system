@@ -4,11 +4,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { publicApi } from '../../../lib/api'
+import { EmployerApprovalPage } from './EmployerApprovalPage'
 import { EmployerEvaluationPage } from './EmployerEvaluationPage'
 import { PublicVerificationPage } from './PublicVerificationPage'
 
 function renderRoute(element: ReactNode, path: string) {
-  return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}><Routes><Route path="/employer/evaluate/:token" element={element} /><Route path="/verify/:internshipId" element={element} /></Routes></MemoryRouter></QueryClientProvider>)
+  return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}><Routes><Route path="/employer/evaluate/:token" element={element} /><Route path="/employer/approve/:token" element={element} /><Route path="/verify/:internshipId" element={element} /></Routes></MemoryRouter></QueryClientProvider>)
 }
 
 describe('public employer and verification pages', () => {
@@ -112,5 +113,41 @@ describe('public employer and verification pages', () => {
     renderRoute(<PublicVerificationPage />, '/verify/i-1')
     await waitFor(() => expect(screen.getByText('DOĞRULANDI')).toBeVisible())
     expect(screen.getByText(/dijital olarak imzalandı/)).toBeVisible()
+  })
+
+  it('sends the approval token and keeps blank optional SGK and IBAN fields undefined', async () => {
+    const post = vi.spyOn(publicApi, 'post').mockResolvedValue({ data: {} } as never)
+    renderRoute(<EmployerApprovalPage />, '/employer/approve/approval-token')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Stajı onayla' }))
+
+    expect(post).toHaveBeenCalledWith('/public/internship/employer-approve', {
+      token: 'approval-token',
+      sgkNumber: undefined,
+      iban: undefined,
+    })
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Staj başvurusu başarıyla onaylandı.',
+    )
+  })
+
+  it('retains approval fields and reports the normalized error when employer approval fails', async () => {
+    vi.spyOn(publicApi, 'post').mockRejectedValue({
+      response: { data: { message: 'İşveren tokenı geçersiz' } },
+    })
+    renderRoute(<EmployerApprovalPage />, '/employer/approve/approval-token')
+
+    fireEvent.change(await screen.findByLabelText('SGK numarası (isteğe bağlı)'), {
+      target: { value: 'SGK-123' },
+    })
+    fireEvent.change(screen.getByLabelText('IBAN (isteğe bağlı)'), {
+      target: { value: 'TR00 0000' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Stajı onayla' }))
+
+    expect(await screen.findByText('İşveren tokenı geçersiz')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Tekrar dene' }))
+    expect(screen.getByLabelText('SGK numarası (isteğe bağlı)')).toHaveValue('SGK-123')
+    expect(screen.getByLabelText('IBAN (isteğe bağlı)')).toHaveValue('TR00 0000')
   })
 })
