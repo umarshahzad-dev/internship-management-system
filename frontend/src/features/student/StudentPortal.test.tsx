@@ -364,6 +364,39 @@ describe('Student Portal Frontend Features', () => {
     expect(screen.queryByText(/Şifre Değiştirme/)).not.toBeInTheDocument()
   })
 
+  it('keeps student contact edits trimmed and saved through the profile API', async () => {
+    const profile = {
+      id: 'user-student-1',
+      email: 'ogrenci@ktun.edu.tr',
+      firstName: 'Ayşe',
+      phone: '0555 123 4567',
+      address: 'Selçuklu, Konya',
+    }
+    vi.spyOn(api, 'get').mockResolvedValue({ data: profile } as never)
+    const patchSpy = vi.spyOn(api, 'patch').mockResolvedValue({
+      data: { ...profile, phone: '0532 555 0101', address: 'Yeni adres' },
+    } as never)
+
+    renderWithProviders(<StudentProfilePage />)
+
+    fireEvent.change(await screen.findByLabelText(/Cep Telefonu/), {
+      target: { value: '  0532 555 0101  ' },
+    })
+    fireEvent.change(screen.getByLabelText(/İkametgah Adresi/), {
+      target: { value: '  Yeni adres  ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Değişiklikleri Kaydet' }))
+
+    await waitFor(() => {
+      expect(patchSpy).toHaveBeenCalledWith('/student/profile', {
+        phone: '0532 555 0101',
+        address: 'Yeni adres',
+      })
+    })
+    expect(await screen.findByText('Profil bilgileriniz başarıyla güncellendi.'))
+      .toBeInTheDocument()
+  })
+
   it('ApplyWizard calculates working days strictly Mon-Fri minus holidays and checks 40-day minimum', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url) => {
       if (url.includes('/student/companies')) {
