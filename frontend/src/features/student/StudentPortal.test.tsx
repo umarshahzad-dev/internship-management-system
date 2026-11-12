@@ -334,6 +334,36 @@ describe('Student Portal Frontend Features', () => {
     expect(screen.getByRole('button', { name: /Değişiklikleri Kaydet/i })).toBeInTheDocument()
   })
 
+  it('keeps the student profile password-reset request and success flow', async () => {
+    vi.spyOn(api, 'get').mockResolvedValueOnce({
+      data: {
+        id: 'user-student-1',
+        email: 'ogrenci@ktun.edu.tr',
+        firstName: 'Ayşe',
+      },
+    } as never)
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
+
+    renderWithProviders(<StudentProfilePage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: /Şifre Değiştir/i }))
+    expect(screen.getByText(/Şifre Değiştirme/)).toBeInTheDocument()
+    expect(screen.getByText(/ogrenci@ktun.edu.tr/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sıfırlama Bağlantısı Gönder' }))
+
+    await waitFor(() => {
+      expect(postSpy).toHaveBeenCalledWith('/auth/password-reset/request', {
+        email: 'ogrenci@ktun.edu.tr',
+      })
+    })
+    expect(await screen.findByText('Şifre sıfırlama bağlantısı e-posta adresinize gönderildi.'))
+      .toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tamam' }))
+    expect(screen.queryByText(/Şifre Değiştirme/)).not.toBeInTheDocument()
+  })
+
   it('ApplyWizard calculates working days strictly Mon-Fri minus holidays and checks 40-day minimum', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url) => {
       if (url.includes('/student/companies')) {
