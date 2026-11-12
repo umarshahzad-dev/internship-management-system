@@ -27,6 +27,7 @@ import { IEmailSender } from '../../application/ports/email-sender.port';
 import { IApplicationLogger } from '../../application/ports/application-logger.port';
 import { IInternshipCompletionPersistence } from '../../application/ports/internship-completion-persistence.port';
 import { FinalizeInternshipUseCase } from '../../application/use-cases/internship/finalize-internship.use-case';
+import { CreateDraftInternshipUseCase } from '../../application/use-cases/internship/create-draft-internship.use-case';
 import { InternshipModule } from './internship.module';
 
 describe('InternshipModule application wiring', () => {
@@ -195,5 +196,17 @@ describe('InternshipModule application wiring', () => {
       IDateProvider,
     ]);
     expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(FinalizeInternshipUseCase);
+  });
+
+  it('constructs draft creation from its existing repository and clock ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === CreateDraftInternshipUseCase);
+
+    expect(binding?.inject).toEqual([IInternshipRepository, IDateProvider]);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(CreateDraftInternshipUseCase);
   });
 });

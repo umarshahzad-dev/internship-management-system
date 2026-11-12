@@ -176,7 +176,12 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
       ) => new DownloadApplicationDocumentUseCase(documents, internships, storage),
       inject: [IApplicationDocumentRepository, IInternshipRepository, IFileStorage],
     },
-    CreateDraftInternshipUseCase,
+    {
+      provide: CreateDraftInternshipUseCase,
+      useFactory: (internships: IInternshipRepository, dates: IDateProvider) =>
+        new CreateDraftInternshipUseCase(internships, dates),
+      inject: [IInternshipRepository, IDateProvider],
+    },
     {
       provide: ListInternshipsUseCase,
       useFactory: (

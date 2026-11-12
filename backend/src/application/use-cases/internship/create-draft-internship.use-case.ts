@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Internship } from '../../../domain/entities/internship.entity';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
@@ -25,7 +24,6 @@ export interface CreateDraftInternshipResult {
   locked: boolean;
 }
 
-@Injectable()
 export class CreateDraftInternshipUseCase {
   constructor(
     private readonly internshipRepository: IInternshipRepository,
