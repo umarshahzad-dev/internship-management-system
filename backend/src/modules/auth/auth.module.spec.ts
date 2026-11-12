@@ -15,6 +15,7 @@ import { GetMeUseCase } from '../../application/use-cases/auth/get-me.use-case';
 import { LoginUseCase } from '../../application/use-cases/auth/login.use-case';
 import { LogoutUseCase } from '../../application/use-cases/auth/logout.use-case';
 import { RefreshTokenUseCase } from '../../application/use-cases/auth/refresh-token.use-case';
+import { ChangePasswordUseCase } from '../../application/use-cases/auth/change-password.use-case';
 import { AuthModule } from './auth.module';
 
 describe('AuthModule application wiring', () => {
@@ -102,6 +103,22 @@ describe('AuthModule application wiring', () => {
 
     expect(binding?.inject).toEqual(dependencies);
     expect(testingModule.get(RefreshTokenUseCase)).toBeInstanceOf(RefreshTokenUseCase);
+
+    await testingModule.close();
+  });
+
+  it('resolves ChangePassword from its existing user and password-hasher ports', async () => {
+    const binding = providers.find((provider) => provider.provide === ChangePasswordUseCase);
+    const dependencies = [IUserRepository, IPasswordHasher];
+    const testingModule = await Test.createTestingModule({
+      providers: [
+        ...dependencies.map((dependency) => ({ provide: dependency, useValue: {} })),
+        binding as never,
+      ],
+    }).compile();
+
+    expect(binding?.inject).toEqual(dependencies);
+    expect(testingModule.get(ChangePasswordUseCase)).toBeInstanceOf(ChangePasswordUseCase);
 
     await testingModule.close();
   });

@@ -163,7 +163,12 @@ import { TypeOrmDepartmentNameReader } from '../../infrastructure/repositories/t
     },
     PasswordResetRequestUseCase,
     PasswordResetConfirmUseCase,
-    ChangePasswordUseCase,
+    {
+      provide: ChangePasswordUseCase,
+      useFactory: (users: IUserRepository, passwordHasher: IPasswordHasher) =>
+        new ChangePasswordUseCase(users, passwordHasher),
+      inject: [IUserRepository, IPasswordHasher],
+    },
     AuthGuard,
     CsrfGuard,
   ],

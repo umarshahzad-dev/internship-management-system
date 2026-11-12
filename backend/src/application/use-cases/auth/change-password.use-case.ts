@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { Password } from '../../../domain/value-objects/password.vo';
 import { IUserRepository } from '../../ports/user.repository.port';
 import { IPasswordHasher } from '../../ports/password-hasher.port';
@@ -10,7 +9,6 @@ export interface ChangePasswordInput {
   newPassword: string;
 }
 
-@Injectable()
 export class ChangePasswordUseCase {
   constructor(
     private readonly userRepository: IUserRepository,
