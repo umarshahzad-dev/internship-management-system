@@ -6,6 +6,8 @@ import { downloadBlob } from '../../../lib/download-blob'
 import { AcademicArchiveDetailModal } from '../components/AcademicArchiveDetailModal'
 import { AcademicArchiveFilters } from '../components/AcademicArchiveFilters'
 import { AcademicArchiveTable } from '../components/AcademicArchiveTable'
+import { buildArchiveFilterParams } from '../model/archive-filters'
+import type { ArchiveResultFilter } from '../model/archive-filters'
 import {
   downloadArchiveDocument,
   exportAcademicArchiveExcel,
@@ -17,7 +19,7 @@ import type { AcademicArchiveItem, ArchiveResponse } from '../api'
 export function AcademicArchivePage() {
   const { addToast } = useToast()
   const [search, setSearch] = useState('')
-  const [resultFilter, setResultFilter] = useState<'ALL' | 'PASS' | 'FAIL'>('ALL')
+  const [resultFilter, setResultFilter] = useState<ArchiveResultFilter>('ALL')
   const [termFilter, setTermFilter] = useState('')
   const [page, setPage] = useState(1)
   const pageSize = 15
@@ -28,13 +30,16 @@ export function AcademicArchivePage() {
   // Query archive list
   const { data, isLoading } = useQuery<ArchiveResponse>({
     queryKey: ['academic', 'archive', { search, resultFilter, termFilter, page }],
-    queryFn: () => fetchAcademicArchive({
-      search: search.trim() || undefined,
-      result: resultFilter === 'ALL' ? undefined : resultFilter,
-      termId: termFilter.trim() || undefined,
-      page,
-      limit: pageSize,
-    }),
+    queryFn: () =>
+      fetchAcademicArchive({
+        ...buildArchiveFilterParams({
+          search,
+          result: resultFilter,
+          termId: termFilter,
+        }),
+        page,
+        limit: pageSize,
+      }),
   })
 
   const items = data?.items || []
@@ -55,11 +60,13 @@ export function AcademicArchivePage() {
   const handleExportExcel = async () => {
     try {
       setIsExporting(true)
-      const data = await exportAcademicArchiveExcel({
-        search: search.trim() || undefined,
-        result: resultFilter === 'ALL' ? undefined : resultFilter,
-        termId: termFilter.trim() || undefined,
-      })
+      const data = await exportAcademicArchiveExcel(
+        buildArchiveFilterParams({
+          search,
+          result: resultFilter,
+          termId: termFilter,
+        }),
+      )
       downloadBlob(data, `staj-arsivi-${new Date().toISOString().slice(0, 10)}.xlsx`)
       addToast({ variant: 'success', title: 'Özet rapor başarıyla indirildi.' })
     } catch {
@@ -73,11 +80,13 @@ export function AcademicArchivePage() {
   const handleExportBulkZip = async () => {
     try {
       setIsExporting(true)
-      const data = await exportAcademicArchiveZip({
-        search: search.trim() || undefined,
-        result: resultFilter === 'ALL' ? undefined : resultFilter,
-        termId: termFilter.trim() || undefined,
-      })
+      const data = await exportAcademicArchiveZip(
+        buildArchiveFilterParams({
+          search,
+          result: resultFilter,
+          termId: termFilter,
+        }),
+      )
       downloadBlob(data, `toplu-staj-arsivi-${new Date().toISOString().slice(0, 10)}.zip`)
       addToast({ variant: 'success', title: 'Toplu arşiv dosyası başarıyla indirildi.' })
     } catch {
