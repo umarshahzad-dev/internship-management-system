@@ -1,14 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import archiver from 'archiver';
-import { Repository } from 'typeorm';
 
+import { IAcademicArchiveZipQueryRepository } from '../../application/ports/academic-archive-zip-query-repository.port';
 import { IAcademicRepository } from '../../application/ports/academic.repository.port';
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { DomainException } from '../../common/exceptions/domain.exception';
-import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
-import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
 import { AcademicArchiveExcelService } from './academic-archive-excel.service';
 import { safeDate } from './academic-formatters';
 
@@ -17,12 +13,7 @@ export class AcademicArchiveZipService {
   private readonly logger = new Logger('AcademicService');
 
   constructor(
-    @InjectRepository(InternshipEntity)
-    private readonly internshipRepository: Repository<InternshipEntity>,
-    @InjectRepository(ApplicationDocumentEntity)
-    private readonly documentRepository: Repository<ApplicationDocumentEntity>,
-    @InjectRepository(EmployerEvaluationEntity)
-    private readonly evaluationRepository: Repository<EmployerEvaluationEntity>,
+    private readonly archiveQueryRepository: IAcademicArchiveZipQueryRepository,
     private readonly academicRepository: IAcademicRepository,
     private readonly fileStorage: IFileStorage,
     private readonly academicArchiveExcelService: AcademicArchiveExcelService,
@@ -32,10 +23,7 @@ export class AcademicArchiveZipService {
     id: string,
     departmentId: string,
   ): Promise<{ stream: NodeJS.ReadableStream; filename: string }> {
-    const internship = await this.internshipRepository.findOne({
-      where: { id },
-      relations: { student: true, company: true },
-    });
+    const internship = await this.archiveQueryRepository.findInternshipWithStudentAndCompany(id);
     if (!internship) {
       throw new DomainException('NOT_FOUND', 'Staj bulunamadı', 404);
     }
@@ -59,10 +47,7 @@ export class AcademicArchiveZipService {
     archive.append(summaryText, { name: 'ozet.txt' });
 
     // 2. Fetch Application Documents and append to zip
-    const docs = await this.documentRepository.find({
-      where: { internshipId: id },
-      relations: { documentType: true },
-    });
+    const docs = await this.archiveQueryRepository.findDocuments(id);
 
     for (const doc of docs) {
       try {
@@ -80,7 +65,7 @@ export class AcademicArchiveZipService {
     }
 
     // 3. Add Sicil Fişi Scan if exists
-    const evaluation = await this.evaluationRepository.findOne({ where: { internshipId: id } });
+    const evaluation = await this.archiveQueryRepository.findEvaluation(id);
     if (evaluation?.scannedSicilFisiPath) {
       try {
         const sicilBuf = await this.fileStorage.get(evaluation.scannedSicilFisiPath);
@@ -127,10 +112,7 @@ export class AcademicArchiveZipService {
       archive.append(txt, { name: `${folderName}/bilgi.txt` });
 
       try {
-        const docs = await this.documentRepository.find({
-          where: { internshipId: item.id },
-          relations: { documentType: true },
-        });
+        const docs = await this.archiveQueryRepository.findDocuments(item.id);
         for (const doc of docs) {
           if (doc.filePath) {
             const buf = await this.fileStorage.get(doc.filePath);

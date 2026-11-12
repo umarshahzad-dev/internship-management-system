@@ -223,9 +223,17 @@ describe('AcademicService Unit Tests', () => {
       ),
       new AcademicArchiveExcelService(mockAcademicRepo),
       new AcademicArchiveZipService(
-        mockInternshipRepo,
-        mockDocumentRepo,
-        mockEvaluationRepo,
+        {
+          findInternshipWithStudentAndCompany: (id: string) => mockInternshipRepo.findOne({
+            where: { id },
+            relations: { student: true, company: true },
+          }),
+          findDocuments: (internshipId: string) => mockDocumentRepo.find({
+            where: { internshipId },
+            relations: { documentType: true },
+          }),
+          findEvaluation: (internshipId: string) => mockEvaluationRepo.findOne({ where: { internshipId } }),
+        } as any,
         mockAcademicRepo,
         mockFileStorage,
         new AcademicArchiveExcelService(mockAcademicRepo),
