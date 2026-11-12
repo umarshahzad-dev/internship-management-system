@@ -1,6 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Res } from '@nestjs/common';
 import { Response } from 'express';
-import * as path from 'path';
 import { Throttle } from '@nestjs/throttler';
 import { ValidateEmployerTokenUseCase } from '../../application/use-cases/employer-evaluation/validate-employer-token.use-case';
 import { SubmitDigitalEvaluationUseCase } from '../../application/use-cases/employer-evaluation/submit-digital-evaluation.use-case';
@@ -10,6 +9,7 @@ import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cas
 import { Public } from '../../common/decorators/public.decorator';
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
+import { buildDailyLogAttachmentHeaders } from '../daily-log/attachment-response';
 
 @Public()
 @Controller('employer-evaluation')
@@ -58,22 +58,7 @@ export class PublicEmployerEvaluationController {
       throw new DomainException('NOT_FOUND', 'Ek dosya bulunamadı', 404);
     }
     const buffer = await this.fileStorage.get(log.attachmentStorageKey);
-    const ext = path.extname(log.attachmentStorageKey).toLowerCase();
-    const mimeTypes: Record<string, string> = {
-      '.pdf': 'application/pdf',
-      '.png': 'image/png',
-      '.jpg': 'image/jpeg',
-      '.jpeg': 'image/jpeg',
-      '.doc': 'application/msword',
-      '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    };
-    const contentType = mimeTypes[ext] || 'application/octet-stream';
-    const filename = `gunluk_ek_${log.logDate.toISOString().slice(0, 10)}${ext || '.pdf'}`;
-    res.set({
-      'Content-Type': contentType,
-      'Content-Disposition': `inline; filename="${encodeURIComponent(filename)}"`,
-      'Content-Length': buffer.length.toString(),
-    });
+    res.set(buildDailyLogAttachmentHeaders(log.attachmentStorageKey, log.logDate, buffer.length));
     res.send(buffer);
   }
 

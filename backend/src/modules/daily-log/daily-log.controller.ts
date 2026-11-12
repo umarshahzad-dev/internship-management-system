@@ -11,7 +11,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Response } from 'express';
-import * as path from 'path';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
@@ -26,6 +25,7 @@ import { UserRole } from '../../domain/value-objects/role.vo';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
+import { buildDailyLogAttachmentHeaders } from './attachment-response';
 
 @Controller()
 @UseGuards(AuthGuard)
@@ -98,22 +98,7 @@ export class DailyLogController {
       throw new DomainException('NOT_FOUND', 'Ek dosya bulunamadı', 404);
     }
     const buffer = await this.fileStorage.get(log.attachmentStorageKey);
-    const ext = path.extname(log.attachmentStorageKey).toLowerCase();
-    const mimeTypes: Record<string, string> = {
-      '.pdf': 'application/pdf',
-      '.png': 'image/png',
-      '.jpg': 'image/jpeg',
-      '.jpeg': 'image/jpeg',
-      '.doc': 'application/msword',
-      '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    };
-    const contentType = mimeTypes[ext] || 'application/octet-stream';
-    const filename = `gunluk_ek_${log.logDate.toISOString().slice(0, 10)}${ext || '.pdf'}`;
-    res.set({
-      'Content-Type': contentType,
-      'Content-Disposition': `inline; filename="${encodeURIComponent(filename)}"`,
-      'Content-Length': buffer.length.toString(),
-    });
+    res.set(buildDailyLogAttachmentHeaders(log.attachmentStorageKey, log.logDate, buffer.length));
     res.send(buffer);
   }
 
