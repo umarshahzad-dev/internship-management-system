@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { MoreThanOrEqual } from 'typeorm';
 import { AcademicService } from './academic.service';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { DomainException } from '../../common/exceptions/domain.exception';
@@ -27,6 +28,7 @@ import { AcademicEvaluationQueryService } from './academic-evaluation-query.serv
 import { AcademicManualEvaluationService } from './academic-manual-evaluation.service';
 import { IAcademicManualEvaluationQueryRepository } from '../../application/ports/academic-manual-evaluation-query-repository.port';
 import { AcademicEmployerLinkService } from './academic-employer-link.service';
+import { IAcademicEmployerLinkQueryRepository } from '../../application/ports/academic-employer-link-query-repository.port';
 import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity';
 import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
 import { createHash } from 'crypto';
@@ -243,8 +245,15 @@ describe('AcademicService Unit Tests', () => {
         mockDateProvider,
       ),
       new AcademicEmployerLinkService(
-        mockInternshipRepo,
-        mockTokenRepo,
+        {
+          findInternshipWithCompany: (id: string) => mockInternshipRepo.findOne({
+            where: { id },
+            relations: { company: true },
+          }),
+          countTokensCreatedOnOrAfter: (id: string, createdAt: Date) => mockTokenRepo.count({
+            where: { internshipId: id, createdAt: MoreThanOrEqual(createdAt) },
+          }),
+        } as IAcademicEmployerLinkQueryRepository,
         mockDataSource,
         mockConfig,
         mockDateProvider,

@@ -30,6 +30,8 @@ import { IAcademicManualEvaluationQueryRepository } from '../../application/port
 import { TypeOrmAcademicManualEvaluationQueryRepository } from '../../infrastructure/repositories/typeorm-academic-manual-evaluation-query.repository';
 import { IAcademicApplicationReviewQueryRepository } from '../../application/ports/academic-application-review-query-repository.port';
 import { TypeOrmAcademicApplicationReviewQueryRepository } from '../../infrastructure/repositories/typeorm-academic-application-review-query.repository';
+import { IAcademicEmployerLinkQueryRepository } from '../../application/ports/academic-employer-link-query-repository.port';
+import { TypeOrmAcademicEmployerLinkQueryRepository } from '../../infrastructure/repositories/typeorm-academic-employer-link-query.repository';
 import { IAcademicApplicationQueryRepository } from '../../application/ports/academic-application-query-repository.port';
 import { TypeOrmAcademicApplicationQueryRepository } from '../../infrastructure/repositories/typeorm-academic-application-query.repository';
 import { IAcademicArchiveZipQueryRepository } from '../../application/ports/academic-archive-zip-query-repository.port';
@@ -113,6 +115,10 @@ import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tr
     {
       provide: IAcademicApplicationReviewQueryRepository,
       useClass: TypeOrmAcademicApplicationReviewQueryRepository,
+    },
+    {
+      provide: IAcademicEmployerLinkQueryRepository,
+      useClass: TypeOrmAcademicEmployerLinkQueryRepository,
     },
     {
       provide: IAcademicApplicationQueryRepository,

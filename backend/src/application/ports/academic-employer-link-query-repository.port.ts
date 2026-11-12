@@ -1,0 +1,12 @@
+export interface AcademicEmployerLinkInternshipRecord {
+  id: string;
+  departmentId: string;
+  supervisorEmail?: string | null;
+  supervisor?: { email?: string | null } | null;
+  company?: { contactEmail?: string | null } | null;
+}
+
+export abstract class IAcademicEmployerLinkQueryRepository {
+  abstract findInternshipWithCompany(id: string): Promise<AcademicEmployerLinkInternshipRecord | null>;
+  abstract countTokensCreatedOnOrAfter(internshipId: string, createdAt: Date): Promise<number>;
+}

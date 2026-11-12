@@ -1,14 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomUUID } from 'crypto';
-import { DataSource, MoreThanOrEqual, Repository } from 'typeorm';
+import { DataSource } from 'typeorm';
 
+import { IAcademicEmployerLinkQueryRepository } from '../../application/ports/academic-employer-link-query-repository.port';
 import { IConfigProvider } from '../../application/ports/config-provider.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
 import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity';
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
 import { NotificationOutboxEntity, OutboxStatus } from '../../infrastructure/database/entities/notification-outbox.entity';
 
 @Injectable()
@@ -16,10 +15,7 @@ export class AcademicEmployerLinkService {
   private readonly logger = new Logger('AcademicService');
 
   constructor(
-    @InjectRepository(InternshipEntity)
-    private readonly internshipRepository: Repository<InternshipEntity>,
-    @InjectRepository(EmployerTokenEntity)
-    private readonly tokenRepository: Repository<EmployerTokenEntity>,
+    private readonly employerLinkQueryRepository: IAcademicEmployerLinkQueryRepository,
     private readonly dataSource: DataSource,
     private readonly config: IConfigProvider,
     private readonly dateProvider: IDateProvider,
@@ -29,10 +25,7 @@ export class AcademicEmployerLinkService {
     id: string,
     departmentId: string,
   ): Promise<{ success: boolean; message: string }> {
-    const internship = await this.internshipRepository.findOne({
-      where: { id },
-      relations: { company: true },
-    });
+    const internship = await this.employerLinkQueryRepository.findInternshipWithCompany(id);
 
     if (!internship) {
       throw new DomainException('NOT_FOUND', 'Internship not found', 404);
@@ -45,12 +38,7 @@ export class AcademicEmployerLinkService {
     const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
 
     // Rate-limit: 3 per internship per hour
-    const recentTokensCount = await this.tokenRepository.count({
-      where: {
-        internshipId: id,
-        createdAt: MoreThanOrEqual(oneHourAgo),
-      },
-    });
+    const recentTokensCount = await this.employerLinkQueryRepository.countTokensCreatedOnOrAfter(id, oneHourAgo);
 
     if (recentTokensCount >= 3) {
       throw new DomainException(
