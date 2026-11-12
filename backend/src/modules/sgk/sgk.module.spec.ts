@@ -10,9 +10,28 @@ import { DownloadSgkDocumentUseCase } from '../../application/use-cases/sgk/down
 import { UpdateSgkStatusUseCase } from '../../application/use-cases/sgk/update-sgk-status.use-case';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { ISgkStatusPersistence } from '../../application/ports/sgk-status-persistence.port';
+import { TransitionToOngoingUseCase } from '../../application/use-cases/sgk/transition-to-ongoing.use-case';
+import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port';
 import { SgkModule } from './sgk.module';
 
 describe('SgkModule application wiring', () => {
+  it('constructs the internship transition from its existing repository and date ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === TransitionToOngoingUseCase);
+
+    expect(binding?.inject).toEqual([
+      IInternshipRepository,
+      IInternshipStatusHistoryRepository,
+      ISgkTrackingRepository,
+      IDateProvider,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {}, {})).toBeInstanceOf(TransitionToOngoingUseCase);
+  });
+
   it('constructs the SGK status transition from its existing ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Array<{
       provide?: unknown;

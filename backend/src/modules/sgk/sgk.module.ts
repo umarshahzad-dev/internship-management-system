@@ -9,6 +9,7 @@ import { SgkTrackingRepository } from '../../infrastructure/repositories/sgk-tra
 import { SgkStatusHistoryRepository } from '../../infrastructure/repositories/sgk-status-history.repository';
 import { ISgkTrackingRepository } from '../../application/ports/sgk-tracking.repository.port';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
+import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port';
 import { ISgkStatusHistoryRepository } from '../../application/ports/sgk-status-history.repository.port';
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { LocalFileStorageService } from '../../infrastructure/services/local-file-storage.service';
@@ -86,7 +87,26 @@ import { InternshipStatusHistoryEntity } from '../../infrastructure/database/ent
       ) => new GetSgkHistoryUseCase(trackingRepository, historyRepository, internshipRepository),
       inject: [ISgkTrackingRepository, ISgkStatusHistoryRepository, IInternshipRepository],
     },
-    TransitionToOngoingUseCase,
+    {
+      provide: TransitionToOngoingUseCase,
+      useFactory: (
+        internshipRepository: IInternshipRepository,
+        historyRepository: IInternshipStatusHistoryRepository,
+        trackingRepository: ISgkTrackingRepository,
+        dateProvider: IDateProvider,
+      ) => new TransitionToOngoingUseCase(
+        internshipRepository,
+        historyRepository,
+        trackingRepository,
+        dateProvider,
+      ),
+      inject: [
+        IInternshipRepository,
+        IInternshipStatusHistoryRepository,
+        ISgkTrackingRepository,
+        IDateProvider,
+      ],
+    },
     {
       provide: DownloadSgkDocumentUseCase,
       useFactory: (

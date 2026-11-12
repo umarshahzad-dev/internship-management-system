@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Internship } from '../../../domain/entities/internship.entity';
 import { InternshipStatusHistory } from '../../../domain/entities/internship-status-history.entity';
@@ -16,7 +15,6 @@ export interface TransitionToOngoingInput {
   departmentId: string;
 }
 
-@Injectable()
 export class TransitionToOngoingUseCase {
   constructor(
     private readonly internshipRepository: IInternshipRepository,
