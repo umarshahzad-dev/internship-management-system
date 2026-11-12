@@ -24,6 +24,7 @@ import { StudentApplicationDocumentService } from './student-application-documen
 import { StudentApplicationDraftService } from './student-application-draft.service';
 import { StudentEmployerLinkService } from './student-employer-link.service';
 import { TypeOrmStudentEmployerLinkPersistence } from '../../infrastructure/repositories/typeorm-student-employer-link-persistence';
+import { TypeOrmStudentInternshipSubmissionPersistence } from '../../infrastructure/repositories/typeorm-student-internship-submission-persistence';
 import { StudentLogbookSubmissionService } from './student-logbook-submission.service';
 import { StudentPdfService } from './student-pdf.service';
 import { DocumentSource } from '../../domain/enums/document-source.enum';
@@ -216,7 +217,7 @@ describe('StudentService dashboard', () => {
         departmentRepo as any,
       ),
       workingDaysCalc as any,
-      dataSource as any,
+      new TypeOrmStudentInternshipSubmissionPersistence(dataSource as any),
       dateProvider as any,
     );
     const applicationDocumentService = new StudentApplicationDocumentService(
