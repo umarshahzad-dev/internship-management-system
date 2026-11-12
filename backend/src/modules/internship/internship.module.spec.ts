@@ -28,6 +28,7 @@ import { IApplicationLogger } from '../../application/ports/application-logger.p
 import { IInternshipCompletionPersistence } from '../../application/ports/internship-completion-persistence.port';
 import { FinalizeInternshipUseCase } from '../../application/use-cases/internship/finalize-internship.use-case';
 import { CreateDraftInternshipUseCase } from '../../application/use-cases/internship/create-draft-internship.use-case';
+import { UpdateDraftInternshipUseCase } from '../../application/use-cases/internship/update-draft-internship.use-case';
 import { InternshipModule } from './internship.module';
 
 describe('InternshipModule application wiring', () => {
@@ -208,5 +209,17 @@ describe('InternshipModule application wiring', () => {
 
     expect(binding?.inject).toEqual([IInternshipRepository, IDateProvider]);
     expect(binding?.useFactory?.({}, {})).toBeInstanceOf(CreateDraftInternshipUseCase);
+  });
+
+  it('constructs draft updates from their existing repository and clock ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === UpdateDraftInternshipUseCase);
+
+    expect(binding?.inject).toEqual([IInternshipRepository, IDateProvider]);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(UpdateDraftInternshipUseCase);
   });
 });

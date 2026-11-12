@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { Internship } from '../../../domain/entities/internship.entity';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { IDateProvider } from '../../ports/date-provider.port';
@@ -24,7 +23,6 @@ export interface UpdateDraftInternshipResult {
   locked: boolean;
 }
 
-@Injectable()
 export class UpdateDraftInternshipUseCase {
   constructor(
     private readonly internshipRepository: IInternshipRepository,
