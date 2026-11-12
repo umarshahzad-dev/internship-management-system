@@ -1,4 +1,3 @@
-import { Injectable, Optional } from '@nestjs/common';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { IUserRepository } from '../../ports/user.repository.port';
 import { ICompanyRepository } from '../../ports/company.repository.port';
@@ -11,7 +10,6 @@ import { IQrCodeGenerator } from '../../ports/qr-code-generator.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
 
-@Injectable()
 export class GenerateApplicationFormUseCase {
   constructor(
     private readonly internshipRepository: IInternshipRepository,
@@ -22,7 +20,7 @@ export class GenerateApplicationFormUseCase {
     private readonly config: IConfigProvider,
     private readonly qrCodeService: IQrCodeGenerator,
     private readonly localFileReader: ILocalFileReader,
-    @Optional() private readonly fileStorage?: IFileStorage,
+    private readonly fileStorage?: IFileStorage,
   ) {}
 
   async execute(

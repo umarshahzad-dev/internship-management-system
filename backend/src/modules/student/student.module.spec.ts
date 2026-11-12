@@ -13,6 +13,13 @@ import { IConfigProvider } from '../../application/ports/config-provider.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { IApplicationLogger } from '../../application/ports/application-logger.port';
 import { IInternshipCompletionPersistence } from '../../application/ports/internship-completion-persistence.port';
+import { GenerateApplicationFormUseCase } from '../../application/use-cases/internship/generate-application-form.use-case';
+import { IUserRepository } from '../../application/ports/user.repository.port';
+import { IDepartmentRepository } from '../../application/ports/department.repository.port';
+import { IFileStorage } from '../../application/ports/file-storage.port';
+import { IPdfCompiler } from '../../application/ports/pdf-compiler.port';
+import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port';
+import { ILocalFileReader } from '../../application/ports/local-file-reader.port';
 
 describe('StudentModule application wiring', () => {
   it('constructs the working-days calculator without framework metadata', () => {
@@ -47,6 +54,30 @@ describe('StudentModule application wiring', () => {
     ]);
     expect(binding?.useFactory?.({}, {}, {}, {}, {}, {}, {}, {}, {}, {})).toBeInstanceOf(
       CompleteInternshipUseCase,
+    );
+  });
+
+  it('constructs application-form generation from existing PDF and file ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, StudentModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === GenerateApplicationFormUseCase);
+
+    expect(binding?.inject).toEqual([
+      IInternshipRepository,
+      IUserRepository,
+      ICompanyRepository,
+      IDepartmentRepository,
+      IPdfCompiler,
+      IConfigProvider,
+      IQrCodeGenerator,
+      ILocalFileReader,
+      IFileStorage,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {}, {}, {}, {}, {}, {}, {})).toBeInstanceOf(
+      GenerateApplicationFormUseCase,
     );
   });
 });

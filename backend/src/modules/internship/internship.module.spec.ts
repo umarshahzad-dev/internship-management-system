@@ -36,6 +36,10 @@ import { RejectInternshipUseCase } from '../../application/use-cases/internship/
 import { RequestRevisionInternshipUseCase } from '../../application/use-cases/internship/request-revision-internship.use-case';
 import { SubmitInternshipUseCase } from '../../application/use-cases/internship/submit-internship.use-case';
 import { EmployerApproveApplicationUseCase } from '../../application/use-cases/internship/employer-approve-application.use-case';
+import { GenerateApplicationFormUseCase } from '../../application/use-cases/internship/generate-application-form.use-case';
+import { IPdfCompiler } from '../../application/ports/pdf-compiler.port';
+import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port';
+import { ILocalFileReader } from '../../application/ports/local-file-reader.port';
 import { InternshipModule } from './internship.module';
 
 describe('InternshipModule application wiring', () => {
@@ -335,5 +339,29 @@ describe('InternshipModule application wiring', () => {
       IDateProvider,
     ]);
     expect(binding?.useFactory?.({}, {}, {}, {})).toBeInstanceOf(EmployerApproveApplicationUseCase);
+  });
+
+  it('constructs application-form generation from existing PDF and file ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === GenerateApplicationFormUseCase);
+
+    expect(binding?.inject).toEqual([
+      IInternshipRepository,
+      IUserRepository,
+      ICompanyRepository,
+      IDepartmentRepository,
+      IPdfCompiler,
+      IConfigProvider,
+      IQrCodeGenerator,
+      ILocalFileReader,
+      IFileStorage,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {}, {}, {}, {}, {}, {}, {})).toBeInstanceOf(
+      GenerateApplicationFormUseCase,
+    );
   });
 });
