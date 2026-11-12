@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { IUserRepository } from '../../ports/user.repository.port';
 import { IDepartmentRepository } from '../../ports/department.repository.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
@@ -15,7 +14,6 @@ export interface VerifyZorunluStajBelgesiResult {
   isValid: true;
 }
 
-@Injectable()
 export class VerifyZorunluStajBelgesiUseCase {
   constructor(
     private readonly userRepository: IUserRepository,

@@ -6,12 +6,25 @@ import { IUserRepository } from '../../application/ports/user.repository.port';
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
 import { ListInternshipsUseCase } from '../../application/use-cases/internship/list-internships.use-case';
 import { VerifyInternshipSignatureUseCase } from '../../application/use-cases/internship/verify-internship-signature.use-case';
+import { VerifyZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/verify-zorunlu-staj-belgesi.use-case';
 import { IDepartmentRepository } from '../../application/ports/department.repository.port';
 import { GetInternshipUseCase } from '../../application/use-cases/internship/get-internship.use-case';
 import { GetInternshipHistoryUseCase } from '../../application/use-cases/internship/get-internship-history.use-case';
 import { InternshipModule } from './internship.module';
 
 describe('InternshipModule application wiring', () => {
+  it('constructs mandatory-letter verification from its existing repository ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (users: unknown, departments: unknown) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === VerifyZorunluStajBelgesiUseCase);
+
+    expect(binding?.inject).toEqual([IUserRepository, IDepartmentRepository]);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(VerifyZorunluStajBelgesiUseCase);
+  });
+
   it('constructs public signature verification from its existing repository ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
       provide?: unknown;

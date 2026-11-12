@@ -161,7 +161,12 @@ import { NodeLocalFileReader } from '../../infrastructure/services/node-local-fi
     GenerateApplicationFormUseCase,
     GenerateZorunluStajBelgesiUseCase,
     GenerateSicilFisiUseCase,
-    VerifyZorunluStajBelgesiUseCase,
+    {
+      provide: VerifyZorunluStajBelgesiUseCase,
+      useFactory: (users: IUserRepository, departments: IDepartmentRepository) =>
+        new VerifyZorunluStajBelgesiUseCase(users, departments),
+      inject: [IUserRepository, IDepartmentRepository],
+    },
     RolesGuard,
   ],
   exports: [
