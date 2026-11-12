@@ -6,9 +6,22 @@ import { ListAnnouncementsForUserUseCase } from '../../application/use-cases/ann
 import { ListAnnouncementsForAdminUseCase } from '../../application/use-cases/announcement/list-announcements-for-admin.use-case';
 import { CreateAnnouncementUseCase } from '../../application/use-cases/announcement/create-announcement.use-case';
 import { UpdateAnnouncementUseCase } from '../../application/use-cases/announcement/update-announcement.use-case';
+import { DeleteAnnouncementUseCase } from '../../application/use-cases/announcement/delete-announcement.use-case';
 import { AnnouncementModule } from './announcement.module';
 
 describe('AnnouncementModule application wiring', () => {
+  it('constructs the delete announcement use case from its existing repository port', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, AnnouncementModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (repository: unknown) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === DeleteAnnouncementUseCase);
+
+    expect(binding?.inject).toEqual([IAnnouncementRepository]);
+    expect(binding?.useFactory?.({})).toBeInstanceOf(DeleteAnnouncementUseCase);
+  });
+
   it('constructs the update announcement use case from its existing ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, AnnouncementModule) as Array<{
       provide?: unknown;
