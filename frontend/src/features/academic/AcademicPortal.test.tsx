@@ -273,6 +273,10 @@ describe('Academic Portal Frontend Features', () => {
     })
 
     renderWithProviders(<AcademicEvaluationsPage />)
+    expect(await screen.findByText('Deniz Arslan')).toBeVisible()
+    expect(screen.getByText('2026010')).toBeVisible()
+    expect(screen.getByText('Örnek Savunma')).toBeVisible()
+    expect(screen.getByText('2026-08-30')).toBeVisible()
     fireEvent.click(await screen.findByRole('button', { name: 'Değerlendir' }))
 
     expect(await screen.findByText(/Staj Defteri ve Notlandırma: Deniz Arslan/)).toBeVisible()

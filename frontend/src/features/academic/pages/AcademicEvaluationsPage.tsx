@@ -1,9 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import {
-  FileSignature,
-  ArrowLeft,
-} from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { DocumentTitle } from '../../../routes/pages'
 import {
   downloadEvaluationDocument,
@@ -14,12 +11,10 @@ import {
   resendEmployerEvaluationLink,
   submitManualEvaluation,
 } from '../api'
-import type { EvaluationListItem } from '../api'
 import {
   PageHeader,
   Panel,
   DataToolbar,
-  Table,
   Button,
   Pagination,
   EmptyState,
@@ -32,12 +27,10 @@ import { DailyLogAccordion } from '../components/DailyLogAccordion'
 import { EvaluationFinalizationModal } from '../components/EvaluationFinalizationModal'
 import { EvaluationRevisionModal } from '../components/EvaluationRevisionModal'
 import { ManualEvaluationModal } from '../components/ManualEvaluationModal'
-import {
-  AcademicEmployerEvaluationSummary,
-  EmployerEvaluationStatusBadge,
-} from '../components/AcademicEmployerEvaluationSummary'
+import { AcademicEmployerEvaluationSummary } from '../components/AcademicEmployerEvaluationSummary'
 import { AcademicEvaluationDocumentActions } from '../components/AcademicEvaluationDocumentActions'
 import { AcademicEvaluationActionBar } from '../components/AcademicEvaluationActionBar'
+import { AcademicEvaluationQueueTable } from '../components/AcademicEvaluationQueueTable'
 
 export function AcademicEvaluationsPage() {
   const [activeTab] = useState('ALL')
@@ -228,57 +221,6 @@ export function AcademicEvaluationsPage() {
     reader.readAsDataURL(file)
   }
 
-  const columns = [
-    {
-      key: 'student',
-      header: 'ÖĞRENCİ',
-      render: (row: EvaluationListItem) => (
-        <div>
-          <p className="font-semibold text-gray-900">{row.studentName}</p>
-          <p className="font-mono text-xs text-gray-500">{row.studentNumber}</p>
-        </div>
-      ),
-    },
-    {
-      key: 'company',
-      header: 'FİRMA',
-      render: (row: EvaluationListItem) => (
-        <span className="text-gray-700 font-medium">{row.companyName}</span>
-      ),
-    },
-    {
-      key: 'endDate',
-      header: 'BİTİŞ TARİHİ',
-      render: (row: EvaluationListItem) => (
-        <span className="tabular-nums text-xs text-gray-600">{row.endDate}</span>
-      ),
-    },
-    {
-      key: 'status',
-      header: 'İŞVEREN DEĞERLENDİRMESİ',
-      render: (row: EvaluationListItem) => (
-        <EmployerEvaluationStatusBadge status={row.employerEvaluationStatus} />
-      ),
-    },
-    {
-      key: 'actions',
-      header: 'İŞLEMLER',
-      render: (row: EvaluationListItem) => (
-        <Button
-          variant="primary"
-          onClick={() => {
-            setSelectedInternshipId(row.internshipId)
-            setExpandedLogs({ 0: true })
-          }}
-          className="flex items-center gap-1.5"
-        >
-          <FileSignature className="h-3.5 w-3.5" />
-          <span>Değerlendir</span>
-        </Button>
-      ),
-    },
-  ]
-
   const totalPages = data ? Math.max(1, Math.ceil(data.total / pageSize)) : 1
 
   // =========================================================================
@@ -452,7 +394,13 @@ export function AcademicEvaluationsPage() {
             />
           ) : (
             <div className="mt-4 space-y-4">
-              <Table columns={columns} data={data?.items ?? []} />
+              <AcademicEvaluationQueueTable
+                evaluations={data?.items ?? []}
+                onSelect={(internshipId) => {
+                  setSelectedInternshipId(internshipId)
+                  setExpandedLogs({ 0: true })
+                }}
+              />
               <Pagination
                 page={page}
                 totalPages={totalPages}
