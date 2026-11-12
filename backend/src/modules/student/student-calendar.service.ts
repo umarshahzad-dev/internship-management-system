@@ -1,37 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
 import { IDateProvider } from '../../application/ports/date-provider.port';
-import { AcademicCalendarEntity } from '../../infrastructure/database/entities/academic-calendar.entity';
-import { HolidayEntity } from '../../infrastructure/database/entities/holiday.entity';
-import { UserEntity } from '../../infrastructure/database/entities/user.entity';
+import { IStudentCalendarRepository } from '../../application/ports/student-calendar-repository.port';
 
 @Injectable()
 export class StudentCalendarService {
   constructor(
-    @InjectRepository(UserEntity)
-    private readonly userRepository: Repository<UserEntity>,
-    @InjectRepository(AcademicCalendarEntity)
-    private readonly calendarRepository: Repository<AcademicCalendarEntity>,
-    @InjectRepository(HolidayEntity)
-    private readonly holidayRepository: Repository<HolidayEntity>,
+    private readonly calendarRepository: IStudentCalendarRepository,
     private readonly dateProvider: IDateProvider,
   ) {}
 
   async getCalendar(studentId: string) {
-    const student = await this.userRepository.findOne({ where: { id: studentId } });
-    const terms = await this.calendarRepository.find({
-      order: { applicationStart: 'ASC' },
-    });
-    const holidays = await this.holidayRepository.find({
-      where: student?.departmentId
-        ? [
-            { departmentId: student.departmentId },
-            { departmentId: IsNull() },
-          ]
-        : [{ departmentId: IsNull() }],
-      order: { holidayDate: 'ASC' },
-    });
+    const departmentId = await this.calendarRepository.findStudentDepartmentId(studentId);
+    const terms = await this.calendarRepository.findTerms();
+    const holidays = await this.calendarRepository.findHolidays(departmentId);
 
     const now = this.dateProvider.now();
     const activeWindow = terms.find((term) => {
