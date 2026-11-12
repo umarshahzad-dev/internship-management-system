@@ -6,27 +6,14 @@ function createService(options: {
   total?: number;
   company?: Record<string, any> | null;
 } = {}) {
-  const queryBuilder = {
-    where: vi.fn(),
-    andWhere: vi.fn(),
-    orderBy: vi.fn(),
-    addOrderBy: vi.fn(),
-    skip: vi.fn(),
-    take: vi.fn(),
-    getManyAndCount: vi.fn().mockResolvedValue([options.companies ?? [], options.total ?? 0]),
-  };
-  for (const method of ['where', 'andWhere', 'orderBy', 'addOrderBy', 'skip', 'take'] as const) {
-    queryBuilder[method].mockReturnValue(queryBuilder);
-  }
   const companyRepository = {
-    createQueryBuilder: vi.fn().mockReturnValue(queryBuilder),
-    findOne: vi.fn().mockResolvedValue(options.company ?? null),
+    findPage: vi.fn().mockResolvedValue({ items: options.companies ?? [], total: options.total ?? 0 }),
+    findById: vi.fn().mockResolvedValue(options.company ?? null),
   };
 
   return {
     service: new StudentCompanyDirectoryService(companyRepository as never),
     companyRepository,
-    queryBuilder,
   };
 }
 
@@ -44,7 +31,7 @@ describe('StudentCompanyDirectoryService', () => {
       contactPhone: '+90 555 000 00 00',
       taxNumber: '1234567890',
     };
-    const { service, companyRepository, queryBuilder } = createService({ companies: [company], total: 21 });
+    const { service, companyRepository } = createService({ companies: [company], total: 21 });
 
     await expect(service.getCompanies({
       page: '2',
@@ -68,29 +55,19 @@ describe('StudentCompanyDirectoryService', () => {
       meta: { total: 21, page: 2, limit: 10, totalPages: 3 },
     });
 
-    expect(companyRepository.createQueryBuilder).toHaveBeenCalledWith('c');
-    expect(queryBuilder.where).toHaveBeenCalledWith('c.isActive = :isActive', { isActive: true });
-    expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(1,
-      '(c.name ILIKE :search OR c.industry ILIKE :search OR c.city ILIKE :search)',
-      { search: '%Ex%' },
-    );
-    expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(2, 'c.city ILIKE :city', { city: '%Kon%' });
-    expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(3, 'c.industry ILIKE :industry', { industry: '%Soft%' });
-    expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(4, 'c.isVerified = :verified', { verified: true });
-    expect(queryBuilder.orderBy).toHaveBeenCalledWith('c.isVerified', 'DESC');
-    expect(queryBuilder.addOrderBy).toHaveBeenCalledWith('c.name', 'ASC');
-    expect(queryBuilder.skip).toHaveBeenCalledWith(10);
-    expect(queryBuilder.take).toHaveBeenCalledWith(10);
+    expect(companyRepository.findPage).toHaveBeenCalledWith({
+      search: 'Ex', city: 'Kon', industry: 'Soft', isVerified: true, skip: 10, take: 10,
+    });
   });
 
   it('keeps the existing default and bounded pagination values', async () => {
-    const { service, queryBuilder } = createService();
+    const { service, companyRepository } = createService();
 
     await service.getCompanies({ page: '-2', limit: '500' });
 
-    expect(queryBuilder.skip).toHaveBeenCalledWith(0);
-    expect(queryBuilder.take).toHaveBeenCalledWith(100);
-    expect(queryBuilder.andWhere).not.toHaveBeenCalled();
+    expect(companyRepository.findPage).toHaveBeenCalledWith({
+      search: undefined, city: undefined, industry: undefined, isVerified: undefined, skip: 0, take: 100,
+    });
   });
 
   it('uses one page when the result set is empty', async () => {
@@ -134,7 +111,7 @@ describe('StudentCompanyDirectoryService', () => {
       contactPhone: '+90 555 000 00 00',
       isVerified: true,
     });
-    expect(companyRepository.findOne).toHaveBeenCalledWith({ where: { id: 'company-1' } });
+    expect(companyRepository.findById).toHaveBeenCalledWith('company-1');
   });
 
   it('keeps the existing not-found response for company detail', async () => {

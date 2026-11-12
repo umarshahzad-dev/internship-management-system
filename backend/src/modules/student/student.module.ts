@@ -66,6 +66,8 @@ import { IStudentCalendarRepository } from '../../application/ports/student-cale
 import { TypeOrmStudentCalendarRepository } from '../../infrastructure/repositories/typeorm-student-calendar.repository';
 import { IStudentAnnouncementRepository } from '../../application/ports/student-announcement-repository.port';
 import { TypeOrmStudentAnnouncementRepository } from '../../infrastructure/repositories/typeorm-student-announcement.repository';
+import { IStudentCompanyDirectoryRepository } from '../../application/ports/student-company-directory-repository.port';
+import { TypeOrmStudentCompanyDirectoryRepository } from '../../infrastructure/repositories/typeorm-student-company-directory.repository';
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
 import { CompanyRepository } from '../../infrastructure/repositories/company.repository';
 import { IDepartmentRepository } from '../../application/ports/department.repository.port';
@@ -153,6 +155,10 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     { provide: IAcademicResourceRepository, useClass: TypeOrmAcademicResourceRepository },
     { provide: IStudentCalendarRepository, useClass: TypeOrmStudentCalendarRepository },
     { provide: IStudentAnnouncementRepository, useClass: TypeOrmStudentAnnouncementRepository },
+    {
+      provide: IStudentCompanyDirectoryRepository,
+      useClass: TypeOrmStudentCompanyDirectoryRepository,
+    },
     { provide: ICompanyRepository, useClass: CompanyRepository },
     { provide: IDepartmentRepository, useClass: DepartmentRepository },
     { provide: IDailyLogRepository, useClass: DailyLogRepository },
