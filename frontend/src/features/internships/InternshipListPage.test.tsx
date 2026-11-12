@@ -27,13 +27,13 @@ vi.mock('./api/operations', () => ({
   updateInternshipDraft: mocks.updateDraft,
 }))
 
-function renderPage(role: 'STUDENT' | 'ACADEMIC') {
+function renderPage(role: 'STUDENT' | 'ACADEMIC', initialEntry = '/') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
 
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <QueryClientProvider client={queryClient}>
         <AdminDepartmentProvider queryClient={queryClient}>
           <InternshipListPage role={role} />
@@ -145,5 +145,19 @@ describe('internship list workflow', () => {
     expect(screen.getByRole('columnheader', { name: 'Öğrenci' })).toBeInTheDocument()
     expect(screen.getByText('Öğrenci Adı')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Yeni staj başvurusu' })).not.toBeInTheDocument()
+  })
+
+  it('filters, sorts, and paginates the existing client-side list', () => {
+    mocks.rows = [
+      { ...internshipRow('ONGOING'), id: 'i-1', companyName: 'Beta', startDate: '2026-07-01' },
+      { ...internshipRow('PENDING_COMMISSION'), id: 'i-2', companyName: 'Alpha', startDate: '2026-06-01' },
+      { ...internshipRow('ONGOING'), id: 'i-3', companyName: 'alpha Labs', startDate: '2026-05-01' },
+    ]
+
+    renderPage('STUDENT', '/?search=alpha&sort=date&page=2&pageSize=1')
+
+    expect(screen.getByText('2026-06-01 — 2026-07-15')).toBeInTheDocument()
+    expect(screen.queryByText('2026-05-01 — 2026-07-15')).not.toBeInTheDocument()
+    expect(screen.queryByText('2026-07-01 — 2026-07-15')).not.toBeInTheDocument()
   })
 })

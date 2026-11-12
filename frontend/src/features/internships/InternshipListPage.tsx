@@ -32,6 +32,7 @@ import {
 import { useCompanies, useInternships } from './internship.queries'
 import { internshipStatusLabels } from './internship.types'
 import type { InternshipListItem } from './internship.types'
+import { buildInternshipListView } from './model/internship-list-view'
 
 function statusVariant(status: string) {
   if (status === 'COMPLETED' || status === 'GRADED') return 'success' as const
@@ -253,26 +254,14 @@ export function InternshipListPage({ role }: { role: UserRole }) {
   })
   const table = useTableUrlState()
   const isStudent = role === 'STUDENT'
-  const rows = (query.data ?? [])
-    .map((row) => ({
-      ...row,
-      companyName:
-        row.companyName ?? companies.data?.find((company) => company.id === row.companyId)?.name,
-    }))
-    .filter((row) =>
-      `${row.companyName ?? ''} ${row.studentName ?? ''} ${row.studentNumber ?? ''} ${row.status}`
-        .toLowerCase()
-        .includes(table.search.toLowerCase()),
-    )
-    .sort((a, b) =>
-      table.sort === 'date'
-        ? a.startDate.localeCompare(b.startDate)
-        : table.sort === 'status'
-          ? a.status.localeCompare(b.status)
-          : 0,
-    )
-  const totalPages = Math.max(1, Math.ceil(rows.length / table.pageSize))
-  const pageRows = rows.slice((table.page - 1) * table.pageSize, table.page * table.pageSize)
+  const { rows, pageRows, totalPages } = buildInternshipListView({
+    internships: query.data ?? [],
+    companies: companies.data ?? [],
+    search: table.search,
+    sort: table.sort,
+    page: table.page,
+    pageSize: table.pageSize,
+  })
   const columns = [
     ...(role === 'ACADEMIC'
       ? [
