@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import * as path from 'path';
 import { IApplicationDocumentRepository } from '../../ports/application-document.repository.port';
@@ -26,7 +25,6 @@ export interface UploadApplicationDocumentResult {
   versionNumber: number;
 }
 
-@Injectable()
 export class UploadApplicationDocumentUseCase {
   constructor(
     private readonly applicationDocumentRepository: IApplicationDocumentRepository,

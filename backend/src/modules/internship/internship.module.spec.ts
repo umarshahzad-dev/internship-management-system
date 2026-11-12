@@ -15,12 +15,27 @@ import { DownloadApplicationDocumentUseCase } from '../../application/use-cases/
 import { ListApplicationDocumentsUseCase } from '../../application/use-cases/application-document/list-application-documents.use-case';
 import { AcceptApplicationDocumentUseCase } from '../../application/use-cases/application-document/accept-application-document.use-case';
 import { RejectApplicationDocumentUseCase } from '../../application/use-cases/application-document/reject-application-document.use-case';
+import { UploadApplicationDocumentUseCase } from '../../application/use-cases/application-document/upload-application-document.use-case';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { GetInternshipUseCase } from '../../application/use-cases/internship/get-internship.use-case';
 import { GetInternshipHistoryUseCase } from '../../application/use-cases/internship/get-internship-history.use-case';
 import { InternshipModule } from './internship.module';
 
 describe('InternshipModule application wiring', () => {
+  it('constructs application-document uploads from their existing repository, storage, and clock ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === UploadApplicationDocumentUseCase);
+
+    expect(binding?.inject).toEqual([
+      IApplicationDocumentRepository, IInternshipRepository, IDocumentTypeRepository, IFileStorage, IDateProvider,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {}, {}, {})).toBeInstanceOf(UploadApplicationDocumentUseCase);
+  });
+
   it('constructs application-document acceptance from its existing repository and clock ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
       provide?: unknown;

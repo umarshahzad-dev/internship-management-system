@@ -66,6 +66,7 @@ import { DownloadApplicationDocumentUseCase } from '../../application/use-cases/
 import { ListApplicationDocumentsUseCase } from '../../application/use-cases/application-document/list-application-documents.use-case';
 import { AcceptApplicationDocumentUseCase } from '../../application/use-cases/application-document/accept-application-document.use-case';
 import { RejectApplicationDocumentUseCase } from '../../application/use-cases/application-document/reject-application-document.use-case';
+import { UploadApplicationDocumentUseCase } from '../../application/use-cases/application-document/upload-application-document.use-case';
 import { DepartmentModule } from '../department/department.module';
 import { QrCodeService } from '../../infrastructure/services/qr-code.service';
 import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port';
@@ -144,6 +145,23 @@ import { NodeLocalFileReader } from '../../infrastructure/services/node-local-fi
         dates: IDateProvider,
       ) => new RejectApplicationDocumentUseCase(documents, internships, dates),
       inject: [IApplicationDocumentRepository, IInternshipRepository, IDateProvider],
+    },
+    {
+      provide: UploadApplicationDocumentUseCase,
+      useFactory: (
+        documents: IApplicationDocumentRepository,
+        internships: IInternshipRepository,
+        documentTypes: IDocumentTypeRepository,
+        storage: IFileStorage,
+        dates: IDateProvider,
+      ) => new UploadApplicationDocumentUseCase(documents, internships, documentTypes, storage, dates),
+      inject: [
+        IApplicationDocumentRepository,
+        IInternshipRepository,
+        IDocumentTypeRepository,
+        IFileStorage,
+        IDateProvider,
+      ],
     },
     {
       provide: DownloadApplicationDocumentUseCase,
