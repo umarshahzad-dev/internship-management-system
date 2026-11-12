@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { IEmployerTokenRepository } from '../../ports/employer-token.repository.port';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
@@ -20,7 +19,6 @@ export interface ValidateEmployerTokenResult {
   endDate: string;
 }
 
-@Injectable()
 export class ValidateEmployerTokenUseCase {
   constructor(
     private readonly employerTokenRepository: IEmployerTokenRepository,

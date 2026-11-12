@@ -12,6 +12,8 @@ import { EmployerEvaluationRepository } from '../../infrastructure/repositories/
 import { IEmployerTokenRepository } from '../../application/ports/employer-token.repository.port';
 import { IEmployerEvaluationRepository } from '../../application/ports/employer-evaluation.repository.port';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
+import { ICompanyRepository } from '../../application/ports/company.repository.port';
+import { IUserRepository } from '../../application/ports/user.repository.port';
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { MinioFileStorageService } from '../../infrastructure/services/minio-file-storage.service';
 import { IDateProvider } from '../../application/ports/date-provider.port';
@@ -52,7 +54,16 @@ import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cas
     { provide: IDateProvider, useClass: SystemDateProvider },
     { provide: IDailyLogRepository, useClass: DailyLogRepository },
     GenerateEvaluationLinkUseCase,
-    ValidateEmployerTokenUseCase,
+    {
+      provide: ValidateEmployerTokenUseCase,
+      useFactory: (
+        tokens: IEmployerTokenRepository,
+        internships: IInternshipRepository,
+        companies: ICompanyRepository,
+        users: IUserRepository,
+      ) => new ValidateEmployerTokenUseCase(tokens, internships, companies, users),
+      inject: [IEmployerTokenRepository, IInternshipRepository, ICompanyRepository, IUserRepository],
+    },
     SubmitDigitalEvaluationUseCase,
     CreateManualEvaluationUseCase,
     {
