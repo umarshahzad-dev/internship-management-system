@@ -416,11 +416,17 @@ describe('Student Portal Frontend Features', () => {
     expect(nextButton).toBeEnabled()
     fireEvent.click(nextButton)
 
+    const documentsStep = screen.getByRole('button', { name: '3. Evrak Yükleme' })
+    fireEvent.click(documentsStep)
+    expect(screen.getByText('Adım 2: Staj Tarihleri ve Kapsamı')).toBeInTheDocument()
+
     const dateInputs = view.container.querySelectorAll('input[type="date"]')
     fireEvent.change(dateInputs[0], { target: { value: '2026-07-01' } })
     fireEvent.change(dateInputs[1], { target: { value: '2026-08-31' } })
 
     expect(screen.getByRole('button', { name: 'İleri' })).toBeEnabled()
+    fireEvent.click(documentsStep)
+    expect(screen.getByText('Adım 3: Zorunlu ve Ek Belgeler')).toBeInTheDocument()
   })
 
   it('ApplyWizard shows document requirements, uploaded versions, and current upload controls in revision step', async () => {

@@ -2,10 +2,6 @@ import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  Building2,
-  Calendar,
-  FileCheck2,
-  Check,
   AlertTriangle,
   Save,
   Send,
@@ -44,6 +40,7 @@ import {
 import { ApplicationCompanySection } from './ApplicationCompanySection'
 import { ApplicationScheduleSection } from './ApplicationScheduleSection'
 import { ApplicationDocumentsSection } from './ApplicationDocumentsSection'
+import { ApplicationWizardStepper, type ApplicationWizardStep } from './ApplicationWizardStepper'
 import {
   SupervisorInformationSection,
   type SupervisorInformation,
@@ -362,6 +359,11 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
     uploadedDocTypeIds,
   )
 
+  const canNavigateToStep = (targetStep: ApplicationWizardStep) =>
+    targetStep < step ||
+    (targetStep === 2 && isStep1Valid) ||
+    (targetStep === 3 && isStep1Valid && isStep2Valid)
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Revision Note Banner if applicable */}
@@ -375,57 +377,11 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
         </div>
       )}
 
-      {/* Stepper Header */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-        <div className="flex items-center justify-between relative">
-          <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-1 bg-gray-100 rounded-full z-0" />
-          <div
-            className="absolute left-0 top-1/2 -translate-y-1/2 h-1 bg-navy transition-all duration-300 rounded-full z-0"
-            style={{ width: `${((step - 1) / 2) * 100}%` }}
-          />
-
-          {[
-            { num: 1, label: '1. Kurum ve Sorumlu', icon: Building2 },
-            { num: 2, label: '2. Tarih ve Kapsam', icon: Calendar },
-            { num: 3, label: '3. Evrak Yükleme', icon: FileCheck2 },
-          ].map((s) => {
-            const isDone = s.num < step
-            const isCurrent = s.num === step
-            return (
-              <button
-                key={s.num}
-                type="button"
-                onClick={() => {
-                  // Only allow jumping back or forward if validated
-                  if (s.num < step || (s.num === 2 && isStep1Valid) || (s.num === 3 && isStep1Valid && isStep2Valid)) {
-                    setStep(s.num as 1 | 2 | 3)
-                  }
-                }}
-                className="relative z-10 flex flex-col items-center group cursor-pointer focus:outline-none"
-              >
-                <div
-                  className={`flex h-11 w-11 items-center justify-center rounded-full border-2 transition-all duration-200 shadow-sm ${
-                    isDone
-                      ? 'border-emerald-600 bg-emerald-600 text-white'
-                      : isCurrent
-                      ? 'border-navy bg-white text-navy ring-4 ring-navy/10 scale-105 font-bold'
-                      : 'border-gray-200 bg-white text-gray-400'
-                  }`}
-                >
-                  {isDone ? <Check className="h-5 w-5" /> : <s.icon className="h-5 w-5" />}
-                </div>
-                <span
-                  className={`mt-2 text-xs font-semibold whitespace-nowrap ${
-                    isCurrent ? 'text-navy font-bold' : isDone ? 'text-emerald-700' : 'text-gray-400'
-                  }`}
-                >
-                  {s.label}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      </div>
+      <ApplicationWizardStepper
+        currentStep={step}
+        canNavigateToStep={canNavigateToStep}
+        onStepSelect={setStep}
+      />
 
       {/* STEP 1: Kurum ve Sorumlu */}
       {step === 1 && (
