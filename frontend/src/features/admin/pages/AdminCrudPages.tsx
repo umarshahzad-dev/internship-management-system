@@ -19,9 +19,7 @@ import {
   DataToolbar,
   EmptyState,
   ErrorState,
-  FileUpload,
   LoadingState,
-  Modal,
   PageHeader,
   Panel,
   Pagination,
@@ -32,6 +30,7 @@ import { DocumentTitle } from '../../../routes/pages'
 import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
 import { AdminCrudFormModal } from '../components/AdminCrudFormModal'
 import { AdminCrudRecordsTable } from '../components/AdminCrudRecordsTable'
+import { AdminCompanyImportModal } from '../components/AdminCompanyImportModal'
 import {
   adminCrudConfigs as configs,
   type AdminCrudDomain,
@@ -352,33 +351,18 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
         onSave={() => void save.mutateAsync()}
       />
 
-      <Modal open={importModal} title="Firma CSV İçe Aktar" onClose={() => setImportModal(false)}>
-        <button
-          type="button"
-          className="mb-3 text-sm font-semibold text-navy underline cursor-pointer"
-          onClick={() =>
-            void downloadCompanyCsvTemplate().then((blob) => downloadBlob(blob, 'firma_sablonu.csv'))
-          }
-        >
-          Şablonu İndir
-        </button>
-        <FileUpload
-          label="CSV dosyası"
-          hint="CSV dosyası seçin (maks. 5 MB)"
-          accept=".csv,text/csv"
-          onFilesSelected={chooseCsv}
-          error={importError}
-        />
-        {importFile ? <p className="mt-2 text-xs text-gray-600">{importFile.name}</p> : null}
-        <Button
-          className="mt-4"
-          loading={importCompanies.isPending}
-          disabled={!importFile || importCompanies.isPending}
-          onClick={() => void importCompanies.mutateAsync()}
-        >
-          İçe aktar
-        </Button>
-      </Modal>
+      <AdminCompanyImportModal
+        open={importModal}
+        file={importFile}
+        error={importError}
+        isImporting={importCompanies.isPending}
+        onClose={() => setImportModal(false)}
+        onFilesSelected={chooseCsv}
+        onDownloadTemplate={() =>
+          void downloadCompanyCsvTemplate().then((blob) => downloadBlob(blob, 'firma_sablonu.csv'))
+        }
+        onImport={() => void importCompanies.mutateAsync()}
+      />
 
       <ConfirmDialog
         open={Boolean(deleting)}

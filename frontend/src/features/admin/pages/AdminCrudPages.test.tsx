@@ -102,4 +102,37 @@ describe('AdminCrudPage form', () => {
     expect(patch).not.toHaveBeenCalled()
     expect(remove).not.toHaveBeenCalled()
   })
+
+  it('preserves CSV extension and 5 MB validation', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { items: [], total: 0 } } as never)
+
+    renderAdminCrudPage('companies')
+    fireEvent.click(await screen.findByRole('button', { name: 'CSV İçe Aktar' }))
+    const fileInput = screen.getByLabelText('CSV dosyası')
+
+    fireEvent.change(fileInput, { target: { files: [new File(['data'], 'companies.txt')] } })
+    expect(screen.getByText('Sadece CSV dosyaları kabul edilir.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'İçe aktar' })).toBeDisabled()
+
+    const largeFile = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'companies.csv')
+    fireEvent.change(fileInput, { target: { files: [largeFile] } })
+    expect(screen.getByText('CSV dosyası 5 MB sınırını aşamaz.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'İçe aktar' })).toBeDisabled()
+  })
+
+  it('preserves the company CSV upload endpoint and selected file', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { items: [], total: 0 } } as never)
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
+    const file = new File(['name,taxNumber\nExample,123'], 'companies.csv', { type: 'text/csv' })
+
+    renderAdminCrudPage('companies')
+    fireEvent.click(await screen.findByRole('button', { name: 'CSV İçe Aktar' }))
+    fireEvent.change(screen.getByLabelText('CSV dosyası'), { target: { files: [file] } })
+    expect(screen.getAllByText('companies.csv')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'İçe aktar' }))
+
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/companies/import', expect.any(FormData)))
+    const payload = post.mock.calls[0][1] as FormData
+    expect(payload.get('file')).toBe(file)
+  })
 })
