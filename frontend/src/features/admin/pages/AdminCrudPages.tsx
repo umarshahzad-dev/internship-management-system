@@ -20,7 +20,6 @@ import {
   EmptyState,
   ErrorState,
   FileUpload,
-  Input,
   LoadingState,
   Modal,
   PageHeader,
@@ -32,6 +31,7 @@ import {
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
 import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
+import { AdminCrudFormModal } from '../components/AdminCrudFormModal'
 import {
   adminCrudConfigs as configs,
   type AdminCrudDomain,
@@ -398,47 +398,22 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
         )}
       </Panel>
 
-      <Modal open={modal} title={editing ? 'Kaydı düzenle' : 'Yeni kayıt'} onClose={() => setModal(false)}>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {config.fields.map((field) =>
-            field.type === 'checkbox' ? (
-              <label key={field.key} className="flex items-center gap-2 text-sm sm:col-span-2">
-                <input
-                  type="checkbox"
-                  checked={Boolean(form[field.key])}
-                  onChange={(event) => setForm({ ...form, [field.key]: event.target.checked })}
-                />
-                {field.label}
-              </label>
-            ) : (
-              <Input
-                key={field.key}
-                label={field.label}
-                type={field.type}
-                error={errors[field.key]}
-                value={String(form[field.key] ?? '')}
-                onChange={(event) => {
-                  setForm({ ...form, [field.key]: event.target.value })
-                  setErrors({ ...errors, [field.key]: '' })
-                }}
-              />
-            ),
-          )}
-          {formError && (
-            <div id="form-error-msg" className="sm:col-span-2 rounded-lg bg-red-50 p-3 text-xs text-red-700 font-medium whitespace-pre-line">
-              {formError}
-            </div>
-          )}
-        </div>
-        <Button
-          className="mt-4"
-          loading={save.isPending}
-          disabled={save.isPending}
-          onClick={() => void save.mutateAsync()}
-        >
-          Kaydet
-        </Button>
-      </Modal>
+      <AdminCrudFormModal
+        open={modal}
+        title={editing ? 'Kaydı düzenle' : 'Yeni kayıt'}
+        fields={config.fields}
+        form={form}
+        errors={errors}
+        formError={formError}
+        isSaving={save.isPending}
+        onClose={() => setModal(false)}
+        onFieldChange={(key, value) => {
+          setForm({ ...form, [key]: value })
+          setErrors({ ...errors, [key]: '' })
+        }}
+        onCheckboxChange={(key, value) => setForm({ ...form, [key]: value })}
+        onSave={() => void save.mutateAsync()}
+      />
 
       <Modal open={importModal} title="Firma CSV İçe Aktar" onClose={() => setImportModal(false)}>
         <button
