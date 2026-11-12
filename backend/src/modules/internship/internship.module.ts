@@ -26,6 +26,7 @@ import { IDocumentTypeRepository } from '../../application/ports/document-type.r
 import { IApplicationDocumentRepository } from '../../application/ports/application-document.repository.port';
 import { IEmployerTokenRepository } from '../../application/ports/employer-token.repository.port';
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
+import { IUserRepository } from '../../application/ports/user.repository.port';
 import { ISgkTrackingRepository } from '../../application/ports/sgk-tracking.repository.port';
 import { IEmployerEvaluationRepository } from '../../application/ports/employer-evaluation.repository.port';
 import { ITokenGenerator } from '../../application/ports/token-generator.port';
@@ -115,7 +116,15 @@ import { NodeLocalFileReader } from '../../infrastructure/services/node-local-fi
     { provide: IPdfCompiler, useClass: TypstCompilerService },
     DownloadApplicationDocumentUseCase,
     CreateDraftInternshipUseCase,
-    ListInternshipsUseCase,
+    {
+      provide: ListInternshipsUseCase,
+      useFactory: (
+        internships: IInternshipRepository,
+        users: IUserRepository,
+        companies: ICompanyRepository,
+      ) => new ListInternshipsUseCase(internships, users, companies),
+      inject: [IInternshipRepository, IUserRepository, ICompanyRepository],
+    },
     {
       provide: GetInternshipUseCase,
       useFactory: (internships: IInternshipRepository) => new GetInternshipUseCase(internships),

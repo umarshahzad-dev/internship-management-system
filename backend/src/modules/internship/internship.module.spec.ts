@@ -2,11 +2,26 @@ import { MODULE_METADATA } from '@nestjs/common/constants';
 import { describe, expect, it } from 'vitest';
 import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
+import { IUserRepository } from '../../application/ports/user.repository.port';
+import { ICompanyRepository } from '../../application/ports/company.repository.port';
+import { ListInternshipsUseCase } from '../../application/use-cases/internship/list-internships.use-case';
 import { GetInternshipUseCase } from '../../application/use-cases/internship/get-internship.use-case';
 import { GetInternshipHistoryUseCase } from '../../application/use-cases/internship/get-internship-history.use-case';
 import { InternshipModule } from './internship.module';
 
 describe('InternshipModule application wiring', () => {
+  it('constructs internship lists from their existing repository ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (internships: unknown, users: unknown, companies: unknown) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === ListInternshipsUseCase);
+
+    expect(binding?.inject).toEqual([IInternshipRepository, IUserRepository, ICompanyRepository]);
+    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(ListInternshipsUseCase);
+  });
+
   it('constructs internship detail queries from the existing repository port', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
       provide?: unknown;

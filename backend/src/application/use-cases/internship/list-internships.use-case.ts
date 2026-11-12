@@ -1,4 +1,3 @@
-import { Injectable, Optional } from '@nestjs/common';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
 import { DomainException } from '../../../common/exceptions/domain.exception';
@@ -39,12 +38,11 @@ export interface InternshipListItem {
   companyName?: string;
 }
 
-@Injectable()
 export class ListInternshipsUseCase {
   constructor(
     private readonly internshipRepository: IInternshipRepository,
-    @Optional() private readonly userRepository?: IUserRepository,
-    @Optional() private readonly companyRepository?: ICompanyRepository,
+    private readonly userRepository?: IUserRepository,
+    private readonly companyRepository?: ICompanyRepository,
   ) {}
 
   async execute(input: ListInternshipsInput): Promise<InternshipListItem[]> {
