@@ -10,6 +10,8 @@ import { FinalGradeEntity } from '../../infrastructure/database/entities/final-g
 import { FinalGradeRepository } from '../../infrastructure/repositories/final-grade.repository';
 import { IFinalGradeRepository } from '../../application/ports/final-grade.repository.port';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
+import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port';
+import { IEmployerEvaluationRepository } from '../../application/ports/employer-evaluation.repository.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
 import { RolesGuard } from '../user/guards/roles.guard';
@@ -25,7 +27,23 @@ import { RolesGuard } from '../user/guards/roles.guard';
   providers: [
     { provide: IFinalGradeRepository, useClass: FinalGradeRepository },
     { provide: IDateProvider, useClass: SystemDateProvider },
-    EnterAcademicScoreUseCase,
+    {
+      provide: EnterAcademicScoreUseCase,
+      useFactory: (
+        internships: IInternshipRepository,
+        history: IInternshipStatusHistoryRepository,
+        evaluations: IEmployerEvaluationRepository,
+        grades: IFinalGradeRepository,
+        dates: IDateProvider,
+      ) => new EnterAcademicScoreUseCase(internships, history, evaluations, grades, dates),
+      inject: [
+        IInternshipRepository,
+        IInternshipStatusHistoryRepository,
+        IEmployerEvaluationRepository,
+        IFinalGradeRepository,
+        IDateProvider,
+      ],
+    },
     {
       provide: GetFinalGradeUseCase,
       useFactory: (grades: IFinalGradeRepository, internships: IInternshipRepository) =>

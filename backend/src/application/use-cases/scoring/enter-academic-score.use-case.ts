@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { FinalGrade } from '../../../domain/entities/final-grade.entity';
 import { InternshipStatusHistory } from '../../../domain/entities/internship-status-history.entity';
@@ -39,7 +38,6 @@ interface GradingDataConfig {
   letter_grade_scale?: Record<string, [number, number]>;
 }
 
-@Injectable()
 export class EnterAcademicScoreUseCase {
   constructor(
     private readonly internshipRepository: IInternshipRepository,
