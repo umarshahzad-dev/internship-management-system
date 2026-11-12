@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { IDocumentTypeRepository } from '../../ports/document-type.repository.port';
 import { DocumentSource } from '../../../domain/enums/document-source.enum';
 
@@ -14,7 +13,6 @@ export interface DocumentTypeListItem {
   templatePath: string | null;
 }
 
-@Injectable()
 export class ListDocumentTypesUseCase {
   constructor(
     private readonly documentTypeRepository: IDocumentTypeRepository,

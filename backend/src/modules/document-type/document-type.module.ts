@@ -24,7 +24,11 @@ import { RolesGuard } from '../user/guards/roles.guard';
     { provide: IDocumentTypeRepository, useClass: DocumentTypeRepository },
     { provide: IDateProvider, useClass: SystemDateProvider },
     { provide: IFileStorage, useClass: LocalFileStorageService },
-    ListDocumentTypesUseCase,
+    {
+      provide: ListDocumentTypesUseCase,
+      useFactory: (repository: IDocumentTypeRepository) => new ListDocumentTypesUseCase(repository),
+      inject: [IDocumentTypeRepository],
+    },
     CreateDocumentTypeUseCase,
     UpdateDocumentTypeUseCase,
     DeleteDocumentTypeUseCase,
