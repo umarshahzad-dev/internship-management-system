@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { ISgkTrackingRepository } from '../../ports/sgk-tracking.repository.port';
 import { ISgkStatusHistoryRepository } from '../../ports/sgk-status-history.repository.port';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
@@ -14,7 +13,6 @@ export interface SgkHistoryItem {
   changedAt: string;
 }
 
-@Injectable()
 export class GetSgkHistoryUseCase {
   constructor(
     private readonly sgkTrackingRepository: ISgkTrackingRepository,

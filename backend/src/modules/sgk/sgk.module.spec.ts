@@ -2,9 +2,28 @@ import { MODULE_METADATA } from '@nestjs/common/constants';
 import { describe, expect, it } from 'vitest';
 import { ISgkTrackingRepository } from '../../application/ports/sgk-tracking.repository.port';
 import { ListSgkRecordsUseCase } from '../../application/use-cases/sgk/list-sgk-records.use-case';
+import { GetSgkHistoryUseCase } from '../../application/use-cases/sgk/get-sgk-history.use-case';
+import { ISgkStatusHistoryRepository } from '../../application/ports/sgk-status-history.repository.port';
+import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { SgkModule } from './sgk.module';
 
 describe('SgkModule application wiring', () => {
+  it('constructs SGK history queries from their existing repository ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (trackingRepository: unknown, historyRepository: unknown, internshipRepository: unknown) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === GetSgkHistoryUseCase);
+
+    expect(binding?.inject).toEqual([
+      ISgkTrackingRepository,
+      ISgkStatusHistoryRepository,
+      IInternshipRepository,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(GetSgkHistoryUseCase);
+  });
+
   it('constructs the SGK list query from its existing repository port', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Array<{
       provide?: unknown;
