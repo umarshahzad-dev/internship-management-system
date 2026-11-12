@@ -1,41 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { In, DataSource, Repository } from 'typeorm';
 
+import { IStudentApplicationDraftRepository } from '../../application/ports/student-application-draft-repository.port';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { WorkingDaysCalculator } from '../../application/services/working-days.calculator';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
-import { CompanyEntity } from '../../infrastructure/database/entities/company.entity';
-import { DepartmentEntity } from '../../infrastructure/database/entities/department.entity';
-import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
-import { HolidayEntity } from '../../infrastructure/database/entities/holiday.entity';
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
-import { UserEntity } from '../../infrastructure/database/entities/user.entity';
 import { CreateDraftInternshipDto, UpdateDraftInternshipDto } from './dto/student.dto';
 import { ACTIVE_STATUSES } from './student-active-statuses';
-import { getHolidayWhere } from './student-holiday-scope';
 
 @Injectable()
 export class StudentApplicationDraftService {
   constructor(
-    @InjectRepository(InternshipEntity)
-    private readonly internshipRepo: Repository<InternshipEntity>,
-    @InjectRepository(UserEntity)
-    private readonly userRepo: Repository<UserEntity>,
-    @InjectRepository(CompanyEntity)
-    private readonly companyRepo: Repository<CompanyEntity>,
-    @InjectRepository(HolidayEntity)
-    private readonly holidayRepo: Repository<HolidayEntity>,
-    @InjectRepository(DailyLogEntity)
-    private readonly dailyLogRepo: Repository<DailyLogEntity>,
+    private readonly applicationDraftRepository: IStudentApplicationDraftRepository,
     private readonly workingDaysCalc: WorkingDaysCalculator,
-    private readonly dataSource: DataSource,
   ) {}
 
   async createDraft(studentId: string, dto: CreateDraftInternshipDto): Promise<string> {
-    const existingActive = await this.internshipRepo.findOne({
-      where: { studentId, status: In(ACTIVE_STATUSES) },
-    });
+    const existingActive = await this.applicationDraftRepository.findActiveInternship(studentId, ACTIVE_STATUSES);
     if (existingActive) {
       throw new DomainException(
         'CONFLICT',
@@ -44,20 +24,16 @@ export class StudentApplicationDraftService {
       );
     }
 
-    const student = await this.userRepo.findOne({
-      where: { id: studentId },
-    });
+    const student = await this.applicationDraftRepository.findStudent(studentId);
     if (!student || !student.departmentId) {
       throw new DomainException('VALIDATION_ERROR', 'Öğrencinin bölüm kaydı bulunamadı', 400);
     }
 
     let companyId = dto.companyId;
     if (!companyId && dto.newCompany) {
-      let company = await this.companyRepo.findOne({
-        where: { taxNumber: dto.newCompany.taxNumber },
-      });
+      let company = await this.applicationDraftRepository.findCompanyByTaxNumber(dto.newCompany.taxNumber);
       if (!company) {
-        company = this.companyRepo.create({
+        company = this.applicationDraftRepository.createCompany({
           name: dto.newCompany.name,
           taxNumber: dto.newCompany.taxNumber,
           sgkNumber: dto.newCompany.sgkNumber || null,
@@ -70,7 +46,7 @@ export class StudentApplicationDraftService {
           isVerified: false,
           createdByStudentId: studentId,
         });
-        await this.companyRepo.save(company);
+        await this.applicationDraftRepository.saveCompany(company);
       }
       companyId = company.id;
     }
@@ -91,14 +67,10 @@ export class StudentApplicationDraftService {
           400,
         );
       }
-      const holidays = await this.holidayRepo.find({
-        where: getHolidayWhere(student.departmentId),
-      });
+      const holidays = await this.applicationDraftRepository.findHolidays(student.departmentId);
       const holidayDates = holidays.map((holiday) => holiday.holidayDate);
       const daysResult = this.workingDaysCalc.calculate(start, end, holidayDates);
-      const department = await this.dataSource.getRepository(DepartmentEntity).findOne({
-        where: { id: student.departmentId },
-      });
+      const department = await this.applicationDraftRepository.findDepartmentRules(student.departmentId);
       const minDays = department?.minInternshipDays ?? 20;
       const maxDays = department?.maxInternshipDays ?? 60;
       this.workingDaysCalc.validateWorkingDays(daysResult.workingDaysCount, minDays, maxDays);
@@ -114,7 +86,7 @@ export class StudentApplicationDraftService {
       }
     }
 
-    const internship = this.internshipRepo.create({
+    const internship = this.applicationDraftRepository.createInternship({
       departmentId: student.departmentId,
       studentId,
       companyId,
@@ -136,7 +108,7 @@ export class StudentApplicationDraftService {
       locked: false,
     });
 
-    const saved = await this.internshipRepo.save(internship);
+    const saved = await this.applicationDraftRepository.saveInternship(internship);
     return saved.id;
   }
 
@@ -145,9 +117,7 @@ export class StudentApplicationDraftService {
     studentId: string,
     dto: UpdateDraftInternshipDto,
   ): Promise<string> {
-    const internship = await this.internshipRepo.findOne({
-      where: { id: internshipId },
-    });
+    const internship = await this.applicationDraftRepository.findInternship(internshipId);
     if (!internship) {
       throw new DomainException('NOT_FOUND', 'Staj kaydı bulunamadı', 404);
     }
@@ -167,11 +137,9 @@ export class StudentApplicationDraftService {
     }
 
     if (dto.newCompany) {
-      let company = await this.companyRepo.findOne({
-        where: { taxNumber: dto.newCompany.taxNumber },
-      });
+      let company = await this.applicationDraftRepository.findCompanyByTaxNumber(dto.newCompany.taxNumber);
       if (!company) {
-        company = this.companyRepo.create({
+        company = this.applicationDraftRepository.createCompany({
           name: dto.newCompany.name,
           taxNumber: dto.newCompany.taxNumber,
           sgkNumber: dto.newCompany.sgkNumber || null,
@@ -184,7 +152,7 @@ export class StudentApplicationDraftService {
           isVerified: false,
           createdByStudentId: studentId,
         });
-        await this.companyRepo.save(company);
+        await this.applicationDraftRepository.saveCompany(company);
       }
       internship.companyId = company.id;
     } else if (dto.companyId) {
@@ -202,23 +170,19 @@ export class StudentApplicationDraftService {
         );
       }
 
-      const holidays = await this.holidayRepo.find({
-        where: getHolidayWhere(internship.departmentId),
-      });
+      const holidays = await this.applicationDraftRepository.findHolidays(internship.departmentId);
       const holidayDates = holidays.map((holiday) => holiday.holidayDate);
       const daysResult = this.workingDaysCalc.calculate(start, end, holidayDates);
-      const department = await this.dataSource.getRepository(DepartmentEntity).findOne({
-        where: { id: internship.departmentId },
-      });
+      const department = await this.applicationDraftRepository.findDepartmentRules(internship.departmentId);
       const minDays = department?.minInternshipDays ?? 20;
       const maxDays = department?.maxInternshipDays ?? 60;
       this.workingDaysCalc.validateWorkingDays(daysResult.workingDaysCount, minDays, maxDays);
 
-      const outsideLogs = await this.dailyLogRepo
-        .createQueryBuilder('log')
-        .where('log.internshipId = :internshipId', { internshipId })
-        .andWhere('(log.logDate < :start OR log.logDate > :end)', { start, end })
-        .getCount();
+      const outsideLogs = await this.applicationDraftRepository.countDailyLogsOutsideDateRange(
+        internshipId,
+        start,
+        end,
+      );
 
       if (outsideLogs > 0) {
         throw new DomainException(
@@ -258,7 +222,7 @@ export class StudentApplicationDraftService {
       internship.status = InternshipStatus.DRAFT;
     }
 
-    await this.internshipRepo.save(internship);
+    await this.applicationDraftRepository.saveInternship(internship);
     return internship.id;
   }
 }

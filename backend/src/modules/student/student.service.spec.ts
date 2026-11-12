@@ -6,6 +6,7 @@ import { TypeOrmStudentDashboardQueryRepository } from '../../infrastructure/rep
 import { TypeOrmStudentApplicationDocumentRepository } from '../../infrastructure/repositories/typeorm-student-application-document.repository';
 import { TypeOrmStudentInternshipWithdrawalRepository } from '../../infrastructure/repositories/typeorm-student-internship-withdrawal.repository';
 import { TypeOrmStudentLogbookSubmissionRepository } from '../../infrastructure/repositories/typeorm-student-logbook-submission.repository';
+import { TypeOrmStudentApplicationDraftRepository } from '../../infrastructure/repositories/typeorm-student-application-draft.repository';
 import { StudentInternshipQueryService } from './student-internship-query.service';
 import { StudentLogbookQueryService } from './student-logbook-query.service';
 import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
@@ -216,13 +217,15 @@ describe('StudentService dashboard', () => {
       dateProvider as any,
     );
     const applicationDraftService = new StudentApplicationDraftService(
-      internshipRepo as any,
-      userRepo as any,
-      companyRepo as any,
-      holidayRepo as any,
-      dailyLogRepo as any,
+      new TypeOrmStudentApplicationDraftRepository(
+        internshipRepo as any,
+        userRepo as any,
+        companyRepo as any,
+        holidayRepo as any,
+        dailyLogRepo as any,
+        departmentRepo as any,
+      ),
       workingDaysCalc as any,
-      dataSource as any,
     );
     const employerLinkService = new StudentEmployerLinkService(
       internshipRepo as any,
