@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource } from 'typeorm';
+import { IAcademicApplicationReviewQueryRepository } from '../../application/ports/academic-application-review-query-repository.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { DomainException } from '../../common/exceptions/domain.exception';
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
 import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
 import { NotificationOutboxEntity, OutboxStatus } from '../../infrastructure/database/entities/notification-outbox.entity';
 import { UserEntity } from '../../infrastructure/database/entities/user.entity';
@@ -16,16 +15,12 @@ import { UserRole } from '../../domain/value-objects/role.vo';
 export class AcademicApplicationReviewService {
   constructor(
     private readonly dataSource: DataSource,
-    @InjectRepository(InternshipEntity)
-    private readonly internshipRepository: Repository<InternshipEntity>,
+    private readonly applicationReviewQueryRepository: IAcademicApplicationReviewQueryRepository,
     private readonly dateProvider: IDateProvider,
   ) {}
 
   async approveApplication(id: string, departmentId: string, academicId: string): Promise<void> {
-    const internship = await this.internshipRepository.findOne({
-      where: { id },
-      relations: { student: true, company: true },
-    });
+    const internship = await this.applicationReviewQueryRepository.findInternshipWithStudentAndCompany(id);
     if (!internship) {
       throw new DomainException('NOT_FOUND', 'Internship not found', 404);
     }
@@ -100,10 +95,7 @@ export class AcademicApplicationReviewService {
       throw new DomainException('VALIDATION_ERROR', 'Reddetme gerekçesi en az 10 karakter olmalıdır', 400);
     }
 
-    const internship = await this.internshipRepository.findOne({
-      where: { id },
-      relations: { student: true },
-    });
+    const internship = await this.applicationReviewQueryRepository.findInternshipWithStudent(id);
     if (!internship) {
       throw new DomainException('NOT_FOUND', 'Internship not found', 404);
     }
@@ -156,10 +148,7 @@ export class AcademicApplicationReviewService {
       throw new DomainException('VALIDATION_ERROR', 'Düzeltme gerekçesi en az 10 karakter olmalıdır', 400);
     }
 
-    const internship = await this.internshipRepository.findOne({
-      where: { id },
-      relations: { student: true },
-    });
+    const internship = await this.applicationReviewQueryRepository.findInternshipWithStudent(id);
     if (!internship) {
       throw new DomainException('NOT_FOUND', 'Internship not found', 404);
     }

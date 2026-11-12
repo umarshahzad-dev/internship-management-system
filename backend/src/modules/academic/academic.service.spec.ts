@@ -11,6 +11,7 @@ import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tr
 import { NotificationOutboxEntity } from '../../infrastructure/database/entities/notification-outbox.entity';
 import { UserEntity } from '../../infrastructure/database/entities/user.entity';
 import { AcademicApplicationReviewService } from './academic-application-review.service';
+import { IAcademicApplicationReviewQueryRepository } from '../../application/ports/academic-application-review-query-repository.port';
 import { AcademicEvaluationReviewService } from './academic-evaluation-review.service';
 import { IAcademicEvaluationReviewQueryRepository } from '../../application/ports/academic-evaluation-review-query-repository.port';
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
@@ -177,7 +178,20 @@ describe('AcademicService Unit Tests', () => {
       new AcademicResourcesService(mockResourceRepo, mockFileStorage),
       new AcademicProfileService(mockUserRepo),
       new AcademicStudentHistoryService(mockAcademicHistoryRepo),
-      new AcademicApplicationReviewService(mockDataSource, mockInternshipRepo, mockDateProvider),
+      new AcademicApplicationReviewService(
+        mockDataSource,
+        {
+          findInternshipWithStudentAndCompany: (id: string) => mockInternshipRepo.findOne({
+            where: { id },
+            relations: { student: true, company: true },
+          }),
+          findInternshipWithStudent: (id: string) => mockInternshipRepo.findOne({
+            where: { id },
+            relations: { student: true },
+          }),
+        } as IAcademicApplicationReviewQueryRepository,
+        mockDateProvider,
+      ),
       new AcademicEvaluationReviewService(
         mockDataSource,
         mockEvaluationReviewQueryRepository as IAcademicEvaluationReviewQueryRepository,
