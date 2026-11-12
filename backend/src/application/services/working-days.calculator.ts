@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { DomainException } from '../../common/exceptions/domain.exception';
 
 export interface WorkingDaysResult {
@@ -8,7 +7,6 @@ export interface WorkingDaysResult {
   holidaysCount: number;
 }
 
-@Injectable()
 export class WorkingDaysCalculator {
   /**
    * Calculates strictly Monday through Friday working days between startDate and endDate (inclusive).

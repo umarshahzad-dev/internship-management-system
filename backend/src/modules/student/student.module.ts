@@ -158,7 +158,10 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     StudentEmployerLinkService,
     StudentLogbookSubmissionService,
     StudentPdfService,
-    WorkingDaysCalculator,
+    {
+      provide: WorkingDaysCalculator,
+      useFactory: () => new WorkingDaysCalculator(),
+    },
     CompleteInternshipUseCase,
     {
       provide: IInternshipCompletionPersistence,
