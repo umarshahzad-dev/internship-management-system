@@ -1,13 +1,31 @@
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { describe, expect, it } from 'vitest';
 import { ISgkTrackingRepository } from '../../application/ports/sgk-tracking.repository.port';
+import { IFileStorage } from '../../application/ports/file-storage.port';
 import { ListSgkRecordsUseCase } from '../../application/use-cases/sgk/list-sgk-records.use-case';
 import { GetSgkHistoryUseCase } from '../../application/use-cases/sgk/get-sgk-history.use-case';
 import { ISgkStatusHistoryRepository } from '../../application/ports/sgk-status-history.repository.port';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
+import { DownloadSgkDocumentUseCase } from '../../application/use-cases/sgk/download-sgk-document.use-case';
 import { SgkModule } from './sgk.module';
 
 describe('SgkModule application wiring', () => {
+  it('constructs SGK document downloads from their existing ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (trackingRepository: unknown, internshipRepository: unknown, fileStorage: unknown) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === DownloadSgkDocumentUseCase);
+
+    expect(binding?.inject).toEqual([
+      ISgkTrackingRepository,
+      IInternshipRepository,
+      IFileStorage,
+    ]);
+    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(DownloadSgkDocumentUseCase);
+  });
+
   it('constructs SGK history queries from their existing repository ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Array<{
       provide?: unknown;
