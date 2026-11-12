@@ -13,6 +13,7 @@ import { IUserRepository } from '../../application/ports/user.repository.port';
 import { IUserSecurityStateRepository } from '../../application/ports/user-security-state.repository.port';
 import { GetMeUseCase } from '../../application/use-cases/auth/get-me.use-case';
 import { LoginUseCase } from '../../application/use-cases/auth/login.use-case';
+import { LogoutUseCase } from '../../application/use-cases/auth/logout.use-case';
 import { AuthModule } from './auth.module';
 
 describe('AuthModule application wiring', () => {
@@ -60,6 +61,22 @@ describe('AuthModule application wiring', () => {
 
     expect(binding?.inject).toEqual(dependencies);
     expect(testingModule.get(LoginUseCase)).toBeInstanceOf(LoginUseCase);
+
+    await testingModule.close();
+  });
+
+  it('resolves Logout from its existing session, refresh-token, and date ports', async () => {
+    const binding = providers.find((provider) => provider.provide === LogoutUseCase);
+    const dependencies = [ISessionRepository, IRefreshTokenRepository, IDateProvider];
+    const testingModule = await Test.createTestingModule({
+      providers: [
+        ...dependencies.map((dependency) => ({ provide: dependency, useValue: {} })),
+        binding as never,
+      ],
+    }).compile();
+
+    expect(binding?.inject).toEqual(dependencies);
+    expect(testingModule.get(LogoutUseCase)).toBeInstanceOf(LogoutUseCase);
 
     await testingModule.close();
   });

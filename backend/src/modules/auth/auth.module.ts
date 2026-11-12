@@ -118,7 +118,15 @@ import { TypeOrmDepartmentNameReader } from '../../infrastructure/repositories/t
       ],
     },
     RefreshTokenUseCase,
-    LogoutUseCase,
+    {
+      provide: LogoutUseCase,
+      useFactory: (
+        sessions: ISessionRepository,
+        refreshTokens: IRefreshTokenRepository,
+        dates: IDateProvider,
+      ) => new LogoutUseCase(sessions, refreshTokens, dates),
+      inject: [ISessionRepository, IRefreshTokenRepository, IDateProvider],
+    },
     {
       provide: GetMeUseCase,
       useFactory: (users: IUserRepository, departments: IDepartmentNameReader) =>

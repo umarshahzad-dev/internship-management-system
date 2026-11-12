@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { ISessionRepository } from '../../ports/session.repository.port';
 import { IRefreshTokenRepository } from '../../ports/refresh-token.repository.port';
 import { IDateProvider } from '../../ports/date-provider.port';
@@ -8,7 +7,6 @@ export interface LogoutInput {
   sessionId: string;
 }
 
-@Injectable()
 export class LogoutUseCase {
   constructor(
     private readonly sessionRepository: ISessionRepository,
