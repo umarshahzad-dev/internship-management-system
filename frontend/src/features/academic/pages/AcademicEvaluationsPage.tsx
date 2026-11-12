@@ -21,14 +21,11 @@ import {
   DocumentPreviewModal,
 } from '../../../components/ui'
 import { useToast } from '../../../components/ui/useToast'
-import { DailyLogAccordion } from '../components/DailyLogAccordion'
 import { EvaluationFinalizationModal } from '../components/EvaluationFinalizationModal'
 import { EvaluationRevisionModal } from '../components/EvaluationRevisionModal'
 import { ManualEvaluationModal } from '../components/ManualEvaluationModal'
-import { AcademicEmployerEvaluationSummary } from '../components/AcademicEmployerEvaluationSummary'
-import { AcademicEvaluationActionBar } from '../components/AcademicEvaluationActionBar'
 import { AcademicEvaluationQueueTable } from '../components/AcademicEvaluationQueueTable'
-import { AcademicEvaluationDetailHeader } from '../components/AcademicEvaluationDetailHeader'
+import { AcademicEvaluationDetailView } from '../components/AcademicEvaluationDetailView'
 
 export function AcademicEvaluationsPage() {
   const [activeTab] = useState('ALL')
@@ -230,52 +227,21 @@ export function AcademicEvaluationsPage() {
     return (
       <>
         <DocumentTitle title={`Staj Defteri Değerlendirme · ${detail?.student.name || ''}`} />
-        <div className="space-y-6">
-          <AcademicEvaluationDetailHeader
-            internshipId={selectedInternshipId}
-            studentName={detail?.student.name}
-            studentNumber={detail?.student.number}
-            companyName={detail?.company.name}
-            startDate={detail?.internship.startDate}
-            endDate={detail?.internship.endDate}
-            totalDays={detail?.internship.totalDays}
-            isCompleted={detail?.internship.status === 'COMPLETED'}
-            onBack={() => setSelectedInternshipId(null)}
-            onDownload={(url, filename) => void handleDownloadDoc(url, filename)}
-            onPreview={setPreviewDocument}
-          />
-
-          {detailQuery.isLoading ? (
-            <LoadingState label="Staj defteri ve kayıtlar yükleniyor…" />
-          ) : detail ? (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              {/* LEFT & CENTER: DAILY LOGS ACCORDION (8 cols) */}
-              <div className="lg:col-span-8 space-y-4">
-                <DailyLogAccordion
-                  logs={detail.logs}
-                  expandedLogs={expandedLogs}
-                  onToggle={toggleLog}
-                />
-              </div>
-
-              {/* RIGHT PANEL: EMPLOYER EVALUATION / SICIL FISI (4 cols) */}
-              <div className="lg:col-span-4 space-y-4">
-                <AcademicEmployerEvaluationSummary
-                  evaluation={detail.evaluation}
-                  isResending={resendLinkMutation.isPending}
-                  onResend={() => resendLinkMutation.mutate()}
-                  onManualUpload={() => setManualEvalModal(true)}
-                />
-              </div>
-            </div>
-          ) : null}
-
-          <AcademicEvaluationActionBar
-            canFinalize={Boolean(detail?.evaluation)}
-            onRequestRevision={() => setRevisionModal(true)}
-            onFinalize={(result) => setConfirmModal({ open: true, type: result })}
-          />
-        </div>
+        <AcademicEvaluationDetailView
+          internshipId={selectedInternshipId}
+          detail={detail}
+          isLoading={detailQuery.isLoading}
+          expandedLogs={expandedLogs}
+          isResendingEmployerLink={resendLinkMutation.isPending}
+          onBack={() => setSelectedInternshipId(null)}
+          onDownloadDocument={(url, filename) => void handleDownloadDoc(url, filename)}
+          onPreviewDocument={setPreviewDocument}
+          onToggleLog={toggleLog}
+          onResendEmployerLink={() => resendLinkMutation.mutate()}
+          onUploadManualEvaluation={() => setManualEvalModal(true)}
+          onRequestRevision={() => setRevisionModal(true)}
+          onFinalize={(result) => setConfirmModal({ open: true, type: result })}
+        />
 
         {/* FINALIZE CONFIRMATION MODAL */}
         <EvaluationFinalizationModal
