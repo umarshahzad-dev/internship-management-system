@@ -29,7 +29,12 @@ import { RolesGuard } from '../user/guards/roles.guard';
         new ListCalendarsUseCase(repository),
       inject: [IAcademicCalendarRepository],
     },
-    CreateCalendarUseCase,
+    {
+      provide: CreateCalendarUseCase,
+      useFactory: (repository: IAcademicCalendarRepository, dateProvider: IDateProvider) =>
+        new CreateCalendarUseCase(repository, dateProvider),
+      inject: [IAcademicCalendarRepository, IDateProvider],
+    },
     UpdateCalendarUseCase,
     DeleteCalendarUseCase,
     {
