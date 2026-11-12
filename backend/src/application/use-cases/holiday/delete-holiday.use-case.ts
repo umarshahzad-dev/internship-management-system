@@ -1,8 +1,6 @@
-import { Injectable } from '@nestjs/common';
 import { IHolidayRepository } from '../../ports/holiday.repository.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 
-@Injectable()
 export class DeleteHolidayUseCase {
   constructor(private readonly holidayRepository: IHolidayRepository) {}
 
