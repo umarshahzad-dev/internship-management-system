@@ -116,7 +116,11 @@ import { NodeLocalFileReader } from '../../infrastructure/services/node-local-fi
     DownloadApplicationDocumentUseCase,
     CreateDraftInternshipUseCase,
     ListInternshipsUseCase,
-    GetInternshipUseCase,
+    {
+      provide: GetInternshipUseCase,
+      useFactory: (internships: IInternshipRepository) => new GetInternshipUseCase(internships),
+      inject: [IInternshipRepository],
+    },
     UpdateDraftInternshipUseCase,
     SubmitInternshipUseCase,
     WithdrawInternshipUseCase,

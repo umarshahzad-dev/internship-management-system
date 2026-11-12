@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
@@ -28,7 +27,6 @@ export interface InternshipDetail {
   employerLogsApprovedAt: string | null;
 }
 
-@Injectable()
 export class GetInternshipUseCase {
   constructor(private readonly internshipRepository: IInternshipRepository) {}
 
