@@ -227,6 +227,59 @@ describe('Student Portal Frontend Features', () => {
     expect(screen.getByRole('button', { name: /Başvuruyu Geri Çek/i })).toBeInTheDocument()
   })
 
+  it('shows the existing completed internship result and employer evaluation', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/student/internships/internship-completed') {
+        return {
+          data: {
+            id: 'internship-completed',
+            status: 'COMPLETED',
+            startDate: '2026-06-01',
+            endDate: '2026-06-30',
+            isRemote: false,
+            scope: ['SOFTWARE'],
+            scopeOtherNote: null,
+            totalWorkingDays: 22,
+            academicNote: 'Komisyon notu',
+            academicFinalizedAt: '2026-07-02T12:00:00.000Z',
+            company: {
+              id: 'company-1', name: 'Test Company', isVerified: true,
+              taxNumber: '1234567890', city: 'Konya', address: 'Test adresi',
+              industry: 'Yazılım', contactEmail: 'company@example.test',
+              contactPhone: null, website: null,
+            },
+            supervisor: { fullName: 'Ada Yılmaz', branch: 'Yazılım', title: 'Mühendis', email: 'ada@example.test' },
+            documents: [],
+            statusHistory: [],
+            employerEvaluation: {
+              id: 'evaluation-1', employerName: 'Supervisor', submittedAt: '2026-07-01',
+              grades: { PROFESSIONALISM: 85 }, comments: 'Olumlu değerlendirme',
+            },
+            employerEvaluationStatus: 'SUBMITTED',
+            employerTokenExpiresAt: null,
+          },
+        } as never
+      }
+      if (url === '/student/internships/internship-completed/daily-logs') {
+        return { data: [] } as never
+      }
+      return { data: {} } as never
+    })
+
+    renderWithProviders(
+      <StudentInternshipDetailPage />,
+      '/student/internships/internship-completed',
+      '/student/internships/:id',
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Staj Sonuç Raporu' })).toBeInTheDocument()
+    expect(screen.getByText('Komisyon Kararı: BAŞARILI (PASS)')).toBeInTheDocument()
+    expect(screen.getByText(/Komisyon notu/)).toBeInTheDocument()
+    expect(screen.getByText('PROFESSIONALISM')).toBeInTheDocument()
+    expect(screen.getByText('85 / 100')).toBeInTheDocument()
+    expect(screen.getByText('Olumlu değerlendirme')).toBeInTheDocument()
+  })
+
   it('renders StudentCalendarPage with terms and holidays', async () => {
     vi.spyOn(api, 'get').mockResolvedValueOnce({
       data: {
