@@ -3,6 +3,7 @@ import { StudentService } from './student.service';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { StudentDashboardService } from './student-dashboard.service';
 import { TypeOrmStudentDashboardQueryRepository } from '../../infrastructure/repositories/typeorm-student-dashboard-query.repository';
+import { TypeOrmStudentApplicationDocumentRepository } from '../../infrastructure/repositories/typeorm-student-application-document.repository';
 import { StudentInternshipQueryService } from './student-internship-query.service';
 import { StudentLogbookQueryService } from './student-logbook-query.service';
 import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
@@ -205,9 +206,11 @@ describe('StudentService dashboard', () => {
       dateProvider as any,
     );
     const applicationDocumentService = new StudentApplicationDocumentService(
-      internshipRepo as any,
-      documentTypeRepo as any,
-      documentRepo as any,
+      new TypeOrmStudentApplicationDocumentRepository(
+        internshipRepo as any,
+        documentTypeRepo as any,
+        documentRepo as any,
+      ),
       fileStorage as any,
       dateProvider as any,
     );

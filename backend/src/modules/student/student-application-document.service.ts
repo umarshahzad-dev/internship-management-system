@@ -1,28 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
 import * as path from 'path';
 
+import {
+  IStudentApplicationDocumentRepository,
+  StudentApplicationDocumentRecord,
+} from '../../application/ports/student-application-document-repository.port';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { assertMimeType } from '../../common/files/validate-upload';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { ApplicationDocumentStatus } from '../../domain/enums/application-document-status.enum';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
-import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
-import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
 
 @Injectable()
 export class StudentApplicationDocumentService {
   constructor(
-    @InjectRepository(InternshipEntity)
-    private readonly internshipRepo: Repository<InternshipEntity>,
-    @InjectRepository(DocumentTypeEntity)
-    private readonly docTypeRepo: Repository<DocumentTypeEntity>,
-    @InjectRepository(ApplicationDocumentEntity)
-    private readonly appDocRepo: Repository<ApplicationDocumentEntity>,
+    private readonly applicationDocumentRepository: IStudentApplicationDocumentRepository,
     private readonly fileStorage: IFileStorage,
     private readonly dateProvider: IDateProvider,
   ) {}
@@ -33,9 +27,7 @@ export class StudentApplicationDocumentService {
     documentTypeId: string,
     file: Express.Multer.File,
   ) {
-    const internship = await this.internshipRepo.findOne({
-      where: { id: internshipId },
-    });
+    const internship = await this.applicationDocumentRepository.findInternship(internshipId);
     if (!internship) {
       throw new DomainException('NOT_FOUND', 'Staj kaydı bulunamadı', 404);
     }
@@ -53,9 +45,7 @@ export class StudentApplicationDocumentService {
       throw new DomainException('INVALID_STATE', 'Bu aşamada evrak yüklenemez', 409);
     }
 
-    const documentType = await this.docTypeRepo.findOne({
-      where: { id: documentTypeId },
-    });
+    const documentType = await this.applicationDocumentRepository.findDocumentType(documentTypeId);
     if (!documentType) {
       throw new DomainException('NOT_FOUND', 'Belge türü bulunamadı', 404);
     }
@@ -70,16 +60,13 @@ export class StudentApplicationDocumentService {
       filename,
     );
 
-    const existing = await this.appDocRepo.findOne({
-      where: { internshipId, documentTypeId },
-      order: { versionNumber: 'DESC' },
-    });
+    const existing = await this.applicationDocumentRepository.findLatestDocument(internshipId, documentTypeId);
 
     const now = this.dateProvider.now();
-    let docEntity: ApplicationDocumentEntity;
+    let docEntity: StudentApplicationDocumentRecord;
 
     if (existing) {
-      docEntity = this.appDocRepo.create({
+      docEntity = this.applicationDocumentRepository.createDocument({
         internshipId,
         documentTypeId,
         filePath: savedPath,
@@ -90,7 +77,7 @@ export class StudentApplicationDocumentService {
         uploadedAt: now,
       });
     } else {
-      docEntity = this.appDocRepo.create({
+      docEntity = this.applicationDocumentRepository.createDocument({
         internshipId,
         documentTypeId,
         filePath: savedPath,
@@ -102,7 +89,7 @@ export class StudentApplicationDocumentService {
       });
     }
 
-    await this.appDocRepo.save(docEntity);
+    await this.applicationDocumentRepository.saveDocument(docEntity);
     return {
       id: docEntity.id,
       filePath: docEntity.filePath,
@@ -113,9 +100,7 @@ export class StudentApplicationDocumentService {
   }
 
   async deleteDocument(internshipId: string, studentId: string, documentId: string) {
-    const internship = await this.internshipRepo.findOne({
-      where: { id: internshipId },
-    });
+    const internship = await this.applicationDocumentRepository.findInternship(internshipId);
     if (!internship) throw new DomainException('NOT_FOUND', 'Staj bulunamadı', 404);
     if (internship.studentId !== studentId) {
       throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
@@ -132,9 +117,7 @@ export class StudentApplicationDocumentService {
       );
     }
 
-    const doc = await this.appDocRepo.findOne({
-      where: { id: documentId, internshipId },
-    });
+    const doc = await this.applicationDocumentRepository.findDocument(documentId, internshipId);
     if (!doc) throw new DomainException('NOT_FOUND', 'Belge bulunamadı', 404);
 
     try {
@@ -143,7 +126,7 @@ export class StudentApplicationDocumentService {
       // ignore storage delete errors
     }
 
-    await this.appDocRepo.delete({ id: doc.id });
+    await this.applicationDocumentRepository.deleteDocument(doc.id);
     return { success: true };
   }
 }
