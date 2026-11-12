@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
+import { AcademicDocumentTypeFormModal } from '../components/AcademicDocumentTypeFormModal'
 import { AcademicDocumentTypesTable } from '../components/AcademicDocumentTypesTable'
 import { DocumentTitle } from '../../../routes/pages'
 import {
@@ -14,10 +15,6 @@ import {
   PageHeader,
   Panel,
   Button,
-  Modal,
-  Input,
-  Textarea,
-  Select,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -195,97 +192,28 @@ export function AcademicDocumentTypesPage() {
         </Panel>
       </div>
 
-      {/* CREATE / EDIT MODAL */}
-      <Modal
+      <AcademicDocumentTypeFormModal
         open={modalOpen}
+        editingItem={editingItem}
+        name={name}
+        setName={setName}
+        description={description}
+        setDescription={setDescription}
+        source={source}
+        setSource={setSource}
+        allowedFormatsStr={allowedFormatsStr}
+        setAllowedFormatsStr={setAllowedFormatsStr}
+        maxSizeMb={maxSizeMb}
+        setMaxSizeMb={setMaxSizeMb}
+        isRequired={isRequired}
+        setIsRequired={setIsRequired}
+        displayOrder={displayOrder}
+        setDisplayOrder={setDisplayOrder}
+        errors={errors}
+        isSaving={saveMutation.isPending}
+        onSubmit={handleSubmit}
         onClose={() => setModalOpen(false)}
-        title={editingItem ? 'Belge Türünü Düzenle' : 'Yeni Belge Türü Ekle'}
-      >
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Input
-            label="Belge Türü Adı *"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Örn: Müstehaklık Belgesi, İşyeri Kabul Yazısı"
-            error={errors.name}
-          />
-
-          <Textarea
-            label="Açıklama / Yönerge (İsteğe Bağlı)"
-            rows={2}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Öğrencinin bu belgeyi nereden ve nasıl temin edeceğine dair açıklama…"
-          />
-
-          <div className="grid grid-cols-2 gap-4">
-            <Select
-              label="Belge Kaynağı"
-              value={source}
-              onChange={(e) => setSource(e.target.value as 'EXTERNAL_UPLOAD' | 'SYSTEM_GENERATED')}
-              options={[
-                { value: 'EXTERNAL_UPLOAD', label: 'Öğrenci Yükler (Dış Belge)' },
-                { value: 'SYSTEM_GENERATED', label: 'Sistem Tarafından Üretilir' },
-              ]}
-            />
-
-            <Input
-              label="Maksimum Dosya Boyutu (MB) *"
-              type="number"
-              min={1}
-              max={25}
-              value={maxSizeMb}
-              onChange={(e) => setMaxSizeMb(Number(e.target.value))}
-              error={errors.maxSizeMb}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <Input
-              label="İzin Verilen Formatlar (Virgülle ayırın)"
-              value={allowedFormatsStr}
-              onChange={(e) => setAllowedFormatsStr(e.target.value)}
-              placeholder="pdf, jpg, png"
-            />
-
-            <Input
-              label="Görüntüleme Sırası"
-              type="number"
-              min={0}
-              value={displayOrder}
-              onChange={(e) => setDisplayOrder(Number(e.target.value))}
-            />
-          </div>
-
-          <div className="pt-2">
-            <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isRequired}
-                onChange={(e) => setIsRequired(e.target.checked)}
-                className="rounded border-gray-300 text-navy focus:ring-navy"
-              />
-              <span>Başvuru tesliminde yüklenmesi ZORUNLU belge</span>
-            </label>
-            <p className="text-[11px] text-gray-500 mt-1 pl-5">
-              İşaretlendiğinde öğrenciler bu belgeyi yüklemeden başvurularını teslim edemezler.
-            </p>
-          </div>
-
-          <div className="flex justify-end gap-2 border-t pt-3">
-            <Button variant="outline" type="button" onClick={() => setModalOpen(false)}>
-              Vazgeç
-            </Button>
-            <Button
-              variant="primary"
-              type="submit"
-              disabled={saveMutation.isPending}
-            >
-              {editingItem ? 'Güncellemeleri Kaydet' : 'Belge Türünü Oluştur'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      />
 
       {/* DELETE CONFIRM */}
       <ConfirmDialog
