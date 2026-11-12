@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { IInternshipStatusHistoryRepository } from '../../ports/internship-status-history.repository.port';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
@@ -21,7 +20,6 @@ export interface GetInternshipHistoryInput {
   currentUserDepartmentId: string | null;
 }
 
-@Injectable()
 export class GetInternshipHistoryUseCase {
   constructor(
     private readonly historyRepository: IInternshipStatusHistoryRepository,

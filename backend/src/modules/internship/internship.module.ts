@@ -123,7 +123,14 @@ import { NodeLocalFileReader } from '../../infrastructure/services/node-local-fi
     ApproveInternshipUseCase,
     RejectInternshipUseCase,
     RequestRevisionInternshipUseCase,
-    GetInternshipHistoryUseCase,
+    {
+      provide: GetInternshipHistoryUseCase,
+      useFactory: (
+        history: IInternshipStatusHistoryRepository,
+        internships: IInternshipRepository,
+      ) => new GetInternshipHistoryUseCase(history, internships),
+      inject: [IInternshipStatusHistoryRepository, IInternshipRepository],
+    },
     EmployerApproveApplicationUseCase,
     CompleteInternshipUseCase,
     FinalizeInternshipUseCase,
