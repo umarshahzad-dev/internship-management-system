@@ -147,6 +147,38 @@ describe('internship list workflow', () => {
     expect(screen.queryByRole('button', { name: 'Yeni staj başvurusu' })).not.toBeInTheDocument()
   })
 
+  it('limits student row actions to the existing status-specific paths', () => {
+    mocks.rows = [
+      { ...internshipRow('DRAFT'), id: 'draft', companyName: 'Draft Company' },
+      { ...internshipRow('REVISION_REQUESTED'), id: 'revision', companyName: 'Revision Company' },
+      { ...internshipRow('PENDING_COMMISSION'), id: 'pending', companyName: 'Pending Company' },
+      { ...internshipRow('ONGOING'), id: 'ongoing', companyName: 'Ongoing Company' },
+      { ...internshipRow('COMPLETED'), id: 'completed', companyName: 'Completed Company' },
+    ]
+
+    renderPage('STUDENT')
+
+    const draftRow = screen.getByRole('row', { name: /Draft Company/ })
+    expect(within(draftRow).getByRole('button', { name: 'Düzenle' })).toBeVisible()
+    expect(within(draftRow).getByRole('button', { name: 'Gönder' })).toBeVisible()
+
+    const revisionRow = screen.getByRole('row', { name: /Revision Company/ })
+    expect(within(revisionRow).getByRole('button', { name: 'Düzenle' })).toBeVisible()
+    expect(within(revisionRow).queryByRole('button', { name: 'Gönder' })).not.toBeInTheDocument()
+    expect(within(revisionRow).queryByRole('button', { name: 'Geri çek' })).not.toBeInTheDocument()
+
+    const pendingRow = screen.getByRole('row', { name: /Pending Company/ })
+    expect(within(pendingRow).getByRole('button', { name: 'Geri çek' })).toBeVisible()
+
+    const ongoingRow = screen.getByRole('row', { name: /Ongoing Company/ })
+    expect(within(ongoingRow).getByRole('button', { name: 'Tamamla' })).toBeVisible()
+
+    const completedRow = screen.getByRole('row', { name: /Completed Company/ })
+    expect(within(completedRow).queryByRole('button', { name: 'Düzenle' })).not.toBeInTheDocument()
+    expect(within(completedRow).queryByRole('button', { name: 'Geri çek' })).not.toBeInTheDocument()
+    expect(within(completedRow).queryByRole('button', { name: 'Tamamla' })).not.toBeInTheDocument()
+  })
+
   it('filters, sorts, and paginates the existing client-side list', () => {
     mocks.rows = [
       { ...internshipRow('ONGOING'), id: 'i-1', companyName: 'Beta', startDate: '2026-07-01' },
