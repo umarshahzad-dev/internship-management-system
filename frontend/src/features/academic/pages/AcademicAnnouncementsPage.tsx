@@ -5,14 +5,11 @@ import {
   DataToolbar,
   EmptyState,
   ErrorState,
-  Input,
   LoadingState,
-  Modal,
   PageHeader,
   Panel,
   Select,
   Table,
-  Textarea,
   Badge,
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
@@ -25,6 +22,7 @@ import {
   useUpdateAnnouncement,
 } from '../../announcement/hooks'
 import type { Announcement } from '../../announcement/api/announcement.api'
+import { AcademicAnnouncementFormModal } from '../components/AcademicAnnouncementFormModal'
 
 export function AcademicAnnouncementsPage() {
   const auth = useAuth()
@@ -199,71 +197,31 @@ export function AcademicAnnouncementsPage() {
         </Panel>
       </div>
 
-      <Modal
+      <AcademicAnnouncementFormModal
         open={modalOpen}
-        title={editing ? 'Duyuruyu Düzenle' : 'Yeni Duyuru Yayınla'}
+        isEditing={Boolean(editing)}
+        title={title}
+        content={content}
+        active={active}
+        errors={errors}
+        isSaving={create.isPending || update.isPending}
+        valid={valid}
+        onTitleChange={(value) => {
+          setTitle(value)
+          setErrors({ ...errors, title: undefined })
+        }}
+        onContentChange={(value) => {
+          setContent(value)
+          setErrors({ ...errors, content: undefined })
+        }}
+        onActiveChange={setActive}
         onClose={() => {
           setModalOpen(false)
           setEditing(null)
           setErrors({})
         }}
-      >
-        <div className="space-y-4">
-          <Input
-            label="Duyuru Başlığı *"
-            value={title}
-            error={errors.title}
-            onChange={(e) => {
-              setTitle(e.target.value)
-              setErrors({ ...errors, title: undefined })
-            }}
-            placeholder="Örn: 2026 Yaz Stajı Başvuru Evrakları Son Teslim Tarihi"
-          />
-
-          <Textarea
-            label="Duyuru Metni *"
-            rows={4}
-            value={content}
-            error={errors.content}
-            onChange={(e) => {
-              setContent(e.target.value)
-              setErrors({ ...errors, content: undefined })
-            }}
-            placeholder="Duyurunun detaylarını buraya giriniz…"
-          />
-
-          <Select
-            label="Yayın Durumu"
-            value={active}
-            onChange={(e) => setActive(e.target.value)}
-            options={[
-              { value: 'true', label: 'Hemen Yayına Al (Aktif)' },
-              { value: 'false', label: 'Taslak Olarak Kaydet' },
-            ]}
-          />
-
-          <div className="flex justify-end gap-2 border-t pt-3">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setModalOpen(false)
-                setEditing(null)
-                setErrors({})
-              }}
-            >
-              Vazgeç
-            </Button>
-            <Button
-              variant="primary"
-              loading={create.isPending || update.isPending}
-              disabled={!valid || create.isPending || update.isPending}
-              onClick={() => void save()}
-            >
-              Kaydet ve Yayınla
-            </Button>
-          </div>
-        </div>
-      </Modal>
+        onSave={() => void save()}
+      />
 
       <ConfirmDialog
         open={Boolean(deleting)}

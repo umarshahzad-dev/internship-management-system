@@ -117,4 +117,33 @@ describe('AcademicAnnouncementsPage', () => {
       })
     })
   })
+
+  it('loads an existing draft into the form and preserves its inactive edit payload', async () => {
+    renderPage()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Durum' }), {
+      target: { value: '' },
+    })
+    const draftRow = screen.getByRole('row', { name: /Bölüm taslağı/ })
+    fireEvent.click(within(draftRow).getByRole('button', { name: 'Düzenle' }))
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: 'Duyuruyu Düzenle' })).toBeVisible()
+    expect(within(dialog).getByLabelText('Duyuru Başlığı *')).toHaveValue('Bölüm taslağı')
+    expect(within(dialog).getByLabelText('Yayın Durumu')).toHaveValue('false')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet ve Yayınla' }))
+
+    await waitFor(() => {
+      expect(mocks.update).toHaveBeenCalledWith({
+        id: 'own-draft',
+        payload: {
+          title: 'Bölüm taslağı',
+          content: 'Staj başvurusu bilgileri',
+          targetRoles: ['STUDENT', 'ACADEMIC', 'ADMINISTRATIVE'],
+          departmentId: 'department-a',
+          expiresAt: null,
+          isActive: false,
+        },
+      })
+    })
+  })
 })
