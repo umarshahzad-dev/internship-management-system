@@ -1,0 +1,129 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { dirname, isAbsolute, relative, resolve } from 'node:path'
+import * as ts from 'typescript'
+import { describe, expect, it } from 'vitest'
+
+const sourceRoot = resolve(process.cwd(), 'src')
+
+function getProductionSourceFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const entryPath = resolve(directory, entry.name)
+
+    if (entry.isDirectory()) {
+      return getProductionSourceFiles(entryPath)
+    }
+
+    if (
+      entry.isFile() &&
+      entry.name.endsWith('.ts') &&
+      !entry.name.endsWith('.spec.ts') &&
+      !entry.name.endsWith('.test.ts')
+    ) {
+      return [entryPath]
+    }
+
+    return []
+  })
+}
+
+function getModuleSpecifiers(filePath: string): string[] {
+  const source = readFileSync(filePath, 'utf8')
+  const syntaxTree = ts.createSourceFile(
+    filePath,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  )
+  const specifiers: string[] = []
+
+  function visit(node: ts.Node) {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      specifiers.push(node.moduleSpecifier.text)
+    }
+
+    if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) && node.expression.text === 'require')) &&
+      node.arguments.length > 0 &&
+      ts.isStringLiteral(node.arguments[0])
+    ) {
+      specifiers.push(node.arguments[0].text)
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(syntaxTree)
+  return specifiers
+}
+
+function resolveLocalImport(filePath: string, specifier: string): string | null {
+  if (specifier.startsWith('.')) {
+    return resolve(dirname(filePath), specifier)
+  }
+
+  if (specifier.startsWith('src/')) {
+    return resolve(sourceRoot, specifier.slice('src/'.length))
+  }
+
+  return null
+}
+
+function isInsideDirectory(filePath: string, directoryPath: string): boolean {
+  const pathFromDirectory = relative(directoryPath, filePath)
+  return pathFromDirectory !== '' && !pathFromDirectory.startsWith('..') && !isAbsolute(pathFromDirectory)
+}
+
+function findForbiddenDependencies(
+  layer: 'domain' | 'application',
+  forbiddenDirectories: string[],
+  forbiddenPackages: RegExp[],
+): string[] {
+  const layerDirectory = resolve(sourceRoot, layer)
+  const files = getProductionSourceFiles(layerDirectory)
+
+  return files.flatMap((filePath) =>
+    getModuleSpecifiers(filePath).flatMap((specifier) => {
+      const localTarget = resolveLocalImport(filePath, specifier)
+      const importsForbiddenDirectory =
+        localTarget !== null &&
+        forbiddenDirectories.some((directory) =>
+          isInsideDirectory(localTarget, resolve(sourceRoot, directory)),
+        )
+      const importsForbiddenPackage = forbiddenPackages.some((pattern) =>
+        pattern.test(specifier),
+      )
+
+      return importsForbiddenDirectory || importsForbiddenPackage
+        ? [`${relative(sourceRoot, filePath)} -> ${specifier}`]
+        : []
+    }),
+  )
+}
+
+describe('backend dependency direction', () => {
+  it('keeps domain code independent of application, infrastructure, and framework code', () => {
+    const violations = findForbiddenDependencies(
+      'domain',
+      ['application', 'infrastructure', 'modules'],
+      [/^@nestjs\//, /^typeorm$/, /^express$/, /^fastify$/],
+    )
+
+    expect(violations).toEqual([])
+  })
+
+  it('keeps application code independent of infrastructure and Nest TypeORM adapters', () => {
+    const violations = findForbiddenDependencies(
+      'application',
+      ['infrastructure', 'modules'],
+      [/^@nestjs\/typeorm$/, /^typeorm$/],
+    )
+
+    expect(violations).toEqual([])
+  })
+})
