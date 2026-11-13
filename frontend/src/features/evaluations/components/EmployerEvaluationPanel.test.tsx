@@ -68,4 +68,44 @@ describe('EmployerEvaluationPanel', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Bağlantı oluşturulamadı')
   })
+
+  it('encodes the selected scan and calls the completion callback after saving', async () => {
+    mocks.submitManualEmployerEvaluation.mockResolvedValue(undefined)
+    const onEvaluationSubmitted = vi.fn()
+    render(
+      <EmployerEvaluationPanel
+        internshipId="internship-1"
+        onEvaluationSubmitted={onEvaluationSubmitted}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText('İşveren adı'), {
+      target: { value: 'Ada Employer' },
+    })
+    for (const [, label] of employerEvaluationCriteria) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: 'B' } })
+    }
+    const scannedFile = new File(['pdf bytes'], 'sicil.pdf', { type: 'application/pdf' })
+    vi.spyOn(scannedFile, 'arrayBuffer').mockResolvedValue(
+      new TextEncoder().encode('pdf bytes').buffer,
+    )
+    fireEvent.change(screen.getByLabelText('Taranmış sicil fişi (isteğe bağlı)'), {
+      target: { files: [scannedFile] },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Manuel değerlendirmeyi kaydet' }))
+
+    await waitFor(() =>
+      expect(mocks.submitManualEmployerEvaluation).toHaveBeenCalledWith(
+        'internship-1',
+        expect.objectContaining({
+          scannedPdfBase64: 'cGRmIGJ5dGVz',
+          grades: Object.fromEntries(
+            employerEvaluationCriteria.map(([key]) => [key, { letter: 'B' }]),
+          ),
+        }),
+      ),
+    )
+    expect(onEvaluationSubmitted).toHaveBeenCalledOnce()
+  })
 })
