@@ -25,6 +25,7 @@ import {
   buildFilledStudentApplicationDraftPayload,
   buildStudentApplicationDraftPayload,
 } from '../model/application-payload'
+import { extractApplicationErrorMessage } from '../model/application-error'
 import { calculateApplicationWorkingDays } from '../model/application-working-days'
 import { isRequiredApplicationDocument } from '../model/application-documents'
 import {
@@ -55,22 +56,6 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [internshipId, setInternshipId] = useState<string | null>(existingInternshipId || null)
   const [submitError, setSubmitError] = useState<string | null>(null)
-
-  const extractErrorMessage = (err: unknown, fallback: string): string => {
-    if (!err) return fallback
-    const anyErr = err as {
-      message?: string
-      response?: { data?: { error?: { message?: unknown }; message?: unknown } }
-    }
-    const raw = anyErr.response?.data?.error?.message ?? anyErr.response?.data?.message ?? anyErr.message
-    if (Array.isArray(raw)) {
-      return raw.map((m) => String(m)).join('\n')
-    }
-    if (typeof raw === 'string' && raw.trim()) {
-      return raw
-    }
-    return fallback
-  }
 
   // Step 1 State: Company & Supervisor
   const [companyMode, setCompanyMode] = useState<'SELECT' | 'NEW'>('SELECT')
@@ -213,7 +198,7 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
       addToast({ variant: 'success', title: 'Başvuru taslağı kaydedildi.' })
     },
     onError: (err: unknown) => {
-      const msg = extractErrorMessage(err, 'Taslak kaydedilemedi.')
+      const msg = extractApplicationErrorMessage(err, 'Taslak kaydedilemedi.')
       setSubmitError(msg)
       addToast({ variant: 'error', title: msg })
     },
@@ -269,7 +254,7 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
       navigate('/student/dashboard')
     },
     onError: (err: unknown) => {
-      const msg = extractErrorMessage(err, 'Başvuru tamamlanamadı.')
+      const msg = extractApplicationErrorMessage(err, 'Başvuru tamamlanamadı.')
       setSubmitError(msg)
       addToast({ variant: 'error', title: msg })
     },
@@ -304,7 +289,7 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
       void queryClient.invalidateQueries({ queryKey: ['student', 'internship', internshipId] })
     },
     onError: (err: unknown) => {
-      const msg = extractErrorMessage(err, 'Belge yüklenemedi.')
+      const msg = extractApplicationErrorMessage(err, 'Belge yüklenemedi.')
       setSubmitError(msg)
       addToast({ variant: 'error', title: msg })
     },
