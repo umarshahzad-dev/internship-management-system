@@ -1,0 +1,1 @@
+export { AcademicScoringPage } from './AcademicScoringPage'

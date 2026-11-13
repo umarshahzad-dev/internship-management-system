@@ -1,1 +1,1 @@
-export * from '../../catalogs/api/catalogs'
+export * from '../../catalogs/api'

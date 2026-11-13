@@ -1,2 +1,2 @@
-export { SgkPage } from '../sgk/pages/SgkPage'
+export { SgkPage } from '../sgk'
 export { getSgkStatusOptions, resolveSgkRowStatus } from '../sgk'

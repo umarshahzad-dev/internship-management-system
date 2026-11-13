@@ -1,1 +1,1 @@
-export { AcademicScoringPage as ScoringPage } from '../academic/pages/AcademicScoringPage'
+export { AcademicScoringPage as ScoringPage } from '../academic/pages'

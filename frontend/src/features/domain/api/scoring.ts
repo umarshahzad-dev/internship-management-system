@@ -1,1 +1,1 @@
-export { fetchInternshipGrade, submitAcademicScore } from '../../academic/api/scoring'
+export { fetchInternshipGrade, submitAcademicScore } from '../../academic/api'

@@ -1,1 +1,1 @@
-export { PdfDownloadPage } from '../shared/pages/PdfDownloadPage'
+export { PdfDownloadPage } from '../shared/pages'

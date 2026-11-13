@@ -56,3 +56,4 @@ export type {
 } from './archive'
 export { fetchAcademicProfile, updateAcademicProfile } from './profile'
 export type { AcademicProfileData, UpdateAcademicProfileInput } from './profile'
+export { fetchInternshipGrade, submitAcademicScore } from './scoring'

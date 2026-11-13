@@ -1,1 +1,1 @@
-export { ReadOnlyCatalogPage } from '../catalogs/pages/ReadOnlyCatalogPage'
+export { ReadOnlyCatalogPage } from '../catalogs/pages'

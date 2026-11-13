@@ -1,2 +1,2 @@
-export { ProfilePage } from '../profile/pages/ProfilePage'
-export { formatUnitDepartment } from '../profile/model/profile-formatters'
+export { ProfilePage } from '../profile/pages'
+export { formatUnitDepartment } from '../profile/model'
