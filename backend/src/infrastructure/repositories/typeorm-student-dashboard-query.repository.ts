@@ -13,6 +13,7 @@ import { HolidayEntity } from '../database/entities/holiday.entity';
 import { InternshipEntity } from '../database/entities/internship.entity';
 import { InternshipStatusHistoryEntity } from '../database/entities/internship-status-history.entity';
 import { UserEntity } from '../database/entities/user.entity';
+import { getHolidayWhere } from './student-holiday-scope';
 
 @Injectable()
 export class TypeOrmStudentDashboardQueryRepository implements IStudentDashboardQueryRepository {
@@ -41,7 +42,7 @@ export class TypeOrmStudentDashboardQueryRepository implements IStudentDashboard
   }
 
   findWorkingHolidays(departmentId: string | null) {
-    return this.holidays.find({ where: this.holidayScope(departmentId) });
+    return this.holidays.find({ where: getHolidayWhere(departmentId) });
   }
 
   countDailyLogs(internshipId: string) {
@@ -93,14 +94,8 @@ export class TypeOrmStudentDashboardQueryRepository implements IStudentDashboard
 
   findCalendarHolidays(departmentId: string | null) {
     return this.holidays.find({
-      where: this.holidayScope(departmentId),
+      where: getHolidayWhere(departmentId),
       order: { holidayDate: 'ASC' },
     });
-  }
-
-  private holidayScope(departmentId: string | null) {
-    return departmentId
-      ? [{ departmentId }, { departmentId: IsNull() }]
-      : [{ departmentId: IsNull() }];
   }
 }
