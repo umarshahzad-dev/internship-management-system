@@ -2,6 +2,7 @@ import { AcademicCalendar } from '../../../domain/entities/academic-calendar.ent
 import { IAcademicCalendarRepository } from '../../ports/academic-calendar.repository.port';
 import { IDateProvider } from '../../ports/date-provider.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
+import { mapCalendarResult } from '../../mappers/calendar-result.mapper';
 
 export interface UpdateCalendarInput {
   calendarId: string;
@@ -46,13 +47,6 @@ export class UpdateCalendarUseCase {
     );
 
     const saved = await this.calendarRepository.update(updated);
-    return {
-      id: saved.id,
-      termName: saved.termName,
-      applicationStart: saved.applicationStart.toISOString().slice(0, 10),
-      applicationEnd: saved.applicationEnd.toISOString().slice(0, 10),
-      internshipStart: saved.internshipStart.toISOString().slice(0, 10),
-      internshipEnd: saved.internshipEnd.toISOString().slice(0, 10),
-    };
+    return mapCalendarResult(saved);
   }
 }

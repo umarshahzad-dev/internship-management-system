@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { AcademicCalendar } from '../../../domain/entities/academic-calendar.entity';
 import { IAcademicCalendarRepository } from '../../ports/academic-calendar.repository.port';
 import { IDateProvider } from '../../ports/date-provider.port';
+import { mapCalendarResult } from '../../mappers/calendar-result.mapper';
 
 export interface CreateCalendarInput {
   termName: string;
@@ -40,17 +41,6 @@ export class CreateCalendarUseCase {
     );
 
     const saved = await this.calendarRepository.create(calendar);
-    return this.toResult(saved);
-  }
-
-  private toResult(calendar: AcademicCalendar): CreateCalendarResult {
-    return {
-      id: calendar.id,
-      termName: calendar.termName,
-      applicationStart: calendar.applicationStart.toISOString().slice(0, 10),
-      applicationEnd: calendar.applicationEnd.toISOString().slice(0, 10),
-      internshipStart: calendar.internshipStart.toISOString().slice(0, 10),
-      internshipEnd: calendar.internshipEnd.toISOString().slice(0, 10),
-    };
+    return mapCalendarResult(saved);
   }
 }
