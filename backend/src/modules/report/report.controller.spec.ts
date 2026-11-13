@@ -252,4 +252,31 @@ describe('ReportController export', () => {
       vi.useRealTimers();
     }
   });
+
+  it('preserves an empty CSV body for an unsupported report type', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-05-06T12:00:00.000Z'));
+    try {
+      const { controller } = createController({ internships: [], users: [], companies: [] });
+      const response = { setHeader: vi.fn(), send: vi.fn(), end: vi.fn() };
+
+      await controller.exportReport(
+        { user: { role: UserRole.ADMIN } } as never,
+        response as never,
+        'unsupported',
+        'csv',
+      );
+
+      expect(response.setHeader).toHaveBeenNthCalledWith(1, 'Content-Type', 'text/csv; charset=utf-8');
+      expect(response.setHeader).toHaveBeenNthCalledWith(
+        2,
+        'Content-Disposition',
+        'attachment; filename="rapor_unsupported_2026-05-06.csv"',
+      );
+      expect(response.send).toHaveBeenCalledWith('');
+      expect(response.end).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

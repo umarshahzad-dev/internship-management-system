@@ -61,5 +61,5 @@ export function renderReportCsv(
     csvContent = rows.join('\n');
   }
 
-  return '\uFEFF' + csvContent;
+  return csvContent ? '\uFEFF' + csvContent : csvContent;
 }

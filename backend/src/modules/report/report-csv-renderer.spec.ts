@@ -39,7 +39,7 @@ describe('renderReportCsv', () => {
     );
   });
 
-  it('preserves the empty BOM-only output for an unsupported type', () => {
-    expect(renderReportCsv('unknown', { internships: [], users: [], companies: [] })).toBe('\uFEFF');
+  it('preserves the empty output for an unsupported type', () => {
+    expect(renderReportCsv('unknown', { internships: [], users: [], companies: [] })).toBe('');
   });
 });
