@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Badge, DataToolbar, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Table } from '../../../components/ui'
 import type { TableColumn } from '../../../components/ui/Table'
-import { announcementApi, type AdministrativeAnnouncement } from '../../announcement/api/announcement.api'
-import { matchesAnnouncementSearch } from '../../announcement/model/announcement-search'
+import { announcementApi, matchesAnnouncementSearch, type AdministrativeAnnouncement } from '../../announcement'
 import { DocumentTitle } from '../../../routes/pages'
 
 const announcementColumns: TableColumn<AdministrativeAnnouncement>[] = [

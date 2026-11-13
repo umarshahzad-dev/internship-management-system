@@ -10,7 +10,7 @@ import {
 import { NavLink } from 'react-router-dom'
 import { Badge, EmptyState, ErrorState, LoadingState, PageHeader, Panel } from '../../components/ui'
 import { DocumentTitle } from '../../routes/pages'
-import { AnnouncementPanel } from '../announcement/components/AnnouncementPanel'
+import { AnnouncementPanel } from '../announcement'
 import type { UserRole } from '../auth/auth.types'
 import { useAdminDepartment } from '../departments/department-context'
 import { fetchDashboardOperations } from './api/dashboard'

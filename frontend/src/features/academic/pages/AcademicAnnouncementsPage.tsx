@@ -14,14 +14,14 @@ import {
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
 import { useAuth } from '../../auth/auth-context'
-import { matchesAnnouncementSearch } from '../../announcement/model/announcement-search'
 import {
+  matchesAnnouncementSearch,
   useAdminAnnouncements,
   useCreateAnnouncement,
   useDeleteAnnouncement,
   useUpdateAnnouncement,
-} from '../../announcement/hooks'
-import type { Announcement } from '../../announcement/api/announcement.api'
+  type Announcement,
+} from '../../announcement'
 import { AcademicAnnouncementFormModal } from '../components/AcademicAnnouncementFormModal'
 
 export function AcademicAnnouncementsPage() {
