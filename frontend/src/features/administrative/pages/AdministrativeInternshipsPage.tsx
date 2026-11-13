@@ -16,8 +16,7 @@ import { downloadBlob } from '../../../lib/download-blob'
 import { DocumentTitle } from '../../../routes/pages'
 import { AdministrativeInternshipDetailModal } from '../components/AdministrativeInternshipDetailModal'
 import { AdministrativeInternshipsTable } from '../components/AdministrativeInternshipsTable'
-import { matchesInternshipEndingWindow } from '../model/internship-ending-window'
-import { matchesAdministrativeSgkSearch } from '../model/administrative-sgk-search'
+import { filterAdministrativeInternshipArchive } from '../model/internship-archive-filter'
 import type { InternshipArchiveItem } from '../components/AdministrativeInternshipsTable'
 
 const statusOptions = [
@@ -53,19 +52,11 @@ export function AdministrativeInternshipsPage() {
 
   const allRows = query.data ?? []
 
-  const filteredRows = allRows.filter((row) => {
-    const matchesSearch = matchesAdministrativeSgkSearch(row, search)
-
-    const rowStatus = row.internshipStatus || row.status || ''
-    const matchesStatus = !statusFilter || rowStatus === statusFilter
-    const matchesTerm = !termFilter || (row.startDate?.startsWith(termFilter) ?? false)
-    const matchesEndingWindow = matchesInternshipEndingWindow(
-      rowStatus,
-      row.endDate,
-      endingWithin,
-    )
-
-    return matchesSearch && matchesStatus && matchesTerm && matchesEndingWindow
+  const filteredRows = filterAdministrativeInternshipArchive(allRows, {
+    search,
+    status: statusFilter,
+    term: termFilter,
+    endingWithin,
   })
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize))
