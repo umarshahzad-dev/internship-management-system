@@ -4,7 +4,6 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   Button,
   ErrorState,
-  Input,
   LoadingState,
   PageHeader,
   Panel,
@@ -17,6 +16,7 @@ import { queryClient } from '../../../lib/query-client'
 import { queryKeys } from '../../../lib/query-keys'
 import { ProfilePhotoUpload } from '../components/ProfilePhotoUpload'
 import { ProfilePasswordChangeModal } from '../components/ProfilePasswordChangeModal'
+import { ProfileContactDetailsForm } from '../components/ProfileContactDetailsForm'
 import { Building, Lock, Mail, Shield } from 'lucide-react'
 import { changePassword } from '../../auth/auth.service'
 import { fetchCurrentUserProfile, fetchProfileDepartments, updateUserProfile } from '../api/user-profile'
@@ -215,67 +215,20 @@ export function ProfilePage() {
 
           {/* Contact Details & Password */}
           <div className="lg:col-span-2 space-y-6">
-            <Panel
-              title="Kişisel ve İletişim Bilgileri"
-              description="Sistem bildirimleri ve kurum içi iletişim için bilgilerinizi güncel tutun."
-            >
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  if (dirty) void mutation.mutateAsync()
-                }}
-                className="space-y-4"
-              >
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Input
-                    label="Ad"
-                    value={firstName}
-                    disabled
-                    helperText="Ad ve soyad kurumsal kayıtlardan gelir, değiştirilemez."
-                  />
-                  <Input
-                    label="Soyad"
-                    value={lastName}
-                    disabled
-                  />
-                </div>
-
-                <div>
-                  <Input
-                    label="İletişim Telefonu"
-                    type="tel"
-                    placeholder="0 (5XX) XXX XX XX"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    helperText="Dahili veya cep telefonu numarası"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    İkametgah / Ofis Adresi
-                  </label>
-                  <textarea
-                    rows={3}
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/20"
-                    placeholder="Bina, Kat, Oda no veya İkamet adresi"
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                  />
-                </div>
-
-                <div className="flex justify-end pt-2">
-                  <Button
-                    type="submit"
-                    id="save-profile-btn"
-                    disabled={!dirty || mutation.isPending}
-                    loading={mutation.isPending}
-                  >
-                    Değişiklikleri kaydet
-                  </Button>
-                </div>
-              </form>
-            </Panel>
+            <ProfileContactDetailsForm
+              firstName={firstName}
+              lastName={lastName}
+              phone={phone}
+              address={address}
+              dirty={dirty}
+              isSaving={mutation.isPending}
+              onPhoneChange={setPhone}
+              onAddressChange={setAddress}
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (dirty) void mutation.mutateAsync()
+              }}
+            />
 
             <Panel
               title="Hesap Güvenliği"
