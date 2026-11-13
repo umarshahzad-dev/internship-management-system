@@ -22,7 +22,7 @@ import {
 } from '../routes/route-permissions'
 import { MobileNavigation } from './MobileNavigation'
 import { DepartmentSelector } from '../features/admin/components/DepartmentSelector'
-import { NotificationBell } from '../components/NotificationBell'
+import { NotificationBell } from '../features/notifications/components/NotificationBell'
 import { useAuth } from '../features/auth/auth-context'
 import { fetchStudentDashboard } from '../features/student/api/dashboard'
 import ktunLogo from '../assets/ktun-icon.png'

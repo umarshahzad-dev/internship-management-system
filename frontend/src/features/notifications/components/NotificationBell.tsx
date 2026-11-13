@@ -2,15 +2,15 @@ import { useState, useRef, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { Bell, Check, CheckCheck } from 'lucide-react'
-import { useAuth } from '../features/auth/auth-context'
+import { useAuth } from '../../auth/auth-context'
 import {
   fetchNotifications,
   markAllNotificationsRead,
   markNotificationRead,
-} from '../features/notifications/api/notifications'
-import type { AppNotificationItem, NotificationsResponse } from '../features/notifications/api/notifications'
+} from '../api/notifications'
+import type { AppNotificationItem, NotificationsResponse } from '../api/notifications'
 
-export type { AppNotificationItem } from '../features/notifications/api/notifications'
+export type { AppNotificationItem } from '../api/notifications'
 
 export function NotificationBell() {
   const { user } = useAuth()
