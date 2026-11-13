@@ -1,36 +1,23 @@
 import { Badge } from '../../../components/ui'
 
-export function AdministrativeInternshipStatusBadge({ status }: { status?: string }) {
-  const variant: 'info' | 'success' | 'warning' | 'danger' =
-    status === 'COMPLETED' || status === 'GRADED'
-      ? 'success'
-      : status === 'ONGOING' || status === 'ACTIVE'
-        ? 'info'
-        : status === 'APPROVED_PENDING_SGK'
-          ? 'danger'
-          : 'warning'
+type StatusPresentation = {
+  variant: 'info' | 'success' | 'warning' | 'danger'
+  label: string
+}
 
-  let label: string
-  switch (status) {
-    case 'APPROVED_PENDING_SGK':
-      label = 'SGK Bekleyen'
-      break
-    case 'ONGOING':
-    case 'ACTIVE':
-      label = 'Aktif Staj'
-      break
-    case 'EVALUATION':
-      label = 'Değerlendirme'
-      break
-    case 'GRADED':
-      label = 'Notlandırıldı'
-      break
-    case 'COMPLETED':
-      label = 'Tamamlandı'
-      break
-    default:
-      label = status || '—'
-  }
+const statusPresentations: Record<string, StatusPresentation> = {
+  APPROVED_PENDING_SGK: { variant: 'danger', label: 'SGK Bekleyen' },
+  ONGOING: { variant: 'info', label: 'Aktif Staj' },
+  ACTIVE: { variant: 'info', label: 'Aktif Staj' },
+  EVALUATION: { variant: 'warning', label: 'Değerlendirme' },
+  GRADED: { variant: 'success', label: 'Notlandırıldı' },
+  COMPLETED: { variant: 'success', label: 'Tamamlandı' },
+}
+
+export function AdministrativeInternshipStatusBadge({ status }: { status?: string }) {
+  const presentation = status ? statusPresentations[status] : undefined
+  const variant = presentation?.variant ?? 'warning'
+  const label = presentation?.label ?? (status || '—')
 
   return <Badge variant={variant}>{label}</Badge>
 }
