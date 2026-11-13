@@ -11,7 +11,7 @@ import {
   Select,
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
-import { buildDocumentChecklist } from '../../internships/priority3'
+import { buildDocumentChecklist } from '../../internships/model/documents'
 import {
   useCompanies,
   useInternshipDocuments,

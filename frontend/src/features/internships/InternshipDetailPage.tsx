@@ -29,7 +29,7 @@ import {
   useInternship,
   useUpdateDailyLog,
 } from './internship.queries'
-import { groupDailyLogs } from './priority3'
+import { groupDailyLogs } from './model/daily-logs'
 import { internshipStatusLabels } from './internship.types'
 
 interface InternshipDetailPageProps {

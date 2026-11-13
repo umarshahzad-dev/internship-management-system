@@ -1,6 +1,6 @@
 import { api, unwrapPaginated } from '../../../lib/api'
 import type { DailyLog, InternshipDetail, InternshipListItem } from '../internship.types'
-import type { ApplicationDocument, RequiredDocumentType } from '../priority3'
+import type { ApplicationDocument, RequiredDocumentType } from '../model/documents'
 
 export interface CompanyListItem {
   id: string

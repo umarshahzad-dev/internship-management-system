@@ -5,7 +5,7 @@ import {
   officialTemplateDocuments,
   resolveStudentDocumentHref,
   studentOperationsDocuments,
-} from '../../internships/priority3'
+} from '../model/operations-documents'
 
 const completionStatuses = new Set(['EVALUATION', 'GRADED', 'COMPLETED'])
 

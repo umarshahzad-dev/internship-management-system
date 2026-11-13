@@ -3,7 +3,10 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { PdfDownloadPage } from '../domain/PdfDownloadPage'
 import { canAccessRoute } from '../../routes/route-permissions'
-import { resolveStudentDocumentHref, studentOperationsDocuments } from './priority3'
+import {
+  resolveStudentDocumentHref,
+  studentOperationsDocuments,
+} from '../student/model/operations-documents'
 
 vi.mock('../../lib/api', () => ({
   api: { get: vi.fn() },

@@ -23,7 +23,10 @@ import { canReviewDocuments } from '../../../routes/capabilities'
 import { DocumentTitle } from '../../../routes/pages'
 import type { UserRole } from '../../auth/auth.types'
 import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
-import { buildDocumentChecklist, type ApplicationDocument } from '../priority3'
+import {
+  buildDocumentChecklist,
+  type ApplicationDocument,
+} from '../model/documents'
 import {
   fetchInternshipDocuments,
   fetchRequiredDocumentTypes,
@@ -31,8 +34,8 @@ import {
   uploadInternshipDocument,
 } from '../api/documents'
 
-export type { ApplicationDocument, RequiredDocumentType } from '../priority3'
-export { buildDocumentChecklist } from '../priority3'
+export type { ApplicationDocument, RequiredDocumentType } from '../model/documents'
+export { buildDocumentChecklist } from '../model/documents'
 
 // oxlint-disable-next-line react(only-export-components)
 export function canReviewApplicationDocument(role: UserRole, status?: string) {
