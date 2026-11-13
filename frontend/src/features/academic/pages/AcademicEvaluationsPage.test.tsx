@@ -211,4 +211,59 @@ describe('AcademicEvaluationsPage', () => {
       variant: 'success',
     })
   })
+
+  it('rejects non-PDF scans and preserves the current PDF data-URL request field', async () => {
+    mockEvaluationReads(evaluationDetail(null))
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Değerlendir' }))
+    await screen.findByText('İşveren henüz dijital değerlendirme bağlantısını onaylamadı.')
+    fireEvent.click(screen.getByRole('button', { name: 'Elden Sicil Fişi Yükle' }))
+
+    const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]')
+    expect(fileInput).not.toBeNull()
+    if (!fileInput) return
+
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['not a PDF'], 'notes.txt', { type: 'text/plain' })] },
+    })
+    expect(mockToast.addToast).toHaveBeenLastCalledWith({
+      title: 'Geçersiz Dosya',
+      message: 'Yalnızca PDF dosyası yükleyebilirsiniz.',
+      variant: 'error',
+    })
+
+    const readAsDataURL = FileReader.prototype.readAsDataURL
+    let finishFileRead!: () => void
+    const fileRead = new Promise<void>((resolve) => {
+      finishFileRead = resolve
+    })
+    vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(function (
+      this: FileReader,
+      file: Blob,
+    ) {
+      this.addEventListener('load', finishFileRead, { once: true })
+      readAsDataURL.call(this, file)
+    })
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['pdf bytes'], 'sicil.pdf', { type: 'application/pdf' })] },
+    })
+    await fileRead
+    await screen.findByText('Seçilen dosya: sicil.pdf')
+    fireEvent.change(screen.getByLabelText('Değerlendiren İş Yeri Yetkilisi / Amir Adı *'), {
+      target: { value: 'Ayşe Yılmaz' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet ve Sisteme Aktar' }))
+
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith(
+        '/academic/evaluations/internship-1/manual-evaluation',
+        expect.objectContaining({
+          employerName: 'Ayşe Yılmaz',
+          scannedPdfBase64: 'data:application/pdf;base64,cGRmIGJ5dGVz',
+        }),
+      )
+    })
+  })
 })
