@@ -81,4 +81,28 @@ describe('AcademicResourcesPage', () => {
     })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
+
+  it('shows existing resource details and confirms before requesting deletion', async () => {
+    mocks.fetchResources.mockResolvedValue([
+      {
+        id: 'resource-1',
+        title: 'Staj Kılavuzu',
+        description: 'Öğrenci için yardımcı doküman',
+        sizeBytes: 1024 * 1024,
+      },
+    ])
+    renderPage()
+
+    expect(await screen.findByText('Staj Kılavuzu')).toBeVisible()
+    expect(screen.getByText('Öğrenci için yardımcı doküman')).toBeVisible()
+    expect(screen.getByText('1 MB')).toBeVisible()
+    const resourceCard = screen.getByText('Staj Kılavuzu').closest('div.flex.flex-col')
+    fireEvent.click(within(resourceCard as HTMLElement).getAllByRole('button')[0])
+
+    expect(screen.getByRole('heading', { name: 'Dokümanı Sil' })).toBeVisible()
+    expect(mocks.deleteResource).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Evet, Sil' }))
+
+    await waitFor(() => expect(mocks.deleteResource.mock.calls[0]?.[0]).toBe('resource-1'))
+  })
 })
