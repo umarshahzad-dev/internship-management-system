@@ -4,5 +4,5 @@ export {
   InternshipDocumentsPage as AcademicDocumentReviewPage,
   buildDocumentChecklist,
   canReviewApplicationDocument,
-} from '../internships/pages/InternshipDocumentsPage'
-export type { ApplicationDocument, RequiredDocumentType } from '../internships/pages/InternshipDocumentsPage'
+} from '../internships/pages'
+export type { ApplicationDocument, RequiredDocumentType } from '../internships/pages'
