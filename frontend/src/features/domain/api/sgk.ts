@@ -1,1 +1,1 @@
-export * from '../../sgk/api/sgk'
+export * from '../../sgk'

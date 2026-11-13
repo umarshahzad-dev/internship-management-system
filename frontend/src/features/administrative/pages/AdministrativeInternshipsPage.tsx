@@ -11,7 +11,7 @@ import {
   Pagination,
   Select,
 } from '../../../components/ui'
-import { fetchAdministrativeSgkRows, fetchSgkDocument } from '../../sgk/api/sgk'
+import { fetchAdministrativeSgkRows, fetchSgkDocument } from '../../sgk'
 import { downloadBlob } from '../../../lib/download-blob'
 import { DocumentTitle } from '../../../routes/pages'
 import { AdministrativeInternshipDetailModal } from '../components/AdministrativeInternshipDetailModal'

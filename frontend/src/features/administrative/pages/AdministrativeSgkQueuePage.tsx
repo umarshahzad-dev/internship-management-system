@@ -12,7 +12,7 @@ import {
   exportAdministrativeSgkQueue,
   fetchAdministrativeSgkQueue,
   fetchSgkDocument,
-} from '../../sgk/api/sgk'
+} from '../../sgk'
 
 interface SgkQueueItem extends SgkItemContext {
   documentPath?: string | null

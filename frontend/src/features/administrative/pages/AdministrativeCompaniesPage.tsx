@@ -11,7 +11,7 @@ import {
   Table,
 } from '../../../components/ui'
 import type { TableColumn } from '../../../components/ui/Table'
-import { fetchAdministrativeSgkRows } from '../../sgk/api/sgk'
+import { fetchAdministrativeSgkRows } from '../../sgk'
 import { DocumentTitle } from '../../../routes/pages'
 import {
   buildDepartmentCompanyList,
