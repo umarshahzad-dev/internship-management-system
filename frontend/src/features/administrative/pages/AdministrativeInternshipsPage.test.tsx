@@ -1,9 +1,12 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../../lib/api'
 import { AdministrativeInternshipsPage } from './AdministrativeInternshipsPage'
+
+const { mockDownloadBlob } = vi.hoisted(() => ({ mockDownloadBlob: vi.fn() }))
+vi.mock('../../../lib/download-blob', () => ({ downloadBlob: mockDownloadBlob }))
 
 const archiveRow = {
   id: 'sgk-row-1',
@@ -33,7 +36,10 @@ function renderPage(initialEntry = '/') {
 }
 
 describe('AdministrativeInternshipsPage', () => {
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    mockDownloadBlob.mockReset()
+  })
 
   it('shows the archive row and opens its read-only detail modal', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({ data: [archiveRow] } as never)
@@ -54,6 +60,29 @@ describe('AdministrativeInternshipsPage', () => {
     expect(await screen.findByText('Staj Detayı (Salt Okunur)')).toBeVisible()
     expect(screen.getByText('Aktif Sigortalı')).toBeVisible()
     expect(screen.getByText('Bu kayıt için henüz SGK belgesi yüklenmemiş.')).toBeVisible()
+  })
+
+  it('preserves the SGK document request and sanitized download filename', async () => {
+    const document = new Blob(['sgk document'])
+    const get = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/sgk') {
+        return { data: [{ ...archiveRow, documentPath: '/documents/sgk.pdf' }] } as never
+      }
+      if (url === '/sgk/sgk-row-1/document') return { data: document } as never
+      return { data: [] } as never
+    })
+
+    renderPage()
+    const row = await screen.findByRole('row', { name: /Ada Student/ })
+    fireEvent.click(within(row).getByRole('button', { name: 'Detay' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Belgeyi İndir' }))
+
+    await waitFor(() =>
+      expect(get).toHaveBeenCalledWith('/sgk/sgk-row-1/document', {
+        responseType: 'blob',
+      }),
+    )
+    expect(mockDownloadBlob).toHaveBeenCalledWith(document, 'SGK_Ise_Giris_Ada_Student.pdf')
   })
 
   it('filters the administrative archive by the existing student and company search fields', async () => {

@@ -1,12 +1,20 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { FileDown } from 'lucide-react'
-import { Badge, Button, DataToolbar, EmptyState, ErrorState, LoadingState, Modal, PageHeader, Panel, Pagination, Select } from '../../../components/ui'
+import {
+  DataToolbar,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  Panel,
+  Pagination,
+  Select,
+} from '../../../components/ui'
 import { fetchAdministrativeSgkRows, fetchSgkDocument } from '../../sgk/api/sgk'
 import { downloadBlob } from '../../../lib/download-blob'
 import { DocumentTitle } from '../../../routes/pages'
-import { AdministrativeInternshipStatusBadge } from '../components/AdministrativeInternshipStatusBadge'
+import { AdministrativeInternshipDetailModal } from '../components/AdministrativeInternshipDetailModal'
 import { AdministrativeInternshipsTable } from '../components/AdministrativeInternshipsTable'
 import { matchesInternshipEndingWindow } from '../model/internship-ending-window'
 import { matchesAdministrativeSgkSearch } from '../model/administrative-sgk-search'
@@ -148,82 +156,11 @@ export function AdministrativeInternshipsPage() {
         )}
       </Panel>
 
-      {/* Read-Only Detail Modal */}
-      <Modal
-        open={Boolean(detailRow)}
-        title="Staj Detayı (Salt Okunur)"
+      <AdministrativeInternshipDetailModal
+        detailRow={detailRow}
         onClose={() => setDetailRow(null)}
-        description="Staj sürecine ait kurumsal ve idari kayıt ayrıntıları."
-      >
-        {detailRow ? (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
-              <div className="rounded border border-gray-100 bg-gray-50 p-2.5">
-                <span className="font-semibold text-gray-500 block">Öğrenci Adı Soyadı</span>
-                <span className="font-bold text-navy text-sm">{detailRow.studentName || '—'}</span>
-              </div>
-              <div className="rounded border border-gray-100 bg-gray-50 p-2.5">
-                <span className="font-semibold text-gray-500 block">Öğrenci Numarası</span>
-                <span className="tabular-nums font-semibold text-navy text-sm">{detailRow.studentNumber || '—'}</span>
-              </div>
-              <div className="rounded border border-gray-100 bg-gray-50 p-2.5">
-                <span className="font-semibold text-gray-500 block">Staj Kurumu</span>
-                <span className="font-semibold text-navy">{detailRow.companyName || '—'}</span>
-              </div>
-              <div className="rounded border border-gray-100 bg-gray-50 p-2.5">
-                <span className="font-semibold text-gray-500 block">Staj Tarihleri</span>
-                <span className="tabular-nums font-medium text-navy">
-                  {detailRow.startDate ? `${detailRow.startDate} — ${detailRow.endDate}` : '—'}
-                </span>
-              </div>
-              <div className="rounded border border-gray-100 bg-gray-50 p-2.5">
-                <span className="font-semibold text-gray-500 block">Firma Vergi No</span>
-                <span className="tabular-nums text-gray-700">{detailRow.taxNumber || '—'}</span>
-              </div>
-              <div className="rounded border border-gray-100 bg-gray-50 p-2.5">
-                <span className="font-semibold text-gray-500 block">SGK Sicil No</span>
-                <span className="tabular-nums text-gray-700">{detailRow.sgkNumber || '—'}</span>
-              </div>
-              <div className="rounded border border-gray-100 bg-gray-50 p-2.5">
-                <span className="font-semibold text-gray-500 block">Staj Aşaması</span>
-                <AdministrativeInternshipStatusBadge status={detailRow.internshipStatus} />
-              </div>
-              <div className="rounded border border-gray-100 bg-gray-50 p-2.5">
-                <span className="font-semibold text-gray-500 block">SGK İşlem Durumu</span>
-                <Badge variant={detailRow.status === 'ACTIVE' ? 'success' : 'warning'}>
-                  {detailRow.status === 'ACTIVE' ? 'Aktif Sigortalı' : 'Bekliyor'}
-                </Badge>
-              </div>
-            </div>
-
-            {/* Document Link */}
-            {detailRow.documentPath ? (
-              <div className="rounded border border-blue-100 bg-blue-50/70 p-3 flex items-center justify-between text-xs">
-                <div>
-                  <p className="font-semibold text-navy">SGK İşe Giriş Bildirgesi Mevcut</p>
-                  <p className="text-gray-500">Sisteme yüklenmiş onaylı giriş belgesi.</p>
-                </div>
-                <Button
-                  variant="outline"
-                  className="text-xs"
-                  onClick={() => void handleDownloadDoc(detailRow.id, detailRow.studentName)}
-                >
-                  <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Belgeyi İndir</span>
-                </Button>
-              </div>
-            ) : (
-              <p className="text-xs text-gray-500 italic">Bu kayıt için henüz SGK belgesi yüklenmemiş.</p>
-            )}
-
-            <div className="flex justify-end pt-2">
-              <Button variant="secondary" onClick={() => setDetailRow(null)}>
-                Kapat
-              </Button>
-            </div>
-          </div>
-        ) : null}
-      </Modal>
+        onDownloadDocument={(id, name) => void handleDownloadDoc(id, name)}
+      />
     </>
   )
 }
