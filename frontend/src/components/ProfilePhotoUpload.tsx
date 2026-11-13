@@ -1,2 +1,2 @@
-export { ProfilePhotoUpload } from '../features/profile/components/ProfilePhotoUpload'
-export type { ProfilePhotoUploadProps } from '../features/profile/components/ProfilePhotoUpload'
+export { ProfilePhotoUpload } from '../features/profile'
+export type { ProfilePhotoUploadProps } from '../features/profile'

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { AcademicProfileData } from '../api'
 import { AcademicIdentityCard } from './AcademicIdentityCard'
 
-vi.mock('../../profile/components/ProfilePhotoUpload', () => ({
+vi.mock('../../profile', () => ({
   ProfilePhotoUpload: ({ initials, currentPhotoPath, size }: {
     initials?: string
     currentPhotoPath?: string | null

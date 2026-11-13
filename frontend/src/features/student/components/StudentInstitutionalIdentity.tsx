@@ -1,4 +1,4 @@
-import { ProfilePhotoUpload } from '../../profile/components/ProfilePhotoUpload'
+import { ProfilePhotoUpload } from '../../profile'
 import type { StudentProfileData } from '../types'
 
 interface StudentInstitutionalIdentityProps {

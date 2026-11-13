@@ -1,6 +1,6 @@
 import { Building, Mail, Shield } from 'lucide-react'
 import { Panel } from '../../../components/ui'
-import { ProfilePhotoUpload } from '../../profile/components/ProfilePhotoUpload'
+import { ProfilePhotoUpload } from '../../profile'
 import type { AcademicProfileData } from '../api'
 
 export function AcademicIdentityCard({ profile }: { profile: AcademicProfileData }) {
