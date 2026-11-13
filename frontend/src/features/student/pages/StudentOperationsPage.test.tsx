@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { StudentOperationsPage } from './StudentOperationsPage'
@@ -94,23 +94,42 @@ describe('StudentOperationsPage', () => {
       screen.getAllByRole('link', { name: 'Oluştur' }).map((link) => link.getAttribute('href')),
     ).toContain('/internships/internship-pending/application-form')
     expect(
+      screen.getAllByRole('link', { name: 'Şablonu indir' }).map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/templates/official/zorunlu-staj-dilekcesi.pdf',
+      '/templates/official/zorunlu-staj-basvuru-formu.docx',
+      '/templates/official/staj-ic-kapak.pdf',
+      '/templates/official/staj-defter-sayfasi.docx',
+      '/templates/official/staj-sicil-fisi.docx',
+      '/templates/official/staj-defteri-kapak.docx',
+    ])
+    expect(
       screen.getByText('Staj defteri, değerlendirme aşamasından sonra erişime açılır.'),
     ).toBeInTheDocument()
   })
 
-  it('shows the logbook PDF link only for the existing completion statuses', () => {
-    renderPage()
-    fireEvent.change(screen.getByLabelText('Kontrol edilecek staj'), {
-      target: { value: 'internship-evaluation' },
-    })
+  it.each(['EVALUATION', 'GRADED', 'COMPLETED'])(
+    'shows the logbook PDF link for the existing %s status',
+    (status) => {
+      mocks.internships.data = [
+        {
+          id: 'internship-evaluation',
+          status,
+          startDate: '2026-07-01',
+          companyName: 'Kurum B',
+        },
+      ]
 
-    expect(screen.getByRole('link', { name: 'PDF indir' })).toHaveAttribute(
-      'href',
-      '/internships/internship-evaluation/staj-defteri',
-    )
-    expect(screen.queryByText('Staj defteri, değerlendirme aşamasından sonra erişime açılır.'))
-      .not.toBeInTheDocument()
-  })
+      renderPage()
+
+      expect(screen.getByRole('link', { name: 'PDF indir' })).toHaveAttribute(
+        'href',
+        '/internships/internship-evaluation/staj-defteri',
+      )
+      expect(screen.queryByText('Staj defteri, değerlendirme aşamasından sonra erişime açılır.'))
+        .not.toBeInTheDocument()
+    },
+  )
 
   it('shows the existing empty state when no internship exists', () => {
     mocks.internships = {
