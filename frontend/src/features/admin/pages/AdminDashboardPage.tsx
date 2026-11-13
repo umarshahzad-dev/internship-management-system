@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { AlertTriangle, CalendarDays, Download } from 'lucide-react'
 import { Badge, Button, ErrorState, LoadingState, PageHeader } from '../../../components/ui'
 import { downloadBlob } from '../../../lib/download-blob'
-import { useAdminDepartment } from '../../departments/department-context'
+import { useAdminDepartment } from '../../departments'
 import { DocumentTitle } from '../../../routes/pages'
 import {
   downloadHistoricalReport,

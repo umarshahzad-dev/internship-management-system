@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Input, Modal } from '../../../components/ui'
-import { DepartmentSelect } from '../../departments/components/DepartmentSelect'
+import { DepartmentSelect } from '../../departments'
 import type { CalendarRow } from '../api/calendar'
 
 export type TermForm = {

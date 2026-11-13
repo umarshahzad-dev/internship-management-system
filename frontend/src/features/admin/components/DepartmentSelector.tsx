@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Select } from '../../../components/ui'
 import { queryKeys } from '../../../lib/query-keys'
-import { fetchDepartmentScopeOptions } from '../../departments/api/departments.api'
-import { useAdminDepartment } from '../../departments/department-context'
+import { fetchDepartmentScopeOptions, useAdminDepartment } from '../../departments'
 
 export function DepartmentSelector() {
   const { departmentId, setDepartmentId } = useAdminDepartment()

@@ -1,6 +1,6 @@
 import { Button, Input, Modal, Select } from '../../../components/ui'
 import ktunData from '../../../data/ktun-departments.json'
-import { DepartmentSelect } from '../../departments/components/DepartmentSelect'
+import { DepartmentSelect } from '../../departments'
 
 type FormValues = Record<string, unknown>
 type FormErrors = Record<string, string>

@@ -1,0 +1,7 @@
+export { fetchDepartmentScopeOptions, fetchDepartments } from './api/departments.api'
+export type { DepartmentOption } from './api/departments.api'
+export { DepartmentSelect } from './components/DepartmentSelect'
+export type { DepartmentSelectProps } from './components/DepartmentSelect'
+export { AdminDepartmentProvider, useAdminDepartment } from './department-context'
+export type { AdminDepartmentProviderProps } from './department-context'
+export { useDepartments } from './hooks/useDepartments'

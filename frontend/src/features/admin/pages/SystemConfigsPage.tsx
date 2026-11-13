@@ -16,7 +16,7 @@ import {
 } from '../../../components/ui'
 import { normalizeApiError } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
-import { useDepartments } from '../../departments/hooks/useDepartments'
+import { useDepartments } from '../../departments'
 import { useTableUrlState } from '../../shared'
 import {
   fetchSystemConfigs,

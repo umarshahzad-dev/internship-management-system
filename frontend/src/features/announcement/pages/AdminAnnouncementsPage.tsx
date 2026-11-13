@@ -16,7 +16,7 @@ import {
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
 import { useAuth } from '../../auth/auth-context'
-import { useDepartments } from '../../departments/hooks/useDepartments'
+import { useDepartments } from '../../departments'
 import { matchesAnnouncementSearch } from '../model/announcement-search'
 import {
   useAdminAnnouncements,
