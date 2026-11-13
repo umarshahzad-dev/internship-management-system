@@ -59,10 +59,14 @@ export function AdminReportExportConsole({
                 : 'border-gray-200 bg-white hover:bg-gray-50'
             }`}
           >
-            <FileSpreadsheet className={`h-5 w-5 mt-0.5 shrink-0 ${exportType === 'all' ? 'text-navy' : 'text-gray-400'}`} />
+            <FileSpreadsheet
+              className={`h-5 w-5 mt-0.5 shrink-0 ${exportType === 'all' ? 'text-navy' : 'text-gray-400'}`}
+            />
             <div>
               <div className="text-sm font-bold text-navy">Tüm Veriler</div>
-              <div className="text-xs text-gray-500 mt-0.5">Stajlar, Kullanıcılar ve Firmalar (3 Sayfalı Konsolide Excel)</div>
+              <div className="text-xs text-gray-500 mt-0.5">
+                Stajlar, Kullanıcılar ve Firmalar (3 Sayfalı Konsolide Excel)
+              </div>
             </div>
           </button>
 
@@ -76,10 +80,14 @@ export function AdminReportExportConsole({
                 : 'border-gray-200 bg-white hover:bg-gray-50'
             }`}
           >
-            <GraduationCap className={`h-5 w-5 mt-0.5 shrink-0 ${exportType === 'internships' ? 'text-navy' : 'text-gray-400'}`} />
+            <GraduationCap
+              className={`h-5 w-5 mt-0.5 shrink-0 ${exportType === 'internships' ? 'text-navy' : 'text-gray-400'}`}
+            />
             <div>
               <div className="text-sm font-bold text-navy">Sadece Stajlar</div>
-              <div className="text-xs text-gray-500 mt-0.5">Tüm staj başvuruları, durumları ve akademik notları</div>
+              <div className="text-xs text-gray-500 mt-0.5">
+                Tüm staj başvuruları, durumları ve akademik notları
+              </div>
             </div>
           </button>
 
@@ -93,10 +101,14 @@ export function AdminReportExportConsole({
                 : 'border-gray-200 bg-white hover:bg-gray-50'
             }`}
           >
-            <Users className={`h-5 w-5 mt-0.5 shrink-0 ${exportType === 'users' ? 'text-navy' : 'text-gray-400'}`} />
+            <Users
+              className={`h-5 w-5 mt-0.5 shrink-0 ${exportType === 'users' ? 'text-navy' : 'text-gray-400'}`}
+            />
             <div>
               <div className="text-sm font-bold text-navy">Sadece Kullanıcılar</div>
-              <div className="text-xs text-gray-500 mt-0.5">Öğrenci, akademisyen ve idari personel listesi</div>
+              <div className="text-xs text-gray-500 mt-0.5">
+                Öğrenci, akademisyen ve idari personel listesi
+              </div>
             </div>
           </button>
 
@@ -110,10 +122,14 @@ export function AdminReportExportConsole({
                 : 'border-gray-200 bg-white hover:bg-gray-50'
             }`}
           >
-            <Building2 className={`h-5 w-5 mt-0.5 shrink-0 ${exportType === 'companies' ? 'text-navy' : 'text-gray-400'}`} />
+            <Building2
+              className={`h-5 w-5 mt-0.5 shrink-0 ${exportType === 'companies' ? 'text-navy' : 'text-gray-400'}`}
+            />
             <div>
               <div className="text-sm font-bold text-navy">Sadece Firmalar</div>
-              <div className="text-xs text-gray-500 mt-0.5">Kayıtlı şirketler, vergi no, SGK no ve iletişim</div>
+              <div className="text-xs text-gray-500 mt-0.5">
+                Kayıtlı şirketler, vergi no, SGK no ve iletişim
+              </div>
             </div>
           </button>
         </div>
@@ -150,19 +166,28 @@ export function AdminReportExportConsole({
                     ? 'text-gray-300 cursor-not-allowed'
                     : 'text-gray-600 hover:bg-gray-100'
               }`}
-              title={exportType === 'all' ? 'Tüm veriler çok sayfalı olduğu için sadece XLSX formatında indirilebilir' : ''}
+              title={
+                exportType === 'all'
+                  ? 'Tüm veriler çok sayfalı olduğu için sadece XLSX formatında indirilebilir'
+                  : ''
+              }
             >
               <FileText className="h-3.5 w-3.5" />
               CSV (.csv)
             </button>
           </div>
           {exportType === 'all' && (
-            <p className="text-[11px] text-gray-400 mt-1">3 sayfa konsolide Excel için zorunlu</p>
+            <p className="text-[11px] text-gray-400 mt-1">
+              3 sayfa konsolide Excel için zorunlu
+            </p>
           )}
         </div>
 
         <div>
-          <label htmlFor="filter-department" className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1">
+          <label
+            htmlFor="filter-department"
+            className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1"
+          >
             Bölüm Filtresi
           </label>
           <select
@@ -181,7 +206,10 @@ export function AdminReportExportConsole({
         </div>
 
         <div>
-          <label htmlFor="filter-status" className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1">
+          <label
+            htmlFor="filter-status"
+            className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1"
+          >
             Staj Durumu
           </label>
           <select
@@ -205,7 +233,10 @@ export function AdminReportExportConsole({
         </div>
 
         <div>
-          <label htmlFor="filter-role" className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1">
+          <label
+            htmlFor="filter-role"
+            className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1"
+          >
             Kullanıcı Rolü
           </label>
           <select
