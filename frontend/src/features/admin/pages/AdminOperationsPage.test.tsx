@@ -83,6 +83,48 @@ describe('AdminOperationsPage', () => {
     expect(screen.getByLabelText('Bölüm *')).toBeVisible()
   })
 
+  it('keeps identity and current-user active-status controls locked while editing the signed-in admin', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/users') {
+        return {
+          data: {
+            items: [
+              {
+                id: 'admin-1',
+                firstName: 'Ada',
+                lastName: 'Yılmaz',
+                email: 'admin@example.test',
+                role: 'ADMIN',
+                tcKimlik: '12345678910',
+                isActive: true,
+              },
+            ],
+            total: 1,
+            page: 1,
+            pageSize: 20,
+          },
+        } as never
+      }
+      if (url === '/users/admin-1') {
+        return { data: { id: 'admin-1', tcKimlik: '12345678910' } } as never
+      }
+      if (url === '/departments') {
+        return { data: { items: [], total: 0, page: 1, pageSize: 100 } } as never
+      }
+      return { data: {} } as never
+    })
+
+    renderAdminOperationsPage('users')
+    const selfRow = await screen.findByRole('row', { name: /Ada Yılmaz/ })
+    fireEvent.click(within(selfRow).getByRole('button', { name: 'Düzenle' }))
+
+    expect(await screen.findByRole('heading', { name: 'Kaydı düzenle' })).toBeVisible()
+    expect(
+      screen.getByLabelText('T.C. Kimlik Numarası (İsteğe bağlı)'),
+    ).toBeDisabled()
+    expect(screen.getByLabelText('Aktif kullanıcı')).toBeDisabled()
+  })
+
   it('preserves the department create form fields and initial options', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({
       data: { items: [], total: 0, page: 1, pageSize: 20 },
