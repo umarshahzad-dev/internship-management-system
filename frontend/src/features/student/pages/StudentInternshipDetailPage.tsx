@@ -12,6 +12,7 @@ import { PipelineTracker } from '../components/PipelineTracker'
 import { StudentInternshipDetailHeader } from '../components/StudentInternshipDetailHeader'
 import { StudentInternshipStatusPanels } from '../components/StudentInternshipStatusPanels'
 import type { StudentInternshipDetail } from '../types'
+import { getInternshipDetailErrorMessage } from '../model/internship-detail-error'
 import {
   fetchStudentInternshipDetail,
   fetchStudentInternshipDocument,
@@ -100,10 +101,7 @@ export function StudentInternshipDetailPage() {
   }
 
   if (isError) {
-    const errorMsg =
-      (error as { response?: { data?: { error?: { message?: string }; message?: string } } })?.response?.data?.error?.message ||
-      (error as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-      (error as Error)?.message ||
+    const errorMsg = getInternshipDetailErrorMessage(error) ||
       'Bu stajın tarihleri geçersiz. Komisyonla iletişime geçin.'
     return (
       <div className="p-8 text-center bg-white rounded-2xl border border-amber-200">
