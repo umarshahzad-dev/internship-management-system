@@ -1,14 +1,25 @@
 import type { Provider, Type } from '@nestjs/common'
 import { MODULE_METADATA } from '@nestjs/common/constants'
 import { getRepositoryToken } from '@nestjs/typeorm'
+import { ConfigService } from '@nestjs/config'
 import { Test } from '@nestjs/testing'
+import { DataSource } from 'typeorm'
 import { describe, expect, it } from 'vitest'
 import { IAcademicEvaluationQueryRepository } from '../../application/ports/academic-evaluation-query-repository.port'
 import { IFileStorage } from '../../application/ports/file-storage.port'
 import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity'
+import { AcademicResourceEntity } from '../../infrastructure/database/entities/academic-resource.entity'
+import { AuditLogEntity } from '../../infrastructure/database/entities/audit-log.entity'
+import { CompanyEntity } from '../../infrastructure/database/entities/company.entity'
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity'
+import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity'
 import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity'
+import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity'
 import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity'
+import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity'
+import { NotificationOutboxEntity } from '../../infrastructure/database/entities/notification-outbox.entity'
+import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tracking.entity'
+import { UserEntity } from '../../infrastructure/database/entities/user.entity'
 import { TypeOrmAcademicEvaluationQueryRepository } from '../../infrastructure/repositories/typeorm-academic-evaluation-query.repository'
 import { AcademicModule } from './academic.module'
 import { AcademicEvaluationQueryService } from './academic-evaluation-query.service'
@@ -94,6 +105,57 @@ describe('AcademicModule service dependency wiring', () => {
     expect(
       testingModule.get(AcademicEvaluationQueryService),
     ).toBeInstanceOf(AcademicEvaluationQueryService)
+
+    await testingModule.close()
+  })
+
+  it('resolves declared persistence adapters with database dependencies stubbed', async () => {
+    const declaredProviders = Reflect.getMetadata(
+      MODULE_METADATA.PROVIDERS,
+      AcademicModule,
+    ) as unknown[]
+    const adapterBindings = declaredProviders.filter(
+      (provider): provider is { provide: unknown; useClass: Type<unknown> } =>
+        typeof provider === 'object' &&
+        provider !== null &&
+        'provide' in provider &&
+        'useClass' in provider,
+    )
+    const repositoryEntities = [
+      AcademicResourceEntity,
+      ApplicationDocumentEntity,
+      AuditLogEntity,
+      CompanyEntity,
+      DailyLogEntity,
+      DocumentTypeEntity,
+      EmployerEvaluationEntity,
+      EmployerTokenEntity,
+      InternshipEntity,
+      InternshipStatusHistoryEntity,
+      NotificationOutboxEntity,
+      SgkTrackingEntity,
+      UserEntity,
+    ]
+    const adapterBindingsWithoutExternalStorage = adapterBindings.filter(
+      ({ provide }) => provide !== IFileStorage,
+    )
+    const testingModule = await Test.createTestingModule({
+      providers: [
+        ...adapterBindingsWithoutExternalStorage,
+        { provide: IFileStorage, useValue: {} },
+        ...repositoryEntities.map((entity) => ({
+          provide: getRepositoryToken(entity),
+          useValue: {},
+        })),
+        { provide: DataSource, useValue: {} },
+        { provide: ConfigService, useValue: { get: () => undefined } },
+      ],
+    }).compile()
+
+    expect(adapterBindingsWithoutExternalStorage.length).toBeGreaterThan(0)
+    for (const { provide, useClass } of adapterBindingsWithoutExternalStorage) {
+      expect(testingModule.get(provide)).toBeInstanceOf(useClass)
+    }
 
     await testingModule.close()
   })
