@@ -1,7 +1,7 @@
 /// <reference types="node" />
 
 import { readdirSync, readFileSync } from 'node:fs'
-import { relative, resolve } from 'node:path'
+import { dirname, relative, resolve } from 'node:path'
 import * as ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
@@ -64,6 +64,71 @@ function getDirectHttpCalls(filePath: string): string[] {
   return calls
 }
 
+function getModuleSpecifiers(filePath: string): string[] {
+  const source = readFileSync(filePath, 'utf8')
+  const syntaxTree = ts.createSourceFile(
+    filePath,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  )
+  const specifiers: string[] = []
+
+  function visit(node: ts.Node) {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      specifiers.push(node.moduleSpecifier.text)
+    }
+
+    if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) && node.expression.text === 'require')) &&
+      node.arguments.length > 0 &&
+      ts.isStringLiteral(node.arguments[0])
+    ) {
+      specifiers.push(node.arguments[0].text)
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(syntaxTree)
+  return specifiers
+}
+
+function isLegacyDomainImport(filePath: string, specifier: string): boolean {
+  const legacyDomainDirectory = resolve(sourceRoot, 'features/domain')
+  const pathFromLegacyDomain = relative(legacyDomainDirectory, filePath)
+  const isLegacyDomainFile =
+    pathFromLegacyDomain === '' ||
+    (!pathFromLegacyDomain.startsWith('..') && !pathFromLegacyDomain.startsWith('/'))
+  if (isLegacyDomainFile) return false
+
+  const normalizedSpecifier = specifier.replaceAll('\\', '/')
+  if (
+    normalizedSpecifier === 'features/domain' ||
+    normalizedSpecifier.startsWith('features/domain/') ||
+    normalizedSpecifier === '@/features/domain' ||
+    normalizedSpecifier.startsWith('@/features/domain/')
+  ) {
+    return true
+  }
+
+  if (!specifier.startsWith('.')) return false
+
+  const target = resolve(dirname(filePath), specifier)
+  const pathFromTarget = relative(legacyDomainDirectory, target)
+  return (
+    pathFromTarget !== '' &&
+    !pathFromTarget.startsWith('..') &&
+    !pathFromTarget.startsWith('/')
+  )
+}
+
 function isTransportBoundary(filePath: string): boolean {
   const pathFromSource = relative(sourceRoot, filePath).replaceAll('\\', '/')
   return (
@@ -82,8 +147,20 @@ function findHttpCallsOutsideBoundaries(): string[] {
   })
 }
 
+function findLegacyDomainImports(): string[] {
+  return getProductionFiles(sourceRoot).flatMap((filePath) =>
+    getModuleSpecifiers(filePath)
+      .filter((specifier) => isLegacyDomainImport(filePath, specifier))
+      .map((specifier) => `${relative(sourceRoot, filePath)} -> ${specifier}`),
+  )
+}
+
 describe('frontend dependency direction', () => {
   it('keeps direct HTTP requests inside feature API adapters and the auth service', () => {
     expect(findHttpCallsOutsideBoundaries()).toEqual([])
+  })
+
+  it('keeps production imports out of the legacy domain re-export folder', () => {
+    expect(findLegacyDomainImports()).toEqual([])
   })
 })

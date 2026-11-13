@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import { PdfDownloadPage } from '../domain/PdfDownloadPage'
+import { PdfDownloadPage } from '../shared/pages/PdfDownloadPage'
 import { canAccessRoute } from '../../routes/route-permissions'
 import {
   resolveStudentDocumentHref,
