@@ -8,14 +8,30 @@ interface AdminDashboardStatusDistributionProps {
   totalFiles: number
 }
 
-const statusTone = (status: string) =>
-  ['GRADED', 'COMPLETED'].includes(status)
-    ? 'success'
-    : status === 'APPROVED_PENDING_SGK' || status === 'REJECTED'
-      ? 'danger'
-      : ['PENDING_EMPLOYER', 'PENDING_COMMISSION', 'REVISION'].includes(status)
-        ? 'warning'
-        : 'info'
+type StatusTone = 'success' | 'danger' | 'warning' | 'info'
+
+function getStatusTone(status: string): StatusTone {
+  if (['GRADED', 'COMPLETED'].includes(status)) return 'success'
+  if (status === 'APPROVED_PENDING_SGK' || status === 'REJECTED') return 'danger'
+  if (['PENDING_EMPLOYER', 'PENDING_COMMISSION', 'REVISION'].includes(status)) {
+    return 'warning'
+  }
+
+  return 'info'
+}
+
+function getStatusBarColor(tone: StatusTone): string {
+  switch (tone) {
+    case 'danger':
+      return 'bg-red'
+    case 'success':
+      return 'bg-emerald-500'
+    case 'warning':
+      return 'bg-gold'
+    case 'info':
+      return 'bg-navy'
+  }
+}
 
 export function AdminDashboardStatusDistribution({
   items,
@@ -31,8 +47,8 @@ export function AdminDashboardStatusDistribution({
     >
       <div className="space-y-3">
         {items.map((item, index) => {
-          const tone = statusTone(item.status)
-          const barColor = tone === 'danger' ? 'bg-red' : tone === 'success' ? 'bg-emerald-500' : tone === 'warning' ? 'bg-gold' : 'bg-navy'
+          const tone = getStatusTone(item.status)
+          const barColor = getStatusBarColor(tone)
 
           return (
             <div
@@ -44,7 +60,9 @@ export function AdminDashboardStatusDistribution({
                   <span className="w-5 text-xs font-bold text-gray-400">
                     {String(index + 1).padStart(2, '0')}
                   </span>
-                  <span className="truncate font-medium text-gray-700">{item.label}</span>
+                  <span className="truncate font-medium text-gray-700">
+                    {item.label}
+                  </span>
                 </span>
                 <strong className="tabular-nums text-navy">{item.count}</strong>
               </div>
@@ -60,10 +78,14 @@ export function AdminDashboardStatusDistribution({
       </div>
       <div className="mt-4 flex flex-wrap justify-between border-t border-gray-200 pt-3 text-xs text-gray-500">
         <span>
-          Aktif Pipeline Yükü: <strong className="text-navy">%{activePipelinePercentage}</strong>
+          Aktif Pipeline Yükü:{' '}
+          <strong className="text-navy">%{activePipelinePercentage}</strong>
         </span>
         <span>
-          Net Dosya: <strong className="text-navy">{totalFiles.toLocaleString('tr-TR')} Adet</strong>
+          Net Dosya:{' '}
+          <strong className="text-navy">
+            {totalFiles.toLocaleString('tr-TR')} Adet
+          </strong>
         </span>
       </div>
     </Panel>
