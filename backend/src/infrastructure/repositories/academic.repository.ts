@@ -17,12 +17,7 @@ import { CompanyEntity } from '../database/entities/company.entity';
 import { EmployerEvaluationEntity } from '../database/entities/employer-evaluation.entity';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { UserRole } from '../../domain/value-objects/role.vo';
-
-function safeDate(val: Date | string | null | undefined): string {
-  if (!val) return '';
-  if (val instanceof Date) return val.toISOString().slice(0, 10);
-  return String(val).slice(0, 10);
-}
+import { toDateOnly } from '../../application/mappers/date-only.mapper';
 
 @Injectable()
 export class AcademicRepository implements IAcademicRepository {
@@ -100,8 +95,8 @@ export class AcademicRepository implements IAcademicRepository {
       studentNumber: entity.student.studentNumber,
       studentName: `${entity.student.firstName} ${entity.student.lastName}`.trim(),
       companyName: entity.company.name,
-      startDate: safeDate(entity.startDate),
-      endDate: safeDate(entity.endDate),
+      startDate: toDateOnly(entity.startDate),
+      endDate: toDateOnly(entity.endDate),
       submittedAt: entity.createdAt ? (entity.createdAt instanceof Date ? entity.createdAt.toISOString() : String(entity.createdAt)) : null,
       status: entity.status,
     }));
@@ -164,7 +159,7 @@ export class AcademicRepository implements IAcademicRepository {
         studentName: `${entity.student.firstName} ${entity.student.lastName}`.trim(),
         studentNumber: entity.student.studentNumber,
         companyName: entity.company.name,
-        endDate: safeDate(entity.endDate),
+        endDate: toDateOnly(entity.endDate),
         employerEvaluationStatus,
         submittedAt: entity.updatedAt ? (entity.updatedAt instanceof Date ? entity.updatedAt.toISOString() : String(entity.updatedAt)) : null,
       };
@@ -339,8 +334,8 @@ export class AcademicRepository implements IAcademicRepository {
         studentNumber: entity.student.studentNumber,
         studentName: `${entity.student.firstName} ${entity.student.lastName}`.trim(),
         companyName: entity.company.name,
-        startDate: safeDate(entity.startDate),
-        endDate: safeDate(entity.endDate),
+        startDate: toDateOnly(entity.startDate),
+        endDate: toDateOnly(entity.endDate),
         status: entity.status,
         result,
         finalizedAt: entity.academicFinalizedAt
