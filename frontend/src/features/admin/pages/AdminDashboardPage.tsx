@@ -13,19 +13,11 @@ import {
   fetchReportDepartments,
 } from '../api'
 import type { AdminDashboardSummary, HistoricalTerm } from '../api'
+import { getAdminDashboardView } from '../model/dashboard-view'
 import { AdminDashboardDepartmentDistribution } from '../components/AdminDashboardDepartmentDistribution'
 import { AdminDashboardHistoricalReportsPanel } from '../components/AdminDashboardHistoricalReportsPanel'
 import { AdminDashboardKpiCards } from '../components/AdminDashboardKpiCards'
 import { AdminDashboardStatusDistribution } from '../components/AdminDashboardStatusDistribution'
-
-type LegacySummary = {
-  totalInternships?: number
-  pendingInternships?: number
-  completedInternships?: number
-  activeInternships?: number
-  byStatus?: Record<string, number>
-  byDepartment?: Array<{ departmentId: string; departmentName: string; count: number }>
-}
 
 export function AdminDashboardPage() {
   const [params, setParams] = useSearchParams()
@@ -45,33 +37,7 @@ export function AdminDashboardPage() {
     queryFn: fetchHistoricalTerms,
   })
 
-  const termName = summary.data?.term?.name ?? 'Aktif dönem'
-  const legacy = summary.data as (AdminDashboardSummary & LegacySummary) | undefined
-  const kpis = summary.data?.kpis ?? {
-    totalApplications: legacy?.totalInternships ?? 0,
-    pendingSgk: legacy?.pendingInternships ?? 0,
-    activeInternships: legacy?.activeInternships ?? 0,
-    completed: legacy?.completedInternships ?? 0,
-    activeCompanies: 0,
-    pendingActions: 0,
-    rejectedOrRevision: 0,
-    activeUsers: 0,
-  }
-  const statusDistribution =
-    summary.data?.statusDistribution ??
-    Object.entries(legacy?.byStatus ?? {}).map(([status, count]) => ({ status, label: status, count }))
-  const departmentDistribution =
-    summary.data?.departmentDistribution ??
-    (legacy?.byDepartment ?? []).map((item) => ({
-      departmentId: item.departmentId,
-      name: item.departmentName,
-      total: item.count,
-      active: 0,
-      completed: 0,
-    }))
-  const maxStatus = Math.max(1, ...statusDistribution.map((item) => item.count))
-  const totalRows = summary.data?.departmentDistributionTotals
-  const warnings = summary.data?.warnings ?? []
+  const dashboardView = getAdminDashboardView(summary.data)
 
   const setScope = (value: string) => {
     setDepartmentId(value || null)
@@ -93,7 +59,7 @@ export function AdminDashboardPage() {
         <div className="flex items-center gap-2 text-sm text-gray-600">
           <CalendarDays className="h-4 w-4 text-navy" aria-hidden="true" />
           <span>Dönem:</span>
-          <Badge variant="info">{termName}</Badge>
+          <Badge variant="info">{dashboardView.termName}</Badge>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <label
@@ -131,7 +97,7 @@ export function AdminDashboardPage() {
 
       <PageHeader
         title="Merkezi Staj & İşyeri Eğitimi Yönetim Paneli"
-        description={`${termName} Yarıyılı Anlık İdari Takip Konsolu (Bölüm ve kurum süreçlerinin canlı görünümü).`}
+        description={`${dashboardView.termName} Yarıyılı Anlık İdari Takip Konsolu (Bölüm ve kurum süreçlerinin canlı görünümü).`}
         actions={
           <div className="flex items-center gap-2">
             <Badge variant="success">● Canlı Veri Akışı</Badge>
@@ -150,16 +116,16 @@ export function AdminDashboardPage() {
         />
       ) : (
         <>
-          <AdminDashboardKpiCards kpis={kpis} />
-          {warnings.length > 0 ? (
+          <AdminDashboardKpiCards kpis={dashboardView.kpis} />
+          {dashboardView.warnings.length > 0 ? (
             <div className="mt-4 flex flex-wrap items-center gap-3 border-l-4 border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-950">
               <AlertTriangle className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <strong>{warnings[0]}</strong>
+              <strong>{dashboardView.warnings[0]}</strong>
               <Badge variant="warning">YÜKSEK ÖNCELİK</Badge>
               <Badge variant="warning">
                 Son İşlem:{' '}
-                {summary.data?.lastSyncAt
-                  ? new Date(summary.data.lastSyncAt).toLocaleTimeString('tr-TR', {
+                {dashboardView.lastSyncAt
+                  ? new Date(dashboardView.lastSyncAt).toLocaleTimeString('tr-TR', {
                       hour: '2-digit',
                       minute: '2-digit',
                     })
@@ -169,15 +135,15 @@ export function AdminDashboardPage() {
           ) : null}
           <div className="mt-4 grid gap-4 xl:grid-cols-2">
             <AdminDashboardStatusDistribution
-              items={statusDistribution}
-              maxCount={maxStatus}
-              activePipelinePercentage={summary.data?.activePipelinePercentage ?? 0}
-              totalFiles={summary.data?.totalFiles ?? 0}
+              items={dashboardView.statusDistribution}
+              maxCount={dashboardView.maxStatus}
+              activePipelinePercentage={dashboardView.activePipelinePercentage}
+              totalFiles={dashboardView.totalFiles}
             />
             {!selectedDepartment ? (
               <AdminDashboardDepartmentDistribution
-                departments={departmentDistribution}
-                totals={totalRows}
+                departments={dashboardView.departmentDistribution}
+                totals={dashboardView.departmentDistributionTotals}
               />
             ) : null}
           </div>

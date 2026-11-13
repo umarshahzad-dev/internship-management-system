@@ -77,4 +77,45 @@ describe('AdminDashboardPage', () => {
     expect(screen.getByText('Toplam Kayıt: 6 Akademik Yarıyıl')).toBeVisible()
     expect(screen.getAllByRole('button', { name: 'İndir' })).toHaveLength(5)
   })
+
+  it('keeps the current legacy dashboard-summary fallbacks', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/departments') return { data: [] } as never
+      if (url === '/admin/dashboard-summary') {
+        return {
+          data: {
+            totalInternships: 77,
+            pendingInternships: 8,
+            activeInternships: 22,
+            completedInternships: 40,
+            byStatus: { ONGOING: 4, REJECTED: 3 },
+            byDepartment: [
+              { departmentId: 'dep-legacy', departmentName: 'Eski Bölüm', count: 77 },
+            ],
+          },
+        } as never
+      }
+      return { data: [] } as never
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <AdminDepartmentProvider>
+            <AdminDashboardPage />
+          </AdminDepartmentProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    )
+
+    expect((await screen.findAllByText('77')).length).toBeGreaterThan(0)
+    expect(screen.getByText('8')).toBeVisible()
+    expect(screen.getByText('22')).toBeVisible()
+    expect(screen.getByText('40')).toBeVisible()
+    expect(screen.getByText('ONGOING')).toBeVisible()
+    expect(screen.getByText('REJECTED')).toBeVisible()
+    expect(screen.getByText('Eski Bölüm')).toBeVisible()
+    expect(screen.getByText('Aktif dönem')).toBeVisible()
+  })
 })
