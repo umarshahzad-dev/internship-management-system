@@ -38,7 +38,7 @@ function renderDocuments(role: 'STUDENT' | 'ACADEMIC' | 'ADMIN') {
     defaultOptions: { queries: { retry: false } },
   })
 
-  return render(
+  const rendered = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/internships/internship-1/documents']}>
         <Routes>
@@ -50,6 +50,8 @@ function renderDocuments(role: 'STUDENT' | 'ACADEMIC' | 'ADMIN') {
       </MemoryRouter>
     </QueryClientProvider>,
   )
+
+  return { ...rendered, queryClient }
 }
 
 describe('InternshipDocumentsPage', () => {
@@ -86,7 +88,8 @@ describe('InternshipDocumentsPage', () => {
   })
 
   it('lets an academic reviewer accept a pending document', async () => {
-    renderDocuments('ACADEMIC')
+    const { queryClient } = renderDocuments('ACADEMIC')
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
 
     fireEvent.click(await screen.findByRole('button', { name: 'Kabul et' }))
 
@@ -94,6 +97,39 @@ describe('InternshipDocumentsPage', () => {
       expect(mocks.reviewDocument).toHaveBeenCalledWith('document-1', 'accept', undefined)
     })
     expect(await screen.findByText('Belge kabul edildi.')).toBeInTheDocument()
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['internships', 'internship-1', 'documents'],
+    })
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['document-types'],
+    })
+  })
+
+  it('does not offer review actions to non-academic roles and disables already reviewed documents', async () => {
+    mocks.fetchDocuments.mockResolvedValueOnce([
+      { ...applicationDocument, status: 'ACCEPTED' },
+    ])
+    const { unmount } = renderDocuments('ACADEMIC')
+
+    expect(await screen.findByRole('button', { name: 'Kabul et' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Reddet' })).toBeDisabled()
+    unmount()
+
+    renderDocuments('ADMIN')
+
+    expect(await screen.findByText('PENDING')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Kabul et' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reddet' })).not.toBeInTheDocument()
+  })
+
+  it('shows the current review error without reporting success', async () => {
+    mocks.reviewDocument.mockRejectedValueOnce(new Error('Review failed'))
+    renderDocuments('ACADEMIC')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Kabul et' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Review failed')
+    expect(screen.queryByText('Belge kabul edildi.')).not.toBeInTheDocument()
   })
 
   it('requires and trims a rejection reason before submitting', async () => {
