@@ -1,1 +1,1 @@
-export { InternshipActionPage as AcademicActionsPage } from '../../internships/pages/InternshipActionPage'
+export { InternshipActionPage as AcademicActionsPage } from '../../internships/pages'
