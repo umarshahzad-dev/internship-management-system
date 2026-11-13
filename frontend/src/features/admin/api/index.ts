@@ -1,4 +1,4 @@
-export { useInternships } from '../../internships/internship.queries'
+export { useInternships } from '../../internships'
 export {
   downloadHistoricalReport,
   exportAdminReport,

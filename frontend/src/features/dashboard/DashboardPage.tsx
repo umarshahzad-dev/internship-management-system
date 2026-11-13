@@ -14,9 +14,12 @@ import { AnnouncementPanel } from '../announcement'
 import type { UserRole } from '../auth'
 import { useAdminDepartment } from '../departments'
 import { fetchDashboardOperations } from './api/dashboard'
-import { useCompanies, useInternships } from '../internships/internship.queries'
-import { internshipStatusLabels } from '../internships/internship.types'
-import { enrichInternshipCompanyNames } from '../internships/model/enrich-company-names'
+import {
+  enrichInternshipCompanyNames,
+  internshipStatusLabels,
+  useCompanies,
+  useInternships,
+} from '../internships'
 import { getDashboardMetrics, type DashboardMetricIcon } from './model/dashboard-metrics'
 
 const roleCopy: Record<UserRole, { title: string; description: string; accent: string }> = {

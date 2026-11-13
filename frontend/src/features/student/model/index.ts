@@ -1,1 +1,1 @@
-export type { DailyLog, InternshipDetail, InternshipListItem, InternshipStatus } from '../../internships/internship.types'
+export type { DailyLog, InternshipDetail, InternshipListItem, InternshipStatus } from '../../internships'

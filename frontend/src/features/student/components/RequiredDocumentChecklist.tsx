@@ -1,7 +1,7 @@
 import { Upload } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { Badge, ErrorState, LoadingState } from '../../../components/ui'
-import { buildDocumentChecklist } from '../../internships/model/documents'
+import { buildDocumentChecklist } from '../../internships'
 
 type DocumentChecklistItem = ReturnType<typeof buildDocumentChecklist>[number]
 

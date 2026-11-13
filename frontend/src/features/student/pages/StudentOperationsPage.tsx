@@ -10,13 +10,13 @@ import {
   Select,
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
-import { buildDocumentChecklist } from '../../internships/model/documents'
+import { buildDocumentChecklist } from '../../internships'
 import {
   useCompanies,
   useInternshipDocuments,
   useInternships,
   useRequiredDocumentTypes,
-} from '../../internships/internship.queries'
+} from '../../internships'
 import { StudentOperationsDocumentLibrary } from '../components/StudentOperationsDocumentLibrary'
 import { RequiredDocumentChecklist } from '../components/RequiredDocumentChecklist'
 

@@ -6,7 +6,7 @@ import { invalidateDomainQueries } from '../../../lib/mutation-invalidation'
 import { queryClient } from '../../../lib/query-client'
 import { queryKeys } from '../../../lib/query-keys'
 import { DocumentTitle } from '../../../routes/pages'
-import { useEmployerEvaluation, useInternship } from '../../internships/internship.queries'
+import { useEmployerEvaluation, useInternship } from '../../internships'
 import { fetchInternshipGrade, submitAcademicScore } from '../api/scoring'
 
 export function AcademicScoringPage() {

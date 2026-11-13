@@ -1,4 +1,4 @@
-export { useInternships, useInternship, useDailyLogs, useInternshipAction } from '../../internships/internship.queries'
+export { useInternships, useInternship, useDailyLogs, useInternshipAction } from '../../internships'
 export {
   approveApplication,
   downloadApplicationDocument,
