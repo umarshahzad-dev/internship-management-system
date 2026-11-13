@@ -21,9 +21,9 @@ import {
   type NavigationIcon,
 } from '../routes/route-permissions'
 import { MobileNavigation } from './MobileNavigation'
-import { DepartmentSelector } from '../features/admin/components/DepartmentSelector'
-import { NotificationBell } from '../features/notifications/components/NotificationBell'
-import { fetchStudentDashboard } from '../features/student/api/dashboard'
+import { DepartmentSelector } from '../features/admin'
+import { NotificationBell } from '../features/notifications'
+import { fetchStudentDashboard } from '../features/student/api'
 import ktunLogo from '../assets/ktun-icon.png'
 
 const icons: Record<NavigationIcon, ReactNode> = {
