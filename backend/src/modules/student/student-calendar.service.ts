@@ -28,16 +28,7 @@ export class StudentCalendarService {
     return {
       terms: terms.map(mapStudentCalendarTerm),
       holidays: holidays.map(mapStudentCalendarHoliday),
-      activeWindow: activeWindow
-        ? {
-            id: activeWindow.id,
-            termName: activeWindow.termName,
-            applicationStart: new Date(activeWindow.applicationStart).toISOString().slice(0, 10),
-            applicationEnd: new Date(activeWindow.applicationEnd).toISOString().slice(0, 10),
-            internshipStart: new Date(activeWindow.internshipStart).toISOString().slice(0, 10),
-            internshipEnd: new Date(activeWindow.internshipEnd).toISOString().slice(0, 10),
-          }
-        : null,
+      activeWindow: activeWindow ? mapStudentCalendarTerm(activeWindow) : null,
     };
   }
 }
