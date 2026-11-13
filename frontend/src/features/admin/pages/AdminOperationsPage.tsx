@@ -15,7 +15,7 @@ import {
 } from '../../../components/ui'
 import { normalizeApiError } from '../../../lib/api'
 import { useTableUrlState } from '../../shared'
-import { useAuth } from '../../auth/auth-context'
+import { useAuth } from '../../auth'
 import { DocumentTitle } from '../../../routes/pages'
 import { DepartmentSelect } from '../../departments'
 import { AdminOperationFormModal } from '../components/AdminOperationFormModal'

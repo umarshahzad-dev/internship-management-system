@@ -18,7 +18,7 @@ import { ProfilePhotoUpload } from '../components/ProfilePhotoUpload'
 import { ProfilePasswordChangeModal } from '../components/ProfilePasswordChangeModal'
 import { ProfileContactDetailsForm } from '../components/ProfileContactDetailsForm'
 import { Building, Lock, Mail, Shield } from 'lucide-react'
-import { changePassword } from '../../auth/auth.service'
+import { changePassword } from '../../auth'
 import { fetchCurrentUserProfile, fetchProfileDepartments, updateUserProfile } from '../api/user-profile'
 import { formatUnitDepartment } from '../model/profile-formatters'
 

@@ -15,7 +15,7 @@ import {
   Textarea,
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
-import { useAuth } from '../../auth/auth-context'
+import { useAuth } from '../../auth'
 import { useDepartments } from '../../departments'
 import { matchesAnnouncementSearch } from '../model/announcement-search'
 import {

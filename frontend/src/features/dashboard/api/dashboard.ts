@@ -1,5 +1,5 @@
 import { api, unwrapPaginated } from '../../../lib/api'
-import type { UserRole } from '../../auth/auth.types'
+import type { UserRole } from '../../auth'
 
 export async function fetchDashboardOperations(role: UserRole): Promise<Array<Record<string, unknown>>> {
   const endpoint = role === 'ADMIN' ? '/departments' : '/calendars'

@@ -1,4 +1,4 @@
-import type { UserRole } from '../../auth/auth.types'
+import type { UserRole } from '../../auth'
 import type { InternshipListItem } from '../../internships/internship.types'
 
 export type DashboardMetricIcon = 'briefcase' | 'activity' | 'complete' | 'clock' | 'document'

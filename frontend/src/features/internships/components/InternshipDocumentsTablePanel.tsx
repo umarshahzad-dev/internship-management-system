@@ -10,7 +10,7 @@ import {
   Table,
 } from '../../../components/ui'
 import { canReviewDocuments } from '../../../routes/capabilities'
-import type { UserRole } from '../../auth/auth.types'
+import type { UserRole } from '../../auth'
 import type { ApplicationDocument } from '../model/documents'
 
 interface QueryState {

@@ -1,4 +1,4 @@
-import type { UserRole } from '../auth/auth.types'
+import type { UserRole } from '../auth'
 
 const LOG_READ_STATUSES = new Set(['EVALUATION', 'GRADED', 'COMPLETED'])
 

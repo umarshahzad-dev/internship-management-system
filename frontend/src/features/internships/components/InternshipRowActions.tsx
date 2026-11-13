@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { ConfirmDialog } from '../../../components/ui'
 import { invalidateDomainQueries } from '../../../lib/mutation-invalidation'
 import { queryKeys } from '../../../lib/query-keys'
-import type { UserRole } from '../../auth/auth.types'
+import type { UserRole } from '../../auth'
 import {
   fetchInternshipChecklistDocumentTypes,
   fetchInternshipChecklistDocuments,

@@ -17,7 +17,7 @@ import {
 import { invalidateDomainQueries } from '../../lib/mutation-invalidation'
 import { queryKeys } from '../../lib/query-keys'
 import { DocumentTitle } from '../../routes/pages'
-import type { UserRole } from '../auth/auth.types'
+import type { UserRole } from '../auth'
 import { useAdminDepartment } from '../departments'
 import { useTableUrlState } from '../shared'
 import { createInternshipDraft } from './api/operations'

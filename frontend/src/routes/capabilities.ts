@@ -1,4 +1,4 @@
-import type { UserRole } from '../features/auth/auth.types'
+import type { UserRole } from '../features/auth'
 
 export const canReviewDocuments = (role: UserRole, status?: string) => role === 'ACADEMIC' && status === 'PENDING'
 export const canViewDailyLogs = (role: UserRole, status: string) => role === 'STUDENT' || (role === 'ACADEMIC' && ['EVALUATION', 'GRADED', 'COMPLETED'].includes(status))

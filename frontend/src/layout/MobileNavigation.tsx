@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
-import type { UserRole } from '../features/auth/auth.types'
+import type { UserRole } from '../features/auth'
 import {
   canAccessRoute,
   NAVIGATION_ITEMS,

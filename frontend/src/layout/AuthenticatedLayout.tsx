@@ -13,7 +13,7 @@ import {
 import { useState, useEffect } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import type { ReactNode } from 'react'
-import type { UserRole } from '../features/auth/auth.types'
+import { useAuth, type UserRole } from '../features/auth'
 import {
   canAccessRoute,
   NAVIGATION_ITEMS,
@@ -23,7 +23,6 @@ import {
 import { MobileNavigation } from './MobileNavigation'
 import { DepartmentSelector } from '../features/admin/components/DepartmentSelector'
 import { NotificationBell } from '../features/notifications/components/NotificationBell'
-import { useAuth } from '../features/auth/auth-context'
 import { fetchStudentDashboard } from '../features/student/api/dashboard'
 import ktunLogo from '../assets/ktun-icon.png'
 

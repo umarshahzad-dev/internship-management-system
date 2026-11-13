@@ -9,7 +9,7 @@ import {
   PageHeader,
   Panel,
 } from '../../components/ui'
-import type { UserRole } from '../auth/auth.types'
+import type { UserRole } from '../auth'
 import { EmployerEvaluationPanel } from '../evaluations'
 import { DocumentTitle } from '../../routes/pages'
 import { calculateWorkingDays } from './api/internships'

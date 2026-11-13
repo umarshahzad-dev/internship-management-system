@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { Bell, Check, CheckCheck } from 'lucide-react'
-import { useAuth } from '../../auth/auth-context'
+import { useAuth } from '../../auth'
 import {
   fetchNotifications,
   markAllNotificationsRead,

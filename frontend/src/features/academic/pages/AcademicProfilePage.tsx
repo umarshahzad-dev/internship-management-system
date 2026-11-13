@@ -13,7 +13,7 @@ import {
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
 import { Lock } from 'lucide-react'
-import { changePassword } from '../../auth/auth.service'
+import { changePassword } from '../../auth'
 import { fetchAcademicProfile, updateAcademicProfile } from '../api'
 import type { AcademicProfileData } from '../api'
 import { AcademicContactForm } from '../components/AcademicContactForm'

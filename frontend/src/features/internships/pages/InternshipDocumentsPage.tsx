@@ -14,7 +14,7 @@ import { normalizeApiError } from '../../../lib/api'
 import { queryKeys } from '../../../lib/query-keys'
 import { canReviewDocuments } from '../../../routes/capabilities'
 import { DocumentTitle } from '../../../routes/pages'
-import type { UserRole } from '../../auth/auth.types'
+import type { UserRole } from '../../auth'
 import { useTableUrlState } from '../../shared'
 import {
   filterAndSortApplicationDocuments,

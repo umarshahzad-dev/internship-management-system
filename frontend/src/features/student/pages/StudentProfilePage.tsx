@@ -6,7 +6,7 @@ import { StudentInstitutionalIdentity } from '../components/StudentInstitutional
 import { StudentPasswordResetModal } from '../components/StudentPasswordResetModal'
 import { StudentContactDetailsForm } from '../components/StudentContactDetailsForm'
 import type { StudentProfileData } from '../types'
-import { requestPasswordReset } from '../../auth/auth.service'
+import { requestPasswordReset } from '../../auth'
 import { fetchStudentProfile, updateStudentProfile } from '../api/profile'
 
 export const StudentProfilePage: React.FC = () => {

@@ -1,7 +1,6 @@
 import { BrowserRouter } from 'react-router-dom'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
-import type { UserRole } from './features/auth/auth.types'
-import { AuthProvider } from './features/auth/auth-context'
+import { AuthProvider, type UserRole } from './features/auth'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './lib/query-client'
 import { AppRoutes } from './routes/AppRoutes'

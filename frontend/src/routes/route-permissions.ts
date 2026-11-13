@@ -1,4 +1,4 @@
-import type { UserRole } from '../features/auth/auth.types'
+import type { UserRole } from '../features/auth'
 
 export const ROUTE_PERMISSIONS = {
   dashboard: ['STUDENT', 'ADMIN'],
