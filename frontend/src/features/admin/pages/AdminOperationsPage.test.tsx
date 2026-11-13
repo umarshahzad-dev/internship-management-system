@@ -67,6 +67,22 @@ describe('AdminOperationsPage', () => {
     expect(screen.getByLabelText('T.C. Kimlik Numarası')).toHaveValue('')
   })
 
+  it('switches from student-only fields to optional identity input for another role', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/users') return { data: { items: [], total: 0, page: 1, pageSize: 20 } } as never
+      if (url === '/departments') return { data: { items: [], total: 0, page: 1, pageSize: 100 } } as never
+      return { data: {} } as never
+    })
+
+    renderAdminOperationsPage('users')
+    fireEvent.click(await screen.findByRole('button', { name: 'Yeni Kullanıcı Ekle' }))
+    fireEvent.change(screen.getAllByLabelText('Rol')[1], { target: { value: 'ACADEMIC' } })
+
+    expect(screen.queryByLabelText('Öğrenci numarası')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('T.C. Kimlik Numarası (İsteğe bağlı)')).toBeVisible()
+    expect(screen.getByLabelText('Bölüm *')).toBeVisible()
+  })
+
   it('preserves the department create form fields and initial options', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({
       data: { items: [], total: 0, page: 1, pageSize: 20 },
