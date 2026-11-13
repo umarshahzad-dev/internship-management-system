@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { StudentOperationsPage } from './StudentOperationsPage'
@@ -130,6 +130,66 @@ describe('StudentOperationsPage', () => {
         .not.toBeInTheDocument()
     },
   )
+
+  it('shows the checklist loading state while document data is loading', () => {
+    mocks.documents = {
+      data: [],
+      isError: false,
+      isLoading: true,
+      refetch: vi.fn(),
+    }
+
+    renderPage()
+
+    expect(screen.getByText('Belge durumları yükleniyor')).toBeInTheDocument()
+  })
+
+  it('retries both document queries from the checklist error state', () => {
+    const retryDocuments = vi.fn()
+    const retryDocumentTypes = vi.fn()
+    mocks.documents = {
+      data: [],
+      isError: true,
+      isLoading: false,
+      refetch: retryDocuments,
+    }
+    mocks.documentTypes = {
+      data: [],
+      isError: false,
+      isLoading: false,
+      refetch: retryDocumentTypes,
+    }
+
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Tekrar dene' }))
+
+    expect(retryDocuments).toHaveBeenCalledOnce()
+    expect(retryDocumentTypes).toHaveBeenCalledOnce()
+  })
+
+  it('shows the ready message when the latest required document is accepted', () => {
+    mocks.documents = {
+      data: [
+        {
+          id: 'document-1',
+          documentTypeId: 'type-1',
+          status: 'ACCEPTED',
+          versionNumber: 2,
+        },
+      ],
+      isError: false,
+      isLoading: false,
+      refetch: vi.fn(),
+    }
+
+    renderPage()
+
+    expect(screen.getByText('ACCEPTED · v2')).toBeInTheDocument()
+    expect(
+      screen.getByText('Zorunlu belgeler kabul edildi; başvurunuz gönderime hazır.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /belge ekranından yükleyin/i })).not.toBeInTheDocument()
+  })
 
   it('shows the existing empty state when no internship exists', () => {
     mocks.internships = {

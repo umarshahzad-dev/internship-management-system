@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react'
-import { FileCheck2, FileText, Upload } from 'lucide-react'
+import { FileCheck2, FileText } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import {
-  Badge,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -19,12 +18,7 @@ import {
   useRequiredDocumentTypes,
 } from '../../internships/internship.queries'
 import { StudentOperationsDocumentLibrary } from '../components/StudentOperationsDocumentLibrary'
-
-function statusVariant(status: string) {
-  if (status === 'ACCEPTED') return 'success' as const
-  if (status === 'REJECTED') return 'danger' as const
-  return 'warning' as const
-}
+import { RequiredDocumentChecklist } from '../components/RequiredDocumentChecklist'
 
 export function StudentOperationsPage() {
   const companies = useCompanies()
@@ -107,67 +101,17 @@ export function StudentOperationsPage() {
                 }))}
               />
             </div>
-            {documents.isLoading || documentTypes.isLoading ? (
-              <div className="mt-4">
-                <LoadingState label="Belge durumları yükleniyor" />
-              </div>
-            ) : documents.isError || documentTypes.isError ? (
-              <div className="mt-4">
-                <ErrorState
-                  title="Belge durumu alınamadı"
-                  message="Belge kontrolü şu anda görüntülenemiyor."
-                  onRetry={() => {
-                    void documents.refetch()
-                    void documentTypes.refetch()
-                  }}
-                />
-              </div>
-            ) : (
-              <>
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                  {checklist.length === 0 ? (
-                    <p className="text-sm text-gray-500">
-                      Bu bölüm için zorunlu harici belge türü tanımlanmamış.
-                    </p>
-                  ) : (
-                    checklist.map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex items-center justify-between gap-3 border border-gray-200 bg-white px-3 py-3 text-sm"
-                      >
-                        <span className="font-medium text-navy">{item.name}</span>
-                        <Badge variant={statusVariant(item.status)}>
-                          {item.status} · v{item.versionNumber}
-                        </Badge>
-                      </div>
-                    ))
-                  )}
-                </div>
-                {missing.length > 0 ? (
-                  <div className="mt-4 flex items-start gap-2 border-l-4 border-red bg-red/5 p-3 text-sm text-gray-700">
-                    <Upload className="mt-0.5 h-4 w-4 shrink-0 text-red" aria-hidden="true" />
-                    <span>
-                      Gönderimden önce {missing.length} zorunlu belgeyi kabul edilmek üzere{' '}
-                      <NavLink
-                        className="font-semibold text-navy underline"
-                        to={
-                          internshipId
-                            ? `/internships/${internshipId}/documents`
-                            : '/internships'
-                        }
-                      >
-                        belge ekranından yükleyin
-                      </NavLink>
-                      .
-                    </span>
-                  </div>
-                ) : (
-                  <p className="mt-4 text-sm font-semibold text-green-700">
-                    Zorunlu belgeler kabul edildi; başvurunuz gönderime hazır.
-                  </p>
-                )}
-              </>
-            )}
+            <RequiredDocumentChecklist
+              checklist={checklist}
+              missingCount={missing.length}
+              internshipId={internshipId}
+              isLoading={documents.isLoading || documentTypes.isLoading}
+              hasError={documents.isError || documentTypes.isError}
+              onRetry={() => {
+                void documents.refetch()
+                void documentTypes.refetch()
+              }}
+            />
           </>
         )}
       </Panel>
