@@ -9,6 +9,9 @@ import type { UserProfile } from '../../auth/auth.types'
 import { AdminDepartmentProvider } from '../../departments/department-context'
 import { AdminOperationsPage } from './AdminOperationsPage'
 
+const downloadMocks = vi.hoisted(() => ({ downloadBlob: vi.fn() }))
+vi.mock('../../../lib/download-blob', () => ({ downloadBlob: downloadMocks.downloadBlob }))
+
 const mockToast = {
   addToast: vi.fn(() => 1),
   dismissToast: vi.fn(),
@@ -219,5 +222,47 @@ describe('AdminOperationsPage', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith('/users/import', expect.any(FormData)))
     const payload = post.mock.calls[0][1] as FormData
     expect(payload.get('file')).toBe(file)
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'CSV İçe Aktar' })).not.toBeInTheDocument())
+
+    fireEvent.click(screen.getByRole('button', { name: 'CSV İçe Aktar' }))
+    expect(screen.queryByText('users.csv')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'İçe aktar' })).toBeDisabled()
   })
+
+  it('rejects CSV files larger than 5 MB before making an upload request', async () => {
+    const post = vi.spyOn(api, 'post')
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/users') return { data: { items: [], total: 0, page: 1, pageSize: 20 } } as never
+      if (url === '/departments') return { data: { items: [], total: 0, page: 1, pageSize: 100 } } as never
+      return { data: {} } as never
+    })
+
+    renderAdminOperationsPage('users')
+    fireEvent.click(await screen.findByRole('button', { name: 'CSV İçe Aktar' }))
+    fireEvent.change(screen.getByLabelText('CSV dosyası'), {
+      target: { files: [new File(['x'.repeat(5 * 1024 * 1024 + 1)], 'large.csv')] },
+    })
+
+    expect(screen.getByText('CSV dosyası 5 MB sınırını aşamaz.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'İçe aktar' })).toBeDisabled()
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('downloads the existing CSV template with its established filename', async () => {
+    const template = new Blob(['email,role'])
+    const get = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/users') return { data: { items: [], total: 0, page: 1, pageSize: 20 } } as never
+      if (url === '/departments') return { data: { items: [], total: 0, page: 1, pageSize: 100 } } as never
+      if (url === '/users/template-csv') return { data: template } as never
+      return { data: {} } as never
+    })
+
+    renderAdminOperationsPage('users')
+    fireEvent.click(await screen.findByRole('button', { name: 'CSV İçe Aktar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Şablonu İndir' }))
+
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/users/template-csv', { responseType: 'blob' }))
+    await waitFor(() => expect(downloadMocks.downloadBlob).toHaveBeenCalledWith(template, 'kullanici_sablonu.csv'))
+  })
+
 })

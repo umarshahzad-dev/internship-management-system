@@ -14,7 +14,6 @@ import {
   useToast,
 } from '../../../components/ui'
 import { normalizeApiError } from '../../../lib/api'
-import { downloadBlob } from '../../../lib/download-blob'
 import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
 import { useAuth } from '../../auth/auth-context'
 import { DocumentTitle } from '../../../routes/pages'
@@ -28,11 +27,10 @@ import {
   fetchAdminOperationDepartments,
   fetchAdminOperations,
   fetchAdminUser,
-  fetchAdminUserCsvTemplate,
-  importAdminUsers,
   updateAdminOperation,
   updateAdminUserActiveStatus,
 } from '../api/operations'
+import { useAdminUserImport } from '../hooks'
 import { getAdminOperationRequiredFields, validateTurkishIdentityNumber } from '../model/admin-operations-validation'
 import {
   buildAdminDepartmentPayload,
@@ -61,7 +59,6 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
   const [editing, setEditing] = useState<Row | null>(null)
   const [deletingDepartment, setDeletingDepartment] = useState<Row | null>(null)
   const [form, setForm] = useState<Row>(isUsers ? { ...blankUser } : { name: '', facultyName: '', minInternshipDays: 20, maxInternshipDays: 60 })
-  const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
@@ -86,6 +83,10 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
 
   const role = String(form.role ?? 'STUDENT')
   const requiredFields = getAdminOperationRequiredFields(mode, role, modal)
+  const userImport = useAdminUserImport({
+    setError,
+    closeModal: () => setModal(null),
+  })
 
   const validate = () => {
     const next = Object.fromEntries(
@@ -146,43 +147,6 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
       addToast({ variant: 'error', title: 'Bölüm Silinemedi', message: msg })
     },
   })
-
-  const importUsers = useMutation({
-    mutationFn: async () => {
-      if (!file) throw new Error('CSV dosyası seçin')
-      const data = new FormData()
-      data.append('file', file)
-      return importAdminUsers(data)
-    },
-    onSuccess: async () => {
-      setModal(null)
-      setFile(null)
-      addToast({ variant: 'success', title: 'CSV içe aktarma tamamlandı' })
-      await client.invalidateQueries({ queryKey: ['users'] })
-    },
-    onError: (err) => {
-      const msg = normalizeApiError(err).message
-      setError(msg)
-      addToast({ variant: 'error', title: 'İçe aktarma hatası', message: msg })
-    },
-  })
-
-  const downloadTemplate = async () => {
-    const blob = await fetchAdminUserCsvTemplate()
-    downloadBlob(blob, 'kullanici_sablonu.csv')
-  }
-
-  const selectCsv = (files: File[]) => {
-    const next = files[0]
-    if (!next) return
-    if (!next.name.toLocaleLowerCase('tr-TR').endsWith('.csv') || next.size > 5 * 1024 * 1024) {
-      setFile(null)
-      setError(next.size > 5 * 1024 * 1024 ? 'CSV dosyası 5 MB sınırını aşamaz.' : 'Sadece CSV dosyaları kabul edilir.')
-      return
-    }
-    setError('')
-    setFile(next)
-  }
 
   const rows = list.data?.items ?? []
   const totalPages = Math.max(1, Math.ceil((list.data?.total ?? rows.length) / table.pageSize))
@@ -342,13 +306,13 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
 
       <AdminUserImportModal
         open={modal === 'import'}
-        file={file}
+        file={userImport.file}
         error={error}
-        isImporting={importUsers.isPending}
+        isImporting={userImport.importUsers.isPending}
         onClose={() => setModal(null)}
-        onDownloadTemplate={() => void downloadTemplate()}
-        onFilesSelected={selectCsv}
-        onImport={() => void importUsers.mutateAsync()}
+        onDownloadTemplate={() => void userImport.downloadTemplate()}
+        onFilesSelected={userImport.selectCsv}
+        onImport={() => void userImport.importUsers.mutateAsync()}
       />
 
       <ConfirmDialog
