@@ -139,6 +139,83 @@ describe('ApplyWizard', () => {
     expect(await screen.findByText('Staj başvurunuz başarıyla komisyona iletildi!')).toBeVisible()
   })
 
+  it('requires a saved draft before uploading the first document', async () => {
+    vi.spyOn(applicationApi, 'fetchStudentApplicationDocumentTypes').mockResolvedValue([
+      {
+        id: 'required-document',
+        name: 'Zorunlu Belge',
+        description: 'Başvuru eki',
+        isRequired: true,
+        source: 'EXTERNAL_UPLOAD',
+      },
+    ])
+    const saveDraft = vi
+      .spyOn(applicationApi, 'saveStudentApplicationDraft')
+      .mockResolvedValue({ id: 'draft-for-upload' })
+    const uploadDocument = vi
+      .spyOn(applicationApi, 'uploadStudentApplicationDocument')
+      .mockResolvedValue({})
+
+    const { container } = renderWizard()
+
+    await screen.findByText('Example Ltd')
+    fireEvent.click(screen.getByRole('button', { name: /Example Ltd/ }))
+    fireEvent.change(screen.getByPlaceholderText('Örn: Dr. Ahmet Yılmaz'), {
+      target: { value: 'Ada Supervisor' },
+    })
+    fireEvent.change(screen.getByPlaceholderText('Örn: Kıdemli Yazılım Mühendisi'), {
+      target: { value: 'Engineer' },
+    })
+    fireEvent.change(screen.getByPlaceholderText('ahmet@firma.example'), {
+      target: { value: 'supervisor@example.test' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'İleri' }))
+
+    const dates = container.querySelectorAll<HTMLInputElement>('input[type="date"]')
+    fireEvent.change(dates[0], { target: { value: '2026-06-01' } })
+    fireEvent.change(dates[1], { target: { value: '2026-06-10' } })
+    fireEvent.click(screen.getByRole('button', { name: 'İleri' }))
+
+    expect(
+      await screen.findByText(/Evrak yükleyebilmek için lütfen önce/),
+    ).toBeVisible()
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Taslak Olarak Kaydet' }))
+    expect(await screen.findByText('Başvuru taslağı kaydedildi.')).toBeVisible()
+    const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]')
+    expect(fileInput).not.toBeNull()
+    fireEvent.change(fileInput!, {
+      target: { files: [new File(['document'], 'application.pdf', { type: 'application/pdf' })] },
+    })
+
+    await waitFor(() => {
+      expect(saveDraft).toHaveBeenCalledWith(null, {
+        isRemote: false,
+        isPaidInternship: true,
+        supervisor: {
+          fullName: 'Ada Supervisor',
+          branch: 'Yazılım',
+          title: 'Engineer',
+          email: 'supervisor@example.test',
+        },
+        startDate: '2026-06-01',
+        endDate: '2026-06-10',
+        scope: ['SOFTWARE'],
+        companyId: 'company-1',
+      })
+      expect(uploadDocument).toHaveBeenCalledWith(
+        'draft-for-upload',
+        'required-document',
+        expect.objectContaining({ name: 'application.pdf', type: 'application/pdf' }),
+      )
+    })
+    expect(saveDraft.mock.invocationCallOrder[0]).toBeLessThan(
+      uploadDocument.mock.invocationCallOrder[0],
+    )
+    expect(await screen.findByText('Belge başarıyla yüklendi.')).toBeVisible()
+  })
+
   it('opens a revision request on the document step and disables submission until required documents exist', async () => {
     vi.spyOn(applicationApi, 'fetchStudentApplicationDocumentTypes').mockResolvedValue([
       {
