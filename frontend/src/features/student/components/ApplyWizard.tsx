@@ -1,25 +1,14 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle } from 'lucide-react'
 import { useToast } from '../../../components/ui'
-import type { StudentCompany, StudentInternshipDetail } from '../types'
 import {
   createStudentApplicationDraft,
   deleteStudentApplicationDocument,
-  fetchStudentApplicationCalendar,
-  fetchStudentApplicationDocumentTypes,
-  fetchStudentApplicationInternship,
-  fetchStudentApplicationProfile,
-  fetchStudentCompanies,
   saveStudentApplicationDraft,
   submitStudentApplication,
   uploadStudentApplicationDocument,
-} from '../api/application'
-import type {
-  StudentApplicationCalendar,
-  StudentApplicationDocumentType,
-  StudentApplicationProfile,
 } from '../api/application'
 import {
   buildFilledStudentApplicationDraftPayload,
@@ -28,6 +17,7 @@ import {
 import { extractApplicationErrorMessage } from '../model/application-error'
 import { calculateApplicationWorkingDays } from '../model/application-working-days'
 import { isRequiredApplicationDocument } from '../model/application-documents'
+import { useStudentApplicationData } from '../hooks/useStudentApplicationData'
 import {
   areApplicationDatesWithinTerm,
   areRequiredApplicationDocumentsUploaded,
@@ -88,43 +78,11 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
   const [isRemote, setIsRemote] = useState<boolean>(false)
   const [isPaidInternship, setIsPaidInternship] = useState<boolean>(true)
 
-  // Fetch verified companies
-  const { data: companies = [] } = useQuery<StudentCompany[]>({
-    queryKey: ['student', 'companies', 'select-list'],
-    queryFn: fetchStudentCompanies,
-  })
-
-  // Fetch calendar for holidays and active term to compute working days accurately
-  const { data: calendarData } = useQuery<StudentApplicationCalendar>({
-    queryKey: ['student', 'calendar'],
-    queryFn: fetchStudentApplicationCalendar,
-  })
-
-  // Fetch document types
-  const { data: docTypes = [] } = useQuery<StudentApplicationDocumentType[]>({
-    queryKey: ['student', 'document-types'],
-    queryFn: async () => (await fetchStudentApplicationDocumentTypes())
-      .filter((documentType) => documentType.source === 'EXTERNAL_UPLOAD'),
-  })
-
-  // Fetch student profile for department min/max internship days
-  const { data: studentProfile } = useQuery<StudentApplicationProfile>({
-    queryKey: ['student', 'profile'],
-    queryFn: fetchStudentApplicationProfile,
-  })
+  const { companies, calendarData, docTypes, studentProfile, existingData } =
+    useStudentApplicationData(internshipId)
 
   const minInternshipDays = studentProfile?.minInternshipDays ?? 20
   const maxInternshipDays = studentProfile?.maxInternshipDays ?? 60
-
-  // Fetch existing internship if ID provided
-  const { data: existingData } = useQuery<StudentInternshipDetail>({
-    queryKey: ['student', 'internship', internshipId],
-    queryFn: async () => {
-      if (!internshipId) throw new Error('No ID')
-      return fetchStudentApplicationInternship(internshipId)
-    },
-    enabled: Boolean(internshipId),
-  })
 
   // Populate form if existing data loaded
   useEffect(() => {
