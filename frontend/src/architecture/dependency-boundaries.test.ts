@@ -100,6 +100,44 @@ function getModuleSpecifiers(filePath: string): string[] {
   return specifiers
 }
 
+function getHttpClientImports(filePath: string): string[] {
+  const source = readFileSync(filePath, 'utf8')
+  const syntaxTree = ts.createSourceFile(
+    filePath,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  )
+  const imports: string[] = []
+
+  function visit(node: ts.Node) {
+    if (
+      ts.isImportDeclaration(node) &&
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      node.importClause
+    ) {
+      const moduleName = node.moduleSpecifier.text
+      const importsHttpClient =
+        moduleName === 'axios' ||
+        (moduleName.endsWith('/lib/api') &&
+          node.importClause.namedBindings &&
+          ts.isNamedImports(node.importClause.namedBindings) &&
+          node.importClause.namedBindings.elements.some((element) =>
+            ['api', 'publicApi', 'studentApi'].includes(
+              (element.propertyName ?? element.name).text,
+            ),
+          ))
+
+      if (importsHttpClient) imports.push(moduleName)
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(syntaxTree)
+  return imports
+}
+
 function isLegacyDomainImport(filePath: string, specifier: string): boolean {
   const legacyDomainDirectory = resolve(sourceRoot, 'features/domain')
   const pathFromLegacyDomain = relative(legacyDomainDirectory, filePath)
@@ -137,6 +175,15 @@ function isTransportBoundary(filePath: string): boolean {
   )
 }
 
+function isHttpClientImportBoundary(filePath: string): boolean {
+  const pathFromSource = relative(sourceRoot, filePath).replaceAll('\\', '/')
+  return (
+    pathFromSource.includes('/api/') ||
+    pathFromSource === 'features/auth/auth.service.ts' ||
+    pathFromSource === 'lib/api.ts'
+  )
+}
+
 function findHttpCallsOutsideBoundaries(): string[] {
   return getProductionFiles(sourceRoot).flatMap((filePath) => {
     if (isTransportBoundary(filePath)) return []
@@ -155,6 +202,16 @@ function findLegacyDomainImports(): string[] {
   )
 }
 
+function findHttpClientImportsOutsideBoundaries(): string[] {
+  return getProductionFiles(sourceRoot).flatMap((filePath) => {
+    if (isHttpClientImportBoundary(filePath)) return []
+
+    return getHttpClientImports(filePath).map(
+      (specifier) => `${relative(sourceRoot, filePath)} -> ${specifier}`,
+    )
+  })
+}
+
 describe('frontend dependency direction', () => {
   it('keeps direct HTTP requests inside feature API adapters and the auth service', () => {
     expect(findHttpCallsOutsideBoundaries()).toEqual([])
@@ -162,5 +219,9 @@ describe('frontend dependency direction', () => {
 
   it('keeps production imports out of the legacy domain re-export folder', () => {
     expect(findLegacyDomainImports()).toEqual([])
+  })
+
+  it('keeps HTTP client imports inside API boundaries', () => {
+    expect(findHttpClientImportsOutsideBoundaries()).toEqual([])
   })
 })
