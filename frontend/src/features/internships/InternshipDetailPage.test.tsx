@@ -249,4 +249,75 @@ describe('InternshipDetailPage', () => {
       'Toplam çalışma günü: 12',
     )
   })
+
+  it('creates a daily log with the current date and content fields', async () => {
+    const user = userEvent.setup()
+    mocks.useDailyLogs.mockReturnValue({
+      data: [
+        {
+          id: 'log-existing',
+          internshipId: 'internship-1',
+          logDate: '2026-06-02',
+          content: 'Existing daily log',
+        },
+      ],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    })
+    renderPage('STUDENT')
+
+    fireEvent.change(screen.getByLabelText('Tarih'), {
+      target: { value: '2026-06-03' },
+    })
+    fireEvent.change(screen.getByLabelText('Gün içeriği'), {
+      target: { value: 'Reviewed the requirements' },
+    })
+    await user.click(screen.getByRole('button', { name: 'Kayıt ekle' }))
+
+    await waitFor(() =>
+      expect(mocks.createLog).toHaveBeenCalledWith({
+        logDate: '2026-06-03',
+        content: 'Reviewed the requirements',
+      }),
+    )
+  })
+
+  it('shows the current empty-log state without the entry form', () => {
+    renderPage('STUDENT')
+
+    expect(screen.getByText('Henüz günlük kayıt eklenmedi.')).toBeVisible()
+    expect(screen.queryByLabelText('Tarih')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Kayıt ekle' })).not.toBeInTheDocument()
+  })
+
+  it('keeps academic log visibility restricted before evaluation and retries log-read errors', () => {
+    mocks.useInternship.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: internship,
+      refetch: vi.fn(),
+    })
+    renderPage('ACADEMIC')
+
+    expect(mocks.useDailyLogs).toHaveBeenLastCalledWith('internship-1', false)
+    expect(
+      screen.getByText(
+        'Günlük kayıtları değerlendirme aşaması başladığında görüntülenebilir.',
+      ),
+    ).toBeVisible()
+
+    const refetch = vi.fn()
+    mocks.useDailyLogs.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch,
+    })
+    const { unmount } = renderPage('STUDENT')
+    expect(screen.getByRole('alert', { name: 'Günlük kayıtlar alınamadı' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Tekrar dene' }))
+    expect(refetch).toHaveBeenCalledOnce()
+    unmount()
+  })
 })
