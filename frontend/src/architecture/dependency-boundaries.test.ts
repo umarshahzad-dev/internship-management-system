@@ -212,6 +212,62 @@ function findHttpClientImportsOutsideBoundaries(): string[] {
   })
 }
 
+function resolveTypeScriptModule(sourcePath: string, specifier: string): string | null {
+  if (!specifier.startsWith('.')) return null
+
+  const basePath = resolve(dirname(sourcePath), specifier)
+  const candidates = [
+    basePath,
+    `${basePath}.ts`,
+    `${basePath}.tsx`,
+    resolve(basePath, 'index.ts'),
+    resolve(basePath, 'index.tsx'),
+  ]
+
+  return candidates.find((candidate) => {
+    try {
+      return readFileSync(candidate, 'utf8') !== undefined
+    } catch {
+      return false
+    }
+  }) ?? null
+}
+
+function getFeatureOwner(filePath: string): string | null {
+  const featuresDirectory = resolve(sourceRoot, 'features')
+  const pathFromFeatures = relative(featuresDirectory, filePath)
+  if (pathFromFeatures.startsWith('..') || pathFromFeatures.startsWith('/')) {
+    return null
+  }
+
+  return pathFromFeatures.split(/[\\/]/)[0] ?? null
+}
+
+function isEntryPoint(filePath: string): boolean {
+  return /(^|[\\/])index\.tsx?$/.test(filePath)
+}
+
+function findCrossFeatureDeepImports(): string[] {
+  const routeCompositionRoot = resolve(sourceRoot, 'routes/AppRoutes.tsx')
+
+  return getProductionFiles(sourceRoot).flatMap((sourcePath) => {
+    if (sourcePath === routeCompositionRoot) return []
+
+    const sourceOwner = getFeatureOwner(sourcePath)
+    return getModuleSpecifiers(sourcePath).flatMap((specifier) => {
+      const targetPath = resolveTypeScriptModule(sourcePath, specifier)
+      if (!targetPath) return []
+
+      const targetOwner = getFeatureOwner(targetPath)
+      if (!targetOwner || targetOwner === sourceOwner || isEntryPoint(targetPath)) {
+        return []
+      }
+
+      return [`${relative(sourceRoot, sourcePath)} -> ${relative(sourceRoot, targetPath)}`]
+    })
+  })
+}
+
 describe('frontend dependency direction', () => {
   it('keeps direct HTTP requests inside feature API adapters and the auth service', () => {
     expect(findHttpCallsOutsideBoundaries()).toEqual([])
@@ -223,5 +279,9 @@ describe('frontend dependency direction', () => {
 
   it('keeps HTTP client imports inside API boundaries', () => {
     expect(findHttpClientImportsOutsideBoundaries()).toEqual([])
+  })
+
+  it('routes cross-feature imports through feature entry points', () => {
+    expect(findCrossFeatureDeepImports()).toEqual([])
   })
 })
