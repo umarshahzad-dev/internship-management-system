@@ -10,7 +10,7 @@ import {
   Panel,
 } from '../../components/ui'
 import type { UserRole } from '../auth/auth.types'
-import { EmployerEvaluationPanel } from '../academic/components/EmployerEvaluationPanel'
+import { EmployerEvaluationPanel } from '../evaluations/components/EmployerEvaluationPanel'
 import { DocumentTitle } from '../../routes/pages'
 import { calculateWorkingDays } from './api/internships'
 import { InternshipReadOnlyResults } from './components/InternshipReadOnlyResults'

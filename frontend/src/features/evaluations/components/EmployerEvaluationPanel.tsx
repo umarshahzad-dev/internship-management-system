@@ -8,8 +8,6 @@ import { FileUpload } from '../../../components/ui/FileUpload'
 import { requestEmployerEvaluationLink, submitManualEmployerEvaluation } from '../api/employer-evaluation-panel'
 import { employerEvaluationCriteria } from '../model/evaluation-criteria'
 
-export { employerEvaluationCriteria }
-
 interface Props {
   internshipId: string
   onEvaluationSubmitted?: () => void

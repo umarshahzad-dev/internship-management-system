@@ -1,6 +1,6 @@
 import { AlertCircle } from 'lucide-react'
 import { Button, Input, Panel, Select, Textarea } from '../../../components/ui'
-import { employerEvaluationCriteria } from '../../academic/model/evaluation-criteria'
+import { employerEvaluationCriteria } from '../../evaluations/model/evaluation-criteria'
 
 interface EmployerEvaluationFormProps {
   employerName: string

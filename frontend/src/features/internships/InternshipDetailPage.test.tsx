@@ -31,7 +31,7 @@ vi.mock('./api/internships', () => ({
   calculateWorkingDays: mocks.calculateWorkingDays,
 }))
 
-vi.mock('../academic/components/EmployerEvaluationPanel', () => ({
+vi.mock('../evaluations/components/EmployerEvaluationPanel', () => ({
   EmployerEvaluationPanel: ({ internshipId }: { internshipId: string }) => (
     <div data-testid="employer-evaluation-panel">{internshipId}</div>
   ),

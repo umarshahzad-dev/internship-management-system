@@ -10,7 +10,7 @@ import {
 } from '../../../components/ui'
 import { normalizeApiError } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
-import { employerEvaluationCriteria } from '../../academic/model/evaluation-criteria'
+import { employerEvaluationCriteria } from '../../evaluations/model/evaluation-criteria'
 import { EmployerDailyLogsPanel } from '../components/EmployerDailyLogsPanel'
 import { EmployerEvaluationForm } from '../components/EmployerEvaluationForm'
 import {
