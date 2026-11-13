@@ -202,6 +202,62 @@ describe('InternshipDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Düzenle' })).not.toBeInTheDocument()
   })
 
+  it('keeps result retry actions and employer log approval details', () => {
+    const retryEvaluation = vi.fn()
+    const retryFinalGrade = vi.fn()
+    mocks.useInternship.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: { ...internship, status: 'COMPLETED' },
+      refetch: vi.fn(),
+    })
+    mocks.useEmployerEvaluation.mockReturnValue({
+      data: {
+        grades: {},
+        comments: null,
+        employerName: 'Example Employer',
+        submittedAt: '2026-07-01T10:00:00.000Z',
+        employerLogsApprovedAt: '2026-07-02T11:30:00.000Z',
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    })
+    mocks.useFinalGrade.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch: retryFinalGrade,
+    })
+
+    const { unmount } = renderPage('STUDENT')
+
+    expect(screen.getByText(/Günlük kayıtlar işveren tarafından dijital olarak onaylandı/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Tekrar dene' }))
+    expect(retryFinalGrade).toHaveBeenCalledOnce()
+    unmount()
+
+    mocks.useEmployerEvaluation.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch: retryEvaluation,
+    })
+    mocks.useFinalGrade.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isError: false,
+      refetch: vi.fn(),
+    })
+
+    renderPage('STUDENT')
+
+    expect(screen.getByRole('alert', { name: 'Değerlendirme alınamadı' })).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Final notu yükleniyor' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Tekrar dene' }))
+    expect(retryEvaluation).toHaveBeenCalledOnce()
+  })
+
   it('keeps daily-log editing and working-day calculation interactions', async () => {
     mocks.useDailyLogs.mockReturnValue({
       data: [
