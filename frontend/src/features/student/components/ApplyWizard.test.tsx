@@ -160,4 +160,103 @@ describe('ApplyWizard', () => {
       'internship-revision',
     )
   })
+
+  it('saves the currently filled draft fields and keeps the returned draft available', async () => {
+    const saveDraft = vi
+      .spyOn(applicationApi, 'saveStudentApplicationDraft')
+      .mockResolvedValue({ id: 'draft-saved' })
+
+    renderWizard()
+    fireEvent.click(screen.getByRole('button', { name: 'Taslak Olarak Kaydet' }))
+
+    await waitFor(() => {
+      expect(saveDraft).toHaveBeenCalledWith(null, {
+        isRemote: false,
+        isPaidInternship: true,
+        scope: ['SOFTWARE'],
+      })
+    })
+    expect(await screen.findByText('Başvuru taslağı kaydedildi.')).toBeVisible()
+  })
+
+  it('uploads an external document for an existing revision application', async () => {
+    vi.spyOn(applicationApi, 'fetchStudentApplicationDocumentTypes').mockResolvedValue([
+      {
+        id: 'required-document',
+        name: 'Zorunlu Belge',
+        isRequired: true,
+        source: 'EXTERNAL_UPLOAD',
+      },
+    ])
+    const uploadDocument = vi
+      .spyOn(applicationApi, 'uploadStudentApplicationDocument')
+      .mockResolvedValue({})
+
+    const { container } = renderWizard('internship-revision')
+    expect(await screen.findByText('Komisyon Düzeltme / Revizyon Talebi')).toBeVisible()
+    expect(await screen.findByText('Adım 3: Zorunlu ve Ek Belgeler')).toBeVisible()
+    const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]')
+    expect(fileInput).not.toBeNull()
+    fireEvent.change(fileInput!, {
+      target: { files: [new File(['document'], 'application.pdf', { type: 'application/pdf' })] },
+    })
+
+    await waitFor(() => {
+      expect(uploadDocument).toHaveBeenCalledWith(
+        'internship-revision',
+        'required-document',
+        expect.objectContaining({ name: 'application.pdf', type: 'application/pdf' }),
+      )
+    })
+    expect(await screen.findByText('Belge başarıyla yüklendi.')).toBeVisible()
+  })
+
+  it('deletes the currently uploaded document from a revision application', async () => {
+    vi.spyOn(applicationApi, 'fetchStudentApplicationDocumentTypes').mockResolvedValue([
+      {
+        id: 'required-document',
+        name: 'Zorunlu Belge',
+        isRequired: true,
+        source: 'EXTERNAL_UPLOAD',
+      },
+    ])
+    vi.spyOn(applicationApi, 'fetchStudentApplicationInternship').mockResolvedValue({
+      id: 'internship-revision',
+      status: 'REVISION_REQUESTED',
+      academicNote: 'Lütfen eksik alanları tamamlayınız.',
+      company: { id: 'company-1', name: 'Example Ltd' },
+      supervisor: { fullName: 'Ada', branch: 'Yazılım', title: 'Engineer', email: 'ada@example.test' },
+      startDate: '2026-06-01',
+      endDate: '2026-06-10',
+      scope: ['SOFTWARE'],
+      scopeOtherNote: null,
+      isRemote: false,
+      isPaidInternship: true,
+      documents: [
+        {
+          id: 'document-1',
+          documentTypeId: 'required-document',
+          documentTypeName: 'Zorunlu Belge',
+          filePath: 'application/document-1.pdf',
+          originalFilename: 'application.pdf',
+          versionNumber: 1,
+          status: 'PENDING',
+          uploadedAt: '2026-06-01T10:00:00.000Z',
+        },
+      ],
+    } as unknown as StudentInternshipDetail)
+    const deleteDocument = vi
+      .spyOn(applicationApi, 'deleteStudentApplicationDocument')
+      .mockResolvedValue({} as never)
+
+    renderWizard('internship-revision')
+
+    expect(await screen.findByText('application.pdf (v1)')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Sil' }))
+
+    await waitFor(() => {
+      expect(deleteDocument).toHaveBeenCalledWith('internship-revision', 'document-1')
+    })
+    expect(await screen.findByText('Belge silindi.')).toBeVisible()
+  })
 })
