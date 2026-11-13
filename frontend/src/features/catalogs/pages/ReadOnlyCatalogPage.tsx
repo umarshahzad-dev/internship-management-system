@@ -13,6 +13,7 @@ import {
 import { DocumentTitle } from '../../../routes/pages'
 import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
 import { fetchReadOnlyCatalog } from '../api/catalogs'
+import { buildReadOnlyCatalogView } from '../model/read-only-catalog-view'
 
 type CatalogDomain = 'companies' | 'document-types' | 'calendars' | 'holidays'
 
@@ -81,23 +82,13 @@ export function ReadOnlyCatalogPage({ domain }: ReadOnlyCatalogPageProps) {
     queryKey: ['catalog', domain],
     queryFn: () => fetchReadOnlyCatalog(config.endpoint),
   })
-  const rows = (query.data ?? [])
-    .filter((row) =>
-      Object.values(row).some((value) =>
-        String(value ?? '')
-          .toLocaleLowerCase('tr-TR')
-          .includes(table.search.toLocaleLowerCase('tr-TR')),
-      ),
-    )
-    .sort((a, b) =>
-      String(a[table.sort] ?? '').localeCompare(
-        String(b[table.sort] ?? ''),
-        'tr-TR',
-        { numeric: true },
-      ),
-    )
-  const totalPages = Math.max(1, Math.ceil(rows.length / table.pageSize))
-  const pageRows = rows.slice((table.page - 1) * table.pageSize, table.page * table.pageSize)
+  const { rows, pageRows, totalPages } = buildReadOnlyCatalogView({
+    records: query.data ?? [],
+    search: table.search,
+    sort: table.sort,
+    page: table.page,
+    pageSize: table.pageSize,
+  })
 
   return (
     <>
