@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { buildDocumentChecklist, canReviewApplicationDocument } from '../internships/pages/InternshipDocumentsPage'
-import { DraftEditForm } from '../internships/InternshipListPage'
+import { InternshipDraftEditForm } from '../internships/components/InternshipDraftEditForm'
 import { employerEvaluationCriteria } from '../academic/components/EmployerEvaluationPanel'
 import { adminCrudConfigs } from '../admin/crud-config'
 import { useTableUrlState } from '../shared/hooks/useTableUrlState'
@@ -44,7 +44,7 @@ describe('Phase 5 workflow coverage', () => {
 
   it('submits edited draft metadata from the student form', () => {
     const onSubmit = vi.fn()
-    render(<MemoryRouter><DraftEditForm initial={{ companyId: 'old', startDate: '2026-01-01', endDate: '2026-01-10' }} onSubmit={onSubmit} /></MemoryRouter>)
+    render(<MemoryRouter><InternshipDraftEditForm initial={{ companyId: 'old', startDate: '2026-01-01', endDate: '2026-01-10' }} onSubmit={onSubmit} /></MemoryRouter>)
     fireEvent.change(screen.getByLabelText('Kurum ID'), { target: { value: 'new' } })
     screen.getByRole('button', { name: 'Taslağı kaydet' }).click()
     expect(onSubmit).toHaveBeenCalledWith({ companyId: 'new', startDate: '2026-01-01', endDate: '2026-01-10' })

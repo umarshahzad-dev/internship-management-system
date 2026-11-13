@@ -33,58 +33,7 @@ import { useCompanies, useInternships } from './internship.queries'
 import type { InternshipListItem } from './internship.types'
 import { buildInternshipListView } from './model/internship-list-view'
 import { getInternshipListStatusPresentation } from './model/internship-list-status'
-
-interface DraftEditFormProps {
-  initial: { companyId?: string; startDate: string; endDate: string }
-  onSubmit: (value: { companyId: string; startDate: string; endDate: string }) => void
-  onCancel?: () => void
-  loading?: boolean
-}
-
-export function DraftEditForm({
-  initial,
-  onSubmit,
-  onCancel,
-  loading = false,
-}: DraftEditFormProps) {
-  const [value, setValue] = useState({
-    companyId: initial.companyId ?? '',
-    startDate: initial.startDate,
-    endDate: initial.endDate,
-  })
-
-  return (
-    <div className="grid gap-3 sm:grid-cols-3">
-      <Input
-        label="Kurum ID"
-        value={value.companyId}
-        onChange={(event) => setValue({ ...value, companyId: event.target.value })}
-      />
-      <Input
-        label="Başlangıç"
-        type="date"
-        value={value.startDate}
-        onChange={(event) => setValue({ ...value, startDate: event.target.value })}
-      />
-      <Input
-        label="Bitiş"
-        type="date"
-        value={value.endDate}
-        onChange={(event) => setValue({ ...value, endDate: event.target.value })}
-      />
-      <div className="flex gap-2 sm:col-span-3">
-        <Button loading={loading} onClick={() => onSubmit(value)}>
-          Taslağı kaydet
-        </Button>
-        {onCancel ? (
-          <Button variant="outline" onClick={onCancel}>
-            Vazgeç
-          </Button>
-        ) : null}
-      </div>
-    </div>
-  )
-}
+import { InternshipDraftEditForm } from './components/InternshipDraftEditForm'
 
 interface InternshipRowActionsProps {
   row: InternshipListItem
@@ -195,7 +144,7 @@ function InternshipRowActions({ row, role }: InternshipRowActionsProps) {
       ) : null}
       {editing ? (
         <div className="mt-3 min-w-[32rem] rounded border border-gray-200 bg-gray-50 p-3">
-          <DraftEditForm
+          <InternshipDraftEditForm
             initial={row}
             loading={edit.isPending}
             onCancel={() => setEditing(false)}
