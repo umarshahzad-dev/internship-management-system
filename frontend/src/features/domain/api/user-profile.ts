@@ -1,1 +1,12 @@
-export * from '../../profile/api/user-profile'
+export {
+  fetchCurrentUserProfile,
+  fetchProfileDepartments,
+  updateUserProfile,
+  uploadProfilePhoto,
+} from '../../profile'
+export type {
+  ProfileDepartmentOption,
+  UpdateUserProfileInput,
+  UploadProfilePhotoResponse,
+  UserProfileResponse,
+} from '../../profile'

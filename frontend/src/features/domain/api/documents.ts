@@ -1,1 +1,6 @@
-export * from '../../internships/api/documents'
+export {
+  fetchInternshipDocuments,
+  fetchRequiredDocumentTypes,
+  reviewApplicationDocument,
+  uploadInternshipDocument,
+} from '../../internships'
