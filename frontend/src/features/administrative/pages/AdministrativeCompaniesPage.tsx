@@ -1,6 +1,16 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { DataToolbar, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Table } from '../../../components/ui'
+import {
+  DataToolbar,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  Panel,
+  Pagination,
+  Table,
+} from '../../../components/ui'
+import type { TableColumn } from '../../../components/ui/Table'
 import { fetchAdministrativeSgkRows } from '../../sgk/api/sgk'
 import { DocumentTitle } from '../../../routes/pages'
 import {
@@ -9,6 +19,37 @@ import {
   paginateDepartmentCompanies,
 } from '../model/department-companies'
 import type { DepartmentCompanyItem } from '../model/department-companies'
+
+const companyColumns: TableColumn<DepartmentCompanyItem>[] = [
+  {
+    key: 'name',
+    header: 'FİRMA ADI',
+    render: (company) => (
+      <span className="font-semibold text-navy">{company.name}</span>
+    ),
+  },
+  {
+    key: 'taxNumber',
+    header: 'VERGİ NO',
+    render: (company) => (
+      <span className="tabular-nums text-gray-700">{company.taxNumber}</span>
+    ),
+  },
+  {
+    key: 'sgkNumber',
+    header: 'SGK NO',
+    render: (company) => (
+      <span className="tabular-nums text-gray-700">{company.sgkNumber}</span>
+    ),
+  },
+  {
+    key: 'city',
+    header: 'ŞEHİR',
+    render: (company) => (
+      <span className="text-gray-700">{company.city}</span>
+    ),
+  },
+]
 
 export function AdministrativeCompaniesPage() {
   const [search, setSearch] = useState('')
@@ -32,29 +73,6 @@ export function AdministrativeCompaniesPage() {
 
   const filteredCompanies = filterDepartmentCompanies(allCompanies, search)
   const { totalPages, pageItems } = paginateDepartmentCompanies(filteredCompanies, page, pageSize)
-
-  const columns = [
-    {
-      key: 'name',
-      header: 'FİRMA ADI',
-      render: (c: DepartmentCompanyItem) => <span className="font-semibold text-navy">{c.name}</span>,
-    },
-    {
-      key: 'taxNumber',
-      header: 'VERGİ NO',
-      render: (c: DepartmentCompanyItem) => <span className="tabular-nums text-gray-700">{c.taxNumber}</span>,
-    },
-    {
-      key: 'sgkNumber',
-      header: 'SGK NO',
-      render: (c: DepartmentCompanyItem) => <span className="tabular-nums text-gray-700">{c.sgkNumber}</span>,
-    },
-    {
-      key: 'city',
-      header: 'ŞEHİR',
-      render: (c: DepartmentCompanyItem) => <span className="text-gray-700">{c.city}</span>,
-    },
-  ]
 
   return (
     <>
@@ -96,7 +114,7 @@ export function AdministrativeCompaniesPage() {
             <div className="mt-4 overflow-x-auto">
               <Table
                 caption="Bölüm firma kayıtları"
-                columns={columns}
+                columns={companyColumns}
                 data={pageItems}
                 rowKey={(c) => `${c.taxNumber}-${c.name}`}
               />
