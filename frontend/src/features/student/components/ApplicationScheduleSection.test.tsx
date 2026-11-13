@@ -31,7 +31,8 @@ describe('ApplicationScheduleSection', () => {
   it('emits date changes and preserves the existing scope choices', () => {
     const onStartDateChange = vi.fn()
     const onScopesChange = vi.fn()
-    renderSection({ onStartDateChange, onScopesChange })
+    const onScopeOtherNoteChange = vi.fn()
+    renderSection({ onStartDateChange, onScopesChange, onScopeOtherNoteChange })
 
     const dateInputs = screen.getAllByDisplayValue('')
     fireEvent.change(dateInputs[0], { target: { value: '2026-06-01' } })
@@ -41,6 +42,15 @@ describe('ApplicationScheduleSection', () => {
     expect(screen.getByText('Diğer')).toBeInTheDocument()
     fireEvent.click(screen.getByText('Diğer'))
     expect(onScopesChange).toHaveBeenCalledWith(['SOFTWARE', 'OTHER'])
+  })
+
+  it('emits changes for the selected other-scope detail', () => {
+    const onScopeOtherNoteChange = vi.fn()
+    renderSection({ scopes: ['SOFTWARE', 'OTHER'], onScopeOtherNoteChange })
+
+    const otherScopeInput = screen.getByPlaceholderText('Kapsamı belirtiniz...')
+    fireEvent.change(otherScopeInput, { target: { value: 'Mobil uygulama geliştirme' } })
+    expect(onScopeOtherNoteChange).toHaveBeenCalledWith('Mobil uygulama geliştirme')
   })
 
   it('shows the existing term and working-day feedback and exposes toggle values', () => {
@@ -68,5 +78,24 @@ describe('ApplicationScheduleSection', () => {
     fireEvent.click(toggles.at(-1)!)
     expect(onRemoteChange).toHaveBeenCalledWith(true)
     expect(onPaidInternshipChange).toHaveBeenCalledWith(false)
+  })
+
+  it('shows the existing warnings for dates outside the term and days above the maximum', () => {
+    renderSection({
+      activeTerm: {
+        termName: '2026 Yaz',
+        applicationStart: '2026-04-01',
+        applicationEnd: '2026-05-01',
+        internshipStart: '2026-06-01',
+        internshipEnd: '2026-09-01',
+      },
+      isDateWithinTerm: false,
+      calculatedWorkingDays: 61,
+    })
+
+    expect(
+      screen.getByText(/Seçilen staj tarihleri, aktif akademik dönemin staj tarih aralığı/),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Bölüm azamisi 60 iş günüdür!')).toBeInTheDocument()
   })
 })
