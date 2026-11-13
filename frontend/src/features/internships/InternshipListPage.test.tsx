@@ -115,6 +115,27 @@ describe('internship list workflow', () => {
     })
   })
 
+  it('saves edited values for an existing student draft', async () => {
+    mocks.rows = [{ ...internshipRow('DRAFT'), companyId: 'company-old' }]
+
+    renderPage('STUDENT')
+
+    const row = screen.getByRole('row', { name: /KTÜN Teknoloji/ })
+    fireEvent.click(within(row).getByRole('button', { name: 'Düzenle' }))
+    fireEvent.change(screen.getByLabelText('Kurum ID'), { target: { value: 'company-new' } })
+    fireEvent.change(screen.getByLabelText('Başlangıç'), { target: { value: '2026-07-01' } })
+    fireEvent.change(screen.getByLabelText('Bitiş'), { target: { value: '2026-08-01' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Taslağı kaydet' }))
+
+    await waitFor(() => {
+      expect(mocks.updateDraft).toHaveBeenCalledWith('i-1', {
+        companyId: 'company-new',
+        startDate: '2026-07-01',
+        endDate: '2026-08-01',
+      })
+    })
+  })
+
   it('confirms ongoing internship completion with the existing action name', async () => {
     renderPage('STUDENT')
     fireEvent.click(await screen.findByRole('button', { name: 'Tamamla' }))
