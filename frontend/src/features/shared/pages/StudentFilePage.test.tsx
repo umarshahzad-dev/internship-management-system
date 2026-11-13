@@ -8,6 +8,47 @@ import { StudentFilePage } from './StudentFilePage'
 describe('StudentFilePage', () => {
   afterEach(() => vi.restoreAllMocks())
 
+  it('keeps the administrative staff endpoint, return path, and empty state', async () => {
+    const get = vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        student: {
+          id: 'student-2',
+          firstName: 'Deniz',
+          lastName: 'Kaya',
+          studentNumber: null,
+          tcKimlik: null,
+          email: 'deniz@example.test',
+          phone: null,
+          address: null,
+          departmentName: null,
+        },
+        internships: [],
+      },
+    } as never)
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/admin-staff/students/student-2/file']}>
+          <Routes>
+            <Route
+              path="/admin-staff/students/:id/file"
+              element={<StudentFilePage audience="admin-staff" />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Deniz Kaya')).toBeVisible()
+    expect(screen.getByRole('link', { name: /Geri dön/ })).toHaveAttribute(
+      'href',
+      '/admin-staff/sgk-queue',
+    )
+    expect(screen.getByText('Staj kaydı bulunamadı')).toBeVisible()
+    expect(get).toHaveBeenCalledWith('/admin-staff/students/student-2/file')
+  })
+
   it('renders the existing student summary, internship history, and document link', async () => {
     const get = vi.spyOn(api, 'get').mockResolvedValue({
       data: {
