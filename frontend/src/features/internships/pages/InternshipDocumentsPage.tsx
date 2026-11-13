@@ -17,8 +17,8 @@ import { DocumentTitle } from '../../../routes/pages'
 import type { UserRole } from '../../auth/auth.types'
 import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
 import {
+  filterAndSortApplicationDocuments,
   buildDocumentChecklist,
-  type ApplicationDocument,
 } from '../model/documents'
 import {
   fetchInternshipDocuments,
@@ -92,20 +92,7 @@ export function InternshipDocumentsPage({ role = 'STUDENT' }: { role?: UserRole 
 
   const rows = query.data ?? []
   const filteredRows = useMemo(
-    () =>
-      rows
-        .filter((row) =>
-          `${row.originalFilename ?? ''} ${row.status ?? ''} ${row.documentTypeName ?? row.documentType?.name ?? ''}`
-            .toLowerCase()
-            .includes(table.search.toLowerCase()),
-        )
-        .sort((a, b) =>
-          table.sort
-            ? String(a[table.sort as keyof ApplicationDocument] ?? '').localeCompare(
-                String(b[table.sort as keyof ApplicationDocument] ?? ''),
-              )
-            : 0,
-        ),
+    () => filterAndSortApplicationDocuments(rows, table.search, table.sort),
     [rows, table.search, table.sort],
   )
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / table.pageSize))

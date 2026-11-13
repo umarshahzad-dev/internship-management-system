@@ -17,6 +17,27 @@ export interface ApplicationDocument {
   versionNumber?: number
 }
 
+/** Filter and sort the document rows using the fields exposed by the list page. */
+export function filterAndSortApplicationDocuments(
+  documents: ApplicationDocument[],
+  search: string,
+  sort: string,
+): ApplicationDocument[] {
+  return documents
+    .filter((document) =>
+      `${document.originalFilename ?? ''} ${document.status ?? ''} ${document.documentTypeName ?? document.documentType?.name ?? ''}`
+        .toLowerCase()
+        .includes(search.toLowerCase()),
+    )
+    .sort((a, b) =>
+      sort
+        ? String(a[sort as keyof ApplicationDocument] ?? '').localeCompare(
+            String(b[sort as keyof ApplicationDocument] ?? ''),
+          )
+        : 0,
+    )
+}
+
 /** Build the latest status for every required external-upload document type. */
 export function buildDocumentChecklist(
   types: RequiredDocumentType[],
