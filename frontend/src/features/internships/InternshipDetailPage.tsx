@@ -8,13 +8,13 @@ import {
   LoadingState,
   PageHeader,
   Panel,
-  Textarea,
 } from '../../components/ui'
 import type { UserRole } from '../auth/auth.types'
 import { EmployerEvaluationPanel } from '../academic/components/EmployerEvaluationPanel'
 import { DocumentTitle } from '../../routes/pages'
 import { calculateWorkingDays } from './api/internships'
 import { InternshipReadOnlyResults } from './components/InternshipReadOnlyResults'
+import { DailyLogPanel } from './components/DailyLogPanel'
 import {
   canManageEmployerEvaluation,
   canRoleViewDailyLogs,
@@ -182,141 +182,49 @@ export function InternshipDetailPage({ role }: InternshipDetailPageProps) {
           </dl>
         </Panel>
 
-        <Panel title="Günlük kayıtlar" description={logsDescription}>
-          {logsRestricted ? (
-            <p
-              className="rounded border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600"
-              role="status"
-            >
-              Günlük kayıtları değerlendirme aşaması başladığında
-              görüntülenebilir.
-            </p>
-          ) : logs.isLoading ? (
-            <LoadingState label="Günlük kayıtlar yükleniyor" />
-          ) : logs.isError ? (
-            <ErrorState
-              title="Günlük kayıtlar alınamadı"
-              message="Kayıtlar yüklenirken bir sorun oluştu."
-              onRetry={() => void logs.refetch()}
-            />
-          ) : groupedLogs.length === 0 ? (
-            <div className="rounded border border-dashed border-gray-300 p-4 text-sm text-gray-500">
-              Henüz günlük kayıt eklenmedi.
-            </div>
-          ) : (
-            <>
-              <div
-                className="flex flex-wrap gap-2"
-                aria-label="Günlük kayıt tarihleri"
-              >
-                {groupedLogs.map((day) => (
-                  <button
-                    key={day.date}
-                    type="button"
-                    aria-pressed={activeLogDay?.date === day.date}
-                    className={`rounded border px-3 py-2 text-sm font-semibold transition ${
-                      activeLogDay?.date === day.date
-                        ? 'border-navy bg-navy text-white'
-                        : 'border-gray-200 text-navy hover:border-red'
-                    }`}
-                    onClick={() => setSelectedLogDate(day.date)}
-                  >
-                    {day.date}
-                  </button>
-                ))}
-              </div>
-
-              {activeLogDay ? (
-                <div className="mt-4 rounded border border-gray-200 bg-gray-50 p-4">
-                  <p className="text-xs font-bold uppercase tracking-wide text-gray-500">
-                    {activeLogDay.date}
-                  </p>
-                  {activeLogDay.entries.map((entry) => (
-                    <div
-                      key={entry.id}
-                      className="mt-3 border-b border-gray-200 pb-3 last:border-0 last:pb-0"
-                    >
-                      <p className="whitespace-pre-wrap text-sm leading-6 text-gray-700">
-                        {entry.content}
-                      </p>
-                      {canEditLogs ? (
-                        <button
-                          type="button"
-                          className="mt-2 text-sm font-semibold text-navy underline hover:text-red"
-                          onClick={() => {
-                            setEditingLogId(entry.id)
-                            setLogDate(entry.logDate)
-                            setContent(entry.content)
-                          }}
-                        >
-                          Düzenle
-                        </button>
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-
-              {canEditLogs ? (
-                <div className="mt-5 border-t border-gray-200 pt-5">
-                  <p className="text-sm font-bold text-navy">
-                    {editingLogId
-                      ? 'Günlük kaydı düzenle'
-                      : 'Yeni günlük kayıt'}
-                  </p>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-[12rem_1fr]">
-                    <Input
-                      label="Tarih"
-                      type="date"
-                      value={logDate}
-                      onChange={(event) => setLogDate(event.target.value)}
-                    />
-                    <Textarea
-                      label="Gün içeriği"
-                      value={content}
-                      onChange={(event) => setContent(event.target.value)}
-                    />
-                  </div>
-                  <div className="mt-3 flex gap-2">
-                    <Button
-                      loading={createLog.isPending || updateLog.isPending}
-                      onClick={() => {
-                        if (editingLogId) {
-                          void updateLog
-                            .mutateAsync({ id: editingLogId, logDate, content })
-                            .then(() => {
-                              setEditingLogId(null)
-                              setLogDate('')
-                              setContent('')
-                            })
-                        } else {
-                          void createLog.mutateAsync({ logDate, content }).then(() => {
-                            setLogDate('')
-                            setContent('')
-                          })
-                        }
-                      }}
-                    >
-                      {editingLogId ? 'Kaydı güncelle' : 'Kayıt ekle'}
-                    </Button>
-                    {editingLogId ? (
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          setEditingLogId(null)
-                          setLogDate('')
-                          setContent('')
-                        }}
-                      >
-                        Vazgeç
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
-            </>
-          )}
-        </Panel>
+        <DailyLogPanel
+          description={logsDescription}
+          restricted={logsRestricted}
+          isLoading={logs.isLoading}
+          isError={logs.isError}
+          onRetry={() => void logs.refetch()}
+          days={groupedLogs}
+          activeDay={activeLogDay}
+          canEdit={canEditLogs}
+          editingLogId={editingLogId}
+          logDate={logDate}
+          content={content}
+          isSaving={createLog.isPending || updateLog.isPending}
+          onSelectDate={setSelectedLogDate}
+          onEdit={(entry) => {
+            setEditingLogId(entry.id)
+            setLogDate(entry.logDate)
+            setContent(entry.content)
+          }}
+          onLogDateChange={setLogDate}
+          onContentChange={setContent}
+          onSubmit={() => {
+            if (editingLogId) {
+              void updateLog
+                .mutateAsync({ id: editingLogId, logDate, content })
+                .then(() => {
+                  setEditingLogId(null)
+                  setLogDate('')
+                  setContent('')
+                })
+            } else {
+              void createLog.mutateAsync({ logDate, content }).then(() => {
+                setLogDate('')
+                setContent('')
+              })
+            }
+          }}
+          onCancel={() => {
+            setEditingLogId(null)
+            setLogDate('')
+            setContent('')
+          }}
+        />
       </div>
 
       {role === 'STUDENT' ? (
