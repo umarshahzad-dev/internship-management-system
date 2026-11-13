@@ -88,7 +88,7 @@ function isInsideDirectory(filePath: string, directoryPath: string): boolean {
 }
 
 function findForbiddenDependencies(
-  layer: 'domain' | 'application',
+  layer: 'domain' | 'application' | 'infrastructure',
   forbiddenDirectories: string[],
   forbiddenPackages: RegExp[],
 ): string[] {
@@ -130,6 +130,16 @@ describe('backend dependency direction', () => {
       'application',
       ['infrastructure', 'modules'],
       [/^@nestjs\/typeorm$/, /^typeorm$/],
+    )
+
+    expect(violations).toEqual([])
+  })
+
+  it('keeps infrastructure adapters independent of presentation modules', () => {
+    const violations = findForbiddenDependencies(
+      'infrastructure',
+      ['modules'],
+      [],
     )
 
     expect(violations).toEqual([])
