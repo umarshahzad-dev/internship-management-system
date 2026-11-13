@@ -110,4 +110,105 @@ describe('AcademicEvaluationsPage', () => {
       })
     })
   })
+
+  it('requires a ten-character revision reason, trims it, and sends the existing request', async () => {
+    mockEvaluationReads(evaluationDetail(null))
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Değerlendir' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Düzeltme İste' }))
+    fireEvent.change(screen.getByLabelText('Düzeltme Gerekçesi *'), {
+      target: { value: 'kısa' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Düzeltme Talebini Gönder' }))
+
+    expect(post).not.toHaveBeenCalled()
+    expect(mockToast.addToast).toHaveBeenLastCalledWith({
+      title: 'Uyarı',
+      message: 'Gerekçe en az 10 karakter olmalıdır.',
+      variant: 'error',
+    })
+
+    fireEvent.change(screen.getByLabelText('Düzeltme Gerekçesi *'), {
+      target: { value: '  Günlük kayıtları ayrıntılandırın.  ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Düzeltme Talebini Gönder' }))
+
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith(
+        '/academic/evaluations/internship-1/request-revision',
+        { reason: 'Günlük kayıtları ayrıntılandırın.' },
+      )
+    })
+    expect(mockToast.addToast).toHaveBeenLastCalledWith({
+      title: 'Düzeltme İstendi',
+      message: 'Staj defteri günlük kayıtları öğrencinin düzenlemesine açıldı.',
+      variant: 'success',
+    })
+  })
+
+  it('validates the manual evaluator name and preserves its trimmed request and default grades', async () => {
+    mockEvaluationReads(evaluationDetail(null))
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Değerlendir' }))
+    await screen.findByText('İşveren henüz dijital değerlendirme bağlantısını onaylamadı.')
+    fireEvent.click(screen.getByRole('button', { name: 'Elden Sicil Fişi Yükle' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet ve Sisteme Aktar' }))
+
+    expect(post).not.toHaveBeenCalled()
+    expect(mockToast.addToast).toHaveBeenLastCalledWith({
+      title: 'Eksik Alan',
+      message: 'Lütfen yetkili adını giriniz.',
+      variant: 'error',
+    })
+
+    fireEvent.change(screen.getByLabelText('Değerlendiren İş Yeri Yetkilisi / Amir Adı *'), {
+      target: { value: '  Ayşe Yılmaz  ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet ve Sisteme Aktar' }))
+
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith(
+        '/academic/evaluations/internship-1/manual-evaluation',
+        expect.objectContaining({
+          employerName: 'Ayşe Yılmaz',
+          grades: {
+            attendance: { letter: 'A' },
+            effort: { letter: 'A' },
+            timeliness: { letter: 'A' },
+            conduct: { letter: 'A' },
+            teamwork: { letter: 'A' },
+            ethics: { letter: 'A' },
+            self_improvement: { letter: 'A' },
+          },
+        }),
+      )
+    })
+  })
+
+  it('resends the employer evaluation link through the existing detail action', async () => {
+    mockEvaluationReads(evaluationDetail(null))
+    const post = vi.spyOn(api, 'post').mockResolvedValue({
+      data: { message: 'Evaluation link sent' },
+    } as never)
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Değerlendir' }))
+    await screen.findByText('İşveren henüz dijital değerlendirme bağlantısını onaylamadı.')
+    fireEvent.click(screen.getByRole('button', { name: 'Değerlendirme Linkini Yeniden Gönder' }))
+
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith(
+        '/academic/evaluations/internship-1/resend-employer-link',
+      )
+    })
+    expect(mockToast.addToast).toHaveBeenLastCalledWith({
+      title: 'Bağlantı Gönderildi',
+      message: 'Evaluation link sent',
+      variant: 'success',
+    })
+  })
 })
