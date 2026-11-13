@@ -1,27 +1,32 @@
-import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Badge, ErrorState, LoadingState, PageHeader, Panel } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
-import { downloadBlob } from '../../../lib/download-blob'
 import { AdminReportExportConsole } from '../components/AdminReportExportConsole'
 import { AdminHistoricalReportsTable } from '../components/AdminHistoricalReportsTable'
 import { AdminReportSummaryPanel } from '../components/AdminReportSummaryPanel'
-import { buildAdminReportExportOptions, type AdminReportFormat, type AdminReportExportType } from '../model/report-export'
+import { useAdminReportExports } from '../hooks/useAdminReportExports'
 import {
-  downloadHistoricalReport,
-  exportAdminReport,
   fetchHistoricalTerms,
   fetchReportDepartments,
   fetchReportSummary,
 } from '../api'
 
 export function AdminReportsPage() {
-  const [exportType, setExportType] = useState<AdminReportExportType>('all')
-  const [format, setFormat] = useState<AdminReportFormat>('xlsx')
-  const [departmentId, setDepartmentId] = useState<string>('')
-  const [status, setStatus] = useState<string>('')
-  const [userRole, setUserRole] = useState<string>('')
-  const [isExporting, setIsExporting] = useState<boolean>(false)
+  const {
+    exportType,
+    setExportType,
+    format,
+    setFormat,
+    departmentId,
+    setDepartmentId,
+    status,
+    setStatus,
+    userRole,
+    setUserRole,
+    isExporting,
+    handleExport,
+    handleDownloadHistorical,
+  } = useAdminReportExports()
 
   const summaryQuery = useQuery({
     queryKey: ['admin', 'reports', 'summary'],
@@ -37,39 +42,6 @@ export function AdminReportsPage() {
     queryKey: ['admin', 'historical-terms'],
     queryFn: fetchHistoricalTerms,
   })
-
-  const handleExport = async () => {
-    setIsExporting(true)
-    try {
-      const { activeFormat, params } = buildAdminReportExportOptions({
-        exportType,
-        format,
-        departmentId,
-        status,
-        userRole,
-      })
-
-      const data = await exportAdminReport(params)
-
-      const timestamp = new Date().toISOString().slice(0, 10)
-      const ext = activeFormat === 'xlsx' ? 'xlsx' : 'csv'
-      const filename = `KTUN_IMAS_${exportType.toUpperCase()}_Rapor_${timestamp}.${ext}`
-      downloadBlob(data, filename)
-    } catch (err) {
-      console.error('Export failed', err)
-    } finally {
-      setIsExporting(false)
-    }
-  }
-
-  const handleDownloadHistorical = async (termId: string, name: string) => {
-    try {
-      const data = await downloadHistoricalReport(termId)
-      downloadBlob(data, `KTUN_IMAS_Rapor_Arsiv_${name.replace(/\s+/g, '-')}.xlsx`)
-    } catch (err) {
-      console.error('Historical report download failed', err)
-    }
-  }
 
   return (
     <div className="space-y-6">
