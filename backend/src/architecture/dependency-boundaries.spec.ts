@@ -4,6 +4,14 @@ import * as ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 const sourceRoot = resolve(process.cwd(), 'src')
+const existingNestCoupledUserUseCases = [
+  'application/use-cases/user/create-user.use-case.ts -> @nestjs/common',
+  'application/use-cases/user/get-user.use-case.ts -> @nestjs/common',
+  'application/use-cases/user/import-users.use-case.ts -> @nestjs/common',
+  'application/use-cases/user/list-users.use-case.ts -> @nestjs/common',
+  'application/use-cases/user/update-user.use-case.ts -> @nestjs/common',
+  'application/use-cases/user/upload-profile-photo.use-case.ts -> @nestjs/common',
+]
 
 function getProductionSourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -125,5 +133,22 @@ describe('backend dependency direction', () => {
     )
 
     expect(violations).toEqual([])
+  })
+
+  it('keeps existing Nest common imports confined to the known User use cases', () => {
+    const violations = getProductionSourceFiles(
+      resolve(sourceRoot, 'application'),
+    )
+      .flatMap((filePath) =>
+        getModuleSpecifiers(filePath)
+          .filter((specifier) => specifier.startsWith('@nestjs/'))
+          .map(
+            (specifier) =>
+              `${relative(sourceRoot, filePath).replaceAll('\\', '/')} -> ${specifier}`,
+          ),
+      )
+      .sort()
+
+    expect(violations).toEqual(existingNestCoupledUserUseCases)
   })
 })
