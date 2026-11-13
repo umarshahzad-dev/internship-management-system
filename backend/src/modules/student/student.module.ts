@@ -224,7 +224,33 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
         IFileStorage,
       ],
     },
-    GenerateStajDefteriUseCase,
+    {
+      provide: GenerateStajDefteriUseCase,
+      useFactory: (
+        dailyLogs: IDailyLogRepository,
+        internships: IInternshipRepository,
+        users: IUserRepository,
+        companies: ICompanyRepository,
+        departments: IDepartmentRepository,
+        evaluations: IEmployerEvaluationRepository,
+        pdfCompiler: IPdfCompiler,
+        config: IConfigProvider,
+        qrCode: IQrCodeGenerator,
+      ) => new GenerateStajDefteriUseCase(
+        dailyLogs, internships, users, companies, departments, evaluations, pdfCompiler, config, qrCode,
+      ),
+      inject: [
+        IDailyLogRepository,
+        IInternshipRepository,
+        IUserRepository,
+        ICompanyRepository,
+        IDepartmentRepository,
+        IEmployerEvaluationRepository,
+        IPdfCompiler,
+        IConfigProvider,
+        IQrCodeGenerator,
+      ],
+    },
     {
       provide: GenerateSicilFisiUseCase,
       useFactory: (
