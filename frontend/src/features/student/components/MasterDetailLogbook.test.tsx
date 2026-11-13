@@ -115,6 +115,27 @@ describe('MasterDetailLogbook', () => {
     expect(screen.queryByRole('button', { name: 'Defteri Komisyona Gönder' })).toBeNull()
   })
 
+  it('loads an existing day into the editor after that day is selected from navigation', async () => {
+    renderLogbook('ONGOING', [
+      makeDay({
+        id: 'daily-log-1',
+        isFilled: true,
+        department: 'Yazılım',
+        content: 'Mevcut çalışma kaydı',
+      }),
+    ])
+
+    const department = await screen.findByLabelText('Çalışılan Departman / Birim')
+    const content = screen.getByLabelText('Yapılan İşler ve Kazanımlar')
+    expect(department).toHaveValue('')
+    expect(content).toHaveValue('')
+
+    fireEvent.click(screen.getByRole('button', { name: /1 Haz/ }))
+
+    expect(department).toHaveValue('Yazılım')
+    expect(content).toHaveValue('Mevcut çalışma kaydı')
+  })
+
   it('updates an existing log using trimmed FormData values and the selected file', async () => {
     const day = makeDay({ dayNumber: 1, date: '2026-06-01', id: 'daily-log-1' })
     const { container } = renderLogbook('ONGOING', [day])
