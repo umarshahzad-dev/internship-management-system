@@ -179,6 +179,34 @@ describe('internship list workflow', () => {
     expect(within(completedRow).queryByRole('button', { name: 'Tamamla' })).not.toBeInTheDocument()
   })
 
+  it('preserves list status labels, tones, and ongoing accessibility text', () => {
+    mocks.rows = [
+      { ...internshipRow('COMPLETED'), id: 'completed', companyName: 'Completed Status' },
+      { ...internshipRow('PENDING_EMPLOYER'), id: 'pending', companyName: 'Pending Status' },
+      { ...internshipRow('REJECTED'), id: 'rejected', companyName: 'Rejected Status' },
+      { ...internshipRow('ONGOING'), id: 'ongoing', companyName: 'Ongoing Status' },
+      { ...internshipRow('UNKNOWN_STATUS'), id: 'unknown', companyName: 'Unknown Status' },
+    ]
+
+    renderPage('ACADEMIC')
+
+    const completedRow = screen.getByRole('row', { name: /Completed Status/ })
+    expect(within(completedRow).getByText('Arşivlendi / Tamamlandı')).toHaveClass(
+      'bg-emerald-100',
+    )
+    const pendingRow = screen.getByRole('row', { name: /Pending Status/ })
+    expect(within(pendingRow).getByText('Firma Kabul Belgesi İncelemesi')).toHaveClass(
+      'bg-amber-100',
+    )
+    const rejectedRow = screen.getByRole('row', { name: /Rejected Status/ })
+    expect(within(rejectedRow).getByText('Reddedildi')).toHaveClass('bg-red/10')
+    const ongoingRow = screen.getByRole('row', { name: /Ongoing Status/ })
+    expect(within(ongoingRow).getByText('Aktif Devam Eden Staj')).toHaveClass('bg-blue-100')
+    expect(within(ongoingRow).getByText('Devam ediyor')).toHaveClass('sr-only')
+    const unknownRow = screen.getByRole('row', { name: /Unknown Status/ })
+    expect(within(unknownRow).getByText('UNKNOWN_STATUS')).toHaveClass('bg-blue-100')
+  })
+
   it('filters, sorts, and paginates the existing client-side list', () => {
     mocks.rows = [
       { ...internshipRow('ONGOING'), id: 'i-1', companyName: 'Beta', startDate: '2026-07-01' },

@@ -30,28 +30,9 @@ import {
   updateInternshipDraft,
 } from './api/operations'
 import { useCompanies, useInternships } from './internship.queries'
-import { internshipStatusLabels } from './internship.types'
 import type { InternshipListItem } from './internship.types'
 import { buildInternshipListView } from './model/internship-list-view'
-
-function statusVariant(status: string) {
-  if (status === 'COMPLETED' || status === 'GRADED') return 'success' as const
-  if (
-    [
-      'PENDING_EMPLOYER',
-      'PENDING_COMMISSION',
-      'APPROVED_PENDING_SGK',
-      'SUBMITTED',
-      'REVISION',
-      'REVISION_REQUESTED',
-      'REVISION_REQUIRED',
-    ].includes(status)
-  ) {
-    return 'warning' as const
-  }
-  if (status === 'REJECTED' || status === 'WITHDRAWN') return 'danger' as const
-  return 'info' as const
-}
+import { getInternshipListStatusPresentation } from './model/internship-list-status'
 
 interface DraftEditFormProps {
   initial: { companyId?: string; startDate: string; endDate: string }
@@ -288,12 +269,18 @@ export function InternshipListPage({ role }: { role: UserRole }) {
     {
       key: 'status',
       header: 'Durum',
-      render: (row: InternshipListItem) => (
-        <Badge variant={statusVariant(row.status)}>
-          {internshipStatusLabels[row.status] ?? row.status}
-          {row.status === 'ONGOING' ? <span className="sr-only">Devam ediyor</span> : null}
-        </Badge>
-      ),
+      render: (row: InternshipListItem) => {
+        const status = getInternshipListStatusPresentation(row.status)
+
+        return (
+          <Badge variant={status.variant}>
+            {status.label}
+            {status.includeOngoingDescription ? (
+              <span className="sr-only">Devam ediyor</span>
+            ) : null}
+          </Badge>
+        )
+      },
     },
     {
       key: 'actions',
