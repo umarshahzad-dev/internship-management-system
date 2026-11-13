@@ -15,7 +15,7 @@ import { queryKeys } from '../../../lib/query-keys'
 import { canReviewDocuments } from '../../../routes/capabilities'
 import { DocumentTitle } from '../../../routes/pages'
 import type { UserRole } from '../../auth/auth.types'
-import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
+import { useTableUrlState } from '../../shared'
 import {
   filterAndSortApplicationDocuments,
   buildDocumentChecklist,

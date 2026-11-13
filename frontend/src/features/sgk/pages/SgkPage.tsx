@@ -15,7 +15,7 @@ import {
 } from '../../../components/ui'
 import { queryKeys } from '../../../lib/query-keys'
 import { DocumentTitle } from '../../../routes/pages'
-import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
+import { useTableUrlState } from '../../shared'
 import { fetchSgkDocument, fetchSgkRows, updateSgkStatus, uploadSgkDocument } from '../api/sgk'
 import { getSgkStatusOptions, resolveSgkRowStatus } from '../model/status'
 

@@ -10,7 +10,7 @@ import {
   Select,
   Table,
 } from '../../components/ui'
-import { useTableUrlState } from '../shared/hooks/useTableUrlState'
+import { useTableUrlState } from '../shared'
 import { DocumentTitle } from '../../routes/pages'
 import { fetchDomainList } from './api/list'
 

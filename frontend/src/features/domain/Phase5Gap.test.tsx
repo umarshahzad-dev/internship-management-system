@@ -6,7 +6,7 @@ import { buildDocumentChecklist, canReviewApplicationDocument } from '../interns
 import { InternshipDraftEditForm } from '../internships/components/InternshipDraftEditForm'
 import { employerEvaluationCriteria } from '../evaluations/model/evaluation-criteria'
 import { adminCrudConfigs } from '../admin/crud-config'
-import { useTableUrlState } from '../shared/hooks/useTableUrlState'
+import { useTableUrlState } from '../shared'
 import { canManageEmployerEvaluation } from '../internships/internship-access'
 
 function TableStateProbe() {

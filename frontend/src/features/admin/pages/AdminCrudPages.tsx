@@ -25,7 +25,7 @@ import {
   useToast,
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
-import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
+import { useTableUrlState } from '../../shared'
 import { AdminCrudFormModal } from '../components/AdminCrudFormModal'
 import { AdminCrudRecordsTable } from '../components/AdminCrudRecordsTable'
 import { AdminCompanyImportModal } from '../components/AdminCompanyImportModal'

@@ -17,7 +17,7 @@ import {
 import { normalizeApiError } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
 import { useDepartments } from '../../departments/hooks/useDepartments'
-import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
+import { useTableUrlState } from '../../shared'
 import {
   fetchSystemConfigs,
   removeSystemConfigOverride,

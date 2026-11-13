@@ -11,7 +11,7 @@ import {
   Table,
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
-import { useTableUrlState } from '../../shared/hooks/useTableUrlState'
+import { useTableUrlState } from '../../shared'
 import { fetchReadOnlyCatalog } from '../api/catalogs'
 import { buildReadOnlyCatalogView } from '../model/read-only-catalog-view'
 
