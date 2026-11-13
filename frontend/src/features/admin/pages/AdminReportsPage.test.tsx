@@ -125,4 +125,45 @@ describe('AdminReportsPage', () => {
       `KTUN_IMAS_COMPANIES_Rapor_${new Date().toISOString().slice(0, 10)}.xlsx`,
     )
   })
+
+  it('logs export failures and restores the export button without downloading', async () => {
+    const error = new Error('report export failed')
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/reports/summary') return { data: {} } as never
+      if (url === '/departments') return { data: [] } as never
+      if (url === '/admin/historical-terms') return { data: [] } as never
+      if (url === '/reports/export') throw error
+      return { data: {} } as never
+    })
+
+    renderAdminReportsPage()
+    await screen.findByText('Toplam Başvuru')
+    const exportButton = screen.getByRole('button', { name: 'Raporu Oluştur ve İndir' })
+    fireEvent.click(exportButton)
+
+    await waitFor(() => expect(logError).toHaveBeenCalledWith('Export failed', error))
+    expect(exportButton).toBeEnabled()
+    expect(mockDownloadBlob).not.toHaveBeenCalled()
+  })
+
+  it('logs historical download failures without attempting to save a file', async () => {
+    const error = new Error('archive download failed')
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/reports/summary') return { data: {} } as never
+      if (url === '/departments') return { data: [] } as never
+      if (url === '/admin/historical-terms') {
+        return { data: [{ id: 'term-1', name: '2025 Bahar', totalApplications: 18, archivedAt: '2025-07-01' }] } as never
+      }
+      if (url === '/admin/reports/historical/term-1') throw error
+      return { data: {} } as never
+    })
+
+    renderAdminReportsPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Excel İndir' }))
+
+    await waitFor(() => expect(logError).toHaveBeenCalledWith('Historical report download failed', error))
+    expect(mockDownloadBlob).not.toHaveBeenCalled()
+  })
 })
