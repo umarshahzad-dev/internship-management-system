@@ -2,10 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import * as path from 'path';
 
-import {
-  IStudentApplicationDocumentRepository,
-  StudentApplicationDocumentRecord,
-} from '../../application/ports/student-application-document-repository.port';
+import { IStudentApplicationDocumentRepository } from '../../application/ports/student-application-document-repository.port';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { assertMimeType } from '../../common/files/validate-upload';
 import { IDateProvider } from '../../application/ports/date-provider.port';
@@ -63,31 +60,16 @@ export class StudentApplicationDocumentService {
     const existing = await this.applicationDocumentRepository.findLatestDocument(internshipId, documentTypeId);
 
     const now = this.dateProvider.now();
-    let docEntity: StudentApplicationDocumentRecord;
-
-    if (existing) {
-      docEntity = this.applicationDocumentRepository.createDocument({
-        internshipId,
-        documentTypeId,
-        filePath: savedPath,
-        originalFilename: file.originalname,
-        status: ApplicationDocumentStatus.PENDING,
-        rejectionReason: null,
-        versionNumber: existing.versionNumber + 1,
-        uploadedAt: now,
-      });
-    } else {
-      docEntity = this.applicationDocumentRepository.createDocument({
-        internshipId,
-        documentTypeId,
-        filePath: savedPath,
-        originalFilename: file.originalname,
-        status: ApplicationDocumentStatus.PENDING,
-        rejectionReason: null,
-        versionNumber: 1,
-        uploadedAt: now,
-      });
-    }
+    const docEntity = this.applicationDocumentRepository.createDocument({
+      internshipId,
+      documentTypeId,
+      filePath: savedPath,
+      originalFilename: file.originalname,
+      status: ApplicationDocumentStatus.PENDING,
+      rejectionReason: null,
+      versionNumber: existing ? existing.versionNumber + 1 : 1,
+      uploadedAt: now,
+    });
 
     await this.applicationDocumentRepository.saveDocument(docEntity);
     return {
