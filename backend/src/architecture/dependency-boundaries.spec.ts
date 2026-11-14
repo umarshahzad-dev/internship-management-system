@@ -84,7 +84,7 @@ function resolveLocalImport(filePath: string, specifier: string): string | null 
 
 function isInsideDirectory(filePath: string, directoryPath: string): boolean {
   const pathFromDirectory = relative(directoryPath, filePath)
-  return pathFromDirectory !== '' && !pathFromDirectory.startsWith('..') && !isAbsolute(pathFromDirectory)
+  return !pathFromDirectory.startsWith('..') && !isAbsolute(pathFromDirectory)
 }
 
 function findForbiddenDependencies(
@@ -115,6 +115,15 @@ function findForbiddenDependencies(
 }
 
 describe('backend dependency direction', () => {
+  it('recognizes a forbidden directory root and children without matching sibling directories', () => {
+    const infrastructure = resolve(sourceRoot, 'infrastructure')
+
+    expect(isInsideDirectory(infrastructure, infrastructure)).toBe(true)
+    expect(isInsideDirectory(resolve(infrastructure, 'index.ts'), infrastructure)).toBe(true)
+    expect(isInsideDirectory(resolve(sourceRoot, 'infrastructure-extra/index.ts'), infrastructure)).toBe(false)
+    expect(isInsideDirectory(resolve(sourceRoot, 'application/index.ts'), infrastructure)).toBe(false)
+  })
+
   it('keeps domain code independent of application, infrastructure, and framework code', () => {
     const violations = findForbiddenDependencies(
       'domain',
