@@ -1,7 +1,7 @@
+import { parseEvaluationGrades } from './evaluation-grades';
 import { randomUUID, createHash } from 'crypto';
 import {
   EmployerEvaluation,
-  CriterionGrade,
 } from '../../../domain/entities/employer-evaluation.entity';
 import { EmployerToken } from '../../../domain/entities/employer-token.entity';
 import { IEmployerTokenRepository } from '../../ports/employer-token.repository.port';
@@ -78,7 +78,7 @@ export class SubmitDigitalEvaluationUseCase {
       );
     }
 
-    const grades = this.parseAndValidateGrades(input.grades);
+    const grades = parseEvaluationGrades(input.grades);
     const now = this.dateProvider.now();
 
     const evaluation = new EmployerEvaluation(
@@ -118,46 +118,5 @@ export class SubmitDigitalEvaluationUseCase {
       submittedAt: saved.submittedAt.toISOString(),
       employerLogsApprovedAt: now.toISOString(),
     };
-  }
-
-  private parseAndValidateGrades(
-    rawGrades: Record<string, string>,
-  ): Record<string, CriterionGrade> {
-    const criteria = [
-      'attendance',
-      'effort',
-      'timeliness',
-      'conduct',
-      'teamwork',
-      'ethics',
-      'self_improvement',
-    ];
-    const grades: Record<string, CriterionGrade> = {};
-    for (const criterion of criteria) {
-      const letter = rawGrades[criterion];
-      if (!letter) {
-        throw new DomainException(
-          'VALIDATION_ERROR',
-          `Missing grade for ${criterion}`,
-          400,
-        );
-      }
-      const score = this.letterToScore(letter);
-      grades[criterion] = { letter, score };
-    }
-    return grades;
-  }
-
-  private letterToScore(letter: string): number {
-    const map: Record<string, number> = { A: 5, B: 4, C: 3, D: 2, E: 1 };
-    const score = map[letter.toUpperCase()];
-    if (score === undefined) {
-      throw new DomainException(
-        'VALIDATION_ERROR',
-        `Invalid grade letter: ${letter}`,
-        400,
-      );
-    }
-    return score;
   }
 }
