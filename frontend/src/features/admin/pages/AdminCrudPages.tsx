@@ -1,12 +1,7 @@
 import { useMemo, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { normalizeApiError } from '../../../lib/api'
-import {
-  createAdminRecord,
-  listAdminRecords,
-  updateAdminRecord,
-} from '../api/crud'
+import { listAdminRecords } from '../api/crud'
 import {
   Button,
   ConfirmDialog,
@@ -16,7 +11,6 @@ import {
   PageHeader,
   Panel,
   Pagination,
-  useToast,
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
 import { useTableUrlState } from '../../shared'
@@ -24,8 +18,7 @@ import { AdminCrudFormModal } from '../components/AdminCrudFormModal'
 import { AdminCrudRecordsTable } from '../components/AdminCrudRecordsTable'
 import { AdminCompanyImportModal } from '../components/AdminCompanyImportModal'
 import { AdminCrudToolbar } from '../components/AdminCrudToolbar'
-import { useAdminCompanyActions, useAdminCompanyImport } from '../hooks'
-import { buildAdminCrudPayload } from '../admin-crud-payload'
+import { useAdminCompanyActions, useAdminCompanyImport, useAdminCrudForm } from '../hooks'
 import {
   adminCrudConfigs as configs,
   type AdminCrudDomain,
@@ -38,14 +31,7 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
   const config = configs[domain]
   const [params] = useSearchParams()
   const table = useTableUrlState()
-  const client = useQueryClient()
-  const { addToast } = useToast()
-
-  const [modal, setModal] = useState(false)
-  const [editing, setEditing] = useState<AdminCrudRow | null>(null)
-  const [form, setForm] = useState<AdminCrudRow>({})
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const [formError, setFormError] = useState<string | null>(null)
+  const editor = useAdminCrudForm(domain)
   const [deleting, setDeleting] = useState<string | null>(null)
   const [importModal, setImportModal] = useState(false)
   const companyImport = useAdminCompanyImport({ domain, closeModal: () => setImportModal(false) })
@@ -90,60 +76,7 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
     [rows],
   )
 
-  const required =
-    domain === 'companies'
-      ? ['name', 'taxNumber']
-      : domain === 'document-types'
-      ? ['name', 'source']
-      : domain === 'calendars'
-      ? ['termName', 'applicationStart', 'applicationEnd', 'internshipStart', 'internshipEnd']
-      : ['holidayDate', 'name']
-
-  const validate = () => {
-    const next = Object.fromEntries(
-      required
-        .filter((key) => !String(form[key] ?? '').trim())
-        .map((key) => [key, 'Bu alan zorunludur']),
-    ) as Record<string, string>
-    setErrors(next)
-    return Object.keys(next).length === 0
-  }
-
-  const save = useMutation({
-    mutationFn: async () => {
-      setFormError(null)
-      if (!validate()) {
-        throw new Error('Lütfen zorunlu alanları kontrol ediniz.')
-      }
-      const payload = buildAdminCrudPayload(domain, form)
-
-      return editing
-        ? updateAdminRecord(config.endpoint, String(editing.id), payload)
-        : createAdminRecord(config.endpoint, payload)
-    },
-    onSuccess: async () => {
-      setModal(false)
-      setEditing(null)
-      setFormError(null)
-      addToast({ variant: 'success', title: 'Başarılı', message: 'Kayıt başarıyla kaydedildi.' })
-      await client.invalidateQueries({ queryKey: [domain] })
-    },
-    onError: (err) => {
-      const msg = normalizeApiError(err).message
-      setFormError(msg)
-      addToast({ variant: 'error', title: 'Kaydetme Hatası', message: msg })
-    },
-  })
-
   const companyActions = useAdminCompanyActions({ domain, clearConfirmation: () => setDeleting(null) })
-
-  const open = (row?: AdminCrudRow) => {
-    setEditing(row ?? null)
-    setForm(Object.fromEntries(config.fields.map((field) => [field.key, row?.[field.key] ?? ''])))
-    setErrors({})
-    setFormError(null)
-    setModal(true)
-  }
 
   return (
     <>
@@ -155,7 +88,7 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
         backLabel="Panele dön"
         actions={
           <div className="flex gap-2">
-            <Button onClick={() => open()}>Yeni kayıt ekle</Button>
+            <Button onClick={() => editor.open()}>Yeni kayıt ekle</Button>
             {domain === 'companies' ? (
               <Button variant="secondary" onClick={() => setImportModal(true)}>
                 CSV İçe Aktar
@@ -189,7 +122,7 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
               caption={config.title}
               fields={config.fields}
               rows={rows}
-              onEdit={open}
+              onEdit={editor.open}
               onDelete={(id) => setDeleting(`delete:${id}`)}
               onVerify={(id) => setDeleting(`verify:${id}`)}
               onActivate={(id) => setDeleting(`activate:${id}`)}
@@ -209,20 +142,17 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
       </Panel>
 
       <AdminCrudFormModal
-        open={modal}
-        title={editing ? 'Kaydı düzenle' : 'Yeni kayıt'}
+        open={editor.modal}
+        title={editor.editing ? 'Kaydı düzenle' : 'Yeni kayıt'}
         fields={config.fields}
-        form={form}
-        errors={errors}
-        formError={formError}
-        isSaving={save.isPending}
-        onClose={() => setModal(false)}
-        onFieldChange={(key, value) => {
-          setForm({ ...form, [key]: value })
-          setErrors({ ...errors, [key]: '' })
-        }}
-        onCheckboxChange={(key, value) => setForm({ ...form, [key]: value })}
-        onSave={() => void save.mutateAsync()}
+        form={editor.values}
+        errors={editor.errors}
+        formError={editor.formError}
+        isSaving={editor.save.isPending}
+        onClose={editor.close}
+        onFieldChange={editor.changeField}
+        onCheckboxChange={editor.changeCheckbox}
+        onSave={() => void editor.save.mutateAsync()}
       />
 
       <AdminCompanyImportModal

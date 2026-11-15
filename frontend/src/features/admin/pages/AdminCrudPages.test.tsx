@@ -97,6 +97,36 @@ describe('AdminCrudPage form', () => {
     expect(screen.getByLabelText('İrtibat e-postası')).toHaveValue('')
   })
 
+  it('preserves company edit payload, success notification, cache refresh, and modal close', async () => {
+    mockToast.addToast.mockClear()
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        items: [{ id: 'company-1', name: 'Original Company', taxNumber: '0123456789', city: 'Ankara' }],
+        total: 1,
+      },
+    } as never)
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: {} } as never)
+
+    const { queryClient } = renderAdminCrudPage('companies')
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
+    fireEvent.click(await screen.findByRole('button', { name: 'Düzenle' }))
+    fireEvent.change(screen.getByLabelText('Firma adı'), { target: { value: 'Updated Company' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }))
+
+    await waitFor(() => expect(patch).toHaveBeenCalledWith('/companies/company-1', {
+      name: 'Updated Company',
+      taxNumber: '0123456789',
+      city: 'Ankara',
+    }))
+    await waitFor(() => expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['companies'] }))
+    expect(mockToast.addToast).toHaveBeenCalledWith({
+      variant: 'success',
+      title: 'Başarılı',
+      message: 'Kayıt başarıyla kaydedildi.',
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('preserves company-only list filters and reports selected filter values', async () => {
     const onFilterChange = vi.fn()
     const props = {
