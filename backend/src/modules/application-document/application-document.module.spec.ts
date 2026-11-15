@@ -10,6 +10,7 @@ import { ListApplicationDocumentsUseCase } from '../../application/use-cases/app
 import { AcceptApplicationDocumentUseCase } from '../../application/use-cases/application-document/accept-application-document.use-case';
 import { RejectApplicationDocumentUseCase } from '../../application/use-cases/application-document/reject-application-document.use-case';
 import { ApplicationDocumentModule } from './application-document.module';
+import { DocumentTypeModule } from '../document-type/document-type.module';
 
 describe('ApplicationDocumentModule application wiring', () => {
   const providers = () => Reflect.getMetadata(MODULE_METADATA.PROVIDERS, ApplicationDocumentModule) as Array<{
@@ -17,6 +18,13 @@ describe('ApplicationDocumentModule application wiring', () => {
     inject?: unknown[];
     useFactory?: (...dependencies: unknown[]) => unknown;
   }>;
+
+  it('reuses the DocumentTypeModule adapter instead of registering a duplicate', () => {
+    const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, ApplicationDocumentModule) as unknown[];
+
+    expect(imports).toContain(DocumentTypeModule);
+    expect(providers().some((provider) => provider.provide === IDocumentTypeRepository)).toBe(false);
+  });
 
   it('constructs uploads from this module’s existing local-storage ports', () => {
     const binding = providers().find((provider) => provider.provide === UploadApplicationDocumentUseCase);

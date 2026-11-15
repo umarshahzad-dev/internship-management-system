@@ -2,18 +2,17 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { CompanyModule } from '../company/company.module';
+import { DocumentTypeModule } from '../document-type/document-type.module';
 import { InternshipController } from './internship.controller';
 import { PublicInternshipController } from './public-internship.controller';
 import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
 import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
-import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
 import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
 import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity';
 import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tracking.entity';
 import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
 import { InternshipRepository } from '../../infrastructure/repositories/internship.repository';
 import { InternshipStatusHistoryRepository } from '../../infrastructure/repositories/internship-status-history.repository';
-import { DocumentTypeRepository } from '../../infrastructure/repositories/document-type.repository';
 import { ApplicationDocumentRepository } from '../../infrastructure/repositories/application-document.repository';
 import { EmployerTokenRepository } from '../../infrastructure/repositories/employer-token.repository';
 import { SgkTrackingRepository } from '../../infrastructure/repositories/sgk-tracking.repository';
@@ -78,11 +77,11 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
   imports: [
     AuthModule,
     CompanyModule,
+    DocumentTypeModule,
     DepartmentModule,
     TypeOrmModule.forFeature([
       InternshipEntity,
       InternshipStatusHistoryEntity,
-      DocumentTypeEntity,
       ApplicationDocumentEntity,
       EmployerTokenEntity,
       SgkTrackingEntity,
@@ -98,7 +97,6 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
       provide: IInternshipStatusHistoryRepository,
       useClass: InternshipStatusHistoryRepository,
     },
-    { provide: IDocumentTypeRepository, useClass: DocumentTypeRepository },
     {
       provide: IApplicationDocumentRepository,
       useClass: ApplicationDocumentRepository,
@@ -416,7 +414,6 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
   exports: [
     IInternshipRepository,
     IInternshipStatusHistoryRepository,
-    IDocumentTypeRepository,
     IApplicationDocumentRepository,
     IEmployerTokenRepository,
     CompanyModule,

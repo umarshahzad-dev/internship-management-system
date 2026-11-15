@@ -9,9 +9,7 @@ import { ListApplicationDocumentsUseCase } from '../../application/use-cases/app
 import { AcceptApplicationDocumentUseCase } from '../../application/use-cases/application-document/accept-application-document.use-case';
 import { RejectApplicationDocumentUseCase } from '../../application/use-cases/application-document/reject-application-document.use-case';
 import { ApplicationDocumentRepository } from '../../infrastructure/repositories/application-document.repository';
-import { DocumentTypeRepository } from '../../infrastructure/repositories/document-type.repository';
 import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
-import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
 import { IApplicationDocumentRepository } from '../../application/ports/application-document.repository.port';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { IDocumentTypeRepository } from '../../application/ports/document-type.repository.port';
@@ -28,10 +26,7 @@ import { RolesGuard } from '../user/guards/roles.guard';
     AuthModule,
     DocumentTypeModule,
     InternshipModule,
-    TypeOrmModule.forFeature([
-      ApplicationDocumentEntity,
-      DocumentTypeEntity,
-    ]),
+    TypeOrmModule.forFeature([ApplicationDocumentEntity]),
   ],
   controllers: [ApplicationDocumentController],
   providers: [
@@ -39,7 +34,6 @@ import { RolesGuard } from '../user/guards/roles.guard';
       provide: IApplicationDocumentRepository,
       useClass: ApplicationDocumentRepository,
     },
-    { provide: IDocumentTypeRepository, useClass: DocumentTypeRepository },
     { provide: IFileStorage, useClass: LocalFileStorageService },
     { provide: IDateProvider, useClass: SystemDateProvider },
     { provide: IConfigProvider, useClass: EnvConfigProvider },
