@@ -17,7 +17,7 @@ function renderAdminCrudPage(domain: 'companies' | 'document-types' | 'calendars
     defaultOptions: { queries: { retry: false } },
   })
 
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <ToastContext.Provider value={mockToast}>
         <MemoryRouter>
@@ -26,6 +26,7 @@ function renderAdminCrudPage(domain: 'companies' | 'document-types' | 'calendars
       </ToastContext.Provider>
     </QueryClientProvider>,
   )
+  return { ...view, queryClient }
 }
 
 describe('AdminCrudPage form', () => {
@@ -174,11 +175,13 @@ describe('AdminCrudPage form', () => {
   })
 
   it('preserves the company CSV upload endpoint and selected file', async () => {
+    mockToast.addToast.mockClear()
     vi.spyOn(api, 'get').mockResolvedValue({ data: { items: [], total: 0 } } as never)
     const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
     const file = new File(['name,taxNumber\nExample,123'], 'companies.csv', { type: 'text/csv' })
 
-    renderAdminCrudPage('companies')
+    const { queryClient } = renderAdminCrudPage('companies')
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
     fireEvent.click(await screen.findByRole('button', { name: 'CSV İçe Aktar' }))
     fireEvent.change(screen.getByLabelText('CSV dosyası'), { target: { files: [file] } })
     expect(screen.getAllByText('companies.csv')).toHaveLength(2)
@@ -187,5 +190,12 @@ describe('AdminCrudPage form', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith('/companies/import', expect.any(FormData)))
     const payload = post.mock.calls[0][1] as FormData
     expect(payload.get('file')).toBe(file)
+    await waitFor(() => expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['companies'] }))
+    expect(mockToast.addToast).toHaveBeenCalledWith({
+      variant: 'success',
+      title: 'Başarılı',
+      message: 'CSV içe aktarma tamamlandı.',
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

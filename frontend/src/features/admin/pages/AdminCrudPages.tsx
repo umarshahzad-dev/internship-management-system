@@ -7,7 +7,6 @@ import {
   createAdminRecord,
   deactivateCompany,
   downloadCompanyCsvTemplate,
-  importCompanyCsv,
   listAdminRecords,
   updateAdminRecord,
   verifyCompany,
@@ -30,6 +29,7 @@ import { AdminCrudFormModal } from '../components/AdminCrudFormModal'
 import { AdminCrudRecordsTable } from '../components/AdminCrudRecordsTable'
 import { AdminCompanyImportModal } from '../components/AdminCompanyImportModal'
 import { AdminCrudToolbar } from '../components/AdminCrudToolbar'
+import { useAdminCompanyImport } from '../hooks'
 import { buildAdminCrudPayload } from '../admin-crud-payload'
 import {
   adminCrudConfigs as configs,
@@ -53,8 +53,7 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
   const [formError, setFormError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
   const [importModal, setImportModal] = useState(false)
-  const [importFile, setImportFile] = useState<File | null>(null)
-  const [importError, setImportError] = useState('')
+  const companyImport = useAdminCompanyImport({ domain, closeModal: () => setImportModal(false) })
 
   const termActive = params.get('termActive') === 'true'
   const endpoint = config.listEndpoint ?? config.endpoint
@@ -177,49 +176,12 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
     },
   })
 
-  const importCompanies = useMutation({
-    mutationFn: async () => {
-      if (!importFile) throw new Error('CSV dosyası seçin')
-      const data = new FormData()
-      data.append('file', importFile)
-      return importCompanyCsv(data)
-    },
-    onSuccess: async () => {
-      setImportModal(false)
-      setImportFile(null)
-      addToast({ variant: 'success', title: 'Başarılı', message: 'CSV içe aktarma tamamlandı.' })
-      await client.invalidateQueries({ queryKey: [domain] })
-    },
-    onError: (err) => {
-      const msg = normalizeApiError(err).message
-      setImportError(msg)
-      addToast({ variant: 'error', title: 'Hata', message: msg })
-    },
-  })
-
   const open = (row?: AdminCrudRow) => {
     setEditing(row ?? null)
     setForm(Object.fromEntries(config.fields.map((field) => [field.key, row?.[field.key] ?? ''])))
     setErrors({})
     setFormError(null)
     setModal(true)
-  }
-
-  const chooseCsv = (files: File[]) => {
-    const file = files[0]
-    if (!file) return
-    if (!file.name.toLowerCase().endsWith('.csv')) {
-      setImportFile(null)
-      setImportError('Sadece CSV dosyaları kabul edilir.')
-      return
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setImportFile(null)
-      setImportError('CSV dosyası 5 MB sınırını aşamaz.')
-      return
-    }
-    setImportFile(file)
-    setImportError('')
   }
 
   const confirm = () => {
@@ -313,15 +275,15 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
 
       <AdminCompanyImportModal
         open={importModal}
-        file={importFile}
-        error={importError}
-        isImporting={importCompanies.isPending}
+        file={companyImport.file}
+        error={companyImport.error}
+        isImporting={companyImport.importCompanies.isPending}
         onClose={() => setImportModal(false)}
-        onFilesSelected={chooseCsv}
+        onFilesSelected={companyImport.chooseCsv}
         onDownloadTemplate={() =>
           void downloadCompanyCsvTemplate().then((blob) => downloadBlob(blob, 'firma_sablonu.csv'))
         }
-        onImport={() => void importCompanies.mutateAsync()}
+        onImport={() => void companyImport.importCompanies.mutateAsync()}
       />
 
       <ConfirmDialog
