@@ -414,6 +414,7 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
   exports: [
     IInternshipRepository,
     IInternshipStatusHistoryRepository,
+    IInternshipCompletionPersistence,
     IApplicationDocumentRepository,
     IEmployerTokenRepository,
     CompanyModule,

@@ -109,7 +109,6 @@ import { CompleteInternshipUseCase } from '../../application/use-cases/internshi
 import { IInternshipCompletionPersistence } from '../../application/ports/internship-completion-persistence.port';
 import { IApplicationLogger } from '../../application/ports/application-logger.port';
 import { NestApplicationLogger } from '../../infrastructure/services/nest-application-logger.service';
-import { TypeOrmInternshipCompletionPersistence } from '../../infrastructure/repositories/typeorm-internship-completion-persistence';
 import { GenerateApplicationFormUseCase } from '../../application/use-cases/internship/generate-application-form.use-case';
 import { GenerateStajDefteriUseCase } from '../../application/use-cases/daily-log/generate-staj-defteri.use-case';
 import { GenerateSicilFisiUseCase } from '../../application/use-cases/internship/generate-sicil-fisi.use-case';
@@ -193,10 +192,6 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
         IApplicationLogger,
         IInternshipCompletionPersistence,
       ],
-    },
-    {
-      provide: IInternshipCompletionPersistence,
-      useClass: TypeOrmInternshipCompletionPersistence,
     },
     {
       provide: GenerateApplicationFormUseCase,

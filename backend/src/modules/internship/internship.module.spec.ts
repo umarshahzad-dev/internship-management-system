@@ -48,6 +48,12 @@ import { ILocalFileReader } from '../../application/ports/local-file-reader.port
 import { InternshipModule } from './internship.module';
 
 describe('InternshipModule application wiring', () => {
+  it('exports its canonical internship completion persistence adapter', () => {
+    const exports = Reflect.getMetadata(MODULE_METADATA.EXPORTS, InternshipModule) as unknown[];
+
+    expect(exports).toContain(IInternshipCompletionPersistence);
+  });
+
   it('reuses the DocumentTypeModule adapter instead of registering or exporting a duplicate', () => {
     const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, InternshipModule) as unknown[];
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
