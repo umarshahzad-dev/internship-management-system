@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { InternshipModule } from '../internship/internship.module';
 import { CompanyModule } from '../company/company.module';
+import { DailyLogModule } from '../daily-log/daily-log.module';
 import { EmployerEvaluationController } from './employer-evaluation.controller';
 import { PublicEmployerEvaluationController } from './public-employer-evaluation.controller';
 import { IEmployerTokenRepository } from '../../application/ports/employer-token.repository.port';
@@ -20,8 +21,6 @@ import { SubmitDigitalEvaluationUseCase } from '../../application/use-cases/empl
 import { CreateManualEvaluationUseCase } from '../../application/use-cases/employer-evaluation/create-manual-evaluation.use-case';
 import { GetEmployerEvaluationUseCase } from '../../application/use-cases/employer-evaluation/get-employer-evaluation.use-case';
 import { RolesGuard } from '../user/guards/roles.guard';
-import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
-import { DailyLogRepository } from '../../infrastructure/repositories/daily-log.repository';
 import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
 import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cases/employer-evaluation/get-employer-evaluation-daily-logs.use-case';
 
@@ -30,9 +29,7 @@ import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cas
     AuthModule,
     InternshipModule,
     CompanyModule,
-    TypeOrmModule.forFeature([
-      DailyLogEntity,
-    ]),
+    DailyLogModule,
   ],
   controllers: [
     EmployerEvaluationController,
@@ -41,7 +38,6 @@ import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cas
   providers: [
     { provide: IFileStorage, useClass: MinioFileStorageService },
     { provide: IDateProvider, useClass: SystemDateProvider },
-    { provide: IDailyLogRepository, useClass: DailyLogRepository },
     {
       provide: GenerateEvaluationLinkUseCase,
       useFactory: (

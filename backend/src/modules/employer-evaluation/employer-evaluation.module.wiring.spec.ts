@@ -1,6 +1,5 @@
 import { MODULE_METADATA } from '@nestjs/common/constants'
 import type { Provider } from '@nestjs/common'
-import { getRepositoryToken } from '@nestjs/typeorm'
 import { Test } from '@nestjs/testing'
 import { describe, expect, it } from 'vitest'
 import { ICompanyRepository } from '../../application/ports/company.repository.port'
@@ -17,13 +16,12 @@ import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cas
 import { GetEmployerEvaluationUseCase } from '../../application/use-cases/employer-evaluation/get-employer-evaluation.use-case'
 import { SubmitDigitalEvaluationUseCase } from '../../application/use-cases/employer-evaluation/submit-digital-evaluation.use-case'
 import { ValidateEmployerTokenUseCase } from '../../application/use-cases/employer-evaluation/validate-employer-token.use-case'
-import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity'
-import { DailyLogRepository } from '../../infrastructure/repositories/daily-log.repository'
 import { MinioFileStorageService } from '../../infrastructure/services/minio-file-storage.service'
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service'
 import { RolesGuard } from '../user/guards/roles.guard'
 import { EmployerEvaluationModule } from './employer-evaluation.module'
 import { InternshipModule } from '../internship/internship.module'
+import { DailyLogModule } from '../daily-log/daily-log.module'
 
 describe('EmployerEvaluationModule provider wiring', () => {
   it('uses InternshipModule repository providers instead of binding duplicates', () => {
@@ -37,12 +35,21 @@ describe('EmployerEvaluationModule provider wiring', () => {
     ) as Provider[]
 
     expect(imports).toContain(InternshipModule)
+    expect(imports).toContain(DailyLogModule)
     expect(
       providers.some(
         (provider) =>
           typeof provider === 'object' &&
           'provide' in provider &&
           provider.provide === IEmployerTokenRepository,
+      ),
+    ).toBe(false)
+    expect(
+      providers.some(
+        (provider) =>
+          typeof provider === 'object' &&
+          'provide' in provider &&
+          provider.provide === IDailyLogRepository,
       ),
     ).toBe(false)
     expect(
@@ -66,9 +73,9 @@ describe('EmployerEvaluationModule provider wiring', () => {
     const testingModule = await Test.createTestingModule({
       providers: [
         ...providers.filter((provider) => provider !== RolesGuard),
-        { provide: getRepositoryToken(DailyLogEntity), useValue: {} },
         { provide: IEmployerTokenRepository, useValue: {} },
         { provide: IEmployerEvaluationRepository, useValue: {} },
+        { provide: IDailyLogRepository, useValue: {} },
         { provide: IInternshipRepository, useValue: {} },
         { provide: ICompanyRepository, useValue: {} },
         { provide: IUserRepository, useValue: {} },
@@ -81,7 +88,6 @@ describe('EmployerEvaluationModule provider wiring', () => {
     expect(storageBinding && 'useClass' in storageBinding && storageBinding.useClass).toBe(
       MinioFileStorageService,
     )
-    expect(testingModule.get(IDailyLogRepository)).toBeInstanceOf(DailyLogRepository)
     expect(testingModule.get(IDateProvider)).toBeInstanceOf(SystemDateProvider)
     expect(testingModule.get(GenerateEvaluationLinkUseCase)).toBeInstanceOf(
       GenerateEvaluationLinkUseCase,
