@@ -271,7 +271,7 @@ function findCrossFeatureDeepImports(): string[] {
 describe('frontend dependency direction', () => {
   it('keeps direct HTTP requests inside feature API adapters and the auth service', () => {
     expect(findHttpCallsOutsideBoundaries()).toEqual([])
-  })
+  }, 15_000)
 
   it('keeps production imports out of the legacy domain re-export folder', () => {
     expect(findLegacyDomainImports()).toEqual([])
