@@ -4,6 +4,7 @@ import { IInternshipStatusHistoryRepository } from '../../application/ports/inte
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { IUserRepository } from '../../application/ports/user.repository.port';
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
+import { CompanyModule } from '../company/company.module';
 import { ListInternshipsUseCase } from '../../application/use-cases/internship/list-internships.use-case';
 import { VerifyInternshipSignatureUseCase } from '../../application/use-cases/internship/verify-internship-signature.use-case';
 import { VerifyZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/verify-zorunlu-staj-belgesi.use-case';
@@ -46,6 +47,19 @@ import { ILocalFileReader } from '../../application/ports/local-file-reader.port
 import { InternshipModule } from './internship.module';
 
 describe('InternshipModule application wiring', () => {
+  it('reuses the CompanyModule adapter instead of registering a duplicate', () => {
+    const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, InternshipModule) as unknown[];
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
+      provide?: unknown;
+    }>;
+    const exports = Reflect.getMetadata(MODULE_METADATA.EXPORTS, InternshipModule) as unknown[];
+
+    expect(imports).toContain(CompanyModule);
+    expect(providers.some((provider) => provider.provide === ICompanyRepository)).toBe(false);
+    expect(exports).toContain(CompanyModule);
+    expect(exports).not.toContain(ICompanyRepository);
+  });
+
   it('constructs application-document uploads from their existing repository, storage, and clock ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
       provide?: unknown;

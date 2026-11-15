@@ -9,7 +9,6 @@ import { InternshipStatusHistoryEntity } from '../../infrastructure/database/ent
 import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
 import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
 import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity';
-import { CompanyEntity } from '../../infrastructure/database/entities/company.entity';
 import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tracking.entity';
 import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
 import { InternshipRepository } from '../../infrastructure/repositories/internship.repository';
@@ -17,7 +16,6 @@ import { InternshipStatusHistoryRepository } from '../../infrastructure/reposito
 import { DocumentTypeRepository } from '../../infrastructure/repositories/document-type.repository';
 import { ApplicationDocumentRepository } from '../../infrastructure/repositories/application-document.repository';
 import { EmployerTokenRepository } from '../../infrastructure/repositories/employer-token.repository';
-import { CompanyRepository } from '../../infrastructure/repositories/company.repository';
 import { SgkTrackingRepository } from '../../infrastructure/repositories/sgk-tracking.repository';
 import { EmployerEvaluationRepository } from '../../infrastructure/repositories/employer-evaluation.repository';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
@@ -87,7 +85,6 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
       DocumentTypeEntity,
       ApplicationDocumentEntity,
       EmployerTokenEntity,
-      CompanyEntity,
       SgkTrackingEntity,
       EmployerEvaluationEntity,
     ]),
@@ -107,7 +104,6 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
       useClass: ApplicationDocumentRepository,
     },
     { provide: IEmployerTokenRepository, useClass: EmployerTokenRepository },
-    { provide: ICompanyRepository, useClass: CompanyRepository },
     { provide: ISgkTrackingRepository, useClass: SgkTrackingRepository },
     {
       provide: IEmployerEvaluationRepository,
@@ -423,7 +419,7 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
     IDocumentTypeRepository,
     IApplicationDocumentRepository,
     IEmployerTokenRepository,
-    ICompanyRepository,
+    CompanyModule,
     ISgkTrackingRepository,
     IEmployerEvaluationRepository,
   ],
