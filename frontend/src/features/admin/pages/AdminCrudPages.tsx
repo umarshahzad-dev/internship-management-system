@@ -4,11 +4,9 @@ import { useSearchParams } from 'react-router-dom'
 import { normalizeApiError } from '../../../lib/api'
 import {
   createAdminRecord,
-  downloadCompanyCsvTemplate,
   listAdminRecords,
   updateAdminRecord,
 } from '../api/crud'
-import { downloadBlob } from '../../../lib/download-blob'
 import {
   Button,
   ConfirmDialog,
@@ -234,9 +232,7 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
         isImporting={companyImport.importCompanies.isPending}
         onClose={() => setImportModal(false)}
         onFilesSelected={companyImport.chooseCsv}
-        onDownloadTemplate={() =>
-          void downloadCompanyCsvTemplate().then((blob) => downloadBlob(blob, 'firma_sablonu.csv'))
-        }
+        onDownloadTemplate={() => void companyImport.downloadTemplate()}
         onImport={() => void companyImport.importCompanies.mutateAsync()}
       />
 

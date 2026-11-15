@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useToast } from '../../../components/ui'
 import { normalizeApiError } from '../../../lib/api'
-import { importCompanyCsv } from '../api/crud'
+import { downloadBlob } from '../../../lib/download-blob'
+import { downloadCompanyCsvTemplate, importCompanyCsv } from '../api/crud'
 import type { AdminCrudDomain } from '../crud-config'
 
 interface UseAdminCompanyImportOptions {
@@ -53,5 +54,10 @@ export function useAdminCompanyImport({ domain, closeModal }: UseAdminCompanyImp
     setError('')
   }
 
-  return { file, error, chooseCsv, importCompanies }
+  const downloadTemplate = async () => {
+    const blob = await downloadCompanyCsvTemplate()
+    downloadBlob(blob, 'firma_sablonu.csv')
+  }
+
+  return { file, error, chooseCsv, importCompanies, downloadTemplate }
 }

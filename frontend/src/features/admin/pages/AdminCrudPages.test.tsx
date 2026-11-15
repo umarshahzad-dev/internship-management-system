@@ -7,6 +7,9 @@ import { api } from '../../../lib/api'
 import { AdminCrudToolbar } from '../components/AdminCrudToolbar'
 import { AdminCrudPage } from './AdminCrudPages'
 
+const downloadMocks = vi.hoisted(() => ({ downloadBlob: vi.fn() }))
+vi.mock('../../../lib/download-blob', () => ({ downloadBlob: downloadMocks.downloadBlob }))
+
 const mockToast = {
   addToast: vi.fn(() => 1),
   dismissToast: vi.fn(),
@@ -236,5 +239,17 @@ describe('AdminCrudPage form', () => {
       message: 'CSV içe aktarma tamamlandı.',
     })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('downloads the company CSV template with its established filename', async () => {
+    const template = new Blob(['name,taxNumber'])
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: template } as never)
+
+    renderAdminCrudPage('companies')
+    fireEvent.click(await screen.findByRole('button', { name: 'CSV İçe Aktar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Şablonu İndir' }))
+
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/companies/template-csv', { responseType: 'blob' }))
+    await waitFor(() => expect(downloadMocks.downloadBlob).toHaveBeenCalledWith(template, 'firma_sablonu.csv'))
   })
 })
