@@ -11,6 +11,7 @@ import { AcceptApplicationDocumentUseCase } from '../../application/use-cases/ap
 import { RejectApplicationDocumentUseCase } from '../../application/use-cases/application-document/reject-application-document.use-case';
 import { ApplicationDocumentModule } from './application-document.module';
 import { DocumentTypeModule } from '../document-type/document-type.module';
+import { InternshipModule } from '../internship/internship.module';
 
 describe('ApplicationDocumentModule application wiring', () => {
   const providers = () => Reflect.getMetadata(MODULE_METADATA.PROVIDERS, ApplicationDocumentModule) as Array<{
@@ -18,6 +19,15 @@ describe('ApplicationDocumentModule application wiring', () => {
     inject?: unknown[];
     useFactory?: (...dependencies: unknown[]) => unknown;
   }>;
+
+  it('reuses the InternshipModule repository instead of registering or exporting a duplicate', () => {
+    const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, ApplicationDocumentModule) as unknown[];
+    const exports = Reflect.getMetadata(MODULE_METADATA.EXPORTS, ApplicationDocumentModule) as unknown[];
+
+    expect(imports).toContain(InternshipModule);
+    expect(providers().some((provider) => provider.provide === IApplicationDocumentRepository)).toBe(false);
+    expect(exports).not.toContain(IApplicationDocumentRepository);
+  });
 
   it('reuses the DocumentTypeModule adapter instead of registering a duplicate', () => {
     const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, ApplicationDocumentModule) as unknown[];

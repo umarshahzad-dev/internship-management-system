@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { DocumentTypeModule } from '../document-type/document-type.module';
 import { InternshipModule } from '../internship/internship.module';
@@ -8,8 +7,6 @@ import { UploadApplicationDocumentUseCase } from '../../application/use-cases/ap
 import { ListApplicationDocumentsUseCase } from '../../application/use-cases/application-document/list-application-documents.use-case';
 import { AcceptApplicationDocumentUseCase } from '../../application/use-cases/application-document/accept-application-document.use-case';
 import { RejectApplicationDocumentUseCase } from '../../application/use-cases/application-document/reject-application-document.use-case';
-import { ApplicationDocumentRepository } from '../../infrastructure/repositories/application-document.repository';
-import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity';
 import { IApplicationDocumentRepository } from '../../application/ports/application-document.repository.port';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { IDocumentTypeRepository } from '../../application/ports/document-type.repository.port';
@@ -26,14 +23,9 @@ import { RolesGuard } from '../user/guards/roles.guard';
     AuthModule,
     DocumentTypeModule,
     InternshipModule,
-    TypeOrmModule.forFeature([ApplicationDocumentEntity]),
   ],
   controllers: [ApplicationDocumentController],
   providers: [
-    {
-      provide: IApplicationDocumentRepository,
-      useClass: ApplicationDocumentRepository,
-    },
     { provide: IFileStorage, useClass: LocalFileStorageService },
     { provide: IDateProvider, useClass: SystemDateProvider },
     { provide: IConfigProvider, useClass: EnvConfigProvider },
@@ -83,6 +75,5 @@ import { RolesGuard } from '../user/guards/roles.guard';
     },
     RolesGuard,
   ],
-  exports: [IApplicationDocumentRepository],
 })
 export class ApplicationDocumentModule {}

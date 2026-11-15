@@ -15,7 +15,6 @@ import { ListApplicationDocumentsUseCase } from '../../application/use-cases/app
 import { RejectApplicationDocumentUseCase } from '../../application/use-cases/application-document/reject-application-document.use-case'
 import { UploadApplicationDocumentUseCase } from '../../application/use-cases/application-document/upload-application-document.use-case'
 import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity'
-import { ApplicationDocumentRepository } from '../../infrastructure/repositories/application-document.repository'
 import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service'
 import { LocalFileStorageService } from '../../infrastructure/services/local-file-storage.service'
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service'
@@ -35,9 +34,11 @@ describe('ApplicationDocumentModule provider wiring', () => {
     ) as Provider[]
     const internshipRepository = {}
     const documentTypeRepository = {}
+    const applicationDocumentRepository = {}
     const testingModule = await Test.createTestingModule({
       providers: [
         ...providers.filter((provider) => provider !== RolesGuard),
+        { provide: IApplicationDocumentRepository, useValue: applicationDocumentRepository },
         { provide: getRepositoryToken(ApplicationDocumentEntity), useValue: {} },
         { provide: IDocumentTypeRepository, useValue: documentTypeRepository },
         { provide: IInternshipRepository, useValue: internshipRepository },
@@ -54,9 +55,7 @@ describe('ApplicationDocumentModule provider wiring', () => {
           provider.provide === IInternshipRepository,
       ),
     ).toBe(false)
-    expect(testingModule.get(IApplicationDocumentRepository)).toBeInstanceOf(
-      ApplicationDocumentRepository,
-    )
+    expect(testingModule.get(IApplicationDocumentRepository)).toBe(applicationDocumentRepository)
     expect(testingModule.get(IInternshipRepository)).toBe(internshipRepository)
     expect(testingModule.get(IDocumentTypeRepository)).toBe(documentTypeRepository)
     expect(testingModule.get(IFileStorage)).toBeInstanceOf(LocalFileStorageService)
