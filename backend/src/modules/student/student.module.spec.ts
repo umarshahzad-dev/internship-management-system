@@ -4,6 +4,7 @@ import { WorkingDaysCalculator } from '../../application/services/working-days.c
 import { StudentModule } from './student.module';
 import { CompanyModule } from '../company/company.module';
 import { AuthModule } from '../auth/auth.module';
+import { DepartmentModule } from '../department/department.module';
 import { CompleteInternshipUseCase } from '../../application/use-cases/internship/complete-internship.use-case';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port';
@@ -27,7 +28,7 @@ import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port
 import { ILocalFileReader } from '../../application/ports/local-file-reader.port';
 
 describe('StudentModule application wiring', () => {
-  it('uses its owning Company and Auth modules instead of registering duplicate adapters', () => {
+  it('uses its owning Company, Auth, and Department modules instead of duplicate adapters', () => {
     const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, StudentModule) as unknown[];
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, StudentModule) as Array<{
       provide?: unknown;
@@ -35,8 +36,10 @@ describe('StudentModule application wiring', () => {
 
     expect(imports).toContain(CompanyModule);
     expect(imports).toContain(AuthModule);
+    expect(imports).toContain(DepartmentModule);
     expect(providers.some((provider) => provider.provide === ICompanyRepository)).toBe(false);
     expect(providers.some((provider) => provider.provide === IUserRepository)).toBe(false);
+    expect(providers.some((provider) => provider.provide === IDepartmentRepository)).toBe(false);
   });
 
   it('constructs the working-days calculator without framework metadata', () => {

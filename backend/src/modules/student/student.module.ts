@@ -19,6 +19,7 @@ import { DepartmentEntity } from '../../infrastructure/database/entities/departm
 
 import { AuthModule } from '../auth/auth.module';
 import { CompanyModule } from '../company/company.module';
+import { DepartmentModule } from '../department/department.module';
 import { StudentController } from './student.controller';
 import { StudentService } from './student.service';
 import { StudentResourcesService } from './student-resources.service';
@@ -96,7 +97,6 @@ import { IStudentInternshipSubmissionPersistence } from '../../application/ports
 import { TypeOrmStudentInternshipSubmissionPersistence } from '../../infrastructure/repositories/typeorm-student-internship-submission-persistence';
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
 import { IDepartmentRepository } from '../../application/ports/department.repository.port';
-import { DepartmentRepository } from '../../infrastructure/repositories/department.repository';
 import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
 import { DailyLogRepository } from '../../infrastructure/repositories/daily-log.repository';
 import { IEmployerEvaluationRepository } from '../../application/ports/employer-evaluation.repository.port';
@@ -122,6 +122,7 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
   imports: [
     AuthModule,
     CompanyModule,
+    DepartmentModule,
     TypeOrmModule.forFeature([
       InternshipEntity,
       DailyLogEntity,
@@ -354,7 +355,6 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
       provide: IStudentInternshipSubmissionPersistence,
       useClass: TypeOrmStudentInternshipSubmissionPersistence,
     },
-    { provide: IDepartmentRepository, useClass: DepartmentRepository },
     { provide: IDailyLogRepository, useClass: DailyLogRepository },
     { provide: IEmployerEvaluationRepository, useClass: EmployerEvaluationRepository },
     { provide: IEmployerTokenRepository, useClass: EmployerTokenRepository },
