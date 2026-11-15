@@ -47,7 +47,6 @@ import { WorkingDaysCalculator } from '../../application/services/working-days.c
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { MinioFileStorageService } from '../../infrastructure/services/minio-file-storage.service';
 import { ITokenGenerator } from '../../application/ports/token-generator.port';
-import { CryptoTokenGeneratorService } from '../../infrastructure/services/crypto-token-generator.service';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
 import { IConfigProvider } from '../../application/ports/config-provider.port';
@@ -287,7 +286,6 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     { provide: IQrCodeGenerator, useClass: QrCodeService },
     { provide: ILocalFileReader, useClass: NodeLocalFileReader },
     { provide: IFileStorage, useClass: MinioFileStorageService },
-    { provide: ITokenGenerator, useClass: CryptoTokenGeneratorService },
     { provide: IDateProvider, useClass: SystemDateProvider },
     { provide: IConfigProvider, useClass: EnvConfigProvider },
     { provide: IApplicationLogger, useClass: NestApplicationLogger },

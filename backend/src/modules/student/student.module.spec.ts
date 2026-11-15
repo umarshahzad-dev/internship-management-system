@@ -53,6 +53,7 @@ describe('StudentModule application wiring', () => {
     expect(providers.some((provider) => provider.provide === IEmployerTokenRepository)).toBe(false);
     expect(providers.some((provider) => provider.provide === IInternshipStatusHistoryRepository)).toBe(false);
     expect(providers.some((provider) => provider.provide === IInternshipCompletionPersistence)).toBe(false);
+    expect(providers.some((provider) => provider.provide === ITokenGenerator)).toBe(false);
     expect(providers.some((provider) => provider.provide === IEmailSender)).toBe(false);
   });
 

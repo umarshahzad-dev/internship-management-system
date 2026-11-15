@@ -2,6 +2,7 @@ import type { InjectionToken, Provider, Type } from '@nestjs/common'
 import { MODULE_METADATA } from '@nestjs/common/constants'
 import { Test } from '@nestjs/testing'
 import { describe, expect, it } from 'vitest'
+import { ITokenGenerator } from '../../application/ports/token-generator.port'
 import { StudentService } from './student.service'
 import { StudentModule } from './student.module'
 
@@ -29,7 +30,11 @@ describe('StudentModule service dependency wiring', () => {
       }))
 
     const testingModule = await Test.createTestingModule({
-      providers: [...constructibleProviders, ...dependencyTokens] as Provider[],
+      providers: [
+        ...constructibleProviders,
+        ...dependencyTokens,
+        { provide: ITokenGenerator, useValue: {} },
+      ] as Provider[],
     }).compile()
 
     expect(constructibleProviders).toContain(StudentService)

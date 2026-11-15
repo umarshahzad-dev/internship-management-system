@@ -54,7 +54,6 @@ import { GenerateSicilFisiUseCase } from '../../application/use-cases/internship
 import { VerifyZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/verify-zorunlu-staj-belgesi.use-case';
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
 import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service';
-import { CryptoTokenGeneratorService } from '../../infrastructure/services/crypto-token-generator.service';
 import { TypstCompilerService } from '../../infrastructure/services/typst-compiler.service';
 import { RolesGuard } from '../user/guards/roles.guard';
 
@@ -107,7 +106,6 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
       provide: IEmployerEvaluationRepository,
       useClass: EmployerEvaluationRepository,
     },
-    { provide: ITokenGenerator, useClass: CryptoTokenGeneratorService },
     { provide: IConfigProvider, useClass: EnvConfigProvider },
     { provide: IDateProvider, useClass: SystemDateProvider },
     { provide: IApplicationLogger, useClass: NestApplicationLogger },
