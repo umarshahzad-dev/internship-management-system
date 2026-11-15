@@ -5,8 +5,6 @@ import { InternshipModule } from '../internship/internship.module';
 import { CompanyModule } from '../company/company.module';
 import { EmployerEvaluationController } from './employer-evaluation.controller';
 import { PublicEmployerEvaluationController } from './public-employer-evaluation.controller';
-import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity';
-import { EmployerEvaluationRepository } from '../../infrastructure/repositories/employer-evaluation.repository';
 import { IEmployerTokenRepository } from '../../application/ports/employer-token.repository.port';
 import { IEmployerEvaluationRepository } from '../../application/ports/employer-evaluation.repository.port';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
@@ -33,7 +31,6 @@ import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cas
     InternshipModule,
     CompanyModule,
     TypeOrmModule.forFeature([
-      EmployerEvaluationEntity,
       DailyLogEntity,
     ]),
   ],
@@ -42,10 +39,6 @@ import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cas
     PublicEmployerEvaluationController,
   ],
   providers: [
-    {
-      provide: IEmployerEvaluationRepository,
-      useClass: EmployerEvaluationRepository,
-    },
     { provide: IFileStorage, useClass: MinioFileStorageService },
     { provide: IDateProvider, useClass: SystemDateProvider },
     { provide: IDailyLogRepository, useClass: DailyLogRepository },
@@ -111,6 +104,5 @@ import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cas
     },
     RolesGuard,
   ],
-  exports: [IEmployerEvaluationRepository],
 })
 export class EmployerEvaluationModule {}

@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { InternshipModule } from '../internship/internship.module';
-import { EmployerEvaluationModule } from '../employer-evaluation/employer-evaluation.module';
 import { ScoringController } from './scoring.controller';
 import { EnterAcademicScoreUseCase } from '../../application/use-cases/scoring/enter-academic-score.use-case';
 import { GetFinalGradeUseCase } from '../../application/use-cases/scoring/get-final-grade.use-case';
@@ -20,7 +19,6 @@ import { RolesGuard } from '../user/guards/roles.guard';
   imports: [
     AuthModule,
     InternshipModule,
-    EmployerEvaluationModule,
     TypeOrmModule.forFeature([FinalGradeEntity]),
   ],
   controllers: [ScoringController],

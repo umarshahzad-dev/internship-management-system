@@ -18,9 +18,7 @@ import { GetEmployerEvaluationUseCase } from '../../application/use-cases/employ
 import { SubmitDigitalEvaluationUseCase } from '../../application/use-cases/employer-evaluation/submit-digital-evaluation.use-case'
 import { ValidateEmployerTokenUseCase } from '../../application/use-cases/employer-evaluation/validate-employer-token.use-case'
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity'
-import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity'
 import { DailyLogRepository } from '../../infrastructure/repositories/daily-log.repository'
-import { EmployerEvaluationRepository } from '../../infrastructure/repositories/employer-evaluation.repository'
 import { MinioFileStorageService } from '../../infrastructure/services/minio-file-storage.service'
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service'
 import { RolesGuard } from '../user/guards/roles.guard'
@@ -28,7 +26,7 @@ import { EmployerEvaluationModule } from './employer-evaluation.module'
 import { InternshipModule } from '../internship/internship.module'
 
 describe('EmployerEvaluationModule provider wiring', () => {
-  it('uses the InternshipModule employer-token adapter instead of binding a duplicate', () => {
+  it('uses InternshipModule repository providers instead of binding duplicates', () => {
     const imports = Reflect.getMetadata(
       MODULE_METADATA.IMPORTS,
       EmployerEvaluationModule,
@@ -47,6 +45,14 @@ describe('EmployerEvaluationModule provider wiring', () => {
           provider.provide === IEmployerTokenRepository,
       ),
     ).toBe(false)
+    expect(
+      providers.some(
+        (provider) =>
+          typeof provider === 'object' &&
+          'provide' in provider &&
+          provider.provide === IEmployerEvaluationRepository,
+      ),
+    ).toBe(false)
   })
 
   it('resolves its local adapters and use cases with imported ports stubbed', async () => {
@@ -60,9 +66,9 @@ describe('EmployerEvaluationModule provider wiring', () => {
     const testingModule = await Test.createTestingModule({
       providers: [
         ...providers.filter((provider) => provider !== RolesGuard),
-        { provide: getRepositoryToken(EmployerEvaluationEntity), useValue: {} },
         { provide: getRepositoryToken(DailyLogEntity), useValue: {} },
         { provide: IEmployerTokenRepository, useValue: {} },
+        { provide: IEmployerEvaluationRepository, useValue: {} },
         { provide: IInternshipRepository, useValue: {} },
         { provide: ICompanyRepository, useValue: {} },
         { provide: IUserRepository, useValue: {} },
@@ -74,9 +80,6 @@ describe('EmployerEvaluationModule provider wiring', () => {
 
     expect(storageBinding && 'useClass' in storageBinding && storageBinding.useClass).toBe(
       MinioFileStorageService,
-    )
-    expect(testingModule.get(IEmployerEvaluationRepository)).toBeInstanceOf(
-      EmployerEvaluationRepository,
     )
     expect(testingModule.get(IDailyLogRepository)).toBeInstanceOf(DailyLogRepository)
     expect(testingModule.get(IDateProvider)).toBeInstanceOf(SystemDateProvider)

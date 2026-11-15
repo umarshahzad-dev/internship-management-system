@@ -28,8 +28,17 @@ import { SystemDateProvider } from '../../infrastructure/services/system-date-pr
 import { TypstCompilerService } from '../../infrastructure/services/typst-compiler.service'
 import { RolesGuard } from '../user/guards/roles.guard'
 import { DailyLogModule } from './daily-log.module'
+import { InternshipModule } from '../internship/internship.module'
+import { EmployerEvaluationModule } from '../employer-evaluation/employer-evaluation.module'
 
 describe('DailyLogModule provider wiring', () => {
+  it('resolves evaluation persistence from InternshipModule directly', () => {
+    const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, DailyLogModule) as unknown[]
+
+    expect(imports).toContain(InternshipModule)
+    expect(imports).not.toContain(EmployerEvaluationModule)
+  })
+
   it('resolves PDF-related ports and all daily-log use cases', async () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, DailyLogModule) as Provider[]
     const storageBinding = providers.find(

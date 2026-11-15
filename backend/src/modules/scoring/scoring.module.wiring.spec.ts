@@ -15,8 +15,17 @@ import { FinalGradeRepository } from '../../infrastructure/repositories/final-gr
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service'
 import { RolesGuard } from '../user/guards/roles.guard'
 import { ScoringModule } from './scoring.module'
+import { InternshipModule } from '../internship/internship.module'
+import { EmployerEvaluationModule } from '../employer-evaluation/employer-evaluation.module'
 
 describe('ScoringModule provider wiring', () => {
+  it('resolves evaluation persistence from InternshipModule directly', () => {
+    const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, ScoringModule) as unknown[]
+
+    expect(imports).toContain(InternshipModule)
+    expect(imports).not.toContain(EmployerEvaluationModule)
+  })
+
   it('resolves the grade adapter, date provider, and scoring use cases', async () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, ScoringModule) as Provider[]
     const testingModule = await Test.createTestingModule({

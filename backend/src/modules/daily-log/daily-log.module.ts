@@ -4,7 +4,6 @@ import { AuthModule } from '../auth/auth.module';
 import { InternshipModule } from '../internship/internship.module';
 import { DepartmentModule } from '../department/department.module';
 import { CompanyModule } from '../company/company.module';
-import { EmployerEvaluationModule } from '../employer-evaluation/employer-evaluation.module';
 import { DailyLogController } from './daily-log.controller';
 import { CreateDailyLogUseCase } from '../../application/use-cases/daily-log/create-daily-log.use-case';
 import { ListDailyLogsUseCase } from '../../application/use-cases/daily-log/list-daily-logs.use-case';
@@ -37,7 +36,6 @@ import { MinioFileStorageService } from '../../infrastructure/services/minio-fil
     InternshipModule,
     DepartmentModule,
     CompanyModule,
-    EmployerEvaluationModule, // <-- provides IEmployerEvaluationRepository
     TypeOrmModule.forFeature([DailyLogEntity]),
   ],
   controllers: [DailyLogController],
