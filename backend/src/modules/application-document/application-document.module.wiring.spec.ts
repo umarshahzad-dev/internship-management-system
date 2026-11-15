@@ -16,36 +16,49 @@ import { RejectApplicationDocumentUseCase } from '../../application/use-cases/ap
 import { UploadApplicationDocumentUseCase } from '../../application/use-cases/application-document/upload-application-document.use-case'
 import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity'
 import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity'
-import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity'
 import { ApplicationDocumentRepository } from '../../infrastructure/repositories/application-document.repository'
 import { DocumentTypeRepository } from '../../infrastructure/repositories/document-type.repository'
-import { InternshipRepository } from '../../infrastructure/repositories/internship.repository'
 import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service'
 import { LocalFileStorageService } from '../../infrastructure/services/local-file-storage.service'
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service'
 import { RolesGuard } from '../user/guards/roles.guard'
 import { ApplicationDocumentModule } from './application-document.module'
+import { InternshipModule } from '../internship/internship.module'
 
 describe('ApplicationDocumentModule provider wiring', () => {
   it('resolves document, internship, storage, configuration, and use-case providers', async () => {
+    const imports = Reflect.getMetadata(
+      MODULE_METADATA.IMPORTS,
+      ApplicationDocumentModule,
+    ) as unknown[]
     const providers = Reflect.getMetadata(
       MODULE_METADATA.PROVIDERS,
       ApplicationDocumentModule,
     ) as Provider[]
+    const internshipRepository = {}
     const testingModule = await Test.createTestingModule({
       providers: [
         ...providers.filter((provider) => provider !== RolesGuard),
         { provide: getRepositoryToken(ApplicationDocumentEntity), useValue: {} },
         { provide: getRepositoryToken(DocumentTypeEntity), useValue: {} },
-        { provide: getRepositoryToken(InternshipEntity), useValue: {} },
+        { provide: IInternshipRepository, useValue: internshipRepository },
         { provide: ConfigService, useValue: { get: () => undefined } },
       ],
     }).compile()
 
+    expect(imports).toContain(InternshipModule)
+    expect(
+      providers.some(
+        (provider) =>
+          typeof provider === 'object' &&
+          'provide' in provider &&
+          provider.provide === IInternshipRepository,
+      ),
+    ).toBe(false)
     expect(testingModule.get(IApplicationDocumentRepository)).toBeInstanceOf(
       ApplicationDocumentRepository,
     )
-    expect(testingModule.get(IInternshipRepository)).toBeInstanceOf(InternshipRepository)
+    expect(testingModule.get(IInternshipRepository)).toBe(internshipRepository)
     expect(testingModule.get(IDocumentTypeRepository)).toBeInstanceOf(DocumentTypeRepository)
     expect(testingModule.get(IFileStorage)).toBeInstanceOf(LocalFileStorageService)
     expect(testingModule.get(IDateProvider)).toBeInstanceOf(SystemDateProvider)
