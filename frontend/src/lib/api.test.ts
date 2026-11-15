@@ -27,8 +27,11 @@ describe('API clients', () => {
   })
 
   it('uses the API root for public token endpoints', () => {
-    const expectedBase = import.meta.env.VITE_PUBLIC_API_URL || (import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace(/\/api\/v1\/?$/, '') : 'http://localhost:3000')
-    expect(publicApi.getUri({ url: '/employer-evaluation/validate' })).toBe(`${expectedBase}/employer-evaluation/validate`)
+    const apiRoot = import.meta.env.VITE_API_URL
+      ? import.meta.env.VITE_API_URL.replace(/\/api\/v1\/?$/, '')
+      : '/'
+    const publicApiRoot = (import.meta.env.VITE_PUBLIC_API_URL || apiRoot || '/').replace(/\/+$/, '')
+    expect(publicApi.getUri({ url: '/employer-evaluation/validate' })).toBe(`${publicApiRoot}/employer-evaluation/validate`)
   })
 
   it('normalizes backend domain errors into readable errors', () => {
