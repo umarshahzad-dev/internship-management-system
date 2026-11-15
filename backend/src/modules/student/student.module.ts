@@ -20,6 +20,8 @@ import { DepartmentEntity } from '../../infrastructure/database/entities/departm
 import { AuthModule } from '../auth/auth.module';
 import { CompanyModule } from '../company/company.module';
 import { DepartmentModule } from '../department/department.module';
+import { InternshipModule } from '../internship/internship.module';
+import { DailyLogModule } from '../daily-log/daily-log.module';
 import { StudentController } from './student.controller';
 import { StudentService } from './student.service';
 import { StudentResourcesService } from './student-resources.service';
@@ -57,7 +59,6 @@ import { ILocalFileReader } from '../../application/ports/local-file-reader.port
 import { NodeLocalFileReader } from '../../infrastructure/services/node-local-file-reader.service';
 
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
-import { InternshipRepository } from '../../infrastructure/repositories/internship.repository';
 import { IUserRepository } from '../../application/ports/user.repository.port';
 import { IUserProfileRepository } from '../../application/ports/user-profile-repository.port';
 import { TypeOrmUserProfileRepository } from '../../infrastructure/repositories/typeorm-user-profile.repository';
@@ -98,13 +99,9 @@ import { TypeOrmStudentInternshipSubmissionPersistence } from '../../infrastruct
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
 import { IDepartmentRepository } from '../../application/ports/department.repository.port';
 import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
-import { DailyLogRepository } from '../../infrastructure/repositories/daily-log.repository';
 import { IEmployerEvaluationRepository } from '../../application/ports/employer-evaluation.repository.port';
-import { EmployerEvaluationRepository } from '../../infrastructure/repositories/employer-evaluation.repository';
 import { IEmployerTokenRepository } from '../../application/ports/employer-token.repository.port';
-import { EmployerTokenRepository } from '../../infrastructure/repositories/employer-token.repository';
 import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port';
-import { InternshipStatusHistoryRepository } from '../../infrastructure/repositories/internship-status-history.repository';
 import { IEmailSender } from '../../application/ports/email-sender.port';
 import { OutboxEmailSenderService } from '../../infrastructure/services/outbox-email-sender.service';
 
@@ -123,6 +120,8 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     AuthModule,
     CompanyModule,
     DepartmentModule,
+    InternshipModule,
+    DailyLogModule,
     TypeOrmModule.forFeature([
       InternshipEntity,
       DailyLogEntity,
@@ -297,7 +296,6 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     { provide: IConfigProvider, useClass: EnvConfigProvider },
     { provide: IApplicationLogger, useClass: NestApplicationLogger },
     { provide: IPdfCompiler, useClass: TypstCompilerService },
-    { provide: IInternshipRepository, useClass: InternshipRepository },
     { provide: IUserProfileRepository, useClass: TypeOrmUserProfileRepository },
     { provide: IAcademicResourceRepository, useClass: TypeOrmAcademicResourceRepository },
     { provide: IStudentCalendarRepository, useClass: TypeOrmStudentCalendarRepository },
@@ -355,10 +353,6 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
       provide: IStudentInternshipSubmissionPersistence,
       useClass: TypeOrmStudentInternshipSubmissionPersistence,
     },
-    { provide: IDailyLogRepository, useClass: DailyLogRepository },
-    { provide: IEmployerEvaluationRepository, useClass: EmployerEvaluationRepository },
-    { provide: IEmployerTokenRepository, useClass: EmployerTokenRepository },
-    { provide: IInternshipStatusHistoryRepository, useClass: InternshipStatusHistoryRepository },
     { provide: IEmailSender, useClass: OutboxEmailSenderService },
   ],
   exports: [StudentService],

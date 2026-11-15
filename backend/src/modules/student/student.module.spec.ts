@@ -5,6 +5,9 @@ import { StudentModule } from './student.module';
 import { CompanyModule } from '../company/company.module';
 import { AuthModule } from '../auth/auth.module';
 import { DepartmentModule } from '../department/department.module';
+import { InternshipModule } from '../internship/internship.module';
+import { DailyLogModule } from '../daily-log/daily-log.module';
+import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
 import { CompleteInternshipUseCase } from '../../application/use-cases/internship/complete-internship.use-case';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port';
@@ -28,7 +31,7 @@ import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port
 import { ILocalFileReader } from '../../application/ports/local-file-reader.port';
 
 describe('StudentModule application wiring', () => {
-  it('uses its owning Company, Auth, and Department modules instead of duplicate adapters', () => {
+  it('uses owning modules instead of duplicate shared repository adapters', () => {
     const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, StudentModule) as unknown[];
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, StudentModule) as Array<{
       provide?: unknown;
@@ -37,9 +40,16 @@ describe('StudentModule application wiring', () => {
     expect(imports).toContain(CompanyModule);
     expect(imports).toContain(AuthModule);
     expect(imports).toContain(DepartmentModule);
+    expect(imports).toContain(InternshipModule);
+    expect(imports).toContain(DailyLogModule);
     expect(providers.some((provider) => provider.provide === ICompanyRepository)).toBe(false);
     expect(providers.some((provider) => provider.provide === IUserRepository)).toBe(false);
     expect(providers.some((provider) => provider.provide === IDepartmentRepository)).toBe(false);
+    expect(providers.some((provider) => provider.provide === IInternshipRepository)).toBe(false);
+    expect(providers.some((provider) => provider.provide === IDailyLogRepository)).toBe(false);
+    expect(providers.some((provider) => provider.provide === IEmployerEvaluationRepository)).toBe(false);
+    expect(providers.some((provider) => provider.provide === IEmployerTokenRepository)).toBe(false);
+    expect(providers.some((provider) => provider.provide === IInternshipStatusHistoryRepository)).toBe(false);
   });
 
   it('constructs the working-days calculator without framework metadata', () => {
