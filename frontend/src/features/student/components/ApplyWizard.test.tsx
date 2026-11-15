@@ -135,7 +135,9 @@ describe('ApplyWizard', () => {
     expect(createDraft.mock.invocationCallOrder[0]).toBeLessThan(
       submitApplication.mock.invocationCallOrder[0],
     )
-    expect(await screen.findByLabelText('current path')).toHaveTextContent('/student/dashboard')
+    await waitFor(() => {
+      expect(screen.getByLabelText('current path')).toHaveTextContent('/student/dashboard')
+    })
     expect(await screen.findByText('Staj başvurunuz başarıyla komisyona iletildi!')).toBeVisible()
   })
 
