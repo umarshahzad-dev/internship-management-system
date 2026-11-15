@@ -32,7 +32,7 @@ function renderAdminOperationsPage(mode: 'users' | 'departments') {
     defaultOptions: { queries: { retry: false } },
   })
 
-  return render(
+  const rendered = render(
     <QueryClientProvider client={queryClient}>
       <AdminDepartmentProvider queryClient={queryClient}>
         <AuthProvider initialUser={mockAdminUser} restoreSession={false}>
@@ -45,6 +45,8 @@ function renderAdminOperationsPage(mode: 'users' | 'departments') {
       </AdminDepartmentProvider>
     </QueryClientProvider>,
   )
+
+  return { ...rendered, queryClient }
 }
 
 describe('AdminOperationsPage', () => {
@@ -196,6 +198,71 @@ describe('AdminOperationsPage', () => {
 
     expect(screen.getByRole('heading', { name: 'Bölümü Sil' })).toBeVisible()
     expect(screen.getByText(/Bölüme atanmış kullanıcı veya staj varsa işlem engellenecektir/)).toBeVisible()
+  })
+
+  it('preserves department deletion request, success effects, and confirmation close', async () => {
+    mockToast.addToast.mockClear()
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        items: [{ id: 'department-1', name: 'Bilgisayar Mühendisliği' }],
+        total: 1,
+        page: 1,
+        pageSize: 20,
+      },
+    } as never)
+    const remove = vi.spyOn(api, 'delete').mockResolvedValue({ data: {} } as never)
+
+    const { queryClient } = renderAdminOperationsPage('departments')
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
+    const departmentRow = await screen.findByRole('row', { name: /Bilgisayar Mühendisliği/ })
+    fireEvent.click(within(departmentRow).getByRole('button', { name: 'Sil' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sil' }))
+
+    await waitFor(() => expect(remove).toHaveBeenCalledWith('/departments/department-1'))
+    await waitFor(() => expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['departments'] }))
+    expect(mockToast.addToast).toHaveBeenCalledWith({
+      variant: 'success',
+      title: 'Bölüm silindi',
+      message: 'Bölüm başarıyla silindi.',
+    })
+    expect(screen.queryByRole('heading', { name: 'Bölümü Sil' })).not.toBeInTheDocument()
+  })
+
+  it('preserves user active-status request, success effects, and the self-change guard', async () => {
+    mockToast.addToast.mockClear()
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/users') {
+        return {
+          data: {
+            items: [
+              { id: 'admin-1', firstName: 'Ada', lastName: 'Yılmaz', email: 'admin@example.test', role: 'ADMIN', isActive: true },
+              { id: 'student-1', firstName: 'Deniz', lastName: 'Kaya', email: 'deniz@example.test', role: 'STUDENT', isActive: true },
+            ],
+            total: 2,
+            page: 1,
+            pageSize: 20,
+          },
+        } as never
+      }
+      if (url === '/departments') return { data: { items: [], total: 0, page: 1, pageSize: 100 } } as never
+      return { data: {} } as never
+    })
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: {} } as never)
+
+    const { queryClient } = renderAdminOperationsPage('users')
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
+    const selfRow = await screen.findByRole('row', { name: /Ada Yılmaz/ })
+    expect(within(selfRow).queryByRole('button', { name: /Pasife Al|Aktifleştir/ })).not.toBeInTheDocument()
+
+    const studentRow = screen.getByRole('row', { name: /Deniz Kaya/ })
+    fireEvent.click(within(studentRow).getByRole('button', { name: 'Pasife Al' }))
+
+    await waitFor(() => expect(patch).toHaveBeenCalledWith('/users/student-1', { isActive: false }))
+    await waitFor(() => expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['users'] }))
+    expect(mockToast.addToast).toHaveBeenCalledWith({
+      variant: 'success',
+      title: 'Kullanıcı pasife alındı',
+    })
   })
 
   it('preserves user CSV file validation and upload endpoint', async () => {

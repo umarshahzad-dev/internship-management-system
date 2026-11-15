@@ -23,14 +23,12 @@ import { AdminOperationsTable } from '../components/AdminOperationsTable'
 import { AdminUserImportModal } from '../components/AdminUserImportModal'
 import {
   createAdminOperation,
-  deleteAdminDepartment,
   fetchAdminOperationDepartments,
   fetchAdminOperations,
   fetchAdminUser,
   updateAdminOperation,
-  updateAdminUserActiveStatus,
 } from '../api/operations'
-import { useAdminUserImport } from '../hooks'
+import { useAdminOperationActions, useAdminUserImport } from '../hooks'
 import { getAdminOperationRequiredFields, validateTurkishIdentityNumber } from '../model/admin-operations-validation'
 import {
   buildAdminDepartmentPayload,
@@ -87,6 +85,7 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
     setError,
     closeModal: () => setModal(null),
   })
+  const operationActions = useAdminOperationActions(() => setDeletingDepartment(null))
 
   const validate = () => {
     const next = Object.fromEntries(
@@ -132,19 +131,6 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
       const msg = normalizeApiError(err).message
       setError(msg)
       addToast({ variant: 'error', title: 'İşlem Başarısız', message: msg })
-    },
-  })
-
-  const deleteDepartment = useMutation({
-    mutationFn: deleteAdminDepartment,
-    onSuccess: async () => {
-      setDeletingDepartment(null)
-      addToast({ variant: 'success', title: 'Bölüm silindi', message: 'Bölüm başarıyla silindi.' })
-      await client.invalidateQueries({ queryKey: ['departments'] })
-    },
-    onError: (err) => {
-      const msg = normalizeApiError(err).message
-      addToast({ variant: 'error', title: 'Bölüm Silinemedi', message: msg })
     },
   })
 
@@ -200,18 +186,6 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
       delete next[key]
       return next
     })
-  }
-
-  const toggleActive = async (row: Row) => {
-    if (String(row.id) === String(auth.user?.id)) return
-    const nextActive = row.isActive === false
-    try {
-      await updateAdminUserActiveStatus(String(row.id), nextActive)
-      addToast({ variant: 'success', title: nextActive ? 'Kullanıcı aktifleştirildi' : 'Kullanıcı pasife alındı' })
-      await client.invalidateQueries({ queryKey: ['users'] })
-    } catch (err) {
-      addToast({ variant: 'error', title: 'Durum güncellenemedi', message: normalizeApiError(err).message })
-    }
   }
 
   return (
@@ -280,7 +254,7 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
               roles={roles}
               currentUserId={auth.user?.id}
               onEdit={openEdit}
-              onToggleActive={(row) => void toggleActive(row)}
+              onToggleActive={(row) => void operationActions.toggleUserActive(row, auth.user?.id)}
               onDeleteDepartment={setDeletingDepartment}
             />
             <Pagination className="mt-4 justify-end" page={Math.min(table.page, totalPages)} totalPages={totalPages} onPageChange={(page) => table.update({ page })} />
@@ -321,11 +295,11 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
         description={`"${String(deletingDepartment?.name ?? '')}" bölümünü silmek istediğinize emin misiniz? Bölüme atanmış kullanıcı veya staj varsa işlem engellenecektir.`}
         confirmLabel="Sil"
         variant="danger"
-        loading={deleteDepartment.isPending}
+        loading={operationActions.deleteDepartment.isPending}
         onCancel={() => setDeletingDepartment(null)}
         onConfirm={() => {
           if (deletingDepartment?.id) {
-            void deleteDepartment.mutateAsync(String(deletingDepartment.id))
+            void operationActions.deleteDepartment.mutateAsync(String(deletingDepartment.id))
           }
         }}
       />
