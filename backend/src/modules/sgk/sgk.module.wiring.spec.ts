@@ -22,9 +22,7 @@ import { UploadSgkDocumentUseCase } from '../../application/use-cases/sgk/upload
 import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity'
 import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity'
 import { SgkStatusHistoryEntity } from '../../infrastructure/database/entities/sgk-status-history.entity'
-import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tracking.entity'
 import { SgkStatusHistoryRepository } from '../../infrastructure/repositories/sgk-status-history.repository'
-import { SgkTrackingRepository } from '../../infrastructure/repositories/sgk-tracking.repository'
 import { TypeOrmSgkStatusPersistence } from '../../infrastructure/repositories/typeorm-sgk-status-persistence'
 import { ExcelJsSgkRecordsWorkbookExporter } from '../../infrastructure/services/exceljs-sgk-records-workbook-exporter.service'
 import { LocalFileStorageService } from '../../infrastructure/services/local-file-storage.service'
@@ -35,10 +33,11 @@ import { SgkModule } from './sgk.module'
 describe('SgkModule provider wiring', () => {
   it('resolves SGK adapters, status persistence, export, and use cases', async () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Provider[]
+    const sgkTrackingRepository = {}
     const testingModule = await Test.createTestingModule({
       providers: [
         ...providers.filter((provider) => provider !== RolesGuard),
-        { provide: getRepositoryToken(SgkTrackingEntity), useValue: {} },
+        { provide: ISgkTrackingRepository, useValue: sgkTrackingRepository },
         { provide: getRepositoryToken(SgkStatusHistoryEntity), useValue: {} },
         { provide: getRepositoryToken(InternshipEntity), useValue: {} },
         { provide: getRepositoryToken(InternshipStatusHistoryEntity), useValue: {} },
@@ -47,7 +46,7 @@ describe('SgkModule provider wiring', () => {
       ],
     }).compile()
 
-    expect(testingModule.get(ISgkTrackingRepository)).toBeInstanceOf(SgkTrackingRepository)
+    expect(testingModule.get(ISgkTrackingRepository)).toBe(sgkTrackingRepository)
     expect(testingModule.get(ISgkStatusHistoryRepository)).toBeInstanceOf(
       SgkStatusHistoryRepository,
     )

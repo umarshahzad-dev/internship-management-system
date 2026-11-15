@@ -18,8 +18,21 @@ import { ExportSgkRecordsUseCase } from '../../application/use-cases/sgk/export-
 import { ISgkRecordsWorkbookExporter } from '../../application/ports/sgk-records-workbook-exporter.port';
 import { ExcelJsSgkRecordsWorkbookExporter } from '../../infrastructure/services/exceljs-sgk-records-workbook-exporter.service';
 import { SgkModule } from './sgk.module';
+import { InternshipModule } from '../internship/internship.module';
 
 describe('SgkModule application wiring', () => {
+  it('reuses the InternshipModule repository instead of registering a duplicate', () => {
+    const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, SgkModule) as unknown[];
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Array<{
+      provide?: unknown;
+    }>;
+    const exports = Reflect.getMetadata(MODULE_METADATA.EXPORTS, SgkModule) as unknown[];
+
+    expect(imports).toContain(InternshipModule);
+    expect(providers.some((provider) => provider.provide === ISgkTrackingRepository)).toBe(false);
+    expect(exports).not.toContain(ISgkTrackingRepository);
+  });
+
   it('binds the SGK workbook port to ExcelJS and wires the export use case', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Array<{
       provide?: unknown;

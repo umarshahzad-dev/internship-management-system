@@ -3,9 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { InternshipModule } from '../internship/internship.module';
 import { SgkController } from './sgk.controller';
-import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tracking.entity';
 import { SgkStatusHistoryEntity } from '../../infrastructure/database/entities/sgk-status-history.entity';
-import { SgkTrackingRepository } from '../../infrastructure/repositories/sgk-tracking.repository';
 import { SgkStatusHistoryRepository } from '../../infrastructure/repositories/sgk-status-history.repository';
 import { ISgkTrackingRepository } from '../../application/ports/sgk-tracking.repository.port';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
@@ -37,7 +35,6 @@ import { InternshipStatusHistoryEntity } from '../../infrastructure/database/ent
     AuthModule,
     InternshipModule,
     TypeOrmModule.forFeature([
-      SgkTrackingEntity,
       SgkStatusHistoryEntity,
       InternshipEntity,
       InternshipStatusHistoryEntity,
@@ -45,7 +42,6 @@ import { InternshipStatusHistoryEntity } from '../../infrastructure/database/ent
   ],
   controllers: [SgkController],
   providers: [
-    { provide: ISgkTrackingRepository, useClass: SgkTrackingRepository },
     {
       provide: ISgkStatusHistoryRepository,
       useClass: SgkStatusHistoryRepository,
@@ -159,6 +155,6 @@ import { InternshipStatusHistoryEntity } from '../../infrastructure/database/ent
     },
     RolesGuard,
   ],
-  exports: [ISgkTrackingRepository, ISgkStatusHistoryRepository],
+  exports: [ISgkStatusHistoryRepository],
 })
 export class SgkModule {}
