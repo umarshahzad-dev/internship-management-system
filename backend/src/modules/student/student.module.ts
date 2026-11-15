@@ -22,6 +22,7 @@ import { CompanyModule } from '../company/company.module';
 import { DepartmentModule } from '../department/department.module';
 import { InternshipModule } from '../internship/internship.module';
 import { DailyLogModule } from '../daily-log/daily-log.module';
+import { NotificationModule } from '../notification/notification.module';
 import { StudentController } from './student.controller';
 import { StudentService } from './student.service';
 import { StudentResourcesService } from './student-resources.service';
@@ -103,7 +104,6 @@ import { IEmployerEvaluationRepository } from '../../application/ports/employer-
 import { IEmployerTokenRepository } from '../../application/ports/employer-token.repository.port';
 import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port';
 import { IEmailSender } from '../../application/ports/email-sender.port';
-import { OutboxEmailSenderService } from '../../infrastructure/services/outbox-email-sender.service';
 
 import { CompleteInternshipUseCase } from '../../application/use-cases/internship/complete-internship.use-case';
 import { IInternshipCompletionPersistence } from '../../application/ports/internship-completion-persistence.port';
@@ -122,6 +122,7 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     DepartmentModule,
     InternshipModule,
     DailyLogModule,
+    NotificationModule,
     TypeOrmModule.forFeature([
       InternshipEntity,
       DailyLogEntity,
@@ -353,7 +354,6 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
       provide: IStudentInternshipSubmissionPersistence,
       useClass: TypeOrmStudentInternshipSubmissionPersistence,
     },
-    { provide: IEmailSender, useClass: OutboxEmailSenderService },
   ],
   exports: [StudentService],
 })

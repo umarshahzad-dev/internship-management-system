@@ -7,6 +7,7 @@ import { AuthModule } from '../auth/auth.module';
 import { DepartmentModule } from '../department/department.module';
 import { InternshipModule } from '../internship/internship.module';
 import { DailyLogModule } from '../daily-log/daily-log.module';
+import { NotificationModule } from '../notification/notification.module';
 import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
 import { CompleteInternshipUseCase } from '../../application/use-cases/internship/complete-internship.use-case';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
@@ -42,6 +43,7 @@ describe('StudentModule application wiring', () => {
     expect(imports).toContain(DepartmentModule);
     expect(imports).toContain(InternshipModule);
     expect(imports).toContain(DailyLogModule);
+    expect(imports).toContain(NotificationModule);
     expect(providers.some((provider) => provider.provide === ICompanyRepository)).toBe(false);
     expect(providers.some((provider) => provider.provide === IUserRepository)).toBe(false);
     expect(providers.some((provider) => provider.provide === IDepartmentRepository)).toBe(false);
@@ -50,6 +52,7 @@ describe('StudentModule application wiring', () => {
     expect(providers.some((provider) => provider.provide === IEmployerEvaluationRepository)).toBe(false);
     expect(providers.some((provider) => provider.provide === IEmployerTokenRepository)).toBe(false);
     expect(providers.some((provider) => provider.provide === IInternshipStatusHistoryRepository)).toBe(false);
+    expect(providers.some((provider) => provider.provide === IEmailSender)).toBe(false);
   });
 
   it('constructs the working-days calculator without framework metadata', () => {
