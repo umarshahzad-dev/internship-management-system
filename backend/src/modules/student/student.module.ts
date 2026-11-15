@@ -58,7 +58,6 @@ import { NodeLocalFileReader } from '../../infrastructure/services/node-local-fi
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { InternshipRepository } from '../../infrastructure/repositories/internship.repository';
 import { IUserRepository } from '../../application/ports/user.repository.port';
-import { UserRepository } from '../../infrastructure/repositories/user.repository';
 import { IUserProfileRepository } from '../../application/ports/user-profile-repository.port';
 import { TypeOrmUserProfileRepository } from '../../infrastructure/repositories/typeorm-user-profile.repository';
 import { IAcademicResourceRepository } from '../../application/ports/academic-resource-repository.port';
@@ -298,7 +297,6 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     { provide: IApplicationLogger, useClass: NestApplicationLogger },
     { provide: IPdfCompiler, useClass: TypstCompilerService },
     { provide: IInternshipRepository, useClass: InternshipRepository },
-    { provide: IUserRepository, useClass: UserRepository },
     { provide: IUserProfileRepository, useClass: TypeOrmUserProfileRepository },
     { provide: IAcademicResourceRepository, useClass: TypeOrmAcademicResourceRepository },
     { provide: IStudentCalendarRepository, useClass: TypeOrmStudentCalendarRepository },
