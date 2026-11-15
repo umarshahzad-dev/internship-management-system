@@ -139,6 +139,45 @@ describe('AdminCrudPage form', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith('/companies/company-1/verify'))
   })
 
+  it('preserves company activation and deactivation endpoints and success effects', async () => {
+    mockToast.addToast.mockClear()
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        items: [
+          { id: 'inactive-company', name: 'Inactive Company', taxNumber: '123', isActive: false },
+          { id: 'active-company', name: 'Active Company', taxNumber: '456', isActive: true },
+        ],
+        total: 2,
+      },
+    } as never)
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
+
+    const { queryClient } = renderAdminCrudPage('companies')
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Aktifleştir' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Aktifleştir' }))
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/companies/inactive-company/activate'))
+    await waitFor(() => expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['companies'] }))
+    expect(mockToast.addToast).toHaveBeenCalledWith({
+      variant: 'success',
+      title: 'Başarılı',
+      message: 'Firma aktifleştirildi.',
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pasifleştir' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Pasifleştir' }))
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/companies/active-company/deactivate'))
+    await waitFor(() => expect(invalidateQueries).toHaveBeenCalledTimes(2))
+    expect(mockToast.addToast).toHaveBeenLastCalledWith({
+      variant: 'success',
+      title: 'Başarılı',
+      message: 'Firma pasifleştirildi.',
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('preserves the catalog delete confirmation without issuing a mutation', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({
       data: { items: [{ id: 'type-1', name: 'Transcript', source: 'student' }], total: 1 },

@@ -3,13 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { normalizeApiError } from '../../../lib/api'
 import {
-  activateCompany,
   createAdminRecord,
-  deactivateCompany,
   downloadCompanyCsvTemplate,
   listAdminRecords,
   updateAdminRecord,
-  verifyCompany,
 } from '../api/crud'
 import { downloadBlob } from '../../../lib/download-blob'
 import {
@@ -29,7 +26,7 @@ import { AdminCrudFormModal } from '../components/AdminCrudFormModal'
 import { AdminCrudRecordsTable } from '../components/AdminCrudRecordsTable'
 import { AdminCompanyImportModal } from '../components/AdminCompanyImportModal'
 import { AdminCrudToolbar } from '../components/AdminCrudToolbar'
-import { useAdminCompanyImport } from '../hooks'
+import { useAdminCompanyActions, useAdminCompanyImport } from '../hooks'
 import { buildAdminCrudPayload } from '../admin-crud-payload'
 import {
   adminCrudConfigs as configs,
@@ -140,41 +137,7 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
     },
   })
 
-  const deactivate = useMutation({
-    mutationFn: deactivateCompany,
-    onSuccess: async () => {
-      setDeleting(null)
-      addToast({ variant: 'success', title: 'Başarılı', message: 'Firma pasifleştirildi.' })
-      await client.invalidateQueries({ queryKey: [domain] })
-    },
-    onError: (err) => {
-      addToast({ variant: 'error', title: 'İşlem Başarısız', message: normalizeApiError(err).message })
-    },
-  })
-
-  const activate = useMutation({
-    mutationFn: activateCompany,
-    onSuccess: async () => {
-      setDeleting(null)
-      addToast({ variant: 'success', title: 'Başarılı', message: 'Firma aktifleştirildi.' })
-      await client.invalidateQueries({ queryKey: [domain] })
-    },
-    onError: (err) => {
-      addToast({ variant: 'error', title: 'İşlem Başarısız', message: normalizeApiError(err).message })
-    },
-  })
-
-  const verify = useMutation({
-    mutationFn: verifyCompany,
-    onSuccess: async () => {
-      setDeleting(null)
-      addToast({ variant: 'success', title: 'Başarılı', message: 'Firma doğrulandı.' })
-      await client.invalidateQueries({ queryKey: [domain] })
-    },
-    onError: (err) => {
-      addToast({ variant: 'error', title: 'İşlem Başarısız', message: normalizeApiError(err).message })
-    },
-  })
+  const companyActions = useAdminCompanyActions({ domain, clearConfirmation: () => setDeleting(null) })
 
   const open = (row?: AdminCrudRow) => {
     setEditing(row ?? null)
@@ -182,15 +145,6 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
     setErrors({})
     setFormError(null)
     setModal(true)
-  }
-
-  const confirm = () => {
-    if (!deleting) return
-    const [action, id] = deleting.split(':')
-    if (action === 'verify') void verify.mutateAsync(id)
-    else if (action === 'deactivate') void deactivate.mutateAsync(id)
-    else if (action === 'activate') void activate.mutateAsync(id)
-    else setDeleting(null)
   }
 
   return (
@@ -242,9 +196,9 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
               onVerify={(id) => setDeleting(`verify:${id}`)}
               onActivate={(id) => setDeleting(`activate:${id}`)}
               onDeactivate={(id) => setDeleting(`deactivate:${id}`)}
-              isVerifying={verify.isPending}
-              isActivating={activate.isPending}
-              isDeactivating={deactivate.isPending}
+              isVerifying={companyActions.isVerifying}
+              isActivating={companyActions.isActivating}
+              isDeactivating={companyActions.isDeactivating}
             />
             <Pagination
               className="mt-4 justify-end"
@@ -316,9 +270,9 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
             : 'Sil'
         }
         variant={deleting?.startsWith('activate:') ? 'secondary' : 'danger'}
-        loading={verify.isPending || deactivate.isPending || activate.isPending}
+        loading={companyActions.isVerifying || companyActions.isDeactivating || companyActions.isActivating}
         onCancel={() => setDeleting(null)}
-        onConfirm={confirm}
+        onConfirm={() => companyActions.confirm(deleting)}
       />
     </>
   )
