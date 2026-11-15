@@ -2,6 +2,7 @@ import { MODULE_METADATA } from '@nestjs/common/constants';
 import { describe, expect, it } from 'vitest';
 import { WorkingDaysCalculator } from '../../application/services/working-days.calculator';
 import { StudentModule } from './student.module';
+import { CompanyModule } from '../company/company.module';
 import { CompleteInternshipUseCase } from '../../application/use-cases/internship/complete-internship.use-case';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port';
@@ -25,6 +26,16 @@ import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port
 import { ILocalFileReader } from '../../application/ports/local-file-reader.port';
 
 describe('StudentModule application wiring', () => {
+  it('uses the CompanyModule-owned repository instead of registering another adapter', () => {
+    const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, StudentModule) as unknown[];
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, StudentModule) as Array<{
+      provide?: unknown;
+    }>;
+
+    expect(imports).toContain(CompanyModule);
+    expect(providers.some((provider) => provider.provide === ICompanyRepository)).toBe(false);
+  });
+
   it('constructs the working-days calculator without framework metadata', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, StudentModule) as Array<{
       provide?: unknown;

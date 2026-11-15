@@ -18,6 +18,7 @@ import { AnnouncementEntity } from '../../infrastructure/database/entities/annou
 import { DepartmentEntity } from '../../infrastructure/database/entities/department.entity';
 
 import { AuthModule } from '../auth/auth.module';
+import { CompanyModule } from '../company/company.module';
 import { StudentController } from './student.controller';
 import { StudentService } from './student.service';
 import { StudentResourcesService } from './student-resources.service';
@@ -95,7 +96,6 @@ import { TypeOrmStudentEmployerLinkPersistence } from '../../infrastructure/repo
 import { IStudentInternshipSubmissionPersistence } from '../../application/ports/student-internship-submission-persistence.port';
 import { TypeOrmStudentInternshipSubmissionPersistence } from '../../infrastructure/repositories/typeorm-student-internship-submission-persistence';
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
-import { CompanyRepository } from '../../infrastructure/repositories/company.repository';
 import { IDepartmentRepository } from '../../application/ports/department.repository.port';
 import { DepartmentRepository } from '../../infrastructure/repositories/department.repository';
 import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
@@ -122,6 +122,7 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
 @Module({
   imports: [
     AuthModule,
+    CompanyModule,
     TypeOrmModule.forFeature([
       InternshipEntity,
       DailyLogEntity,
@@ -355,7 +356,6 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
       provide: IStudentInternshipSubmissionPersistence,
       useClass: TypeOrmStudentInternshipSubmissionPersistence,
     },
-    { provide: ICompanyRepository, useClass: CompanyRepository },
     { provide: IDepartmentRepository, useClass: DepartmentRepository },
     { provide: IDailyLogRepository, useClass: DailyLogRepository },
     { provide: IEmployerEvaluationRepository, useClass: EmployerEvaluationRepository },
