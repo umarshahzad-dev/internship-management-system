@@ -201,6 +201,55 @@ describe('AdminAnnouncementsPage', () => {
     expect(screen.queryByText('İşletme Taslağı')).not.toBeInTheDocument()
   })
 
+  it('keeps the current announcement table date, scope, and status labels', () => {
+    mocks.items = [
+      {
+        id: 'known-department',
+        title: 'Known scope',
+        content: 'Content',
+        targetRoles: [],
+        departmentId: 'department-1',
+        expiresAt: null,
+        isActive: false,
+        createdAt: '2026-01-15T12:00:00.000Z',
+        updatedAt: '2026-01-15T12:00:00.000Z',
+      },
+      {
+        id: 'unknown-department',
+        title: 'Unknown scope',
+        content: 'Content',
+        targetRoles: [],
+        departmentId: 'missing-department',
+        expiresAt: null,
+        isActive: true,
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'global-scope',
+        title: 'Global scope',
+        content: 'Content',
+        targetRoles: [],
+        departmentId: null,
+        expiresAt: null,
+        isActive: true,
+        createdAt: '',
+        updatedAt: '',
+      },
+    ]
+    renderPage()
+    fireEvent.change(screen.getByLabelText('Durum'), { target: { value: '' } })
+
+    const table = within(screen.getByRole('table'))
+    expect(table.getByText('Bilgisayar Mühendisliği')).toBeVisible()
+    expect(table.getByText('Bölüm')).toBeVisible()
+    expect(table.getByText('Tüm Üniversite')).toBeVisible()
+    expect(table.getByText(new Date('2026-01-15T12:00:00.000Z').toLocaleDateString('tr-TR'))).toBeVisible()
+    expect(table.getAllByText('—')).toHaveLength(2)
+    expect(table.getByText('Taslak')).toBeVisible()
+    expect(table.getAllByText('Aktif')).toHaveLength(2)
+  })
+
   it('confirms deletion and calls the existing delete operation', async () => {
     mocks.items = [{
       id: 'announcement-1',

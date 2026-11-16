@@ -11,13 +11,13 @@ import {
   PageHeader,
   Panel,
   Select,
-  Table,
   Textarea,
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
 import { useAuth } from '../../auth'
 import { useDepartments } from '../../departments'
 import { matchesAnnouncementSearch } from '../model/announcement-search'
+import { AnnouncementTable } from '../components/AnnouncementTable'
 import {
   useAdminAnnouncements,
   useAnnouncementForm,
@@ -50,43 +50,6 @@ export function AdminAnnouncementsPage() {
       matchesAnnouncementSearch(item, search) &&
       (form.active === '' || String(item.isActive !== false) === form.active),
   )
-  const columns = [
-    { key: 'title', header: 'Başlık' },
-    {
-      key: 'scope',
-      header: 'Kapsam',
-      render: (item: Announcement) =>
-        item.departmentId
-          ? departments.find((department) => department.id === item.departmentId)?.name ?? 'Bölüm'
-          : 'Tüm Üniversite',
-    },
-    {
-      key: 'createdAt',
-      header: 'Yayın Tarihi',
-      render: (item: Announcement) =>
-        item.createdAt ? new Date(item.createdAt).toLocaleDateString('tr-TR') : '—',
-    },
-    {
-      key: 'isActive',
-      header: 'Durum',
-      render: (item: Announcement) => (item.isActive === false ? 'Taslak' : 'Aktif'),
-    },
-    {
-      key: 'actions',
-      header: 'İşlemler',
-      render: (item: Announcement) => (
-        <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => form.open(item)}>
-            Düzenle
-          </Button>
-          <Button variant="danger" onClick={() => setDeleting(item.id)}>
-            Sil
-          </Button>
-        </div>
-      ),
-    },
-  ]
-
   return (
     <>
       <DocumentTitle title="Duyurular" />
@@ -132,11 +95,11 @@ export function AdminAnnouncementsPage() {
             message="Yeni duyuru eklemek için sağ üstteki düğmeyi kullanın."
           />
         ) : (
-          <Table
-            caption="Duyurular"
-            columns={columns}
-            data={items}
-            rowKey={(item) => item.id}
+          <AnnouncementTable
+            items={items}
+            departments={departments}
+            onEdit={form.open}
+            onDelete={setDeleting}
           />
         )}
       </Panel>
