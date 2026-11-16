@@ -1,13 +1,6 @@
 import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { DocumentTitle } from '../../../routes/pages'
-import {
-  downloadEvaluationDocument,
-  finalizeEvaluation,
-  requestEvaluationRevision,
-  resendEmployerEvaluationLink,
-  submitManualEvaluation,
-} from '../api'
+import { downloadEvaluationDocument } from '../api'
 import {
   PageHeader,
   Panel,
@@ -24,7 +17,11 @@ import { EvaluationRevisionModal } from '../components/EvaluationRevisionModal'
 import { ManualEvaluationModal } from '../components/ManualEvaluationModal'
 import { AcademicEvaluationQueueTable } from '../components/AcademicEvaluationQueueTable'
 import { AcademicEvaluationDetailView } from '../components/AcademicEvaluationDetailView'
-import { useAcademicEvaluationDetail, useAcademicEvaluations } from '../hooks'
+import {
+  useAcademicEvaluationActions,
+  useAcademicEvaluationDetail,
+  useAcademicEvaluations,
+} from '../hooks'
 
 export function AcademicEvaluationsPage() {
   const [activeTab] = useState('ALL')
@@ -32,7 +29,6 @@ export function AcademicEvaluationsPage() {
   const [page, setPage] = useState(1)
   const pageSize = 15
 
-  const queryClient = useQueryClient()
   const { addToast } = useToast()
 
   // Active view: list vs master-detail
@@ -47,30 +43,6 @@ export function AcademicEvaluationsPage() {
     }))
   }
 
-  // Action Modals
-  const [confirmModal, setConfirmModal] = useState<{
-    open: boolean
-    type: 'PASS' | 'FAIL'
-  }>({ open: false, type: 'PASS' })
-  const [confirmNote, setConfirmNote] = useState('')
-
-  const [revisionModal, setRevisionModal] = useState(false)
-  const [revisionReason, setRevisionReason] = useState('')
-
-  const [manualEvalModal, setManualEvalModal] = useState(false)
-  const [manualEmployerName, setManualEmployerName] = useState('')
-  const [manualGrades, setManualGrades] = useState<Record<string, string>>({
-    attendance: 'A',
-    effort: 'A',
-    timeliness: 'A',
-    conduct: 'A',
-    teamwork: 'A',
-    ethics: 'A',
-    self_improvement: 'A',
-  })
-  const [manualFileBase64, setManualFileBase64] = useState<string | null>(null)
-  const [manualFileName, setManualFileName] = useState('')
-
   const { data, isLoading, isError, refetch } = useAcademicEvaluations(
     activeTab,
     search,
@@ -78,6 +50,10 @@ export function AcademicEvaluationsPage() {
     pageSize,
   )
   const detailQuery = useAcademicEvaluationDetail(selectedInternshipId)
+  const evaluationActions = useAcademicEvaluationActions(
+    selectedInternshipId,
+    () => setSelectedInternshipId(null),
+  )
 
   // Document download handler
   const handleDownloadDoc = async (url: string, filename: string) => {
@@ -96,112 +72,28 @@ export function AcademicEvaluationsPage() {
     }
   }
 
-  // Mutations
-  const finalizeMutation = useMutation({
-    mutationFn: async ({ result, note }: { result: 'PASS' | 'FAIL'; note?: string }) => {
-      if (!selectedInternshipId) return
-      await finalizeEvaluation(selectedInternshipId, result, note)
-    },
-    onSuccess: (_, vars) => {
-      addToast({
-        title: 'Değerlendirme Tamamlandı',
-        message: `Staj başarıyla ${vars.result === 'PASS' ? 'GEÇTİ (Onaylandı)' : 'KALDI (Reddedildi)'} olarak kesinleştirildi.`,
-        variant: 'success',
-      })
-      void queryClient.invalidateQueries({ queryKey: ['academic'] })
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      setConfirmModal({ open: false, type: 'PASS' })
-      setConfirmNote('')
-      setSelectedInternshipId(null)
-    },
-    onError: (err: any) => {
-      addToast({ title: 'Hata', message: err.message || 'Kesinleştirme işlemi yapılamadı.', variant: 'error' })
-    },
-  })
-
-  const revisionMutation = useMutation({
-    mutationFn: async (reason: string) => {
-      if (!selectedInternshipId) return
-      await requestEvaluationRevision(selectedInternshipId, reason)
-    },
-    onSuccess: () => {
-      addToast({
-        title: 'Düzeltme İstendi',
-        message: 'Staj defteri günlük kayıtları öğrencinin düzenlemesine açıldı.',
-        variant: 'success',
-      })
-      queryClient.invalidateQueries({ queryKey: ['academic', 'evaluations'] })
-      queryClient.invalidateQueries({ queryKey: ['academic', 'dashboard'] })
-      queryClient.invalidateQueries({ queryKey: ['academic', 'evaluation-detail', selectedInternshipId] })
-      setRevisionModal(false)
-      setRevisionReason('')
-      setSelectedInternshipId(null)
-    },
-    onError: (err: any) => {
-      addToast({ title: 'Hata', message: err.message || 'Revizyon talebi gönderilemedi.', variant: 'error' })
-    },
-  })
-
-  const resendLinkMutation = useMutation({
-    mutationFn: async () => {
-      if (!selectedInternshipId) return
-      return resendEmployerEvaluationLink(selectedInternshipId)
-    },
-    onSuccess: (res) => {
-      addToast({ title: 'Bağlantı Gönderildi', message: res?.message || 'İşveren değerlendirme linki yenilendi.', variant: 'success' })
-    },
-    onError: (err: any) => {
-      addToast({ title: 'Hata', message: err.message || 'Link gönderilemedi.', variant: 'error' })
-    },
-  })
-
-  const manualEvalMutation = useMutation({
-    mutationFn: async () => {
-      if (!selectedInternshipId) return
-      const formattedGrades: Record<string, { letter: string }> = {}
-      for (const [k, v] of Object.entries(manualGrades)) {
-        formattedGrades[k] = { letter: v }
-      }
-
-      await submitManualEvaluation(selectedInternshipId, {
-        employerName: manualEmployerName.trim(),
-        grades: formattedGrades,
-        scannedPdfBase64: manualFileBase64 || undefined,
-      })
-    },
-    onSuccess: () => {
-      addToast({ title: 'Sicil Fişi Kaydedildi', message: 'Elden teslim sicil fişi ve notlar sisteme aktarıldı.', variant: 'success' })
-      queryClient.invalidateQueries({ queryKey: ['academic', 'evaluation-detail', selectedInternshipId] })
-      queryClient.invalidateQueries({ queryKey: ['academic', 'evaluations'] })
-      setManualEvalModal(false)
-      setManualEmployerName('')
-      setManualFileBase64(null)
-      setManualFileName('')
-    },
-    onError: (err: any) => {
-      addToast({ title: 'Hata', message: err.message || 'Sicil fişi kaydedilemedi.', variant: 'error' })
-    },
-  })
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    if (file.type !== 'application/pdf') {
-      addToast({ title: 'Geçersiz Dosya', message: 'Yalnızca PDF dosyası yükleyebilirsiniz.', variant: 'error' })
-      return
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      addToast({ title: 'Dosya Boyutu Büyük', message: 'Belge en fazla 10MB olabilir.', variant: 'error' })
-      return
-    }
-
-    setManualFileName(file.name)
-    const reader = new FileReader()
-    reader.onload = () => {
-      setManualFileBase64(reader.result as string)
-    }
-    reader.readAsDataURL(file)
-  }
+  const {
+    confirmModal,
+    setConfirmModal,
+    confirmNote,
+    setConfirmNote,
+    revisionModal,
+    setRevisionModal,
+    revisionReason,
+    setRevisionReason,
+    manualEvalModal,
+    setManualEvalModal,
+    manualEmployerName,
+    setManualEmployerName,
+    manualGrades,
+    setManualGrades,
+    manualFileName,
+    handleFileUpload,
+    finalizeMutation,
+    revisionMutation,
+    resendLinkMutation,
+    manualEvalMutation,
+  } = evaluationActions
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / pageSize)) : 1
 

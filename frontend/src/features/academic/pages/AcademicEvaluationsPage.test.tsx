@@ -48,7 +48,7 @@ function renderPage() {
     defaultOptions: { queries: { retry: false } },
   })
 
-  return render(
+  const rendered = render(
     <QueryClientProvider client={queryClient}>
       <ToastContext.Provider value={mockToast}>
         <MemoryRouter>
@@ -57,6 +57,8 @@ function renderPage() {
       </ToastContext.Provider>
     </QueryClientProvider>,
   )
+
+  return { ...rendered, queryClient }
 }
 
 function mockEvaluationReads(detail: EvaluationDetail) {
@@ -101,7 +103,8 @@ describe('AcademicEvaluationsPage', () => {
       }),
     )
     const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
-    renderPage()
+    const { queryClient } = renderPage()
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
 
     fireEvent.click(await screen.findByRole('button', { name: 'Değerlendir' }))
     expect(await screen.findByText('Supervisor')).toBeVisible()
@@ -116,6 +119,10 @@ describe('AcademicEvaluationsPage', () => {
         result: 'PASS',
         note: 'Başarılı tamamlandı',
       })
+    })
+    await waitFor(() => {
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['academic'] })
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['dashboard'] })
     })
   })
 
