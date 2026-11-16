@@ -17,37 +17,20 @@ import { useAuth } from '../../auth'
 import {
   matchesAnnouncementSearch,
   useAdminAnnouncements,
-  useCreateAnnouncement,
   useDeleteAnnouncement,
-  useUpdateAnnouncement,
   type Announcement,
 } from '../../announcement'
 import { AcademicAnnouncementFormModal } from '../components/AcademicAnnouncementFormModal'
+import { useAcademicAnnouncementForm } from '../hooks/useAcademicAnnouncementForm'
 
 export function AcademicAnnouncementsPage() {
   const auth = useAuth()
   const list = useAdminAnnouncements()
-  const create = useCreateAnnouncement()
-  const update = useUpdateAnnouncement()
   const remove = useDeleteAnnouncement()
 
-  const [modalOpen, setModalOpen] = useState(false)
-  const [editing, setEditing] = useState<Announcement | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
-  const [title, setTitle] = useState('')
-  const [content, setContent] = useState('')
-  const [active, setActive] = useState('true')
   const [search, setSearch] = useState('')
-  const [errors, setErrors] = useState<{ title?: string; content?: string }>({})
-
-  const open = (item?: Announcement) => {
-    setModalOpen(true)
-    setEditing(item ?? null)
-    setTitle(item?.title ?? '')
-    setContent(item?.content ?? '')
-    setActive(item?.isActive === false ? 'false' : 'true')
-    setErrors({})
-  }
+  const form = useAcademicAnnouncementForm(auth.user?.departmentId)
 
   const source = Array.isArray(list.data)
     ? list.data
@@ -56,39 +39,11 @@ export function AcademicAnnouncementsPage() {
   // Filter for own department and search query
   const items = source.filter((item) => {
     const matchesSearch = matchesAnnouncementSearch(item, search)
-    const matchesStatus = active === '' || String(item.isActive !== false) === active
+    const matchesStatus = form.active === '' || String(item.isActive !== false) === form.active
     // Academic sees their department's announcements
     const matchesDept = !item.departmentId || item.departmentId === auth.user?.departmentId
     return matchesSearch && matchesStatus && matchesDept
   })
-
-  const save = async () => {
-    const next = {
-      title: title.trim() ? undefined : 'Başlık alanı zorunludur',
-      content: content.trim() ? undefined : 'İçerik alanı zorunludur',
-    }
-    setErrors(next)
-    if (next.title || next.content) return
-
-    const payload = {
-      title: title.trim(),
-      content: content.trim(),
-      targetRoles: ['STUDENT', 'ACADEMIC', 'ADMINISTRATIVE'],
-      departmentId: auth.user?.departmentId ?? null,
-      expiresAt: null,
-      isActive: active === 'true',
-    }
-
-    if (editing) {
-      await update.mutateAsync({ id: editing.id, payload })
-    } else {
-      await create.mutateAsync(payload)
-    }
-    setEditing(null)
-    setModalOpen(false)
-  }
-
-  const valid = Boolean(title.trim() && content.trim())
 
   const columns = [
     {
@@ -124,7 +79,7 @@ export function AcademicAnnouncementsPage() {
       header: 'İŞLEMLER',
       render: (item: Announcement) => (
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => open(item)}>
+          <Button variant="secondary" onClick={() => form.open(item)}>
             Düzenle
           </Button>
           <Button variant="danger" onClick={() => setDeleting(item.id)}>
@@ -148,7 +103,7 @@ export function AcademicAnnouncementsPage() {
           />
           <Button
             variant="primary"
-            onClick={() => open()}
+            onClick={() => form.open()}
             className="shrink-0"
           >
             Yeni Duyuru Ekle
@@ -165,8 +120,8 @@ export function AcademicAnnouncementsPage() {
             filters={
               <Select
                 label="Durum"
-                value={active}
-                onChange={(e) => setActive(e.target.value)}
+                value={form.active}
+                onChange={(e) => form.setActive(e.target.value)}
                 options={[
                   { value: '', label: 'Tümü' },
                   { value: 'true', label: 'Yayında' },
@@ -198,29 +153,19 @@ export function AcademicAnnouncementsPage() {
       </div>
 
       <AcademicAnnouncementFormModal
-        open={modalOpen}
-        isEditing={Boolean(editing)}
-        title={title}
-        content={content}
-        active={active}
-        errors={errors}
-        isSaving={create.isPending || update.isPending}
-        valid={valid}
-        onTitleChange={(value) => {
-          setTitle(value)
-          setErrors({ ...errors, title: undefined })
-        }}
-        onContentChange={(value) => {
-          setContent(value)
-          setErrors({ ...errors, content: undefined })
-        }}
-        onActiveChange={setActive}
-        onClose={() => {
-          setModalOpen(false)
-          setEditing(null)
-          setErrors({})
-        }}
-        onSave={() => void save()}
+        open={form.modalOpen}
+        isEditing={Boolean(form.editing)}
+        title={form.title}
+        content={form.content}
+        active={form.active}
+        errors={form.errors}
+        isSaving={form.isSaving}
+        valid={form.valid}
+        onTitleChange={form.changeTitle}
+        onContentChange={form.changeContent}
+        onActiveChange={form.setActive}
+        onClose={form.close}
+        onSave={() => void form.save()}
       />
 
       <ConfirmDialog
