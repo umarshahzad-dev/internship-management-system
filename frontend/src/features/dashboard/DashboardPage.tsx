@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import {
   Activity,
   BriefcaseBusiness,
@@ -13,7 +12,6 @@ import { DocumentTitle } from '../../routes/pages'
 import { AnnouncementPanel } from '../announcement'
 import type { UserRole } from '../auth'
 import { useAdminDepartment } from '../departments'
-import { fetchDashboardOperations } from './api/dashboard'
 import {
   enrichInternshipCompanyNames,
   internshipStatusLabels,
@@ -21,6 +19,7 @@ import {
   useInternships,
 } from '../internships'
 import { getDashboardMetrics, type DashboardMetricIcon } from './model/dashboard-metrics'
+import { useDashboardOperations } from './hooks/useDashboardOperations'
 
 const roleCopy: Record<UserRole, { title: string; description: string; accent: string }> = {
   STUDENT: {
@@ -58,10 +57,7 @@ export function DashboardPage({ role }: { role: UserRole }) {
   const { departmentId } = useAdminDepartment()
   const internships = useInternships(role === 'ADMIN' ? departmentId : undefined)
   const companies = useCompanies(role !== 'ADMINISTRATIVE')
-  const operations = useQuery({
-    queryKey: ['dashboard', 'operations', role],
-    queryFn: () => fetchDashboardOperations(role),
-  })
+  const operations = useDashboardOperations(role)
   const rows = enrichInternshipCompanyNames(internships.data ?? [], companies.data ?? [])
   const cards = getDashboardMetrics(role, rows)
 
