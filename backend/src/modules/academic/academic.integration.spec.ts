@@ -985,21 +985,6 @@ describe('Academic Integration Tests (Full Flow)', () => {
     expect(beforeResponse.status).toBe(200);
     await expect(beforeResponse.json()).resolves.toMatchObject({ status: 'PENDING_COMMISSION' });
 
-    const rejectResponse = await fetch(
-      `${BASE_URL}/api/v1/academic/applications/${electricalPendingInternshipId}/reject`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Cookie: foreignCookies,
-          'x-csrf-token': foreignCsrfToken,
-        },
-        body: JSON.stringify({ reason }),
-      },
-    );
-    expect(rejectResponse.status).toBe(201);
-    await expect(rejectResponse.json()).resolves.toMatchObject({ success: true });
-
     const { Client } = await import('pg');
     const client = new Client({
       host: process.env.DB_HOST || '127.0.0.1',
@@ -1010,6 +995,73 @@ describe('Academic Integration Tests (Full Flow)', () => {
     });
     await client.connect();
     try {
+      await client.query(`
+        CREATE OR REPLACE FUNCTION fail_application_rejection_outbox_insert()
+        RETURNS trigger AS $$
+        BEGIN
+          IF NEW.subject = 'Staj Başvurunuz Reddedildi' THEN
+            RAISE EXCEPTION 'synthetic application rejection outbox failure';
+          END IF;
+          RETURN NEW;
+        END;
+        $$ LANGUAGE plpgsql;
+      `);
+      await client.query(`
+        CREATE TRIGGER fail_application_rejection_outbox_insert
+        BEFORE INSERT ON notification_outbox
+        FOR EACH ROW EXECUTE FUNCTION fail_application_rejection_outbox_insert();
+      `);
+
+      const failedRejectResponse = await fetch(
+        `${BASE_URL}/api/v1/academic/applications/${electricalPendingInternshipId}/reject`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Cookie: foreignCookies,
+            'x-csrf-token': foreignCsrfToken,
+          },
+          body: JSON.stringify({ reason }),
+        },
+      );
+      expect(failedRejectResponse.status).toBe(500);
+
+      const rolledBackInternship = await client.query(
+        'SELECT status FROM internships WHERE id = $1',
+        [electricalPendingInternshipId],
+      );
+      expect(rolledBackInternship.rows[0].status).toBe('PENDING_COMMISSION');
+      const rolledBackHistory = await client.query(
+        `SELECT COUNT(*)::int AS count FROM internship_status_history
+         WHERE internship_id = $1 AND to_status = 'REJECTED'`,
+        [electricalPendingInternshipId],
+      );
+      expect(rolledBackHistory.rows[0].count).toBe(0);
+      const rolledBackNotification = await client.query(
+        `SELECT COUNT(*)::int AS count FROM notification_outbox
+         WHERE subject = 'Staj Başvurunuz Reddedildi' AND body LIKE $1`,
+        [`%${reason}%`],
+      );
+      expect(rolledBackNotification.rows[0].count).toBe(0);
+
+      await client.query('DROP TRIGGER IF EXISTS fail_application_rejection_outbox_insert ON notification_outbox');
+      await client.query('DROP FUNCTION IF EXISTS fail_application_rejection_outbox_insert()');
+
+      const rejectResponse = await fetch(
+        `${BASE_URL}/api/v1/academic/applications/${electricalPendingInternshipId}/reject`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Cookie: foreignCookies,
+            'x-csrf-token': foreignCsrfToken,
+          },
+          body: JSON.stringify({ reason }),
+        },
+      );
+      expect(rejectResponse.status).toBe(201);
+      await expect(rejectResponse.json()).resolves.toMatchObject({ success: true });
+
       const persisted = await client.query(
         `SELECT status, department_id, student_id
          FROM internships WHERE id = $1`,
@@ -1050,6 +1102,8 @@ describe('Academic Integration Tests (Full Flow)', () => {
       expect(afterResponse.status).toBe(200);
       await expect(afterResponse.json()).resolves.toMatchObject({ status: 'REJECTED' });
     } finally {
+      await client.query('DROP TRIGGER IF EXISTS fail_application_rejection_outbox_insert ON notification_outbox');
+      await client.query('DROP FUNCTION IF EXISTS fail_application_rejection_outbox_insert()');
       await client.end();
     }
   });
