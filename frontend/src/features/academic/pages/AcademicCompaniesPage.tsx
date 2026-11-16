@@ -1,7 +1,5 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { DocumentTitle } from '../../../routes/pages'
-import { fetchAcademicCompanies } from '../api/companies'
 import type { AcademicCompanyItem } from '../api/companies'
 import {
   PageHeader,
@@ -13,16 +11,14 @@ import {
   ErrorState,
   LoadingState,
 } from '../../../components/ui'
+import { useAcademicCompanies } from '../hooks'
 
 export function AcademicCompaniesPage() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const pageSize = 15
 
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['academic', 'companies', search, page],
-    queryFn: () => fetchAcademicCompanies(search, page, pageSize),
-  })
+  const { data, isLoading, isError, refetch } = useAcademicCompanies(search, page, pageSize)
 
   const columns = [
     {
