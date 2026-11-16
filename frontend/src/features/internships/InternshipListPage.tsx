@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
   Badge,
@@ -6,7 +5,6 @@ import {
   DataToolbar,
   EmptyState,
   ErrorState,
-  Input,
   LoadingState,
   PageHeader,
   Panel,
@@ -14,33 +12,22 @@ import {
   Select,
   Table,
 } from '../../components/ui'
-import { invalidateDomainQueries } from '../../lib/mutation-invalidation'
-import { queryKeys } from '../../lib/query-keys'
 import { DocumentTitle } from '../../routes/pages'
 import type { UserRole } from '../auth'
 import { useAdminDepartment } from '../departments'
 import { useTableUrlState } from '../shared'
-import { createInternshipDraft } from './api/operations'
 import { useCompanies, useInternships } from './internship.queries'
 import type { InternshipListItem } from './internship.types'
 import { buildInternshipListView } from './model/internship-list-view'
 import { getInternshipListStatusPresentation } from './model/internship-list-status'
 import { InternshipRowActions } from './components/InternshipRowActions'
+import { InternshipDraftCreatePanel } from './components/InternshipDraftCreatePanel'
 
 export function InternshipListPage({ role }: { role: UserRole }) {
   const { departmentId } = useAdminDepartment()
   const query = useInternships(role === 'ADMIN' ? departmentId : undefined)
   const companies = useCompanies(role !== 'ADMINISTRATIVE')
-  const client = useQueryClient()
   const [createOpen, setCreateOpen] = useState(false)
-  const [draft, setDraft] = useState({ companyId: '', startDate: '', endDate: '' })
-  const createDraft = useMutation({
-    mutationFn: () => createInternshipDraft(draft),
-    onSuccess: () => {
-      setCreateOpen(false)
-      void invalidateDomainQueries(client, [queryKeys.internships.all])
-    },
-  })
   const table = useTableUrlState()
   const isStudent = role === 'STUDENT'
   const { rows, pageRows, totalPages } = buildInternshipListView({
@@ -113,36 +100,8 @@ export function InternshipListPage({ role }: { role: UserRole }) {
           ) : undefined
         }
       />
-      {isStudent && createOpen ? (
-        <Panel className="mb-4" title="Taslak staj başvurusu">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Input
-              label="Kurum ID"
-              value={draft.companyId}
-              onChange={(event) => setDraft({ ...draft, companyId: event.target.value })}
-            />
-            <Input
-              label="Başlangıç"
-              type="date"
-              value={draft.startDate}
-              onChange={(event) => setDraft({ ...draft, startDate: event.target.value })}
-            />
-            <Input
-              label="Bitiş"
-              type="date"
-              value={draft.endDate}
-              onChange={(event) => setDraft({ ...draft, endDate: event.target.value })}
-            />
-          </div>
-          <div className="mt-4 flex gap-2">
-            <Button loading={createDraft.isPending} onClick={() => void createDraft.mutateAsync()}>
-              Taslağı oluştur
-            </Button>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>
-              Vazgeç
-            </Button>
-          </div>
-        </Panel>
+      {isStudent ? (
+        <InternshipDraftCreatePanel open={createOpen} onClose={() => setCreateOpen(false)} />
       ) : null}
       <Panel>
         <DataToolbar

@@ -113,6 +113,21 @@ describe('internship list workflow', () => {
         endDate: '2026-08-01',
       })
     })
+    expect(screen.queryByLabelText('Kurum ID')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni staj başvurusu' }))
+    expect(screen.getByLabelText('Kurum ID')).toHaveValue('company-1')
+  })
+
+  it('keeps entered draft values when the panel is canceled and reopened', () => {
+    renderPage('STUDENT')
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni staj başvurusu' }))
+    fireEvent.change(screen.getByLabelText('Kurum ID'), { target: { value: 'company-2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Vazgeç' }))
+    expect(screen.queryByLabelText('Kurum ID')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni staj başvurusu' }))
+    expect(screen.getByLabelText('Kurum ID')).toHaveValue('company-2')
   })
 
   it('saves edited values for an existing student draft', async () => {
