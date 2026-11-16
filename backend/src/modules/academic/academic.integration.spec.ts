@@ -12,6 +12,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
   let foreignDeptId = '';
 
   let computerInternshipId = '';
+  let computerInternshipStatus = '';
   let electricalInternshipId = '';
   let ownedDocumentTypeId = '';
   const ownedDocumentTypeName = `IMAS-IT-OWNER-CHECK-${Date.now()}`;
@@ -76,8 +77,10 @@ describe('Academic Integration Tests (Full Flow)', () => {
     const pendingApp = body.items.find((i: any) => i.status === 'PENDING_COMMISSION');
     if (pendingApp) {
       computerInternshipId = pendingApp.id;
+      computerInternshipStatus = pendingApp.status;
     } else if (body.items.length > 0) {
       computerInternshipId = body.items[0].id;
+      computerInternshipStatus = body.items[0].status;
     }
   });
 
@@ -191,6 +194,59 @@ describe('Academic Integration Tests (Full Flow)', () => {
       body: JSON.stringify(dto),
     });
     expect(res.status).toBe(403);
+  });
+
+  it('4c. Cross-department approve is forbidden', async () => {
+    expect(computerInternshipId).toBeTruthy();
+    const res = await fetch(`${BASE_URL}/api/v1/academic/applications/${computerInternshipId}/approve`, {
+      method: 'POST',
+      headers: {
+        Cookie: foreignCookies,
+        'x-csrf-token': foreignCsrfToken,
+      },
+    });
+
+    expect(res.status).toBe(403);
+  });
+
+  it('4d. Cross-department rejection is forbidden', async () => {
+    expect(computerInternshipId).toBeTruthy();
+    const res = await fetch(`${BASE_URL}/api/v1/academic/applications/${computerInternshipId}/reject`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: foreignCookies,
+        'x-csrf-token': foreignCsrfToken,
+      },
+      body: JSON.stringify({ reason: 'Cross-department rejection check' }),
+    });
+
+    expect(res.status).toBe(403);
+  });
+
+  it('4e. Cross-department revision request is forbidden', async () => {
+    expect(computerInternshipId).toBeTruthy();
+    const res = await fetch(`${BASE_URL}/api/v1/academic/applications/${computerInternshipId}/request-revision`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: foreignCookies,
+        'x-csrf-token': foreignCsrfToken,
+      },
+      body: JSON.stringify({ reason: 'Cross-department revision check' }),
+    });
+
+    expect(res.status).toBe(403);
+  });
+
+  it('4f. Foreign application actions leave the owner status unchanged', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/academic/applications/${computerInternshipId}`, {
+      headers: { Cookie: academicCookies },
+    });
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.status).toBe(computerInternshipStatus);
   });
 
   it('5. POST manual-evaluation -> creates row + stores PDF', async () => {
