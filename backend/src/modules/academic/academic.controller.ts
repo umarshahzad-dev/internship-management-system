@@ -15,13 +15,19 @@ import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { AcademicService } from './academic.service';
+import { AcademicStudentHistoryService } from './academic-student-history.service';
+import { AcademicProfileService } from './academic-profile.service';
 import { getAcademicDepartmentId } from './academic-request-context';
 
 @Controller('academic')
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(UserRole.ACADEMIC)
 export class AcademicController {
-  constructor(private readonly academicService: AcademicService) {}
+  constructor(
+    private readonly academicService: AcademicService,
+    private readonly studentHistoryService: AcademicStudentHistoryService,
+    private readonly profileService: AcademicProfileService,
+  ) {}
 
   private getDepartmentId(req: AuthenticatedRequest): string {
     return getAcademicDepartmentId(req);
@@ -62,7 +68,7 @@ export class AcademicController {
     @Param('id', ParseUUIDPipe) studentId: string,
   ) {
     const departmentId = this.getDepartmentId(req);
-    return this.academicService.getStudentHistory(studentId, departmentId);
+    return this.studentHistoryService.getStudentHistory(studentId, departmentId);
   }
 
   // ==========================================
@@ -88,7 +94,7 @@ export class AcademicController {
   // ==========================================
   @Get('profile')
   async getProfile(@Req() req: AuthenticatedRequest) {
-    return this.academicService.getProfile(req.user!.id);
+    return this.profileService.getProfile(req.user!.id);
   }
 
   @Patch('profile')
@@ -97,7 +103,7 @@ export class AcademicController {
     @Req() req: AuthenticatedRequest,
     @Body() dto: { phone?: string; address?: string },
   ) {
-    return this.academicService.updateProfile(req.user!.id, dto);
+    return this.profileService.updateProfile(req.user!.id, dto);
   }
 
 }
