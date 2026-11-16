@@ -10,14 +10,15 @@ import {
   Pagination,
   Select,
 } from '../../../components/ui'
-import { fetchSgkDocument } from '../../sgk'
-import { downloadBlob } from '../../../lib/download-blob'
 import { DocumentTitle } from '../../../routes/pages'
 import { AdministrativeInternshipDetailModal } from '../components/AdministrativeInternshipDetailModal'
 import { AdministrativeInternshipsTable } from '../components/AdministrativeInternshipsTable'
 import { filterAdministrativeInternshipArchive } from '../model/internship-archive-filter'
 import type { InternshipArchiveItem } from '../components/AdministrativeInternshipsTable'
-import { useAdministrativeInternshipArchive } from '../hooks'
+import {
+  useAdministrativeInternshipArchive,
+  useAdministrativeInternshipArchiveActions,
+} from '../hooks'
 
 const statusOptions = [
   { value: '', label: 'Tüm Durumlar' },
@@ -43,7 +44,8 @@ export function AdministrativeInternshipsPage() {
   const [termFilter, setTermFilter] = useState('')
   const [page, setPage] = useState(1)
   const pageSize = 15
-  const [detailRow, setDetailRow] = useState<InternshipArchiveItem | null>(null)
+  const { detailRow, openDetails, closeDetails, downloadDocument } =
+    useAdministrativeInternshipArchiveActions()
 
   const query = useAdministrativeInternshipArchive<InternshipArchiveItem>()
 
@@ -58,16 +60,6 @@ export function AdministrativeInternshipsPage() {
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize))
   const paginatedRows = filteredRows.slice((page - 1) * pageSize, page * pageSize)
-
-  const handleDownloadDoc = async (id: string, name?: string) => {
-    try {
-      const blob = await fetchSgkDocument(id)
-      const safe = (name || 'ogrenci').replace(/\s+/g, '_')
-      downloadBlob(blob, `SGK_Ise_Giris_${safe}.pdf`)
-    } catch {
-      // Handle download error
-    }
-  }
 
   return (
     <>
@@ -131,7 +123,7 @@ export function AdministrativeInternshipsPage() {
             <div className="mt-4 overflow-x-auto">
               <AdministrativeInternshipsTable
                 rows={paginatedRows}
-                onView={(row) => setDetailRow(row)}
+                onView={openDetails}
               />
             </div>
             <Pagination
@@ -146,8 +138,8 @@ export function AdministrativeInternshipsPage() {
 
       <AdministrativeInternshipDetailModal
         detailRow={detailRow}
-        onClose={() => setDetailRow(null)}
-        onDownloadDocument={(id, name) => void handleDownloadDoc(id, name)}
+        onClose={closeDetails}
+        onDownloadDocument={(id, name) => void downloadDocument(id, name)}
       />
     </>
   )

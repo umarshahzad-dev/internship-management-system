@@ -61,6 +61,9 @@ describe('AdministrativeInternshipsPage', () => {
     expect(await screen.findByText('Staj Detayı (Salt Okunur)')).toBeVisible()
     expect(screen.getByText('Aktif Sigortalı')).toBeVisible()
     expect(screen.getByText('Bu kayıt için henüz SGK belgesi yüklenmemiş.')).toBeVisible()
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Kapat' }).at(-1)!)
+    await waitFor(() => expect(screen.queryByText('Staj Detayı (Salt Okunur)')).not.toBeInTheDocument())
   })
 
   it('preserves the SGK document request and sanitized download filename', async () => {
@@ -153,5 +156,29 @@ describe('AdministrativeInternshipsPage', () => {
     expect(await screen.findByRole('row', { name: /Window Inclusive/ })).toBeVisible()
     expect(screen.queryByRole('row', { name: /Window Outside/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('row', { name: /Window Not Ongoing/ })).not.toBeInTheDocument()
+  })
+
+  it('keeps the detail modal open and shows no new error when the SGK download fails', async () => {
+    const get = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/sgk') {
+        return { data: [{ ...archiveRow, documentPath: '/documents/sgk.pdf' }] } as never
+      }
+      if (url === '/sgk/sgk-row-1/document') throw new Error('download unavailable')
+      return { data: [] } as never
+    })
+
+    renderPage()
+    const row = await screen.findByRole('row', { name: /Ada Student/ })
+    fireEvent.click(within(row).getByRole('button', { name: 'Detay' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Belgeyi İndir' }))
+
+    await waitFor(() =>
+      expect(get).toHaveBeenCalledWith('/sgk/sgk-row-1/document', {
+        responseType: 'blob',
+      }),
+    )
+    expect(screen.getByText('Staj Detayı (Salt Okunur)')).toBeVisible()
+    expect(screen.queryByText('download unavailable')).not.toBeInTheDocument()
+    expect(mockDownloadBlob).not.toHaveBeenCalled()
   })
 })
