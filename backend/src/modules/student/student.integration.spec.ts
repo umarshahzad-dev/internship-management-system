@@ -519,6 +519,45 @@ describe('Student Portal Integration Tests', () => {
       start_date: '2027-07-01',
       end_date: '2027-09-10',
     });
+
+    const insertedLog = await dbClient.query(
+      `INSERT INTO daily_logs (internship_id, log_date, content)
+       VALUES ($1, $2, $3) RETURNING id`,
+      [draftInternshipId, '2027-09-05', 'Out-of-range date validation fixture'],
+    );
+
+    try {
+      const logRangeUpdate = await fetch(
+        `${BASE_URL}/api/v1/student/internships/${draftInternshipId}/draft`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Cookie: foreignStudentCookies,
+            'x-csrf-token': foreignStudentCsrfToken,
+          },
+          body: JSON.stringify({ startDate: '2027-07-01', endDate: '2027-08-31' }),
+        },
+      );
+
+      expect(logRangeUpdate.status).toBe(400);
+      const logRangeError = await logRangeUpdate.json();
+      expect(String(logRangeError.message ?? logRangeError.error?.message)).toContain(
+        '1 adet günlük kayıt',
+      );
+
+      const datesAfterLogRangeRejection = await dbClient.query(
+        `SELECT start_date::date::text AS start_date, end_date::date::text AS end_date
+         FROM internships WHERE id = $1`,
+        [draftInternshipId],
+      );
+      expect(datesAfterLogRangeRejection.rows[0]).toEqual({
+        start_date: '2027-07-01',
+        end_date: '2027-09-10',
+      });
+    } finally {
+      await dbClient.query('DELETE FROM daily_logs WHERE id = $1', [insertedLog.rows[0].id]);
+    }
   });
 
   it('Q1: Creating a second active internship while one exists returns 409 CONFLICT', async () => {
