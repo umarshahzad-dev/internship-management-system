@@ -15,13 +15,13 @@ import {
 import { DocumentTitle } from '../../../routes/pages'
 import { useAuth } from '../../auth'
 import {
-  matchesAnnouncementSearch,
   useAdminAnnouncements,
   useDeleteAnnouncement,
   type Announcement,
 } from '../../announcement'
 import { AcademicAnnouncementFormModal } from '../components/AcademicAnnouncementFormModal'
 import { useAcademicAnnouncementForm } from '../hooks/useAcademicAnnouncementForm'
+import { filterAcademicAnnouncements } from '../model/announcement-filters'
 
 export function AcademicAnnouncementsPage() {
   const auth = useAuth()
@@ -37,13 +37,12 @@ export function AcademicAnnouncementsPage() {
     : ((list.data as unknown as { items?: Announcement[] } | undefined)?.items ?? [])
 
   // Filter for own department and search query
-  const items = source.filter((item) => {
-    const matchesSearch = matchesAnnouncementSearch(item, search)
-    const matchesStatus = form.active === '' || String(item.isActive !== false) === form.active
-    // Academic sees their department's announcements
-    const matchesDept = !item.departmentId || item.departmentId === auth.user?.departmentId
-    return matchesSearch && matchesStatus && matchesDept
-  })
+  const items = filterAcademicAnnouncements(
+    source,
+    search,
+    form.active,
+    auth.user?.departmentId,
+  )
 
   const columns = [
     {
