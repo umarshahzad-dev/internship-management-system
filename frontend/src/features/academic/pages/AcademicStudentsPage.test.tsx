@@ -58,6 +58,8 @@ describe('AcademicStudentsPage', () => {
       </QueryClientProvider>,
     )
 
+    expect(await screen.findByText('Ada Student')).toBeInTheDocument()
+    expect(get).not.toHaveBeenCalledWith('/academic/students/student-1/history')
     fireEvent.click(await screen.findByRole('button', { name: /Staj Geçmişi/ }))
 
     expect(await screen.findByRole('heading', { name: 'Öğrenci Staj Geçmişi' })).toBeInTheDocument()

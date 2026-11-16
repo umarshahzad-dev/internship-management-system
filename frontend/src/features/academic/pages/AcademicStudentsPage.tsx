@@ -1,12 +1,7 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { History } from 'lucide-react'
 import { DocumentTitle } from '../../../routes/pages'
-import {
-  fetchAcademicStudentHistory,
-  fetchAcademicStudents,
-} from '../api/students'
 import type { AcademicStudentListItem } from '../api/students'
 import {
   PageHeader,
@@ -22,6 +17,7 @@ import {
 } from '../../../components/ui'
 import { AcademicInternshipStatusBadge } from '../components/AcademicInternshipStatusBadge'
 import { AcademicStudentHistoryModal } from '../components/AcademicStudentHistoryModal'
+import { useAcademicStudentHistory, useAcademicStudents } from '../hooks'
 
 export function AcademicStudentsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -48,18 +44,13 @@ export function AcademicStudentsPage() {
     setPage(1)
   }
 
-  // Query roster
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['academic', 'students', search, page, filterStatus],
-    queryFn: () => fetchAcademicStudents(search, filterStatus, page, pageSize),
+  const { data, isLoading, isError, refetch } = useAcademicStudents({
+    search,
+    status: filterStatus,
+    page,
+    limit: pageSize,
   })
-
-  // Query student history
-  const historyQuery = useQuery({
-    queryKey: ['academic', 'student-history', selectedStudentId],
-    queryFn: () => selectedStudentId ? fetchAcademicStudentHistory(selectedStudentId) : null,
-    enabled: Boolean(selectedStudentId),
-  })
+  const historyQuery = useAcademicStudentHistory(selectedStudentId)
 
   // Filter if status URL parameter exists (e.g. from KPI card "Aktif Stajlar")
   const filteredItems = (data?.items ?? []).filter((item) => {
