@@ -18,7 +18,12 @@ import { AdminCrudFormModal } from '../components/AdminCrudFormModal'
 import { AdminCrudRecordsTable } from '../components/AdminCrudRecordsTable'
 import { AdminCompanyImportModal } from '../components/AdminCompanyImportModal'
 import { AdminCrudToolbar } from '../components/AdminCrudToolbar'
-import { useAdminCompanyActions, useAdminCompanyImport, useAdminCrudForm } from '../hooks'
+import {
+  useAdminCompanyActions,
+  useAdminCompanyImport,
+  useAdminCrudForm,
+  type AdminCrudConfirmation,
+} from '../hooks'
 import {
   adminCrudConfigs as configs,
   type AdminCrudDomain,
@@ -32,7 +37,7 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
   const [params] = useSearchParams()
   const table = useTableUrlState()
   const editor = useAdminCrudForm(domain)
-  const [deleting, setDeleting] = useState<string | null>(null)
+  const [confirmation, setConfirmation] = useState<AdminCrudConfirmation | null>(null)
   const [importModal, setImportModal] = useState(false)
   const companyImport = useAdminCompanyImport({ domain, closeModal: () => setImportModal(false) })
 
@@ -76,7 +81,7 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
     [rows],
   )
 
-  const companyActions = useAdminCompanyActions({ domain, clearConfirmation: () => setDeleting(null) })
+  const companyActions = useAdminCompanyActions({ domain, clearConfirmation: () => setConfirmation(null) })
 
   return (
     <>
@@ -123,10 +128,10 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
               fields={config.fields}
               rows={rows}
               onEdit={editor.open}
-              onDelete={(id) => setDeleting(`delete:${id}`)}
-              onVerify={(id) => setDeleting(`verify:${id}`)}
-              onActivate={(id) => setDeleting(`activate:${id}`)}
-              onDeactivate={(id) => setDeleting(`deactivate:${id}`)}
+              onDelete={(id) => setConfirmation({ type: 'delete', id })}
+              onVerify={(id) => setConfirmation({ type: 'verify', id })}
+              onActivate={(id) => setConfirmation({ type: 'activate', id })}
+              onDeactivate={(id) => setConfirmation({ type: 'deactivate', id })}
               isVerifying={companyActions.isVerifying}
               isActivating={companyActions.isActivating}
               isDeactivating={companyActions.isDeactivating}
@@ -167,38 +172,38 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
       />
 
       <ConfirmDialog
-        open={Boolean(deleting)}
+        open={Boolean(confirmation)}
         title={
-          deleting?.startsWith('verify:')
+          confirmation?.type === 'verify'
             ? 'Firma doğrulama'
-            : deleting?.startsWith('deactivate:')
+            : confirmation?.type === 'deactivate'
             ? 'Firma pasifleştir'
-            : deleting?.startsWith('activate:')
+            : confirmation?.type === 'activate'
             ? 'Firma aktifleştir'
             : 'Kaydı sil'
         }
         description={
-          deleting?.startsWith('verify:')
+          confirmation?.type === 'verify'
             ? 'Firma doğrulanacak.'
-            : deleting?.startsWith('deactivate:')
+            : confirmation?.type === 'deactivate'
             ? 'Firma pasifleştirilecek ve öğrenciler staj başvurularında bu firmayı seçemeyecek.'
-            : deleting?.startsWith('activate:')
+            : confirmation?.type === 'activate'
             ? 'Firma aktifleştirilecek ve öğrenciler bu firmayı seçebilecek.'
             : 'Bu kayıt silinecek.'
         }
         confirmLabel={
-          deleting?.startsWith('verify:')
+          confirmation?.type === 'verify'
             ? 'Doğrula'
-            : deleting?.startsWith('deactivate:')
+            : confirmation?.type === 'deactivate'
             ? 'Pasifleştir'
-            : deleting?.startsWith('activate:')
+            : confirmation?.type === 'activate'
             ? 'Aktifleştir'
             : 'Sil'
         }
-        variant={deleting?.startsWith('activate:') ? 'secondary' : 'danger'}
+        variant={confirmation?.type === 'activate' ? 'secondary' : 'danger'}
         loading={companyActions.isVerifying || companyActions.isDeactivating || companyActions.isActivating}
-        onCancel={() => setDeleting(null)}
-        onConfirm={() => companyActions.confirm(deleting)}
+        onCancel={() => setConfirmation(null)}
+        onConfirm={() => companyActions.confirm(confirmation)}
       />
     </>
   )

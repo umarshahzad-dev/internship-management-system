@@ -4,6 +4,12 @@ import { normalizeApiError } from '../../../lib/api'
 import { activateCompany, deactivateCompany, verifyCompany } from '../api/crud'
 import type { AdminCrudDomain } from '../crud-config'
 
+export type AdminCrudConfirmation =
+  | { type: 'delete'; id: string }
+  | { type: 'verify'; id: string }
+  | { type: 'activate'; id: string }
+  | { type: 'deactivate'; id: string }
+
 interface UseAdminCompanyActionsOptions {
   domain: AdminCrudDomain
   clearConfirmation: () => void
@@ -47,12 +53,11 @@ export function useAdminCompanyActions({ domain, clearConfirmation }: UseAdminCo
     onError: showFailure,
   })
 
-  const confirm = (deleting: string | null) => {
-    if (!deleting) return
-    const [action, id] = deleting.split(':')
-    if (action === 'verify') void verify.mutateAsync(id)
-    else if (action === 'deactivate') void deactivate.mutateAsync(id)
-    else if (action === 'activate') void activate.mutateAsync(id)
+  const confirm = (confirmation: AdminCrudConfirmation | null) => {
+    if (!confirmation) return
+    if (confirmation.type === 'verify') void verify.mutateAsync(confirmation.id)
+    else if (confirmation.type === 'deactivate') void deactivate.mutateAsync(confirmation.id)
+    else if (confirmation.type === 'activate') void activate.mutateAsync(confirmation.id)
     else clearConfirmation()
   }
 
