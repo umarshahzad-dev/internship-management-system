@@ -365,6 +365,45 @@ describe('InternshipDetailPage', () => {
     )
   })
 
+  it('clears the daily-log editor after a successful update and create', async () => {
+    const user = userEvent.setup()
+    mocks.useDailyLogs.mockReturnValue({
+      data: [
+        {
+          id: 'log-1',
+          internshipId: 'internship-1',
+          logDate: '2026-06-02',
+          content: 'Existing daily log',
+        },
+      ],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    })
+    renderPage('STUDENT')
+
+    await user.click(screen.getByRole('button', { name: 'Düzenle' }))
+    await user.click(screen.getByRole('button', { name: 'Kaydı güncelle' }))
+    await waitFor(() => expect(mocks.updateLog).toHaveBeenCalledOnce())
+
+    expect(screen.getByLabelText('Tarih')).toHaveValue('')
+    expect(screen.getByLabelText('Gün içeriği')).toHaveValue('')
+    expect(screen.getByText('Yeni günlük kayıt')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Vazgeç' })).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Tarih'), {
+      target: { value: '2026-06-03' },
+    })
+    fireEvent.change(screen.getByLabelText('Gün içeriği'), {
+      target: { value: 'New daily log' },
+    })
+    await user.click(screen.getByRole('button', { name: 'Kayıt ekle' }))
+    await waitFor(() => expect(mocks.createLog).toHaveBeenCalledOnce())
+
+    expect(screen.getByLabelText('Tarih')).toHaveValue('')
+    expect(screen.getByLabelText('Gün içeriği')).toHaveValue('')
+  })
+
   it('shows the current empty-log state without the entry form', () => {
     renderPage('STUDENT')
 

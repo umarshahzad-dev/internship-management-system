@@ -22,13 +22,12 @@ import {
 } from './internship-access'
 import {
   useCompanies,
-  useCreateDailyLog,
   useDailyLogs,
   useEmployerEvaluation,
   useFinalGrade,
   useInternship,
-  useUpdateDailyLog,
 } from './internship.queries'
+import { useDailyLogEditor } from './hooks'
 import { groupDailyLogs } from './model/daily-logs'
 import { internshipStatusLabels } from './internship.types'
 
@@ -55,15 +54,10 @@ export function InternshipDetailPage({ role }: InternshipDetailPageProps) {
   )
   const finalGrade = useFinalGrade(id, role === 'STUDENT' && hasFinalResults)
 
-  const [editingLogId, setEditingLogId] = useState<string | null>(null)
-  const [logDate, setLogDate] = useState('')
-  const [content, setContent] = useState('')
   const [workingDays, setWorkingDays] = useState<number | null>(null)
   const [range, setRange] = useState({ startDate: '', endDate: '' })
   const [selectedLogDate, setSelectedLogDate] = useState('')
-
-  const createLog = useCreateDailyLog(id ?? '')
-  const updateLog = useUpdateDailyLog(id ?? '')
+  const dailyLogEditor = useDailyLogEditor(id ?? '')
 
   if (detail.isLoading) {
     return (
@@ -149,39 +143,16 @@ export function InternshipDetailPage({ role }: InternshipDetailPageProps) {
           days={groupedLogs}
           activeDay={activeLogDay}
           canEdit={canEditLogs}
-          editingLogId={editingLogId}
-          logDate={logDate}
-          content={content}
-          isSaving={createLog.isPending || updateLog.isPending}
+          editingLogId={dailyLogEditor.editingLogId}
+          logDate={dailyLogEditor.logDate}
+          content={dailyLogEditor.content}
+          isSaving={dailyLogEditor.isSaving}
           onSelectDate={setSelectedLogDate}
-          onEdit={(entry) => {
-            setEditingLogId(entry.id)
-            setLogDate(entry.logDate)
-            setContent(entry.content)
-          }}
-          onLogDateChange={setLogDate}
-          onContentChange={setContent}
-          onSubmit={() => {
-            if (editingLogId) {
-              void updateLog
-                .mutateAsync({ id: editingLogId, logDate, content })
-                .then(() => {
-                  setEditingLogId(null)
-                  setLogDate('')
-                  setContent('')
-                })
-            } else {
-              void createLog.mutateAsync({ logDate, content }).then(() => {
-                setLogDate('')
-                setContent('')
-              })
-            }
-          }}
-          onCancel={() => {
-            setEditingLogId(null)
-            setLogDate('')
-            setContent('')
-          }}
+          onEdit={dailyLogEditor.onEdit}
+          onLogDateChange={dailyLogEditor.onLogDateChange}
+          onContentChange={dailyLogEditor.onContentChange}
+          onSubmit={dailyLogEditor.onSubmit}
+          onCancel={dailyLogEditor.onCancel}
         />
       </div>
 
