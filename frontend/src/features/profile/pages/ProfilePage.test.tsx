@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ToastContext } from '../../../components/ui/toast-context'
+import * as auth from '../../auth'
 import * as profileApi from '../api/user-profile'
 import { ProfilePage } from './ProfilePage'
 
@@ -24,6 +25,25 @@ function renderPage() {
   )
 }
 
+function mockCurrentProfile(
+  contactDetails: { phone: string | null; address: string | null } = {
+    phone: null,
+    address: null,
+  },
+) {
+  vi.spyOn(profileApi, 'fetchCurrentUserProfile').mockResolvedValue({
+    id: 'user-1',
+    email: 'ada@example.test',
+    firstName: 'Ada',
+    lastName: 'Yılmaz',
+    role: 'ACADEMIC',
+    departmentId: 'department-1',
+    departmentName: 'Yazılım Mühendisliği',
+    profilePhotoPath: null,
+    ...contactDetails,
+  })
+}
+
 describe('ProfilePage', () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -31,15 +51,7 @@ describe('ProfilePage', () => {
   })
 
   it('keeps identity read-only and saves trimmed contact details with existing feedback', async () => {
-    vi.spyOn(profileApi, 'fetchCurrentUserProfile').mockResolvedValue({
-      id: 'user-1',
-      email: 'ada@example.test',
-      firstName: 'Ada',
-      lastName: 'Yılmaz',
-      role: 'ACADEMIC',
-      departmentId: 'department-1',
-      departmentName: 'Yazılım Mühendisliği',
-      profilePhotoPath: null,
+    mockCurrentProfile({
       phone: '5550000000',
       address: 'Meram',
     })
@@ -73,5 +85,51 @@ describe('ProfilePage', () => {
       title: 'Başarılı',
       message: 'Profil bilgileri güncellendi.',
     })
+  })
+
+  it('rejects a matching password shorter than eight characters without calling the API', async () => {
+    mockCurrentProfile()
+    const changePassword = vi.spyOn(auth, 'changePassword')
+    renderPage()
+
+    await screen.findByText('Ada Yılmaz')
+    fireEvent.click(screen.getByRole('button', { name: 'Şifre Değiştir' }))
+    fireEvent.change(screen.getByLabelText('Mevcut Şifre'), { target: { value: 'old-password' } })
+    fireEvent.change(screen.getByLabelText('Yeni Şifre'), { target: { value: 'short12' } })
+    fireEvent.change(screen.getByLabelText('Yeni Şifre (Tekrar)'), {
+      target: { value: 'short12' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Şifreyi Güncelle' }))
+
+    expect(await screen.findByText('Yeni şifre en az 8 karakter olmalıdır.')).toBeVisible()
+    expect(changePassword).not.toHaveBeenCalled()
+  })
+
+  it('closes and resets the password form after a successful change', async () => {
+    mockCurrentProfile()
+    const changePassword = vi.spyOn(auth, 'changePassword').mockResolvedValue()
+    renderPage()
+
+    await screen.findByText('Ada Yılmaz')
+    fireEvent.click(screen.getByRole('button', { name: 'Şifre Değiştir' }))
+    fireEvent.change(screen.getByLabelText('Mevcut Şifre'), { target: { value: 'old-password' } })
+    fireEvent.change(screen.getByLabelText('Yeni Şifre'), { target: { value: 'new-password-1' } })
+    fireEvent.change(screen.getByLabelText('Yeni Şifre (Tekrar)'), {
+      target: { value: 'new-password-1' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Şifreyi Güncelle' }))
+
+    await waitFor(() => expect(changePassword).toHaveBeenCalledWith('old-password', 'new-password-1'))
+    expect(toast.addToast).toHaveBeenCalledWith({
+      variant: 'success',
+      title: 'Şifre Güncellendi',
+      message: 'Şifreniz başarıyla değiştirildi.',
+    })
+    await waitFor(() => expect(screen.queryByText('Şifre Değiştirme')).not.toBeInTheDocument())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Şifre Değiştir' }))
+    expect(screen.getByLabelText('Mevcut Şifre')).toHaveValue('')
+    expect(screen.getByLabelText('Yeni Şifre')).toHaveValue('')
+    expect(screen.getByLabelText('Yeni Şifre (Tekrar)')).toHaveValue('')
   })
 })
