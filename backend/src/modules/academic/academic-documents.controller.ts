@@ -22,7 +22,8 @@ import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { DomainException } from '../../common/exceptions/domain.exception';
-import { AcademicService } from './academic.service';
+import { AcademicDocumentTypesService } from './academic-document-types.service';
+import { AcademicResourcesService } from './academic-resources.service';
 import { CreateAcademicDocumentTypeDto } from './dto/create-document-type.dto';
 import { UpdateAcademicDocumentTypeDto } from './dto/update-document-type.dto';
 import { getAcademicDepartmentId } from './academic-request-context';
@@ -31,12 +32,15 @@ import { getAcademicDepartmentId } from './academic-request-context';
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(UserRole.ACADEMIC)
 export class AcademicDocumentsController {
-  constructor(private readonly academicService: AcademicService) {}
+  constructor(
+    private readonly academicDocumentTypesService: AcademicDocumentTypesService,
+    private readonly academicResourcesService: AcademicResourcesService,
+  ) {}
 
   @Get('document-types')
   async listDocumentTypes(@Req() req: AuthenticatedRequest) {
     const departmentId = getAcademicDepartmentId(req);
-    return this.academicService.listDocumentTypes(departmentId);
+    return this.academicDocumentTypesService.listDocumentTypes(departmentId);
   }
 
   @Post('document-types')
@@ -46,7 +50,7 @@ export class AcademicDocumentsController {
     @Body() dto: CreateAcademicDocumentTypeDto,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    return this.academicService.createDocumentType(departmentId, dto);
+    return this.academicDocumentTypesService.createDocumentType(departmentId, dto);
   }
 
   @Patch('document-types/:id')
@@ -57,7 +61,7 @@ export class AcademicDocumentsController {
     @Body() dto: UpdateAcademicDocumentTypeDto,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    return this.academicService.updateDocumentType(id, departmentId, dto);
+    return this.academicDocumentTypesService.updateDocumentType(id, departmentId, dto);
   }
 
   @Delete('document-types/:id')
@@ -67,14 +71,14 @@ export class AcademicDocumentsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    await this.academicService.deleteDocumentType(id, departmentId);
+    await this.academicDocumentTypesService.deleteDocumentType(id, departmentId);
     return { success: true, message: 'Belge türü silindi' };
   }
 
   @Get('resources')
   async listResources(@Req() req: AuthenticatedRequest) {
     const departmentId = getAcademicDepartmentId(req);
-    return this.academicService.listResources(departmentId);
+    return this.academicResourcesService.listResources(departmentId);
   }
 
   @Post('resources')
@@ -90,7 +94,7 @@ export class AcademicDocumentsController {
     if (!title || title.trim().length < 2) {
       throw new DomainException('VALIDATION_ERROR', 'Başlık en az 2 karakter olmalıdır', 400);
     }
-    return this.academicService.uploadResource(
+    return this.academicResourcesService.uploadResource(
       departmentId,
       req.user!.id,
       title,
@@ -106,7 +110,7 @@ export class AcademicDocumentsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    await this.academicService.deleteResource(id, departmentId);
+    await this.academicResourcesService.deleteResource(id, departmentId);
     return { success: true, message: 'Kaynak başarıyla silindi' };
   }
 
@@ -118,7 +122,7 @@ export class AcademicDocumentsController {
   ) {
     const departmentId = getAcademicDepartmentId(req);
     const { buffer, mimeType, filename } =
-      await this.academicService.downloadResource(id, departmentId);
+      await this.academicResourcesService.downloadResource(id, departmentId);
 
     res.set({
       'Content-Type': mimeType,
