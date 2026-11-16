@@ -5,6 +5,7 @@ import { AcademicController } from './academic.controller';
 import { AcademicArchiveController } from './academic-archive.controller';
 import { AcademicEvaluationsController } from './academic-evaluations.controller';
 import { AcademicApplicationsController } from './academic-applications.controller';
+import { AcademicDocumentsController } from './academic-documents.controller';
 import { StudentResourceController } from './student-resource.controller';
 import { AcademicService } from './academic.service';
 import { AcademicDocumentTypesService } from './academic-document-types.service';
@@ -100,6 +101,7 @@ import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tr
     AcademicArchiveController,
     AcademicEvaluationsController,
     AcademicApplicationsController,
+    AcademicDocumentsController,
     StudentResourceController,
   ],
   providers: [

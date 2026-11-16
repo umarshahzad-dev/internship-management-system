@@ -1,30 +1,20 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Param,
   ParseUUIDPipe,
   Patch,
-  Post,
   Query,
   Req,
-  Res,
-  UploadedFile,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { Response } from 'express';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
-import { DomainException } from '../../common/exceptions/domain.exception';
 import { AcademicService } from './academic.service';
-import { CreateAcademicDocumentTypeDto } from './dto/create-document-type.dto';
-import { UpdateAcademicDocumentTypeDto } from './dto/update-document-type.dto';
 import { getAcademicDepartmentId } from './academic-request-context';
 
 @Controller('academic')
@@ -44,107 +34,6 @@ export class AcademicController {
   async getDashboard(@Req() req: AuthenticatedRequest) {
     const departmentId = this.getDepartmentId(req);
     return this.academicService.getDashboard(departmentId);
-  }
-
-  // ==========================================
-  // 2.2.4 DOCUMENT TYPES (BELGE TÜRLERİ) CRUD
-  // ==========================================
-  @Get('document-types')
-  async listDocumentTypes(@Req() req: AuthenticatedRequest) {
-    const departmentId = this.getDepartmentId(req);
-    return this.academicService.listDocumentTypes(departmentId);
-  }
-
-  @Post('document-types')
-  @UseGuards(CsrfGuard)
-  async createDocumentType(
-    @Req() req: AuthenticatedRequest,
-    @Body() dto: CreateAcademicDocumentTypeDto,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    return this.academicService.createDocumentType(departmentId, dto);
-  }
-
-  @Patch('document-types/:id')
-  @UseGuards(CsrfGuard)
-  async updateDocumentType(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateAcademicDocumentTypeDto,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    return this.academicService.updateDocumentType(id, departmentId, dto);
-  }
-
-  @Delete('document-types/:id')
-  @UseGuards(CsrfGuard)
-  async deleteDocumentType(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    await this.academicService.deleteDocumentType(id, departmentId);
-    return { success: true, message: 'Belge türü silindi' };
-  }
-
-  // ==========================================
-  // 2.2.5 RESOURCES (YARDIMCI DOKÜMANLAR)
-  // ==========================================
-  @Get('resources')
-  async listResources(@Req() req: AuthenticatedRequest) {
-    const departmentId = this.getDepartmentId(req);
-    return this.academicService.listResources(departmentId);
-  }
-
-  @Post('resources')
-  @UseGuards(CsrfGuard)
-  @UseInterceptors(FileInterceptor('file'))
-  async uploadResource(
-    @Req() req: AuthenticatedRequest,
-    @Body('title') title: string,
-    @Body('description') description: string,
-    @UploadedFile() file: Express.Multer.File,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    if (!title || title.trim().length < 2) {
-      throw new DomainException('VALIDATION_ERROR', 'Başlık en az 2 karakter olmalıdır', 400);
-    }
-    return this.academicService.uploadResource(
-      departmentId,
-      req.user!.id,
-      title,
-      description,
-      file,
-    );
-  }
-
-  @Delete('resources/:id')
-  @UseGuards(CsrfGuard)
-  async deleteResource(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    await this.academicService.deleteResource(id, departmentId);
-    return { success: true, message: 'Kaynak başarıyla silindi' };
-  }
-
-  @Get('resources/:id/download')
-  async downloadResource(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Res() res: Response,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    const { buffer, mimeType, filename } =
-      await this.academicService.downloadResource(id, departmentId);
-
-    res.set({
-      'Content-Type': mimeType,
-      'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
-      'Content-Length': buffer.length,
-    });
-    res.end(buffer);
   }
 
   // ==========================================

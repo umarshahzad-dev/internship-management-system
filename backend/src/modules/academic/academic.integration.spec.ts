@@ -16,7 +16,10 @@ describe('Academic Integration Tests (Full Flow)', () => {
   let computerInternshipStatus = '';
   let electricalInternshipId = '';
   let ownedDocumentTypeId = '';
+  let academicResourceId = '';
   const ownedDocumentTypeName = `IMAS-IT-OWNER-CHECK-${Date.now()}`;
+  const academicResourceTitle = `IMAS-ACADEMIC-RESOURCE-${Date.now()}`;
+  const academicResourceContents = 'IMAS isolated resource fixture';
 
   it('1. Login as academic@example.com (Computer Dept Academic)', async () => {
     const res = await fetch(`${BASE_URL}/api/v1/auth/login`, {
@@ -158,6 +161,80 @@ describe('Academic Integration Tests (Full Flow)', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toContainEqual(expect.objectContaining({ id: ownedDocumentTypeId, name: ownedDocumentTypeName }));
+  });
+
+  it('uploads a resource to the authenticated academic department', async () => {
+    const form = new FormData();
+    form.set('title', academicResourceTitle);
+    form.set('description', 'Disposable integration fixture');
+    form.set('file', new Blob([academicResourceContents], { type: 'text/plain' }), 'guide.txt');
+
+    const res = await fetch(`${BASE_URL}/api/v1/academic/resources`, {
+      method: 'POST',
+      headers: {
+        Cookie: academicCookies,
+        'x-csrf-token': academicCsrfToken,
+      },
+      body: form,
+    });
+
+    expect([200, 201]).toContain(res.status);
+    const body = await res.json();
+    expect(body).toMatchObject({
+      departmentId: academicDeptId,
+      title: academicResourceTitle,
+      description: 'Disposable integration fixture',
+      mimeType: 'text/plain',
+    });
+    academicResourceId = body.id;
+    expect(academicResourceId).toBeTruthy();
+  });
+
+  it('keeps uploaded resources out of another department scope', async () => {
+    expect(academicResourceId).toBeTruthy();
+    const download = await fetch(
+      `${BASE_URL}/api/v1/academic/resources/${academicResourceId}/download`,
+      { headers: { Cookie: foreignCookies } },
+    );
+    expect(download.status).toBe(404);
+
+    const deletion = await fetch(`${BASE_URL}/api/v1/academic/resources/${academicResourceId}`, {
+      method: 'DELETE',
+      headers: {
+        Cookie: foreignCookies,
+        'x-csrf-token': foreignCsrfToken,
+      },
+    });
+    expect(deletion.status).toBe(404);
+  });
+
+  it('downloads uploaded resource bytes with the existing filename and MIME type', async () => {
+    expect(academicResourceId).toBeTruthy();
+    const res = await fetch(
+      `${BASE_URL}/api/v1/academic/resources/${academicResourceId}/download`,
+      { headers: { Cookie: academicCookies } },
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/plain');
+    expect(res.headers.get('content-disposition')).toContain(
+      `${encodeURIComponent(academicResourceTitle)}.txt`,
+    );
+    expect(Buffer.from(await res.arrayBuffer()).toString()).toBe(academicResourceContents);
+  });
+
+  it('allows the owning department to delete its uploaded resource', async () => {
+    expect(academicResourceId).toBeTruthy();
+    const res = await fetch(`${BASE_URL}/api/v1/academic/resources/${academicResourceId}`, {
+      method: 'DELETE',
+      headers: {
+        Cookie: academicCookies,
+        'x-csrf-token': academicCsrfToken,
+      },
+    });
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true, message: 'Kaynak başarıyla silindi' });
   });
 
   it('streams a department-scoped bulk archive ZIP with its XLSX summary', async () => {

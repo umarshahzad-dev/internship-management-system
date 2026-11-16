@@ -30,6 +30,7 @@ import { AcademicModule } from './academic.module'
 import { AcademicArchiveController } from './academic-archive.controller'
 import { AcademicEvaluationsController } from './academic-evaluations.controller'
 import { AcademicApplicationsController } from './academic-applications.controller'
+import { AcademicDocumentsController } from './academic-documents.controller'
 import { AcademicEvaluationQueryService } from './academic-evaluation-query.service'
 import { AcademicArchiveExcelService } from './academic-archive-excel.service'
 
@@ -40,6 +41,7 @@ describe('AcademicModule service dependency wiring', () => {
     expect(controllers).toContain(AcademicArchiveController)
     expect(controllers).toContain(AcademicEvaluationsController)
     expect(controllers).toContain(AcademicApplicationsController)
+    expect(controllers).toContain(AcademicDocumentsController)
   })
 
   it('binds the archive workbook generation port to its ExcelJS adapter', () => {
