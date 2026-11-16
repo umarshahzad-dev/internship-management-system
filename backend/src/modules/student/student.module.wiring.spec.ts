@@ -7,10 +7,11 @@ import { StudentService } from './student.service'
 import { StudentAccountController } from './student-account.controller'
 import { StudentCatalogController } from './student-catalog.controller'
 import { StudentLogbookController } from './student-logbook.controller'
+import { StudentApplicationsController } from './student-applications.controller'
 import { StudentModule } from './student.module'
 
 describe('StudentModule service dependency wiring', () => {
-  it('registers the student account, catalog, and logbook controllers with the module', () => {
+  it('registers the Student account, catalog, logbook, and application controllers', () => {
     const controllers = Reflect.getMetadata(
       MODULE_METADATA.CONTROLLERS,
       StudentModule,
@@ -19,6 +20,7 @@ describe('StudentModule service dependency wiring', () => {
     expect(controllers).toContain(StudentCatalogController)
     expect(controllers).toContain(StudentAccountController)
     expect(controllers).toContain(StudentLogbookController)
+    expect(controllers).toContain(StudentApplicationsController)
   })
 
   it('resolves StudentService and its declared service collaborators through Nest DI', async () => {

@@ -1,29 +1,17 @@
 import {
   Controller,
   Get,
-  Post,
-  Patch,
-  Delete,
   Param,
-  Body,
   Query,
   Req,
   UseGuards,
-  UseInterceptors,
-  UploadedFile,
   ParseUUIDPipe,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
-import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { StudentService } from './student.service';
-import {
-  CreateDraftInternshipDto,
-  UpdateDraftInternshipDto,
-} from './dto/student.dto';
 
 @Controller('student')
 @UseGuards(AuthGuard, RolesGuard)
@@ -61,73 +49,6 @@ export class StudentController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
     return this.studentService.getInternshipDetail(id, req.user!.id);
-  }
-
-  // -------------------------------------------------------------
-  // 4.1.3 APPLICATION WIZARD
-  // -------------------------------------------------------------
-  @Post('internships/draft')
-  @UseGuards(CsrfGuard)
-  async createDraft(
-    @Req() req: AuthenticatedRequest,
-    @Body() dto: CreateDraftInternshipDto,
-  ) {
-    return this.studentService.createDraft(req.user!.id, dto);
-  }
-
-  @Patch('internships/:id/draft')
-  @UseGuards(CsrfGuard)
-  async updateDraft(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() dto: UpdateDraftInternshipDto,
-  ) {
-    return this.studentService.updateDraft(id, req.user!.id, dto);
-  }
-
-  @Post('internships/:id/documents')
-  @UseGuards(CsrfGuard)
-  @UseInterceptors(FileInterceptor('file'))
-  async uploadDocument(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Body('documentTypeId') documentTypeId: string,
-    @UploadedFile() file: Express.Multer.File,
-  ) {
-    return this.studentService.uploadDocument(
-      id,
-      req.user!.id,
-      documentTypeId,
-      file,
-    );
-  }
-
-  @Delete('internships/:id/documents/:documentId')
-  @UseGuards(CsrfGuard)
-  async deleteDocument(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Param('documentId', new ParseUUIDPipe()) documentId: string,
-  ) {
-    return this.studentService.deleteDocument(id, req.user!.id, documentId);
-  }
-
-  @Post('internships/:id/submit')
-  @UseGuards(CsrfGuard)
-  async submitInternship(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
-    return this.studentService.submitInternship(id, req.user!.id);
-  }
-
-  @Post('internships/:id/withdraw')
-  @UseGuards(CsrfGuard)
-  async withdrawInternship(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
-    return this.studentService.withdrawInternship(id, req.user!.id);
   }
 
 }
