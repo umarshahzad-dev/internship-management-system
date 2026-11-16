@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { RefreshTokenUseCase } from './refresh-token.use-case';
 import { RefreshToken } from '../../../domain/entities/refresh-token.entity';
@@ -87,6 +88,14 @@ describe('RefreshTokenUseCase', () => {
 
     expect(result.accessToken).toBe('newaccesstoken');
     expect(result.refreshToken).toBe('newrefresh');
+    expect(refreshTokenRepository.findByTokenHash).toHaveBeenCalledWith(
+      createHash('sha256').update('someplain').digest('hex'),
+    );
+    expect(refreshTokenRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tokenHash: createHash('sha256').update('newrefresh').digest('hex'),
+      }),
+    );
     expect(refreshTokenRepository.update).toHaveBeenCalled();
     expect(sessionRepository.revoke).toHaveBeenCalledWith(
       'session1',

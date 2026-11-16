@@ -1,4 +1,4 @@
-import { randomUUID, createHash } from 'crypto';
+import { randomUUID } from 'crypto';
 import { RefreshToken } from '../../../domain/entities/refresh-token.entity';
 import { Session } from '../../../domain/entities/session.entity';
 import { IRefreshTokenRepository } from '../../ports/refresh-token.repository.port';
@@ -9,6 +9,7 @@ import { IJwtService } from '../../ports/jwt.service.port';
 import { IDateProvider } from '../../ports/date-provider.port';
 import { IConfigProvider } from '../../ports/config-provider.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
+import { hashRefreshToken } from './hash-refresh-token';
 
 export interface RefreshTokenInput {
   refreshToken: string;
@@ -31,7 +32,7 @@ export class RefreshTokenUseCase {
   ) {}
 
   async execute(input: RefreshTokenInput): Promise<RefreshTokenResult> {
-    const tokenHash = this.hashToken(input.refreshToken);
+    const tokenHash = hashRefreshToken(input.refreshToken);
     const existingToken =
       await this.refreshTokenRepository.findByTokenHash(tokenHash);
     if (!existingToken) {
@@ -101,7 +102,7 @@ export class RefreshTokenUseCase {
     });
 
     const refreshTokenPlain = this.tokenGenerator.generateRandomToken(32);
-    const refreshTokenHash = this.hashToken(refreshTokenPlain);
+    const refreshTokenHash = hashRefreshToken(refreshTokenPlain);
     const refreshTokenLifetimeSeconds = await this.config.get<number>(
       'auth.refresh_token_lifetime_seconds',
       7 * 24 * 60 * 60,
@@ -125,9 +126,5 @@ export class RefreshTokenUseCase {
       accessToken,
       refreshToken: refreshTokenPlain,
     };
-  }
-
-  private hashToken(token: string): string {
-    return createHash('sha256').update(token).digest('hex');
   }
 }

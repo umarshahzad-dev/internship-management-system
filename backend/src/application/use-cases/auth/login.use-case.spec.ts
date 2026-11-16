@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { LoginUseCase } from './login.use-case';
 import { DomainException } from '../../../common/exceptions/domain.exception';
@@ -167,6 +168,11 @@ describe('LoginUseCase', () => {
 
     expect(result.accessToken).toBe('accesstoken');
     expect(result.refreshToken).toBe('refreshplain');
+    expect(refreshTokenRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tokenHash: createHash('sha256').update('refreshplain').digest('hex'),
+      }),
+    );
   });
 
   it('should throw ACCOUNT_LOCKED when locked', async () => {
