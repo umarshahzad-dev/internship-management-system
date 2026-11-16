@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
+import { createHash } from 'crypto';
 
 const BASE_URL = process.env.API_BASE_URL || 'http://127.0.0.1:3000';
 
@@ -886,7 +887,9 @@ describe('Academic Integration Tests (Full Flow)', () => {
     await client.connect();
 
     let internshipId = '';
-    let triggerInstalled = false;
+    let internshipUpdateTriggerInstalled = false;
+    let tokenUpdateTriggerInstalled = false;
+    let finalizationOutboxTriggerInstalled = false;
     const note = 'Verified employer evaluation and academic FAIL finalization.';
     try {
       const seededInternship = await client.query(
@@ -938,7 +941,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
         FOR EACH ROW WHEN (OLD.id = '${internshipId}'::uuid)
         EXECUTE FUNCTION fail_employer_evaluation_internship_update()
       `);
-      triggerInstalled = true;
+      internshipUpdateTriggerInstalled = true;
 
       const failedEmployerResponse = await submitEmployerEvaluation();
       expect(failedEmployerResponse.status, await failedEmployerResponse.clone().text()).toBe(500);
@@ -967,10 +970,58 @@ describe('Academic Integration Tests (Full Flow)', () => {
 
       await client.query('DROP TRIGGER fail_employer_evaluation_internship_update ON internships');
       await client.query('DROP FUNCTION fail_employer_evaluation_internship_update()');
-      triggerInstalled = false;
+      internshipUpdateTriggerInstalled = false;
 
       const employerRetry = await submitEmployerEvaluation();
       expect(employerRetry.status, await employerRetry.clone().text()).toBe(409);
+
+      // Remove only the synthetic partial row so this disposable fixture can reach the later token write.
+      await client.query('DELETE FROM employer_evaluations WHERE internship_id = $1', [internshipId]);
+      const employerTokenHash = createHash('sha256').update(employerToken).digest('hex');
+      await client.query(`
+        CREATE OR REPLACE FUNCTION fail_employer_evaluation_token_update() RETURNS trigger AS $$
+        BEGIN
+          RAISE EXCEPTION 'injected employer evaluation token update failure';
+        END;
+        $$ LANGUAGE plpgsql
+      `);
+      await client.query(`
+        CREATE TRIGGER fail_employer_evaluation_token_update
+        BEFORE UPDATE ON employer_tokens
+        FOR EACH ROW WHEN (OLD.token_hash = '${employerTokenHash}')
+        EXECUTE FUNCTION fail_employer_evaluation_token_update()
+      `);
+      tokenUpdateTriggerInstalled = true;
+
+      const failedTokenUpdateResponse = await submitEmployerEvaluation();
+      expect(failedTokenUpdateResponse.status, await failedTokenUpdateResponse.clone().text()).toBe(500);
+      const tokenFailureEvaluation = await client.query(
+        'SELECT method, employer_name FROM employer_evaluations WHERE internship_id = $1',
+        [internshipId],
+      );
+      expect(tokenFailureEvaluation.rows).toHaveLength(1);
+      expect(tokenFailureEvaluation.rows[0]).toMatchObject({
+        method: 'DIGITAL',
+        employer_name: 'Seeded Industrial Internship Supervisor',
+      });
+      const internshipAfterTokenFailure = await client.query(
+        'SELECT status, employer_logs_approved_at FROM internships WHERE id = $1',
+        [internshipId],
+      );
+      expect(internshipAfterTokenFailure.rows[0].status).toBe('PENDING_EVALUATION');
+      expect(internshipAfterTokenFailure.rows[0].employer_logs_approved_at).toBeTruthy();
+      const tokenAfterTokenFailure = await client.query(
+        `SELECT is_used FROM employer_tokens WHERE internship_id = $1 AND "tokenType" = 'EVALUATION'`,
+        [internshipId],
+      );
+      expect(tokenAfterTokenFailure.rows[0].is_used).toBe(false);
+
+      await client.query('DROP TRIGGER fail_employer_evaluation_token_update ON employer_tokens');
+      await client.query('DROP FUNCTION fail_employer_evaluation_token_update()');
+      tokenUpdateTriggerInstalled = false;
+
+      const retryAfterTokenFailure = await submitEmployerEvaluation();
+      expect(retryAfterTokenFailure.status, await retryAfterTokenFailure.clone().text()).toBe(409);
 
       const loginResponse = await fetch(`${BASE_URL}/api/v1/auth/login`, {
         method: 'POST',
@@ -1013,7 +1064,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
         BEFORE INSERT ON notification_outbox
         FOR EACH ROW EXECUTE FUNCTION fail_academic_finalization_outbox_insert()
       `);
-      triggerInstalled = true;
+      finalizationOutboxTriggerInstalled = true;
 
       const failedFinalizeResponse = await finalize();
       expect(failedFinalizeResponse.status, await failedFinalizeResponse.clone().text()).toBe(500);
@@ -1042,7 +1093,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
 
       await client.query('DROP TRIGGER fail_academic_finalization_outbox ON notification_outbox');
       await client.query('DROP FUNCTION fail_academic_finalization_outbox_insert()');
-      triggerInstalled = false;
+      finalizationOutboxTriggerInstalled = false;
 
       const finalizeResponse = await finalize();
       expect(finalizeResponse.status, await finalizeResponse.clone().text()).toBe(201);
@@ -1101,11 +1152,17 @@ describe('Academic Integration Tests (Full Flow)', () => {
       expect(applicationResponse.status).toBe(200);
       await expect(applicationResponse.json()).resolves.toMatchObject({ status: 'REJECTED' });
     } finally {
-      if (triggerInstalled) {
+      if (finalizationOutboxTriggerInstalled) {
         await client.query('DROP TRIGGER IF EXISTS fail_academic_finalization_outbox ON notification_outbox');
         await client.query('DROP FUNCTION IF EXISTS fail_academic_finalization_outbox_insert()');
+      }
+      if (internshipUpdateTriggerInstalled) {
         await client.query('DROP TRIGGER IF EXISTS fail_employer_evaluation_internship_update ON internships');
         await client.query('DROP FUNCTION IF EXISTS fail_employer_evaluation_internship_update()');
+      }
+      if (tokenUpdateTriggerInstalled) {
+        await client.query('DROP TRIGGER IF EXISTS fail_employer_evaluation_token_update ON employer_tokens');
+        await client.query('DROP FUNCTION IF EXISTS fail_employer_evaluation_token_update()');
       }
       await client.end();
     }
