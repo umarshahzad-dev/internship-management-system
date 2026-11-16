@@ -1,13 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { Button, ConfirmDialog, DataToolbar, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Select } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
 import { useTableUrlState } from '../../shared'
 import { useDepartments } from '../../departments'
-import { fetchCalendarRows } from '../api/calendar'
 import { HolidayFormModal, TermFormModal } from '../components/CalendarEntryFormModals'
 import { CalendarEntriesTable } from '../components/CalendarEntriesTable'
-import { useCalendarEntryActions } from '../hooks'
+import { useCalendarEntryActions, useCalendarRowsQuery } from '../hooks'
 
 export function CalendarHolidaysPage() {
   const [params, setParams] = useSearchParams()
@@ -16,9 +14,13 @@ export function CalendarHolidaysPage() {
   const actions = useCalendarEntryActions()
   const { data: departments = [] } = useDepartments()
 
-  const query = useQuery({
-    queryKey: ['calendar', tab, table.search, table.page, table.pageSize, table.sortDir, table.filters.year],
-    queryFn: () => fetchCalendarRows({ tab, search: table.search, year: table.filters.year, page: table.page, pageSize: table.pageSize, sortDir: table.sortDir })
+  const query = useCalendarRowsQuery({
+    tab,
+    search: table.search,
+    year: table.filters.year,
+    page: table.page,
+    pageSize: table.pageSize,
+    sortDir: table.sortDir,
   })
 
   const rows = query.data?.items ?? []
