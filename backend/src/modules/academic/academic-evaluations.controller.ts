@@ -6,6 +6,10 @@ import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { AcademicService } from './academic.service';
+import { AcademicEvaluationQueryService } from './academic-evaluation-query.service';
+import { AcademicEvaluationReviewService } from './academic-evaluation-review.service';
+import { AcademicEmployerLinkService } from './academic-employer-link.service';
+import { AcademicManualEvaluationService } from './academic-manual-evaluation.service';
 import { FinalizeEvaluationDto } from './dto/finalize-evaluation.dto';
 import { ManualEvaluationDto } from './dto/manual-evaluation.dto';
 import { RequestRevisionDto } from './dto/request-revision.dto';
@@ -15,7 +19,13 @@ import { getAcademicDepartmentId } from './academic-request-context';
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(UserRole.ACADEMIC)
 export class AcademicEvaluationsController {
-  constructor(private readonly academicService: AcademicService) {}
+  constructor(
+    private readonly academicService: AcademicService,
+    private readonly evaluationQueryService: AcademicEvaluationQueryService,
+    private readonly evaluationReviewService: AcademicEvaluationReviewService,
+    private readonly employerLinkService: AcademicEmployerLinkService,
+    private readonly manualEvaluationService: AcademicManualEvaluationService,
+  ) {}
 
   @Get('evaluations')
   async listEvaluations(
@@ -38,7 +48,7 @@ export class AcademicEvaluationsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    return this.academicService.getEvaluationDetail(id, departmentId);
+    return this.evaluationQueryService.getEvaluationDetail(id, departmentId);
   }
 
   @Post('evaluations/:id/finalize')
@@ -49,7 +59,7 @@ export class AcademicEvaluationsController {
     @Body() dto: FinalizeEvaluationDto,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    await this.academicService.finalizeEvaluation(
+    await this.evaluationReviewService.finalizeEvaluation(
       id,
       departmentId,
       req.user!.id,
@@ -66,7 +76,7 @@ export class AcademicEvaluationsController {
     @Body() dto: RequestRevisionDto,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    await this.academicService.requestRevisionEvaluation(
+    await this.evaluationReviewService.requestRevisionEvaluation(
       id,
       departmentId,
       req.user!.id,
@@ -82,7 +92,7 @@ export class AcademicEvaluationsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    return this.academicService.resendEmployerLink(id, departmentId);
+    return this.employerLinkService.resendEmployerLink(id, departmentId);
   }
 
   @Post('evaluations/:id/manual-evaluation')
@@ -93,7 +103,7 @@ export class AcademicEvaluationsController {
     @Body() dto: ManualEvaluationDto,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    return this.academicService.manualEvaluation(
+    return this.manualEvaluationService.manualEvaluation(
       id,
       departmentId,
       req.user!.id,
@@ -108,7 +118,7 @@ export class AcademicEvaluationsController {
     @Res() res: Response,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    const { buffer, filename } = await this.academicService.getSicilFisiScan(
+    const { buffer, filename } = await this.evaluationQueryService.getSicilFisiScan(
       id,
       departmentId,
     );
