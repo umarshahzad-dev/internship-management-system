@@ -49,7 +49,12 @@ export const announcementApi = {
       isActive: item.isActive ?? item._isActive ?? true,
     }))
   },
-  listAdmin: async () => (await api.get<Announcement[]>('/announcements/admin')).data,
+  listAdmin: async () => {
+    const { data } = await api.get<Announcement[] | { items?: Announcement[] } | null | undefined>(
+      '/announcements/admin',
+    )
+    return data == null ? [] : unwrapPaginated(data)
+  },
   create: async (payload: Omit<Announcement, 'id' | 'createdAt' | 'updatedAt'>) => (await api.post<Announcement>('/announcements', payload)).data,
   update: async (id: string, payload: Partial<Omit<Announcement, 'id' | 'createdAt' | 'updatedAt'>>) => (await api.patch<Announcement>(`/announcements/${id}`, payload)).data,
   remove: async (id: string) => { await api.delete(`/announcements/${id}`) },

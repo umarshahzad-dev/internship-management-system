@@ -15,7 +15,6 @@ import { useAuth } from '../../auth'
 import {
   useAdminAnnouncements,
   useDeleteAnnouncement,
-  type Announcement,
 } from '../../announcement'
 import { AcademicAnnouncementFormModal } from '../components/AcademicAnnouncementFormModal'
 import { AcademicAnnouncementsTable } from '../components/AcademicAnnouncementsTable'
@@ -31,9 +30,7 @@ export function AcademicAnnouncementsPage() {
   const [search, setSearch] = useState('')
   const form = useAcademicAnnouncementForm(auth.user?.departmentId)
 
-  const source = Array.isArray(list.data)
-    ? list.data
-    : ((list.data as unknown as { items?: Announcement[] } | undefined)?.items ?? [])
+  const source = list.data ?? []
 
   // Filter for own department and search query
   const items = filterAcademicAnnouncements(

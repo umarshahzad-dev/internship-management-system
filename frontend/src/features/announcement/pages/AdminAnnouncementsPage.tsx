@@ -25,7 +25,6 @@ import {
   useDeleteAnnouncement,
   useUpdateAnnouncement,
 } from '../hooks'
-import type { Announcement } from '../api/announcement.api'
 
 export function AdminAnnouncementsPage() {
   const auth = useAuth()
@@ -42,9 +41,7 @@ export function AdminAnnouncementsPage() {
     updateAnnouncement: update.mutateAsync,
   })
 
-  const source = Array.isArray(list.data)
-    ? list.data
-    : ((list.data as unknown as { items?: Announcement[] } | undefined)?.items ?? [])
+  const source = list.data ?? []
   const items = source.filter(
     (item) =>
       matchesAnnouncementSearch(item, search) &&
