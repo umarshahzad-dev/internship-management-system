@@ -174,7 +174,7 @@ describe('Student Portal Integration Tests', () => {
       await dbClient.query(`DELETE FROM users WHERE email = 'student.withdraw@example.com'`);
       // Restore student.ee1 internship status to CANCELLED
       await dbClient.query(`UPDATE internships SET status = 'CANCELLED' WHERE student_id IN (SELECT id FROM users WHERE email = 'student.ee1@example.com')`);
-      await dbClient.query(`DELETE FROM companies WHERE tax_number IN ('1112223334', '9988776655', '4455667788')`);
+      await dbClient.query(`DELETE FROM companies WHERE tax_number IN ('1112223334', '9988776655', '4455667788', '8877665544')`);
       await dbClient.end();
     }
   });
@@ -434,6 +434,61 @@ describe('Student Portal Integration Tests', () => {
     expect(body.isRemote).toBe(true);
     expect(body.totalWorkingDays).toBeGreaterThanOrEqual(40);
     draftInternshipId = body.id;
+  });
+
+  it('updates a draft to a new company and persists the existing field mapping', async () => {
+    const response = await fetch(
+      `${BASE_URL}/api/v1/student/internships/${draftInternshipId}/draft`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: foreignStudentCookies,
+          'x-csrf-token': foreignStudentCsrfToken,
+        },
+        body: JSON.stringify({
+          newCompany: {
+            name: 'Updated Draft Company',
+            taxNumber: '8877665544',
+            sgkNumber: '',
+            city: 'Konya',
+            address: 'Updated test address',
+            industry: 'Software',
+            phone: '',
+            website: '',
+            contactEmail: 'updated-company@example.test',
+          },
+        }),
+      },
+    );
+
+    expect(response.status).toBe(200);
+
+    const result = await dbClient.query(
+      `SELECT i.company_id, c.name, c.tax_number, c.sgk_number, c.city, c.address,
+              c.industry, c.contact_phone, c.contact_email, c.website,
+              c.is_verified, c.created_by_student_id, u.id AS student_id
+       FROM internships i
+       JOIN companies c ON c.id = i.company_id
+       JOIN users u ON u.id = i.student_id
+       WHERE i.id = $1`,
+      [draftInternshipId],
+    );
+
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]).toMatchObject({
+      name: 'Updated Draft Company',
+      tax_number: '8877665544',
+      sgk_number: null,
+      city: 'Konya',
+      address: 'Updated test address',
+      industry: 'Software',
+      contact_phone: null,
+      contact_email: 'updated-company@example.test',
+      website: null,
+      is_verified: false,
+      created_by_student_id: result.rows[0].student_id,
+    });
   });
 
   it('Q1: Creating a second active internship while one exists returns 409 CONFLICT', async () => {
