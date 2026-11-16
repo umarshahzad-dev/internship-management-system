@@ -6,8 +6,12 @@ import { ToastProvider } from '../../../components/ui'
 import { api } from '../../../lib/api'
 import { SystemConfigsPage } from './SystemConfigsPage'
 
+const departmentMocks = vi.hoisted(() => ({
+  items: [] as Array<{ id: string; name: string }>,
+}))
+
 vi.mock('../../departments/hooks/useDepartments', () => ({
-  useDepartments: () => ({ data: [] }),
+  useDepartments: () => ({ data: departmentMocks.items }),
 }))
 
 function renderSystemConfigsPage(role: 'ADMIN' | 'PUBLIC') {
@@ -24,7 +28,10 @@ function renderSystemConfigsPage(role: 'ADMIN' | 'PUBLIC') {
 }
 
 describe('SystemConfigsPage', () => {
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    departmentMocks.items = []
+  })
 
   it('keeps public configuration read-only', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({
@@ -58,6 +65,56 @@ describe('SystemConfigsPage', () => {
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/system-configs/MAINTENANCE_MODE', {
       value: 'false',
     }))
+    expect(await screen.findByText('Ayar güncellendi.')).toBeInTheDocument()
+  })
+
+  it('preserves department-scoped update method and payload', async () => {
+    departmentMocks.items = [{ id: 'department-1', name: 'Bilgisayar Mühendisliği' }]
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        items: [{ key: 'MAX_INTERNSHIP_DAYS', value: '60', effectiveValue: '55', isOverridden: true }],
+        total: 1,
+      },
+    } as never)
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: {} } as never)
+
+    renderSystemConfigsPage('ADMIN')
+    fireEvent.change(screen.getByLabelText('Kapsam'), { target: { value: 'department-1' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Güncelle' }))
+    expect(screen.getByLabelText('Değer')).toHaveValue('55')
+    fireEvent.change(screen.getByLabelText('Değer'), { target: { value: '50' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }))
+
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith('/system-configs/override', {
+        departmentId: 'department-1',
+        key: 'MAX_INTERNSHIP_DAYS',
+        value: '50',
+      }),
+    )
+    expect(await screen.findByText('Ayar güncellendi.')).toBeInTheDocument()
+  })
+
+  it('preserves department override removal request', async () => {
+    departmentMocks.items = [{ id: 'department-1', name: 'Bilgisayar Mühendisliği' }]
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        items: [{ key: 'MAX_INTERNSHIP_DAYS', value: '60', effectiveValue: '55', isOverridden: true }],
+        total: 1,
+      },
+    } as never)
+    const remove = vi.spyOn(api, 'delete').mockResolvedValue({ data: {} } as never)
+
+    renderSystemConfigsPage('ADMIN')
+    fireEvent.change(screen.getByLabelText('Kapsam'), { target: { value: 'department-1' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Varsayılana Dön' }))
+
+    await waitFor(() =>
+      expect(remove).toHaveBeenCalledWith('/system-configs/override', {
+        params: { departmentId: 'department-1', key: 'MAX_INTERNSHIP_DAYS' },
+      }),
+    )
+    expect(await screen.findByText('Varsayılan ayara dönüldü.')).toBeInTheDocument()
   })
 
   it('preserves maintenance-mode confirmation and stored value', async () => {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import {
   Button,
   ConfirmDialog,
@@ -12,33 +12,21 @@ import {
   PageHeader,
   Panel,
   Select,
-  useToast,
 } from '../../../components/ui'
-import { normalizeApiError } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
 import { useDepartments } from '../../departments'
 import { useTableUrlState } from '../../shared'
-import {
-  fetchSystemConfigs,
-  removeSystemConfigOverride,
-  saveSystemConfig,
-} from '../api/system-configs'
+import { fetchSystemConfigs } from '../api/system-configs'
 import type { SystemConfig } from '../api/system-configs'
 import { SystemConfigsTable } from '../components/SystemConfigsTable'
-import { validateSystemConfigValue } from '../model/system-config-validation'
+import { useSystemConfigActions } from '../hooks'
 
 export function SystemConfigsPage({ role }: { role: 'ADMIN' | 'PUBLIC' | string }) {
   const isAdmin = role === 'ADMIN'
   const table = useTableUrlState()
-  const client = useQueryClient()
   const { data: departments = [] } = useDepartments()
-  const { addToast } = useToast()
 
   const [departmentId, setDepartmentId] = useState('')
-  const [editing, setEditing] = useState<SystemConfig | null>(null)
-  const [value, setValue] = useState('')
-  const [error, setError] = useState('')
-  const [maintenance, setMaintenance] = useState<boolean | null>(null)
 
   const query = useQuery({
     queryKey: [
@@ -67,44 +55,7 @@ export function SystemConfigsPage({ role }: { role: 'ADMIN' | 'PUBLIC' | string 
       .includes(table.search.toLocaleLowerCase('tr-TR')),
   )
 
-  const update = useMutation({
-    mutationFn: async ({ config, next }: { config: SystemConfig; next: string }) =>
-      saveSystemConfig(departmentId, config.key, next),
-    onSuccess: async () => {
-      setEditing(null)
-      setError('')
-      addToast({
-        variant: 'success',
-        title: 'Başarılı',
-        message: 'Ayar güncellendi.',
-      })
-      await client.invalidateQueries({ queryKey: ['system-configs'] })
-    },
-    onError: (err) => {
-      const message = normalizeApiError(err).message
-      setError(message)
-      addToast({ variant: 'error', title: 'Hata', message })
-    },
-  })
-
-  const removeOverride = useMutation({
-    mutationFn: (config: SystemConfig) =>
-      removeSystemConfigOverride(departmentId, config.key),
-    onSuccess: async () => {
-      addToast({
-        variant: 'success',
-        title: 'Başarılı',
-        message: 'Varsayılan ayara dönüldü.',
-      })
-      await client.invalidateQueries({ queryKey: ['system-configs'] })
-    },
-  })
-
-  const open = (row: SystemConfig) => {
-    setEditing(row)
-    setValue(row.effectiveValue ?? row.value ?? row.globalValue ?? '')
-    setError('')
-  }
+  const actions = useSystemConfigActions(departmentId, rows)
 
   const visibleValue = (row: SystemConfig) =>
     row.effectiveValue ?? row.value ?? row.globalValue ?? '—'
@@ -165,72 +116,44 @@ export function SystemConfigsPage({ role }: { role: 'ADMIN' | 'PUBLIC' | string 
             rows={rows}
             isAdmin={isAdmin}
             departmentId={departmentId}
-            maintenance={maintenance}
+            maintenance={actions.maintenance}
             visibleValue={visibleValue}
-            onToggleMaintenance={(row) =>
-              setMaintenance((current) =>
-                !Boolean(current ?? visibleValue(row) === 'true'),
-              )
-            }
-            onEdit={open}
-            onRemoveOverride={(row) => void removeOverride.mutateAsync(row)}
+            onToggleMaintenance={(row) => actions.toggleMaintenance(visibleValue(row))}
+            onEdit={actions.open}
+            onRemoveOverride={actions.remove}
           />
         )}
       </Panel>
 
       <Modal
-        open={Boolean(editing)}
-        title={`${editing?.key ?? ''} güncelle`}
-        onClose={() => setEditing(null)}
+        open={Boolean(actions.editing)}
+        title={`${actions.editing?.key ?? ''} güncelle`}
+        onClose={actions.close}
       >
         <Input
           label="Değer"
-          value={value}
-          onChange={(event) => {
-            setValue(event.target.value)
-            setError('')
-          }}
-          error={error}
+          value={actions.value}
+          onChange={(event) => actions.changeValue(event.target.value)}
+          error={actions.error}
         />
         <Button
           className="mt-4"
-          loading={update.isPending}
-          disabled={Boolean(
-            editing && validateSystemConfigValue(editing.key, value, rows),
-          )}
-          onClick={() => {
-            if (!editing) return
-
-            const problem = validateSystemConfigValue(editing.key, value, rows)
-            if (problem) {
-              setError(problem)
-              return
-            }
-
-            void update.mutateAsync({ config: editing, next: value })
-          }}
+          loading={actions.update.isPending}
+          disabled={Boolean(actions.editing && actions.validationError)}
+          onClick={actions.save}
         >
           Kaydet
         </Button>
       </Modal>
 
       <ConfirmDialog
-        open={maintenance !== null}
+        open={actions.maintenance !== null}
         title="Bakım modu"
         description="Sistemi bakım moduna almak istediğinizden emin misiniz? Tüm kullanıcılar (Yöneticiler hariç) sisteme erişemeyecek."
         confirmLabel="Devam et"
         variant="danger"
-        onCancel={() => setMaintenance(null)}
-        onConfirm={() => {
-          setMaintenance(null)
-          const row = rows.find((item) => item.key === 'MAINTENANCE_MODE')
-          if (row) {
-            void update.mutateAsync({
-              config: row,
-              next: maintenance ? 'true' : 'false',
-            })
-          }
-        }}
+        onCancel={actions.cancelMaintenance}
+        onConfirm={actions.confirmMaintenance}
       />
     </>
   )
