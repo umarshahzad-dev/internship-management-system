@@ -886,6 +886,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
     await client.connect();
 
     let internshipId = '';
+    let triggerInstalled = false;
     const note = 'Verified employer evaluation and academic FAIL finalization.';
     try {
       const seededInternship = await client.query(
@@ -938,7 +939,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
         .map((cookie) => cookie.split(';')[0])
         .join('; ');
 
-      const finalizeResponse = await fetch(
+      const finalize = () => fetch(
         `${BASE_URL}/api/v1/academic/evaluations/${internshipId}/finalize`,
         {
           method: 'POST',
@@ -950,6 +951,54 @@ describe('Academic Integration Tests (Full Flow)', () => {
           body: JSON.stringify({ result: 'FAIL', note }),
         },
       );
+
+      await client.query(`
+        CREATE OR REPLACE FUNCTION fail_academic_finalization_outbox_insert() RETURNS trigger AS $$
+        BEGIN
+          IF NEW.subject = 'Staj Değerlendirme Sonucunuz Açıklandı' THEN
+            RAISE EXCEPTION 'injected academic finalization outbox failure';
+          END IF;
+          RETURN NEW;
+        END;
+        $$ LANGUAGE plpgsql
+      `);
+      await client.query(`
+        CREATE TRIGGER fail_academic_finalization_outbox
+        BEFORE INSERT ON notification_outbox
+        FOR EACH ROW EXECUTE FUNCTION fail_academic_finalization_outbox_insert()
+      `);
+      triggerInstalled = true;
+
+      const failedFinalizeResponse = await finalize();
+      expect(failedFinalizeResponse.status, await failedFinalizeResponse.clone().text()).toBe(500);
+
+      const rolledBackInternship = await client.query(
+        'SELECT status, academic_finalized_at, academic_finalized_by FROM internships WHERE id = $1',
+        [internshipId],
+      );
+      expect(rolledBackInternship.rows[0]).toMatchObject({
+        status: 'PENDING_EVALUATION',
+        academic_finalized_at: null,
+        academic_finalized_by: null,
+      });
+      const rolledBackHistory = await client.query(
+        `SELECT COUNT(*)::int AS count FROM internship_status_history
+         WHERE internship_id = $1 AND reason = $2`,
+        [internshipId, `Sonuç: FAIL - Not: ${note}`],
+      );
+      expect(rolledBackHistory.rows[0].count).toBe(0);
+      const rolledBackOutbox = await client.query(
+        `SELECT COUNT(*)::int AS count FROM notification_outbox
+         WHERE recipient_email = $1 AND subject = $2 AND body LIKE $3`,
+        ['student.ie4@example.com', 'Staj Değerlendirme Sonucunuz Açıklandı', '%BAŞARISIZ (KALDI)%'],
+      );
+      expect(rolledBackOutbox.rows[0].count).toBe(0);
+
+      await client.query('DROP TRIGGER fail_academic_finalization_outbox ON notification_outbox');
+      await client.query('DROP FUNCTION fail_academic_finalization_outbox_insert()');
+      triggerInstalled = false;
+
+      const finalizeResponse = await finalize();
       expect(finalizeResponse.status, await finalizeResponse.clone().text()).toBe(201);
       await expect(finalizeResponse.json()).resolves.toMatchObject({ success: true });
 
@@ -1006,6 +1055,10 @@ describe('Academic Integration Tests (Full Flow)', () => {
       expect(applicationResponse.status).toBe(200);
       await expect(applicationResponse.json()).resolves.toMatchObject({ status: 'REJECTED' });
     } finally {
+      if (triggerInstalled) {
+        await client.query('DROP TRIGGER IF EXISTS fail_academic_finalization_outbox ON notification_outbox');
+        await client.query('DROP FUNCTION IF EXISTS fail_academic_finalization_outbox_insert()');
+      }
       await client.end();
     }
   });
