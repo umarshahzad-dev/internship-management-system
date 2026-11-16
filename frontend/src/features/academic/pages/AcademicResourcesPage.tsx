@@ -1,15 +1,9 @@
-import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { DocumentTitle } from '../../../routes/pages'
 import { AcademicResourceUploadForm } from '../components/AcademicResourceUploadForm'
 import { AcademicResourceList } from '../components/AcademicResourceList'
-import {
-  deleteResource,
-  downloadResource,
-  fetchResources,
-  uploadResource,
-} from '../api'
+import { downloadResource, fetchResources } from '../api'
 import type { ResourceItem } from '../api'
 import {
   PageHeader,
@@ -21,79 +15,17 @@ import {
   ConfirmDialog,
 } from '../../../components/ui'
 import { useToast } from '../../../components/ui/useToast'
+import { useAcademicResourceActions } from '../hooks/useAcademicResourceActions'
 
 export function AcademicResourcesPage() {
-  const queryClient = useQueryClient()
   const { addToast } = useToast()
-
-  const [uploadModalOpen, setUploadModalOpen] = useState(false)
-  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
-
-  // Form states
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [selectedFile, setSelectedFile] = useState<File | null>(null)
-  const [uploadError, setUploadError] = useState<string | null>(null)
+  const actions = useAcademicResourceActions()
 
   // Query resources
   const { data: resources, isLoading, isError, refetch } = useQuery<ResourceItem[]>({
     queryKey: ['academic', 'resources'],
     queryFn: fetchResources,
   })
-
-  // Upload mutation
-  const uploadMutation = useMutation({
-    mutationFn: async () => {
-      if (!selectedFile) throw new Error('Dosya seçilmedi')
-      const formData = new FormData()
-      formData.append('title', title.trim())
-      if (description.trim()) {
-        formData.append('description', description.trim())
-      }
-      formData.append('file', selectedFile)
-
-      await uploadResource(formData)
-    },
-    onSuccess: () => {
-      addToast({ title: 'Dosya Yüklendi', message: 'Yardımcı kaynak başarıyla eklendi.', variant: 'success' })
-      queryClient.invalidateQueries({ queryKey: ['academic', 'resources'] })
-      setUploadModalOpen(false)
-      setTitle('')
-      setDescription('')
-      setSelectedFile(null)
-      setUploadError(null)
-    },
-    onError: (err: any) => {
-      addToast({ title: 'Yükleme Başarısız', message: err.message || 'Dosya yüklenemedi.', variant: 'error' })
-    },
-  })
-
-  // Delete mutation
-  const deleteMutation = useMutation({
-    mutationFn: deleteResource,
-    onSuccess: () => {
-      addToast({ title: 'Silindi', message: 'Dosya başarıyla silindi.', variant: 'success' })
-      queryClient.invalidateQueries({ queryKey: ['academic', 'resources'] })
-      setDeleteConfirmId(null)
-    },
-    onError: (err: any) => {
-      addToast({ title: 'Hata', message: err.message || 'Silme işlemi yapılamadı.', variant: 'error' })
-    },
-  })
-
-  const handleUploadSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!title.trim()) {
-      setUploadError('Lütfen bir doküman başlığı giriniz.')
-      return
-    }
-    if (!selectedFile) {
-      setUploadError('Lütfen yüklenecek dosyayı seçiniz.')
-      return
-    }
-    setUploadError(null)
-    uploadMutation.mutate()
-  }
 
   const handleDownload = async (id: string, fileName: string) => {
     try {
@@ -125,13 +57,7 @@ export function AcademicResourcesPage() {
           />
           <Button
             variant="primary"
-            onClick={() => {
-              setTitle('')
-              setDescription('')
-              setSelectedFile(null)
-              setUploadError(null)
-              setUploadModalOpen(true)
-            }}
+            onClick={actions.openUploadModal}
             className="flex items-center gap-1.5 shrink-0"
           >
             <Plus className="h-4 w-4" />
@@ -156,7 +82,7 @@ export function AcademicResourcesPage() {
           ) : (
             <AcademicResourceList
               resources={resources ?? []}
-              onDelete={setDeleteConfirmId}
+              onDelete={actions.setDeleteConfirmId}
               onDownload={(id, title) => void handleDownload(id, title)}
             />
           )}
@@ -165,29 +91,31 @@ export function AcademicResourcesPage() {
 
       {/* UPLOAD MODAL */}
       <AcademicResourceUploadForm
-        open={uploadModalOpen}
-        onClose={() => setUploadModalOpen(false)}
-        title={title}
-        description={description}
-        selectedFile={selectedFile}
-        uploadError={uploadError}
-        isUploading={uploadMutation.isPending}
-        onTitleChange={setTitle}
-        onDescriptionChange={setDescription}
-        onFileChange={setSelectedFile}
-        onSubmit={handleUploadSubmit}
+        open={actions.uploadModalOpen}
+        onClose={actions.closeUploadModal}
+        title={actions.title}
+        description={actions.description}
+        selectedFile={actions.selectedFile}
+        uploadError={actions.uploadError}
+        isUploading={actions.uploadMutation.isPending}
+        onTitleChange={actions.setTitle}
+        onDescriptionChange={actions.setDescription}
+        onFileChange={actions.setSelectedFile}
+        onSubmit={actions.handleUploadSubmit}
       />
 
       {/* DELETE CONFIRM */}
       <ConfirmDialog
-        open={Boolean(deleteConfirmId)}
+        open={Boolean(actions.deleteConfirmId)}
         title="Dokümanı Sil"
         description="Bu dosyayı silmek istediğinize emin misiniz? Öğrenciler artık bu dosyayı indiremeyecektir."
         confirmLabel="Evet, Sil"
         cancelLabel="Vazgeç"
         variant="danger"
-        onConfirm={() => deleteConfirmId && deleteMutation.mutate(deleteConfirmId)}
-        onCancel={() => setDeleteConfirmId(null)}
+        onConfirm={() =>
+          actions.deleteConfirmId && actions.deleteMutation.mutate(actions.deleteConfirmId)
+        }
+        onCancel={actions.closeDeleteConfirm}
       />
     </>
   )

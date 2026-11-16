@@ -25,7 +25,7 @@ function renderPage() {
     defaultOptions: { queries: { retry: false } },
   })
 
-  return render(
+  const rendered = render(
     <QueryClientProvider client={queryClient}>
       <ToastContext.Provider
         value={{ addToast: mocks.addToast, dismissToast: vi.fn() }}
@@ -36,6 +36,8 @@ function renderPage() {
       </ToastContext.Provider>
     </QueryClientProvider>,
   )
+
+  return { ...rendered, queryClient }
 }
 
 describe('AcademicResourcesPage', () => {
@@ -48,7 +50,8 @@ describe('AcademicResourcesPage', () => {
   })
 
   it('validates an upload and preserves the trimmed multipart fields and success effects', async () => {
-    renderPage()
+    const { queryClient } = renderPage()
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
     fireEvent.click(screen.getByRole('button', { name: 'Yeni Dosya Yükle' }))
 
     const dialog = screen.getByRole('dialog')
@@ -79,6 +82,11 @@ describe('AcademicResourcesPage', () => {
       message: 'Yardımcı kaynak başarıyla eklendi.',
       variant: 'success',
     })
+    await waitFor(() =>
+      expect(invalidateQueries).toHaveBeenCalledWith({
+        queryKey: ['academic', 'resources'],
+      }),
+    )
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
@@ -91,7 +99,8 @@ describe('AcademicResourcesPage', () => {
         sizeBytes: 1024 * 1024,
       },
     ])
-    renderPage()
+    const { queryClient } = renderPage()
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
 
     expect(await screen.findByText('Staj Kılavuzu')).toBeVisible()
     expect(screen.getByText('Öğrenci için yardımcı doküman')).toBeVisible()
@@ -104,5 +113,10 @@ describe('AcademicResourcesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Evet, Sil' }))
 
     await waitFor(() => expect(mocks.deleteResource.mock.calls[0]?.[0]).toBe('resource-1'))
+    await waitFor(() =>
+      expect(invalidateQueries).toHaveBeenCalledWith({
+        queryKey: ['academic', 'resources'],
+      }),
+    )
   })
 })
