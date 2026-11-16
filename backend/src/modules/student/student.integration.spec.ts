@@ -509,4 +509,41 @@ describe('Student Portal Integration Tests', () => {
       expect(readRes.status).toBe(201);
     }
   });
+
+  it('application form route returns a PDF to its owner and denies another student', async () => {
+    const previous = await dbClient.query(
+      'SELECT status FROM internships WHERE id = $1',
+      [draftInternshipId],
+    );
+    expect(previous.rows[0]?.status).toBe('DRAFT');
+
+    await dbClient.query(
+      "UPDATE internships SET status = 'PENDING_COMMISSION' WHERE id = $1",
+      [draftInternshipId],
+    );
+
+    try {
+      const ownerResponse = await fetch(
+        `${BASE_URL}/api/v1/internships/${draftInternshipId}/application-form`,
+        { headers: { Cookie: foreignStudentCookies } },
+      );
+      expect(ownerResponse.status).toBe(200);
+      expect(ownerResponse.headers.get('content-type')).toContain('application/pdf');
+      expect(ownerResponse.headers.get('content-disposition')).toBe(
+        'attachment; filename="basvuru_formu.pdf"',
+      );
+      expect(Buffer.from(await ownerResponse.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-');
+
+      const otherStudentResponse = await fetch(
+        `${BASE_URL}/api/v1/internships/${draftInternshipId}/application-form`,
+        { headers: { Cookie: studentCookies } },
+      );
+      expect(otherStudentResponse.status).toBe(403);
+    } finally {
+      await dbClient.query(
+        'UPDATE internships SET status = $2 WHERE id = $1',
+        [draftInternshipId, previous.rows[0].status],
+      );
+    }
+  });
 });
