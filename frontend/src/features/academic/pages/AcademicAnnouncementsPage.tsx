@@ -9,8 +9,6 @@ import {
   PageHeader,
   Panel,
   Select,
-  Table,
-  Badge,
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
 import { useAuth } from '../../auth'
@@ -20,6 +18,7 @@ import {
   type Announcement,
 } from '../../announcement'
 import { AcademicAnnouncementFormModal } from '../components/AcademicAnnouncementFormModal'
+import { AcademicAnnouncementsTable } from '../components/AcademicAnnouncementsTable'
 import { useAcademicAnnouncementForm } from '../hooks/useAcademicAnnouncementForm'
 import { filterAcademicAnnouncements } from '../model/announcement-filters'
 
@@ -43,51 +42,6 @@ export function AcademicAnnouncementsPage() {
     form.active,
     auth.user?.departmentId,
   )
-
-  const columns = [
-    {
-      key: 'title',
-      header: 'BAŞLIK',
-      render: (item: Announcement) => (
-        <div>
-          <p className="font-semibold text-gray-900">{item.title}</p>
-          <p className="text-xs text-gray-500 line-clamp-1">{item.content}</p>
-        </div>
-      ),
-    },
-    {
-      key: 'createdAt',
-      header: 'YAYIN TARİHİ',
-      render: (item: Announcement) => (
-        <span className="text-xs text-gray-600 tabular-nums">
-          {item.createdAt ? new Date(item.createdAt).toLocaleDateString('tr-TR') : '—'}
-        </span>
-      ),
-    },
-    {
-      key: 'isActive',
-      header: 'DURUM',
-      render: (item: Announcement) => (
-        <Badge variant={item.isActive !== false ? 'success' : 'neutral'}>
-          {item.isActive !== false ? 'Yayında' : 'Taslak'}
-        </Badge>
-      ),
-    },
-    {
-      key: 'actions',
-      header: 'İŞLEMLER',
-      render: (item: Announcement) => (
-        <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => form.open(item)}>
-            Düzenle
-          </Button>
-          <Button variant="danger" onClick={() => setDeleting(item.id)}>
-            Sil
-          </Button>
-        </div>
-      ),
-    },
-  ]
 
   return (
     <>
@@ -145,7 +99,11 @@ export function AcademicAnnouncementsPage() {
             />
           ) : (
             <div className="mt-4 space-y-4">
-              <Table columns={columns} data={items} />
+              <AcademicAnnouncementsTable
+                items={items}
+                onEdit={form.open}
+                onDelete={setDeleting}
+              />
             </div>
           )}
         </Panel>

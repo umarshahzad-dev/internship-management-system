@@ -146,4 +146,23 @@ describe('AcademicAnnouncementsPage', () => {
       })
     })
   })
+
+  it('keeps announcement deletion behind confirmation and leaves cancel side-effect free', async () => {
+    renderPage()
+    const row = screen.getByRole('row', { name: /Üniversite duyurusu/ })
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Sil' }))
+    const firstDialog = screen.getByRole('dialog')
+    expect(within(firstDialog).getByRole('heading', { name: 'Duyuruyu Sil' })).toBeVisible()
+    fireEvent.click(within(firstDialog).getByRole('button', { name: 'Vazgeç' }))
+    expect(mocks.remove).not.toHaveBeenCalled()
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Sil' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sil' }))
+
+    await waitFor(() => {
+      expect(mocks.remove).toHaveBeenCalledWith('university-active')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+  })
 })
