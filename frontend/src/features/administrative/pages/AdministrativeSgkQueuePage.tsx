@@ -1,18 +1,12 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
 import { Button, DataToolbar, DocumentPreviewModal, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Select } from '../../../components/ui'
-import { downloadBlob } from '../../../lib/download-blob'
 import { DocumentTitle } from '../../../routes/pages'
 import { AdministrativeSgkQueueTable, type SgkQueueItem } from '../components/AdministrativeSgkQueueTable'
 import { SgkProcessingModal } from '../components/SgkProcessingModal'
 import { matchesAdministrativeSgkSearch } from '../model/administrative-sgk-search'
-import {
-  exportAdministrativeSgkQueue,
-  fetchSgkDocument,
-} from '../../sgk'
-import { useAdministrativeSgkQueue } from '../hooks'
+import { useAdministrativeSgkQueue, useAdministrativeSgkQueueActions } from '../hooks'
 
 const statusOptions = [
   { value: '', label: 'Tümü' },
@@ -22,16 +16,22 @@ const statusOptions = [
 ]
 
 export function AdministrativeSgkQueuePage() {
-  const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const [search, setSearch] = useState(() => searchParams.get('q') || '')
   const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || 'PENDING')
   const [page, setPage] = useState(1)
   const pageSize = 15
-  const [downloading, setDownloading] = useState(false)
-  const [selectedRow, setSelectedRow] = useState<SgkQueueItem | null>(null)
-  const [modalOpen, setModalOpen] = useState(false)
   const [previewRow, setPreviewRow] = useState<SgkQueueItem | null>(null)
+  const {
+    downloading,
+    selectedRow,
+    modalOpen,
+    downloadExcel,
+    downloadDocument,
+    openCompletionModal,
+    closeCompletionModal,
+    refreshQueue,
+  } = useAdministrativeSgkQueueActions()
 
   const query = useAdministrativeSgkQueue<SgkQueueItem>()
 
@@ -47,37 +47,6 @@ export function AdministrativeSgkQueuePage() {
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize))
   const paginatedRows = filteredRows.slice((page - 1) * pageSize, page * pageSize)
 
-  const handleDownloadExcel = async () => {
-    setDownloading(true)
-    try {
-      const blob = await exportAdministrativeSgkQueue()
-      downloadBlob(blob, 'KTUN_SGK_Kuyrugu.xlsx')
-    } catch {
-      // Handled via standard API error normalization
-    } finally {
-      setDownloading(false)
-    }
-  }
-
-  const handleDownloadDocument = async (id: string, studentName?: string) => {
-    try {
-      const blob = await fetchSgkDocument(id)
-      const safeName = (studentName || 'ogrenci').replace(/\s+/g, '_')
-      downloadBlob(blob, `SGK_Ise_Giris_${safeName}.pdf`)
-    } catch {
-      // Error downloading document
-    }
-  }
-
-  const handleOpenModal = (row: SgkQueueItem) => {
-    setSelectedRow(row)
-    setModalOpen(true)
-  }
-
-  const handleRefresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ['sgk'] })
-  }
-
   return (
     <>
       <DocumentTitle title="SGK İşlemleri" />
@@ -91,7 +60,7 @@ export function AdministrativeSgkQueuePage() {
             variant="secondary"
             loading={downloading}
             disabled={downloading || filteredRows.length === 0}
-            onClick={() => void handleDownloadExcel()}
+            onClick={() => void downloadExcel()}
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             <span>SGK Listesini İndir (Excel)</span>
@@ -150,10 +119,10 @@ export function AdministrativeSgkQueuePage() {
             <div className="mt-4 overflow-x-auto">
               <AdministrativeSgkQueueTable
                 rows={paginatedRows}
-                onComplete={handleOpenModal}
+                onComplete={openCompletionModal}
                 onPreview={setPreviewRow}
                 onDownloadDocument={(row) =>
-                  void handleDownloadDocument(row.id, row.studentName)
+                  void downloadDocument(row.id, row.studentName)
                 }
               />
             </div>
@@ -170,8 +139,8 @@ export function AdministrativeSgkQueuePage() {
       <SgkProcessingModal
         open={modalOpen}
         row={selectedRow}
-        onClose={() => setModalOpen(false)}
-        onSuccess={handleRefresh}
+        onClose={closeCompletionModal}
+        onSuccess={refreshQueue}
       />
       <DocumentPreviewModal
         open={Boolean(previewRow)}

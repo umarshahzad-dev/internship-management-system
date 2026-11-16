@@ -3,6 +3,7 @@ export { useAdministrativeDashboardActions } from './useAdministrativeDashboardA
 export type { AdministrativeDashboardRow } from './useAdministrativeDashboardActions'
 export { useAdministrativeInternshipArchiveActions } from './useAdministrativeInternshipArchiveActions'
 export { useAdministrativeInternshipArchive } from './useAdministrativeInternshipArchive'
+export { useAdministrativeSgkQueueActions } from './useAdministrativeSgkQueueActions'
 export {
   useAdministrativeAnnouncements,
   useAdministrativeCompanyDirectory,
