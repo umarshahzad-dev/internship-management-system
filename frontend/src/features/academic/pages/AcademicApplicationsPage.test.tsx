@@ -30,7 +30,7 @@ function renderPage() {
 }
 
 function mockApplicationReads() {
-  vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+  return vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
     if (url === '/academic/applications') {
       return {
         data: {
@@ -92,11 +92,13 @@ describe('AcademicApplicationsPage actions', () => {
   })
 
   it('approves the selected application and keeps the existing feedback and cache invalidations', async () => {
-    mockApplicationReads()
+    const get = mockApplicationReads()
     const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
     const { queryClient } = renderPage()
     const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
 
+    expect(await screen.findByText('Zeynep Kaya')).toBeInTheDocument()
+    expect(get).not.toHaveBeenCalledWith('/academic/applications/application-1')
     fireEvent.click(await screen.findByRole('button', { name: /İncele/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Onayla' }))
 

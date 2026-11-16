@@ -1,12 +1,10 @@
 import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { normalizeApiError } from '../../../lib/api'
 import {
   approveApplication,
   downloadApplicationDocument,
-  fetchApplication,
-  fetchApplications,
   rejectApplication,
   requestApplicationRevision,
 } from '../api'
@@ -27,6 +25,7 @@ import { useToast } from '../../../components/ui/useToast'
 import { AcademicApplicationDetailModal } from '../components/AcademicApplicationDetailModal'
 import { AcademicApplicationReasonModal } from '../components/AcademicApplicationReasonModal'
 import { AcademicApplicationsTable } from '../components/AcademicApplicationsTable'
+import { useAcademicApplicationDetail, useAcademicApplications } from '../hooks'
 
 export function AcademicApplicationsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -53,26 +52,13 @@ export function AcademicApplicationsPage() {
   const [reasonText, setReasonText] = useState('')
   const [reasonError, setReasonError] = useState<string | null>(null)
 
-  // Fetch applications list
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['academic', 'applications', activeStatus, search, page],
-    queryFn: () => fetchApplications({
-      status: activeStatus,
-      search: search.trim() || undefined,
-      page,
-      limit: pageSize,
-    }),
-  })
-
-  // Fetch single application detail
-  const detailQuery = useQuery({
-    queryKey: ['academic', 'application', selectedAppId],
-    queryFn: async () => {
-      if (!selectedAppId) return null
-      return fetchApplication(selectedAppId)
-    },
-    enabled: Boolean(selectedAppId),
-  })
+  const { data, isLoading, isError, refetch } = useAcademicApplications(
+    activeStatus,
+    search,
+    page,
+    pageSize,
+  )
+  const detailQuery = useAcademicApplicationDetail(selectedAppId)
 
 
 
