@@ -14,18 +14,22 @@ import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
-import { StudentService } from './student.service';
+import { StudentProfileService } from './student-profile.service';
+import { StudentNotificationsService } from './student-notifications.service';
 import { UpdateStudentProfileDto } from './dto/student.dto';
 
 @Controller('student')
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(UserRole.STUDENT)
 export class StudentAccountController {
-  constructor(private readonly studentService: StudentService) {}
+  constructor(
+    private readonly studentProfileService: StudentProfileService,
+    private readonly studentNotificationsService: StudentNotificationsService,
+  ) {}
 
   @Get('profile')
   async getProfile(@Req() req: AuthenticatedRequest) {
-    return this.studentService.getProfile(req.user!.id);
+    return this.studentProfileService.getProfile(req.user!.id);
   }
 
   @Patch('profile')
@@ -34,12 +38,12 @@ export class StudentAccountController {
     @Req() req: AuthenticatedRequest,
     @Body() dto: UpdateStudentProfileDto,
   ) {
-    return this.studentService.updateProfile(req.user!.id, dto);
+    return this.studentProfileService.updateProfile(req.user!.id, dto);
   }
 
   @Get('notifications')
   async getNotifications(@Req() req: AuthenticatedRequest) {
-    return this.studentService.getNotifications(req.user!.id);
+    return this.studentNotificationsService.getNotifications(req.user!.id);
   }
 
   @Post('notifications/:id/read')
@@ -48,6 +52,6 @@ export class StudentAccountController {
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return this.studentService.markNotificationRead(id, req.user!.id);
+    return this.studentNotificationsService.markNotificationRead(id, req.user!.id);
   }
 }
