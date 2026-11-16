@@ -13,6 +13,8 @@ describe('Academic Integration Tests (Full Flow)', () => {
 
   let computerInternshipId = '';
   let electricalInternshipId = '';
+  let ownedDocumentTypeId = '';
+  const ownedDocumentTypeName = `IMAS-IT-OWNER-CHECK-${Date.now()}`;
 
   it('1. Login as academic@example.com (Computer Dept Academic)', async () => {
     const res = await fetch(`${BASE_URL}/api/v1/auth/login`, {
@@ -89,6 +91,69 @@ describe('Academic Integration Tests (Full Flow)', () => {
     if (body.items.length > 0) {
       electricalInternshipId = body.items[0].id;
     }
+  });
+
+  it('3c. Academic creates a document type in its own department', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/academic/document-types`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: academicCookies,
+        'x-csrf-token': academicCsrfToken,
+      },
+      body: JSON.stringify({
+        name: ownedDocumentTypeName,
+        source: 'EXTERNAL_UPLOAD',
+        allowedFormats: ['pdf'],
+        maxSizeMb: 5,
+        isRequired: false,
+        displayOrder: 999,
+      }),
+    });
+
+    expect([200, 201]).toContain(res.status);
+    const body = await res.json();
+    expect(body.name).toBe(ownedDocumentTypeName);
+    ownedDocumentTypeId = body.id;
+    expect(ownedDocumentTypeId).toBeTruthy();
+  });
+
+  it('3d. Foreign department cannot update another department document type', async () => {
+    expect(ownedDocumentTypeId).toBeTruthy();
+    const res = await fetch(`${BASE_URL}/api/v1/academic/document-types/${ownedDocumentTypeId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: foreignCookies,
+        'x-csrf-token': foreignCsrfToken,
+      },
+      body: JSON.stringify({ name: `${ownedDocumentTypeName}-FOREIGN-UPDATE` }),
+    });
+
+    expect(res.status).toBe(404);
+  });
+
+  it('3e. Foreign department cannot delete another department document type', async () => {
+    expect(ownedDocumentTypeId).toBeTruthy();
+    const res = await fetch(`${BASE_URL}/api/v1/academic/document-types/${ownedDocumentTypeId}`, {
+      method: 'DELETE',
+      headers: {
+        Cookie: foreignCookies,
+        'x-csrf-token': foreignCsrfToken,
+      },
+    });
+
+    expect(res.status).toBe(404);
+  });
+
+  it('3f. Owner still sees the unchanged document type after foreign attempts', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/academic/document-types`, {
+      headers: { Cookie: academicCookies },
+    });
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toContainEqual(expect.objectContaining({ id: ownedDocumentTypeId, name: ownedDocumentTypeName }));
   });
 
   it('4. C2: Cross-dept academic tries to GET /api/v1/academic/applications/:id for foreign internship -> 403', async () => {
