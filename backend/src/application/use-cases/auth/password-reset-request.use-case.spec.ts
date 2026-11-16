@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { createHash } from 'crypto';
 import { PasswordResetRequestUseCase } from './password-reset-request.use-case';
 
 describe('PasswordResetRequestUseCase', () => {
@@ -58,6 +59,13 @@ describe('PasswordResetRequestUseCase', () => {
     await useCase.execute({ email: 'student@example.com' });
 
     expect(passwordResetTokenRepository.create).toHaveBeenCalled();
+    const savedToken = passwordResetTokenRepository.create.mock.calls[0][0];
+    const resetLink = emailSender.send.mock.calls[0][0].html;
+    const plainToken = resetLink.match(/token=([a-f0-9]+)/)?.[1];
+    expect(plainToken).toBeDefined();
+    expect(savedToken.tokenHash).toBe(
+      createHash('sha256').update(plainToken).digest('hex'),
+    );
     expect(emailSender.send).toHaveBeenCalled();
   });
 

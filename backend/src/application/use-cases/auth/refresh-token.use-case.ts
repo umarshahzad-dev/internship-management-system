@@ -9,7 +9,7 @@ import { IJwtService } from '../../ports/jwt.service.port';
 import { IDateProvider } from '../../ports/date-provider.port';
 import { IConfigProvider } from '../../ports/config-provider.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
-import { hashRefreshToken } from './hash-refresh-token';
+import { hashAuthToken } from './hash-auth-token';
 
 export interface RefreshTokenInput {
   refreshToken: string;
@@ -32,7 +32,7 @@ export class RefreshTokenUseCase {
   ) {}
 
   async execute(input: RefreshTokenInput): Promise<RefreshTokenResult> {
-    const tokenHash = hashRefreshToken(input.refreshToken);
+    const tokenHash = hashAuthToken(input.refreshToken);
     const existingToken =
       await this.refreshTokenRepository.findByTokenHash(tokenHash);
     if (!existingToken) {
@@ -102,7 +102,7 @@ export class RefreshTokenUseCase {
     });
 
     const refreshTokenPlain = this.tokenGenerator.generateRandomToken(32);
-    const refreshTokenHash = hashRefreshToken(refreshTokenPlain);
+    const refreshTokenHash = hashAuthToken(refreshTokenPlain);
     const refreshTokenLifetimeSeconds = await this.config.get<number>(
       'auth.refresh_token_lifetime_seconds',
       7 * 24 * 60 * 60,

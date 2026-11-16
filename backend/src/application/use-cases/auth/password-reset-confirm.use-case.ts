@@ -1,5 +1,5 @@
-import { createHash } from 'crypto';
 import { Password } from '../../../domain/value-objects/password.vo';
+import { hashAuthToken } from './hash-auth-token';
 import { IPasswordResetTokenRepository } from '../../ports/password-reset-token.repository.port';
 import { IUserRepository } from '../../ports/user.repository.port';
 import { IPasswordHasher } from '../../ports/password-hasher.port';
@@ -24,7 +24,7 @@ export class PasswordResetConfirmUseCase {
   ) {}
 
   async execute(input: PasswordResetConfirmInput): Promise<void> {
-    const tokenHash = createHash('sha256').update(input.token).digest('hex');
+    const tokenHash = hashAuthToken(input.token);
     const resetToken =
       await this.passwordResetTokenRepository.findByTokenHash(tokenHash);
     if (

@@ -1,4 +1,5 @@
-import { randomUUID, createHash } from 'crypto';
+import { randomUUID } from 'crypto';
+import { hashAuthToken } from './hash-auth-token';
 import { PasswordResetToken } from '../../../domain/entities/password-reset-token.entity';
 import { Email } from '../../../domain/value-objects/email.vo';
 import { IUserRepository } from '../../ports/user.repository.port';
@@ -32,7 +33,7 @@ export class PasswordResetRequestUseCase {
     const now = this.dateProvider.now();
     const plainToken =
       randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
-    const tokenHash = createHash('sha256').update(plainToken).digest('hex');
+    const tokenHash = hashAuthToken(plainToken);
     const lifetimeSeconds = await this.config.get<number>(
       'auth.password_reset_lifetime_seconds',
       3600,

@@ -14,7 +14,7 @@ import { IRefreshTokenRepository } from '../../ports/refresh-token.repository.po
 import { IDateProvider } from '../../ports/date-provider.port';
 import { IConfigProvider } from '../../ports/config-provider.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
-import { hashRefreshToken } from './hash-refresh-token';
+import { hashAuthToken } from './hash-auth-token';
 
 export interface LoginInput {
   email: string;
@@ -163,7 +163,7 @@ export class LoginUseCase {
     });
 
     const refreshTokenPlain = this.tokenGenerator.generateRandomToken(32);
-    const refreshTokenHash = hashRefreshToken(refreshTokenPlain);
+    const refreshTokenHash = hashAuthToken(refreshTokenPlain);
     const refreshTokenLifetimeSeconds = await this.config.get<number>(
       'auth.refresh_token_lifetime_seconds',
       7 * 24 * 60 * 60,
