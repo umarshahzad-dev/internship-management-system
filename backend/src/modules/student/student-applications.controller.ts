@@ -18,13 +18,17 @@ import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { StudentService } from './student.service';
+import { StudentApplicationDocumentService } from './student-application-document.service';
 import { CreateDraftInternshipDto, UpdateDraftInternshipDto } from './dto/student.dto';
 
 @Controller('student')
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(UserRole.STUDENT)
 export class StudentApplicationsController {
-  constructor(private readonly studentService: StudentService) {}
+  constructor(
+    private readonly studentService: StudentService,
+    private readonly applicationDocumentService: StudentApplicationDocumentService,
+  ) {}
 
   @Post('internships/draft')
   @UseGuards(CsrfGuard)
@@ -54,7 +58,7 @@ export class StudentApplicationsController {
     @Body('documentTypeId') documentTypeId: string,
     @UploadedFile() file: Express.Multer.File,
   ) {
-    return this.studentService.uploadDocument(
+    return this.applicationDocumentService.uploadDocument(
       id,
       req.user!.id,
       documentTypeId,
@@ -69,7 +73,7 @@ export class StudentApplicationsController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Param('documentId', new ParseUUIDPipe()) documentId: string,
   ) {
-    return this.studentService.deleteDocument(id, req.user!.id, documentId);
+    return this.applicationDocumentService.deleteDocument(id, req.user!.id, documentId);
   }
 
   @Post('internships/:id/submit')
