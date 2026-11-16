@@ -510,6 +510,84 @@ describe('Academic Integration Tests (Full Flow)', () => {
     }
   });
 
+  it('8. Existing completed internships accept an evaluation revision request', async () => {
+    const applicationsResponse = await fetch(`${BASE_URL}/api/v1/academic/applications?status=ALL`, {
+      headers: { Cookie: academicCookies },
+    });
+
+    expect(applicationsResponse.status).toBe(200);
+    const applications = await applicationsResponse.json();
+    const completed = applications.items.find((item: any) => item.status === 'COMPLETED');
+    expect(completed).toBeTruthy();
+    const reason = 'Please revise the completed internship logbook records.';
+
+    const revisionResponse = await fetch(
+      `${BASE_URL}/api/v1/academic/evaluations/${completed.id}/request-revision`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: academicCookies,
+          'x-csrf-token': academicCsrfToken,
+        },
+        body: JSON.stringify({ reason }),
+      },
+    );
+
+    expect(revisionResponse.status).toBe(201);
+    await expect(revisionResponse.json()).resolves.toMatchObject({ success: true });
+
+    const updatedResponse = await fetch(`${BASE_URL}/api/v1/academic/applications/${completed.id}`, {
+      headers: { Cookie: academicCookies },
+    });
+    expect(updatedResponse.status).toBe(200);
+    await expect(updatedResponse.json()).resolves.toMatchObject({ status: 'REVISION_REQUESTED' });
+
+    const { Client } = await import('pg');
+    const client = new Client({
+      host: process.env.DB_HOST || '127.0.0.1',
+      port: Number(process.env.DB_PORT) || 5432,
+      user: process.env.DB_USER || 'postgres',
+      password: process.env.DB_PASSWORD || 'postgres',
+      database: process.env.DB_NAME || 'imas',
+    });
+    await client.connect();
+    try {
+      const history = await client.query(
+        `SELECT from_status, to_status, reason, changed_by
+         FROM internship_status_history
+         WHERE internship_id = $1 AND reason = $2
+         ORDER BY changed_at DESC LIMIT 1`,
+        [completed.id, reason],
+      );
+      expect(history.rows[0]).toMatchObject({
+        from_status: 'COMPLETED',
+        to_status: 'REVISION_REQUESTED',
+        reason,
+      });
+      expect(history.rows[0].changed_by).toBeTruthy();
+
+      const logs = await client.query(
+        `SELECT COUNT(*)::int AS total,
+                COUNT(*) FILTER (WHERE revision_requested)::int AS requested
+         FROM daily_logs WHERE internship_id = $1`,
+        [completed.id],
+      );
+      expect(logs.rows[0].total).toBeGreaterThan(0);
+      expect(logs.rows[0].requested).toBe(logs.rows[0].total);
+
+      const notification = await client.query(
+        `SELECT COUNT(*)::int AS count
+         FROM notification_outbox
+         WHERE subject = $1 AND body LIKE $2`,
+        ['Staj Günlükleri İçin Düzeltme Talebi', `%${reason}%`],
+      );
+      expect(notification.rows[0].count).toBeGreaterThan(0);
+    } finally {
+      await client.end();
+    }
+  });
+
   afterAll(async () => {
     try {
       const { Client } = await import('pg');
