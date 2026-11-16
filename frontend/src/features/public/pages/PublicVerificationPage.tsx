@@ -45,23 +45,12 @@ export function PublicVerificationPage() {
     )
   }
 
-  const raw = query.data as any
-  const isValid = raw.valid ?? raw.isValid ?? false
-  const studentName = raw.student?.name ?? raw.studentName ?? ''
-  const studentNumber = raw.student?.number ?? raw.studentNumber ?? ''
-  const companyName = raw.internship?.company ?? raw.companyName ?? ''
-  const startDate = raw.internship?.startDate ?? raw.startDate ?? ''
-  const endDate = raw.internship?.endDate ?? raw.endDate ?? ''
-  const university = raw.university ?? 'Konya Teknik Üniversitesi'
-  const faculty = raw.faculty ?? 'Mühendislik ve Doğa Bilimleri Fakültesi'
-  const department = raw.department ?? 'Bölüm Başkanlığı'
-  const audit = raw.audit ?? {
-    uuid: raw.internshipId ?? '',
-    studentDeclarationAt: null,
-    employerApprovalAt: raw.employerApprovalTimestamp ?? null,
-    commissionApprovalAt: raw.commissionApprovalTimestamp ?? null,
-    finalizationAt: raw.employerLogsApprovedAt ?? null,
-  }
+  const { valid: isValid, student, internship, university, faculty, department, audit } = query.data
+  const studentName = student.name
+  const studentNumber = student.number
+  const companyName = internship.company
+  const startDate = internship.startDate
+  const endDate = internship.endDate
 
   return (
     <main className="mx-auto max-w-xl p-4 sm:p-6">
