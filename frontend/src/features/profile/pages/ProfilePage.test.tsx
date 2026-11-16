@@ -132,4 +132,29 @@ describe('ProfilePage', () => {
     expect(screen.getByLabelText('Yeni Şifre')).toHaveValue('')
     expect(screen.getByLabelText('Yeni Şifre (Tekrar)')).toHaveValue('')
   })
+
+  it('shows the existing API error and keeps the password modal open after failure', async () => {
+    mockCurrentProfile()
+    vi.spyOn(auth, 'changePassword').mockRejectedValue({
+      code: 'API_ERROR',
+      message: 'Current password is incorrect',
+      status: 400,
+    })
+    renderPage()
+
+    await screen.findByText('Ada Yılmaz')
+    fireEvent.click(screen.getByRole('button', { name: 'Şifre Değiştir' }))
+    fireEvent.change(screen.getByLabelText('Mevcut Şifre'), { target: { value: 'wrong-password' } })
+    fireEvent.change(screen.getByLabelText('Yeni Şifre'), { target: { value: 'new-password-1' } })
+    fireEvent.change(screen.getByLabelText('Yeni Şifre (Tekrar)'), {
+      target: { value: 'new-password-1' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Şifreyi Güncelle' }))
+
+    expect(await screen.findByText('Current password is incorrect')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Şifreyi Güncelle' })).toBeEnabled()
+    expect(toast.addToast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Şifre Güncellendi' }),
+    )
+  })
 })
