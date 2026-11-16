@@ -874,7 +874,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
     }
   });
 
-  it('10b. Employer submission followed by commission FAIL records the failed result', async () => {
+  it('10b. Employer submit partial persistence and commission FAIL behavior remain characterized', async () => {
     const { Client } = await import('pg');
     const client = new Client({
       host: process.env.DB_HOST || '127.0.0.1',
@@ -905,26 +905,72 @@ describe('Academic Integration Tests (Full Flow)', () => {
       );
       expect(tokenValidation.status, await tokenValidation.text()).toBe(200);
 
-      const employerResponse = await fetch(`${BASE_URL}/employer-evaluation/submit`, {
+      const employerEvaluationPayload = {
+        token: employerToken,
+        employerName: 'Seeded Industrial Internship Supervisor',
+        grades: {
+          attendance: 'A',
+          effort: 'A',
+          timeliness: 'B',
+          conduct: 'A',
+          teamwork: 'A',
+          ethics: 'A',
+          self_improvement: 'A',
+        },
+        comments: 'Existing seeded evaluation flow characterization.',
+      };
+      const submitEmployerEvaluation = () => fetch(`${BASE_URL}/employer-evaluation/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          token: employerToken,
-          employerName: 'Seeded Industrial Internship Supervisor',
-          grades: {
-            attendance: 'A',
-            effort: 'A',
-            timeliness: 'B',
-            conduct: 'A',
-            teamwork: 'A',
-            ethics: 'A',
-            self_improvement: 'A',
-          },
-          comments: 'Existing seeded evaluation flow characterization.',
-        }),
+        body: JSON.stringify(employerEvaluationPayload),
       });
-      expect(employerResponse.status, await employerResponse.clone().text()).toBe(201);
-      await expect(employerResponse.json()).resolves.toMatchObject({ internshipId, method: 'DIGITAL' });
+
+      await client.query(`
+        CREATE OR REPLACE FUNCTION fail_employer_evaluation_internship_update() RETURNS trigger AS $$
+        BEGIN
+          RAISE EXCEPTION 'injected employer evaluation internship update failure';
+        END;
+        $$ LANGUAGE plpgsql
+      `);
+      await client.query(`
+        CREATE TRIGGER fail_employer_evaluation_internship_update
+        BEFORE UPDATE ON internships
+        FOR EACH ROW WHEN (OLD.id = '${internshipId}'::uuid)
+        EXECUTE FUNCTION fail_employer_evaluation_internship_update()
+      `);
+      triggerInstalled = true;
+
+      const failedEmployerResponse = await submitEmployerEvaluation();
+      expect(failedEmployerResponse.status, await failedEmployerResponse.clone().text()).toBe(500);
+
+      const partialEvaluation = await client.query(
+        'SELECT method, employer_name FROM employer_evaluations WHERE internship_id = $1',
+        [internshipId],
+      );
+      expect(partialEvaluation.rows).toMatchObject([{
+        method: 'DIGITAL',
+        employer_name: 'Seeded Industrial Internship Supervisor',
+      }]);
+      const internshipAfterFailure = await client.query(
+        'SELECT status, employer_logs_approved_at FROM internships WHERE id = $1',
+        [internshipId],
+      );
+      expect(internshipAfterFailure.rows[0]).toMatchObject({
+        status: 'PENDING_EVALUATION',
+        employer_logs_approved_at: null,
+      });
+      const tokenAfterFailure = await client.query(
+        `SELECT is_used FROM employer_tokens WHERE internship_id = $1 AND "tokenType" = 'EVALUATION'`,
+        [internshipId],
+      );
+      expect(tokenAfterFailure.rows[0].is_used).toBe(false);
+
+      await client.query('DROP TRIGGER fail_employer_evaluation_internship_update ON internships');
+      await client.query('DROP FUNCTION fail_employer_evaluation_internship_update()');
+      triggerInstalled = false;
+
+      const employerRetry = await submitEmployerEvaluation();
+      expect(employerRetry.status, await employerRetry.clone().text()).toBe(409);
 
       const loginResponse = await fetch(`${BASE_URL}/api/v1/auth/login`, {
         method: 'POST',
@@ -1046,7 +1092,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
          WHERE internship_id = $1 AND "tokenType" = 'EVALUATION'`,
         [internshipId],
       );
-      expect(tokenState.rows[0].is_used).toBe(true);
+      expect(tokenState.rows[0].is_used).toBe(false);
 
       const applicationResponse = await fetch(
         `${BASE_URL}/api/v1/academic/applications/${internshipId}`,
@@ -1058,6 +1104,8 @@ describe('Academic Integration Tests (Full Flow)', () => {
       if (triggerInstalled) {
         await client.query('DROP TRIGGER IF EXISTS fail_academic_finalization_outbox ON notification_outbox');
         await client.query('DROP FUNCTION IF EXISTS fail_academic_finalization_outbox_insert()');
+        await client.query('DROP TRIGGER IF EXISTS fail_employer_evaluation_internship_update ON internships');
+        await client.query('DROP FUNCTION IF EXISTS fail_employer_evaluation_internship_update()');
       }
       await client.end();
     }
