@@ -40,6 +40,7 @@ import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 import { AcademicArchiveExcelService } from './academic-archive-excel.service';
 import { AcademicArchiveZipService } from './academic-archive-zip.service';
+import { ExcelJsAcademicArchiveWorkbookGenerator } from '../../infrastructure/services/exceljs-academic-archive-workbook-generator';
 
 describe('AcademicService Unit Tests', () => {
   let service: AcademicService;
@@ -262,7 +263,10 @@ describe('AcademicService Unit Tests', () => {
         new TypeOrmAcademicEmployerLinkPersistence(mockDataSource, mockConfig),
         mockDateProvider,
       ),
-      new AcademicArchiveExcelService(mockAcademicRepo),
+      new AcademicArchiveExcelService(
+        mockAcademicRepo,
+        new ExcelJsAcademicArchiveWorkbookGenerator(),
+      ),
       new AcademicArchiveZipService(
         {
           findInternshipWithStudentAndCompany: (id: string) => mockInternshipRepo.findOne({
@@ -277,7 +281,10 @@ describe('AcademicService Unit Tests', () => {
         } as any,
         mockAcademicRepo,
         mockFileStorage,
-        new AcademicArchiveExcelService(mockAcademicRepo),
+        new AcademicArchiveExcelService(
+          mockAcademicRepo,
+          new ExcelJsAcademicArchiveWorkbookGenerator(),
+        ),
       ),
     );
   });

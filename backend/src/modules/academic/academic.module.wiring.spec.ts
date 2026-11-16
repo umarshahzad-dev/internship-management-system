@@ -6,6 +6,8 @@ import { Test } from '@nestjs/testing'
 import { DataSource } from 'typeorm'
 import { describe, expect, it } from 'vitest'
 import { IAcademicEvaluationQueryRepository } from '../../application/ports/academic-evaluation-query-repository.port'
+import { ACADEMIC_ARCHIVE_WORKBOOK_GENERATOR } from '../../application/ports/academic-archive-workbook-generator.port'
+import { IAcademicRepository } from '../../application/ports/academic.repository.port'
 import { IFileStorage } from '../../application/ports/file-storage.port'
 import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity'
 import { AcademicResourceEntity } from '../../infrastructure/database/entities/academic-resource.entity'
@@ -21,10 +23,66 @@ import { NotificationOutboxEntity } from '../../infrastructure/database/entities
 import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tracking.entity'
 import { UserEntity } from '../../infrastructure/database/entities/user.entity'
 import { TypeOrmAcademicEvaluationQueryRepository } from '../../infrastructure/repositories/typeorm-academic-evaluation-query.repository'
+import { ExcelJsAcademicArchiveWorkbookGenerator } from '../../infrastructure/services/exceljs-academic-archive-workbook-generator'
 import { AcademicModule } from './academic.module'
 import { AcademicEvaluationQueryService } from './academic-evaluation-query.service'
+import { AcademicArchiveExcelService } from './academic-archive-excel.service'
 
 describe('AcademicModule service dependency wiring', () => {
+  it('binds the archive workbook generation port to its ExcelJS adapter', () => {
+    const declaredProviders = Reflect.getMetadata(
+      MODULE_METADATA.PROVIDERS,
+      AcademicModule,
+    ) as unknown[]
+    const binding = declaredProviders.find(
+      (provider) =>
+        typeof provider === 'object' &&
+        provider !== null &&
+        'provide' in provider &&
+        provider.provide === ACADEMIC_ARCHIVE_WORKBOOK_GENERATOR &&
+        'useClass' in provider,
+    ) as { useClass: typeof ExcelJsAcademicArchiveWorkbookGenerator } | undefined
+
+    expect(binding?.useClass).toBe(ExcelJsAcademicArchiveWorkbookGenerator)
+  })
+
+  it('resolves the archive export service with the registered workbook adapter', async () => {
+    const declaredProviders = Reflect.getMetadata(
+      MODULE_METADATA.PROVIDERS,
+      AcademicModule,
+    ) as unknown[]
+    const workbookBinding = declaredProviders.find(
+      (provider) =>
+        typeof provider === 'object' &&
+        provider !== null &&
+        'provide' in provider &&
+        provider.provide === ACADEMIC_ARCHIVE_WORKBOOK_GENERATOR &&
+        'useClass' in provider,
+    ) as Provider | undefined
+    const repository = {
+      findArchive: async () => ({ items: [], total: 0, page: 1, limit: 10000, totalPages: 0 }),
+    }
+
+    const testingModule = await Test.createTestingModule({
+      providers: [
+        AcademicArchiveExcelService,
+        workbookBinding as Provider,
+        { provide: IAcademicRepository, useValue: repository },
+      ],
+    }).compile()
+
+    const service = testingModule.get(AcademicArchiveExcelService)
+    const exported = await service.exportArchiveExcel('department-1', {})
+
+    expect(exported.buffer.subarray(0, 2).toString()).toBe('PK')
+    const serviceDependencies = service as unknown as { workbookGenerator: unknown }
+    expect(serviceDependencies.workbookGenerator).toBeInstanceOf(
+      ExcelJsAcademicArchiveWorkbookGenerator,
+    )
+
+    await testingModule.close()
+  })
+
   it('resolves every declared Academic service through Nest DI with port adapters stubbed', async () => {
     const declaredProviders = Reflect.getMetadata(
       MODULE_METADATA.PROVIDERS,

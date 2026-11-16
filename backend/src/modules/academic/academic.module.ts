@@ -16,6 +16,8 @@ import { AcademicManualEvaluationService } from './academic-manual-evaluation.se
 import { AcademicEmployerLinkService } from './academic-employer-link.service';
 import { AcademicArchiveExcelService } from './academic-archive-excel.service';
 import { AcademicArchiveZipService } from './academic-archive-zip.service';
+import { ACADEMIC_ARCHIVE_WORKBOOK_GENERATOR } from '../../application/ports/academic-archive-workbook-generator.port';
+import { ExcelJsAcademicArchiveWorkbookGenerator } from '../../infrastructure/services/exceljs-academic-archive-workbook-generator';
 import { IAcademicDocumentTypeRepository } from '../../application/ports/academic-document-type-repository.port';
 import { TypeOrmAcademicDocumentTypeRepository } from '../../infrastructure/repositories/typeorm-academic-document-type.repository';
 import { IAcademicResourceRepository } from '../../application/ports/academic-resource-repository.port';
@@ -103,6 +105,10 @@ import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tr
     AcademicEmployerLinkService,
     AcademicArchiveExcelService,
     AcademicArchiveZipService,
+    {
+      provide: ACADEMIC_ARCHIVE_WORKBOOK_GENERATOR,
+      useClass: ExcelJsAcademicArchiveWorkbookGenerator,
+    },
     {
       provide: IAcademicDocumentTypeRepository,
       useClass: TypeOrmAcademicDocumentTypeRepository,

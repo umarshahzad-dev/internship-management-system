@@ -1,12 +1,19 @@
-import { Injectable } from '@nestjs/common';
-import ExcelJS from 'exceljs';
+import { Inject, Injectable } from '@nestjs/common';
 
+import {
+  ACADEMIC_ARCHIVE_WORKBOOK_GENERATOR,
+  type AcademicArchiveWorkbookGeneratorPort,
+} from '../../application/ports/academic-archive-workbook-generator.port';
 import { IAcademicRepository } from '../../application/ports/academic.repository.port';
 import { safeDate } from './academic-formatters';
 
 @Injectable()
 export class AcademicArchiveExcelService {
-  constructor(private readonly academicRepository: IAcademicRepository) {}
+  constructor(
+    private readonly academicRepository: IAcademicRepository,
+    @Inject(ACADEMIC_ARCHIVE_WORKBOOK_GENERATOR)
+    private readonly workbookGenerator: AcademicArchiveWorkbookGeneratorPort,
+  ) {}
 
   async exportArchiveExcel(
     departmentId: string,
@@ -18,44 +25,7 @@ export class AcademicArchiveExcelService {
       limit: 10000,
     });
 
-    const workbook = new ExcelJS.Workbook();
-    const sheet = workbook.addWorksheet('Staj Arşivi');
-
-    sheet.columns = [
-      { header: 'Öğrenci No', key: 'studentNumber', width: 16 },
-      { header: 'Öğrenci Adı Soyadı', key: 'studentName', width: 25 },
-      { header: 'Firma Adı', key: 'companyName', width: 30 },
-      { header: 'Başlangıç Tarihi', key: 'startDate', width: 16 },
-      { header: 'Bitiş Tarihi', key: 'endDate', width: 16 },
-      { header: 'Değerlendirme Sonucu', key: 'result', width: 22 },
-      { header: 'Kesinleştirme Tarihi', key: 'finalizedAt', width: 22 },
-      { header: 'Komisyon Notu', key: 'academicNote', width: 35 },
-    ];
-
-    const headerRow = sheet.getRow(1);
-    headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    headerRow.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FF1E293B' },
-    };
-    headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
-
-    for (const item of result.items) {
-      sheet.addRow({
-        studentNumber: item.studentNumber || '—',
-        studentName: item.studentName,
-        companyName: item.companyName,
-        startDate: item.startDate,
-        endDate: item.endDate,
-        result: item.result === 'PASS' ? 'BAŞARILI (GEÇTİ)' : 'BAŞARISIZ (KALDI)',
-        finalizedAt: item.finalizedAt ? item.finalizedAt.slice(0, 10) : '—',
-        academicNote: item.academicNote || '—',
-      });
-    }
-
-    const uint8Array = await workbook.xlsx.writeBuffer();
-    const buffer = Buffer.from(uint8Array);
+    const buffer = await this.workbookGenerator.generate(result.items);
     const dateStr = safeDate(new Date()).replace(/-/g, '');
     return {
       buffer,
