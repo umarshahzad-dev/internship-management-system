@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import {
   Button,
   ConfirmDialog,
@@ -20,10 +19,11 @@ import { AdminOperationFormModal } from '../components/AdminOperationFormModal'
 import { AdminOperationsTable } from '../components/AdminOperationsTable'
 import { AdminUserImportModal } from '../components/AdminUserImportModal'
 import {
-  fetchAdminOperationDepartments,
-  fetchAdminOperations,
-} from '../api/operations'
-import { useAdminOperationActions, useAdminOperationForm, useAdminUserImport } from '../hooks'
+  useAdminOperationActions,
+  useAdminOperationForm,
+  useAdminOperationsData,
+  useAdminUserImport,
+} from '../hooks'
 // KTUN faculty-department structure loaded from ktunData
 
 type Row = Record<string, unknown>
@@ -41,24 +41,7 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
   const [deletingDepartment, setDeletingDepartment] = useState<Row | null>(null)
   const operationForm = useAdminOperationForm(mode)
 
-  const list = useQuery({
-    queryKey: [mode, table.search, table.filters, table.page, table.pageSize, table.sort, table.sortDir],
-    queryFn: () => fetchAdminOperations(mode, {
-      search: table.search,
-      role: table.filters.role,
-      departmentId: table.filters.departmentId,
-      page: table.page,
-      pageSize: table.pageSize,
-      sortBy: table.sort,
-      sortDir: table.sortDir,
-    }),
-  })
-
-  const departments = useQuery({
-    queryKey: ['departments', 'options'],
-    queryFn: fetchAdminOperationDepartments,
-    enabled: isUsers,
-  })
+  const { list, departments } = useAdminOperationsData(mode, table)
 
   const userImport = useAdminUserImport({
     setError: operationForm.setError,
