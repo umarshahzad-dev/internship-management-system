@@ -13,12 +13,16 @@ import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { StudentService } from './student.service';
+import { StudentPdfService } from './student-pdf.service';
 
 @Controller('student')
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(UserRole.STUDENT)
 export class StudentPdfController {
-  constructor(private readonly studentService: StudentService) {}
+  constructor(
+    private readonly studentService: StudentService,
+    private readonly studentPdfService: StudentPdfService,
+  ) {}
 
   @Get('internships/:id/documents/basvuru-formu')
   async getBasvuruFormu(
@@ -26,7 +30,7 @@ export class StudentPdfController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Res() res: Response,
   ) {
-    const pdf = await this.studentService.getBasvuruFormuPdf(id, req.user!.id);
+    const pdf = await this.studentPdfService.generateApplicationForm(id, req.user!.id);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', 'inline; filename="basvuru-formu.pdf"');
     res.send(pdf);
@@ -38,7 +42,7 @@ export class StudentPdfController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Res() res: Response,
   ) {
-    const pdf = await this.studentService.getStajDefteriPdf(id, req.user!.id);
+    const pdf = await this.studentPdfService.generateLogbook(id, req.user!.id);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', 'inline; filename="staj-defteri.pdf"');
     res.send(pdf);
@@ -50,7 +54,7 @@ export class StudentPdfController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Res() res: Response,
   ) {
-    const pdf = await this.studentService.getSicilFisiPdf(id, req.user!.id);
+    const pdf = await this.studentPdfService.generateSicilFisi(id, req.user!.id);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', 'inline; filename="sicil-fisi.pdf"');
     res.send(pdf);
@@ -79,7 +83,7 @@ export class StudentPdfController {
     @Req() req: AuthenticatedRequest,
     @Res() res: Response,
   ) {
-    const pdf = await this.studentService.getPreApplicationZorunluStajBelgesiPdf(
+    const pdf = await this.studentPdfService.generatePreApplicationMandatoryLetter(
       req.user!.id,
     );
     res.setHeader('Content-Type', 'application/pdf');
