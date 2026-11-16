@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react'
 import { DocumentTitle } from '../../../routes/pages'
 import { AcademicResourceUploadForm } from '../components/AcademicResourceUploadForm'
 import { AcademicResourceList } from '../components/AcademicResourceList'
-import { downloadResource, fetchResources } from '../api'
+import { fetchResources } from '../api'
 import type { ResourceItem } from '../api'
 import {
   PageHeader,
@@ -14,35 +14,17 @@ import {
   LoadingState,
   ConfirmDialog,
 } from '../../../components/ui'
-import { useToast } from '../../../components/ui/useToast'
-import { useAcademicResourceActions } from '../hooks/useAcademicResourceActions'
+import { useAcademicResourceActions, useAcademicResourceDownload } from '../hooks'
 
 export function AcademicResourcesPage() {
-  const { addToast } = useToast()
   const actions = useAcademicResourceActions()
+  const downloadResourceFile = useAcademicResourceDownload()
 
   // Query resources
   const { data: resources, isLoading, isError, refetch } = useQuery<ResourceItem[]>({
     queryKey: ['academic', 'resources'],
     queryFn: fetchResources,
   })
-
-  const handleDownload = async (id: string, fileName: string) => {
-    try {
-      const data = await downloadResource(id)
-      const downloadName = fileName.toLowerCase().endsWith('.pdf') ? fileName : `${fileName}.pdf`
-      const url = window.URL.createObjectURL(new Blob([data], { type: 'application/pdf' }))
-      const link = document.createElement('a')
-      link.href = url
-      link.setAttribute('download', downloadName)
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.URL.revokeObjectURL(url)
-    } catch {
-      addToast({ title: 'İndirme Başarısız', message: 'Dosya indirilirken bir hata oluştu.', variant: 'error' })
-    }
-  }
 
   return (
     <>
@@ -83,7 +65,7 @@ export function AcademicResourcesPage() {
             <AcademicResourceList
               resources={resources ?? []}
               onDelete={actions.setDeleteConfirmId}
-              onDownload={(id, title) => void handleDownload(id, title)}
+              onDownload={(id, title) => void downloadResourceFile(id, title)}
             />
           )}
         </Panel>

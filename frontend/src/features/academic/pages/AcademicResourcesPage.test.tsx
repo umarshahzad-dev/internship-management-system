@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastContext } from '../../../components/ui/toast-context'
 import { AcademicResourcesPage } from './AcademicResourcesPage'
 
@@ -41,12 +41,78 @@ function renderPage() {
 }
 
 describe('AcademicResourcesPage', () => {
+  let createObjectUrlDescriptor: PropertyDescriptor | undefined
+  let revokeObjectUrlDescriptor: PropertyDescriptor | undefined
+
   beforeEach(() => {
     mocks.fetchResources.mockReset().mockResolvedValue([])
     mocks.uploadResource.mockReset().mockResolvedValue(undefined)
     mocks.deleteResource.mockReset().mockResolvedValue(undefined)
     mocks.downloadResource.mockReset()
     mocks.addToast.mockReset()
+  })
+
+  afterEach(() => {
+    if (createObjectUrlDescriptor) {
+      Object.defineProperty(window.URL, 'createObjectURL', createObjectUrlDescriptor)
+    } else {
+      delete (window.URL as Partial<typeof URL>).createObjectURL
+    }
+    if (revokeObjectUrlDescriptor) {
+      Object.defineProperty(window.URL, 'revokeObjectURL', revokeObjectUrlDescriptor)
+    } else {
+      delete (window.URL as Partial<typeof URL>).revokeObjectURL
+    }
+    createObjectUrlDescriptor = undefined
+    revokeObjectUrlDescriptor = undefined
+    vi.restoreAllMocks()
+  })
+
+  it('downloads an academic resource as a PDF with its current name and cleans up the object URL', async () => {
+    mocks.fetchResources.mockResolvedValue([
+      { id: 'resource-1', title: 'Staj Kılavuzu', description: null, sizeBytes: 10 },
+    ])
+    mocks.downloadResource.mockResolvedValue(new Blob(['guide']))
+    const createObjectURL = vi.fn(() => 'blob:academic-resource')
+    const revokeObjectURL = vi.fn()
+    const clickedAnchors: HTMLAnchorElement[] = []
+    createObjectUrlDescriptor = Object.getOwnPropertyDescriptor(window.URL, 'createObjectURL')
+    revokeObjectUrlDescriptor = Object.getOwnPropertyDescriptor(window.URL, 'revokeObjectURL')
+    Object.defineProperty(window.URL, 'createObjectURL', { configurable: true, value: createObjectURL })
+    Object.defineProperty(window.URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL })
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clickedAnchors.push(this)
+    })
+
+    renderPage()
+    await screen.findByText('Staj Kılavuzu')
+    fireEvent.click(screen.getByRole('button', { name: 'İndir' }))
+
+    await waitFor(() => expect(mocks.downloadResource).toHaveBeenCalledWith('resource-1'))
+    expect(createObjectURL).toHaveBeenCalledWith(expect.objectContaining({ type: 'application/pdf' }))
+    expect(clickedAnchors).toHaveLength(1)
+    expect(clickedAnchors[0].href).toBe('blob:academic-resource')
+    expect(clickedAnchors[0].getAttribute('download')).toBe('Staj Kılavuzu.pdf')
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:academic-resource')
+  })
+
+  it('preserves the academic resource download failure toast', async () => {
+    mocks.fetchResources.mockResolvedValue([
+      { id: 'resource-1', title: 'Staj Kılavuzu', description: null, sizeBytes: 10 },
+    ])
+    mocks.downloadResource.mockRejectedValue(new Error('Storage unavailable'))
+    renderPage()
+
+    await screen.findByText('Staj Kılavuzu')
+    fireEvent.click(screen.getByRole('button', { name: 'İndir' }))
+
+    await waitFor(() => {
+      expect(mocks.addToast).toHaveBeenCalledWith({
+        title: 'İndirme Başarısız',
+        message: 'Dosya indirilirken bir hata oluştu.',
+        variant: 'error',
+      })
+    })
   })
 
   it('validates an upload and preserves the trimmed multipart fields and success effects', async () => {
