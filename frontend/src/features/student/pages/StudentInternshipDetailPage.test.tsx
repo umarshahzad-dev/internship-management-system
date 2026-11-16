@@ -7,10 +7,22 @@ import { api } from '../../../lib/api'
 import { StudentInternshipDetailPage } from './StudentInternshipDetailPage'
 
 const toast = { addToast: vi.fn(), dismissToast: vi.fn() }
+const originalCreateObjectUrl = Object.getOwnPropertyDescriptor(window.URL, 'createObjectURL')
+const originalRevokeObjectUrl = Object.getOwnPropertyDescriptor(window.URL, 'revokeObjectURL')
 
 afterEach(() => {
   vi.restoreAllMocks()
   toast.addToast.mockClear()
+  if (originalCreateObjectUrl) {
+    Object.defineProperty(window.URL, 'createObjectURL', originalCreateObjectUrl)
+  } else {
+    Reflect.deleteProperty(window.URL, 'createObjectURL')
+  }
+  if (originalRevokeObjectUrl) {
+    Object.defineProperty(window.URL, 'revokeObjectURL', originalRevokeObjectUrl)
+  } else {
+    Reflect.deleteProperty(window.URL, 'revokeObjectURL')
+  }
 })
 
 const baseInternship = {
@@ -40,7 +52,7 @@ const baseInternship = {
 }
 
 function renderDetailPage(status: string) {
-  vi.spyOn(api, 'get').mockImplementation(async (url) => {
+  const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/student/internships/internship-state-check') {
       return { data: { ...baseInternship, status } } as never
     }
@@ -48,7 +60,7 @@ function renderDetailPage(status: string) {
   })
 
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  const result = render(
     <QueryClientProvider client={queryClient}>
       <ToastContext.Provider value={toast}>
         <MemoryRouter initialEntries={['/student/internships/internship-state-check']}>
@@ -60,6 +72,7 @@ function renderDetailPage(status: string) {
       </ToastContext.Provider>
     </QueryClientProvider>,
   )
+  return { ...result, get }
 }
 
 describe('StudentInternshipDetailPage existing status gates', () => {
@@ -127,8 +140,9 @@ describe('StudentInternshipDetailPage actions', () => {
   })
 
   it('resends the employer link and refetches internship detail on success', async () => {
-    renderDetailPage('PENDING_EVALUATION')
+    const { get } = renderDetailPage('PENDING_EVALUATION')
     const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
+    const initialReadCount = get.mock.calls.length
 
     fireEvent.click(await screen.findByRole('button', { name: 'Değerlendirme Linkini Yeniden Gönder' }))
 
@@ -141,5 +155,45 @@ describe('StudentInternshipDetailPage actions', () => {
       variant: 'success',
       title: 'İşveren değerlendirme bağlantısı başarıyla tekrar gönderildi.',
     })
+    await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(initialReadCount))
+  })
+
+  it('downloads PDF content as an attachment and revokes the object URL', async () => {
+    const { get } = renderDetailPage('PENDING_COMMISSION')
+    await screen.findByText('State Check Company')
+    const pdf = new Blob(['pdf-bytes'], { type: 'application/pdf' })
+    get.mockResolvedValue({ data: pdf } as never)
+    const createObjectUrl = vi.fn().mockReturnValue('blob:student-document')
+    const revokeObjectUrl = vi.fn()
+    Object.defineProperty(window.URL, 'createObjectURL', { configurable: true, value: createObjectUrl })
+    Object.defineProperty(window.URL, 'revokeObjectURL', { configurable: true, value: revokeObjectUrl })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Başvuru Formu' }))
+
+    await waitFor(() => expect(createObjectUrl).toHaveBeenCalledOnce())
+    expect(get).toHaveBeenLastCalledWith(
+      '/student/internships/internship-state-check/documents/basvuru-formu',
+      { responseType: 'blob' },
+    )
+    expect(createObjectUrl.mock.calls[0][0]).toMatchObject({ type: 'application/pdf' })
+    expect(click).toHaveBeenCalledOnce()
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:student-document')
+  })
+
+  it('opens the existing API URL in a new tab when PDF retrieval fails', async () => {
+    const { get } = renderDetailPage('PENDING_COMMISSION')
+    await screen.findByText('State Check Company')
+    get.mockRejectedValue(new Error('download failed'))
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Başvuru Formu' }))
+
+    await waitFor(() =>
+      expect(open).toHaveBeenCalledWith(
+        '/api/v1/student/internships/internship-state-check/documents/basvuru-formu',
+        '_blank',
+      ),
+    )
   })
 })
