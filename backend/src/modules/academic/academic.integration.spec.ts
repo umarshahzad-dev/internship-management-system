@@ -874,6 +874,142 @@ describe('Academic Integration Tests (Full Flow)', () => {
     }
   });
 
+  it('10b. Employer submission followed by commission FAIL records the failed result', async () => {
+    const { Client } = await import('pg');
+    const client = new Client({
+      host: process.env.DB_HOST || '127.0.0.1',
+      port: Number(process.env.DB_PORT) || 5432,
+      user: process.env.DB_USER || 'postgres',
+      password: process.env.DB_PASSWORD || 'postgres',
+      database: process.env.DB_NAME || 'imas',
+    });
+    await client.connect();
+
+    let internshipId = '';
+    const note = 'Verified employer evaluation and academic FAIL finalization.';
+    try {
+      const seededInternship = await client.query(
+        `SELECT i.id AS internship_id, u.id AS student_id, u.student_number
+         FROM internships i
+         JOIN users u ON u.id = i.student_id
+         WHERE u.email = $1 AND i.status = 'PENDING_EVALUATION'`,
+        ['student.ie4@example.com'],
+      );
+      expect(seededInternship.rows).toHaveLength(1);
+      internshipId = seededInternship.rows[0].internship_id;
+      const employerToken = `eval-token-${seededInternship.rows[0].student_number || seededInternship.rows[0].student_id.slice(0, 8)}`;
+
+      const tokenValidation = await fetch(
+        `${BASE_URL}/employer-evaluation/validate?token=${encodeURIComponent(employerToken)}`,
+      );
+      expect(tokenValidation.status, await tokenValidation.text()).toBe(200);
+
+      const employerResponse = await fetch(`${BASE_URL}/employer-evaluation/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: employerToken,
+          employerName: 'Seeded Industrial Internship Supervisor',
+          grades: {
+            attendance: 'A',
+            effort: 'A',
+            timeliness: 'B',
+            conduct: 'A',
+            teamwork: 'A',
+            ethics: 'A',
+            self_improvement: 'A',
+          },
+          comments: 'Existing seeded evaluation flow characterization.',
+        }),
+      });
+      expect(employerResponse.status, await employerResponse.clone().text()).toBe(201);
+      await expect(employerResponse.json()).resolves.toMatchObject({ internshipId, method: 'DIGITAL' });
+
+      const loginResponse = await fetch(`${BASE_URL}/api/v1/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'academic.ie@example.com', password: 'Test1234' }),
+      });
+      expect(loginResponse.status, await loginResponse.clone().text()).toBe(200);
+      const loginBody = await loginResponse.json();
+      expect(loginBody.user.role).toBe('ACADEMIC');
+      const academicId = loginBody.user.id;
+      const cookies = (loginResponse.headers.getSetCookie ? loginResponse.headers.getSetCookie() : [])
+        .map((cookie) => cookie.split(';')[0])
+        .join('; ');
+
+      const finalizeResponse = await fetch(
+        `${BASE_URL}/api/v1/academic/evaluations/${internshipId}/finalize`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Cookie: cookies,
+            'x-csrf-token': loginBody.csrfToken,
+          },
+          body: JSON.stringify({ result: 'FAIL', note }),
+        },
+      );
+      expect(finalizeResponse.status, await finalizeResponse.clone().text()).toBe(201);
+      await expect(finalizeResponse.json()).resolves.toMatchObject({ success: true });
+
+      const persistedInternship = await client.query(
+        'SELECT status, academic_finalized_at, academic_finalized_by FROM internships WHERE id = $1',
+        [internshipId],
+      );
+      expect(persistedInternship.rows[0]).toMatchObject({
+        status: 'REJECTED',
+        academic_finalized_by: academicId,
+      });
+      expect(persistedInternship.rows[0].academic_finalized_at).toBeTruthy();
+
+      const evaluation = await client.query(
+        'SELECT method, employer_name FROM employer_evaluations WHERE internship_id = $1',
+        [internshipId],
+      );
+      expect(evaluation.rows[0]).toMatchObject({
+        method: 'DIGITAL',
+        employer_name: 'Seeded Industrial Internship Supervisor',
+      });
+
+      const history = await client.query(
+        `SELECT from_status, to_status, reason, changed_by
+         FROM internship_status_history
+         WHERE internship_id = $1 AND reason = $2`,
+        [internshipId, `Sonuç: FAIL - Not: ${note}`],
+      );
+      expect(history.rows).toHaveLength(1);
+      expect(history.rows[0]).toMatchObject({
+        from_status: 'PENDING_EVALUATION',
+        to_status: 'REJECTED',
+        changed_by: academicId,
+      });
+
+      const outbox = await client.query(
+        `SELECT COUNT(*)::int AS count FROM notification_outbox
+         WHERE recipient_email = $1 AND subject = $2 AND body LIKE $3`,
+        ['student.ie4@example.com', 'Staj Değerlendirme Sonucunuz Açıklandı', '%BAŞARISIZ (KALDI)%'],
+      );
+      expect(outbox.rows[0].count).toBeGreaterThan(0);
+
+      const tokenState = await client.query(
+        `SELECT is_used FROM employer_tokens
+         WHERE internship_id = $1 AND "tokenType" = 'EVALUATION'`,
+        [internshipId],
+      );
+      expect(tokenState.rows[0].is_used).toBe(true);
+
+      const applicationResponse = await fetch(
+        `${BASE_URL}/api/v1/academic/applications/${internshipId}`,
+        { headers: { Cookie: cookies } },
+      );
+      expect(applicationResponse.status).toBe(200);
+      await expect(applicationResponse.json()).resolves.toMatchObject({ status: 'REJECTED' });
+    } finally {
+      await client.end();
+    }
+  });
+
   it('11. Owning academic approval creates SGK work and administrative notifications', async () => {
     expect(computerInternshipId).toBeTruthy();
     const beforeResponse = await fetch(
