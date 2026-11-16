@@ -2,5 +2,6 @@ export { useInternships, useInternship, useDailyLogs, useInternshipAction } from
 export { useAcademicApplicationDetail, useAcademicApplications } from './useAcademicApplications'
 export { useAcademicEvaluationDetail, useAcademicEvaluations } from './useAcademicEvaluations'
 export { useAcademicEvaluationActions } from './useAcademicEvaluationActions'
+export { useAcademicApplicationActions } from './useAcademicApplicationActions'
 export { useAcademicCompanies } from './useAcademicCompanies'
 export { useAcademicStudentHistory, useAcademicStudents } from './useAcademicStudents'

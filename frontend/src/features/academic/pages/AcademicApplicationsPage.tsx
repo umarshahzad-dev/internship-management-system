@@ -1,13 +1,7 @@
 import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { normalizeApiError } from '../../../lib/api'
-import {
-  approveApplication,
-  downloadApplicationDocument,
-  rejectApplication,
-  requestApplicationRevision,
-} from '../api'
+import { downloadApplicationDocument } from '../api'
 import { downloadBlob } from '../../../lib/download-blob'
 import { DocumentTitle } from '../../../routes/pages'
 import {
@@ -25,7 +19,11 @@ import { useToast } from '../../../components/ui/useToast'
 import { AcademicApplicationDetailModal } from '../components/AcademicApplicationDetailModal'
 import { AcademicApplicationReasonModal } from '../components/AcademicApplicationReasonModal'
 import { AcademicApplicationsTable } from '../components/AcademicApplicationsTable'
-import { useAcademicApplicationDetail, useAcademicApplications } from '../hooks'
+import {
+  useAcademicApplicationActions,
+  useAcademicApplicationDetail,
+  useAcademicApplications,
+} from '../hooks'
 
 export function AcademicApplicationsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -34,24 +32,11 @@ export function AcademicApplicationsPage() {
   const [page, setPage] = useState(1)
   const pageSize = 15
 
-  const queryClient = useQueryClient()
   const { addToast } = useToast()
 
   // Modals state
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null)
   const [previewDocument, setPreviewDocument] = useState<{ url: string; filename: string } | null>(null)
-  const [reasonModal, setReasonModal] = useState<{
-    open: boolean
-    type: 'REJECT' | 'REVISION'
-    appId: string | null
-  }>({
-    open: false,
-    type: 'REJECT',
-    appId: null,
-  })
-  const [reasonText, setReasonText] = useState('')
-  const [reasonError, setReasonError] = useState<string | null>(null)
-
   const { data, isLoading, isError, refetch } = useAcademicApplications(
     activeStatus,
     search,
@@ -59,69 +44,15 @@ export function AcademicApplicationsPage() {
     pageSize,
   )
   const detailQuery = useAcademicApplicationDetail(selectedAppId)
-
-
-
-  // Mutations
-  const approveMutation = useMutation({
-    mutationFn: approveApplication,
-    onSuccess: () => {
-      addToast({ title: 'Başvuru onaylandı', message: 'Staj SGK işlem kuyruğuna aktarıldı.', variant: 'success' })
-      void queryClient.invalidateQueries({ queryKey: ['academic'] })
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      setSelectedAppId(null)
-    },
-    onError: (err: any) => {
-      addToast({ title: 'İşlem Başarısız', message: err.message || 'Onay verilirken hata oluştu.', variant: 'error' })
-    },
-  })
-
-  const rejectMutation = useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      rejectApplication(id, reason),
-    onSuccess: () => {
-      addToast({ title: 'Başvuru reddedildi', message: 'Gerekçe öğrenciye bildirildi.', variant: 'success' })
-      void queryClient.invalidateQueries({ queryKey: ['academic'] })
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      setReasonModal({ open: false, type: 'REJECT', appId: null })
-      setReasonText('')
-      setSelectedAppId(null)
-    },
-    onError: (err: any) => {
-      addToast({ title: 'İşlem Başarısız', message: err.message || 'Hata oluştu.', variant: 'error' })
-    },
-  })
-
-  const revisionMutation = useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      requestApplicationRevision(id, reason),
-    onSuccess: () => {
-      addToast({ title: 'Düzeltme talep edildi', message: 'Öğrencinin başvuru taslağı düzenlemeye açıldı.', variant: 'success' })
-      void queryClient.invalidateQueries({ queryKey: ['academic'] })
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      setReasonModal({ open: false, type: 'REVISION', appId: null })
-      setReasonText('')
-      setSelectedAppId(null)
-    },
-    onError: (err: any) => {
-      addToast({ title: 'İşlem Başarısız', message: err.message || 'Hata oluştu.', variant: 'error' })
-    },
-  })
-
-  const handleReasonSubmit = () => {
-    if (reasonText.trim().length < 10) {
-      setReasonError('Lütfen en az 10 karakterlik açıklayıcı bir gerekçe giriniz.')
-      return
-    }
-    setReasonError(null)
-    if (!reasonModal.appId) return
-
-    if (reasonModal.type === 'REJECT') {
-      rejectMutation.mutate({ id: reasonModal.appId, reason: reasonText.trim() })
-    } else {
-      revisionMutation.mutate({ id: reasonModal.appId, reason: reasonText.trim() })
-    }
-  }
+  const applicationActions = useAcademicApplicationActions(() => setSelectedAppId(null))
+  const {
+    reasonModal,
+    reasonText,
+    reasonError,
+    approveMutation,
+    rejectMutation,
+    revisionMutation,
+  } = applicationActions
 
   const handleDownloadDoc = async (url: string, filename: string) => {
     try {
@@ -214,14 +145,10 @@ export function AcademicApplicationsPage() {
         onPreviewDocument={(url, filename) => setPreviewDocument({ url, filename })}
         onDownloadDocument={(url, filename) => void handleDownloadDoc(url, filename)}
         onRequestRevision={(applicationId) => {
-          setReasonModal({ open: true, type: 'REVISION', appId: applicationId })
-          setReasonText('')
-          setReasonError(null)
+          applicationActions.openReasonModal('REVISION', applicationId)
         }}
         onReject={(applicationId) => {
-          setReasonModal({ open: true, type: 'REJECT', appId: applicationId })
-          setReasonText('')
-          setReasonError(null)
+          applicationActions.openReasonModal('REJECT', applicationId)
         }}
         onApprove={(applicationId) => approveMutation.mutate(applicationId)}
       />
@@ -232,12 +159,9 @@ export function AcademicApplicationsPage() {
         reason={reasonText}
         error={reasonError}
         isPending={rejectMutation.isPending || revisionMutation.isPending}
-        onReasonChange={(reason) => {
-          setReasonText(reason)
-          if (reasonError) setReasonError(null)
-        }}
-        onClose={() => setReasonModal({ open: false, type: 'REJECT', appId: null })}
-        onSubmit={handleReasonSubmit}
+        onReasonChange={applicationActions.handleReasonChange}
+        onClose={applicationActions.closeReasonModal}
+        onSubmit={applicationActions.handleReasonSubmit}
       />
       <DocumentPreviewModal
         open={Boolean(previewDocument)}
