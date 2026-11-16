@@ -9,6 +9,8 @@ describe('Student Portal Integration Tests', () => {
   let studentCookies = '';
   let studentCsrfToken = '';
   let studentId = '';
+  let notificationStudentCookies = '';
+  let notificationStudentCsrfToken = '';
 
   let foreignStudentCookies = '';
   let foreignStudentCsrfToken = '';
@@ -49,6 +51,21 @@ describe('Student Portal Integration Tests', () => {
     studentCsrfToken = studentData.csrfToken;
     const rawStudentCookies = studentRes.headers.getSetCookie ? studentRes.headers.getSetCookie() : [];
     studentCookies = rawStudentCookies.map((c) => c.split(';')[0]).join('; ');
+
+    const notificationStudentRes = await fetch(`${BASE_URL}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'student.se3@example.com', password: 'Test1234' }),
+    });
+    expect(notificationStudentRes.status).toBe(200);
+    const notificationStudentData = await notificationStudentRes.json();
+    notificationStudentCsrfToken = notificationStudentData.csrfToken;
+    const rawNotificationStudentCookies = notificationStudentRes.headers.getSetCookie
+      ? notificationStudentRes.headers.getSetCookie()
+      : [];
+    notificationStudentCookies = rawNotificationStudentCookies
+      .map((cookie) => cookie.split(';')[0])
+      .join('; ');
 
     // 2. Clear active internships for foreign student so it can test draft creation cleanly
     const foreignUserRow = await dbClient.query(`SELECT id, password_hash, department_id FROM users WHERE email = 'student.ee1@example.com'`);
@@ -299,6 +316,36 @@ describe('Student Portal Integration Tests', () => {
       body: JSON.stringify({ email: 'hacked@example.com' }),
     });
     expect(badRes.status).toBe(400);
+  });
+
+  it('Student notifications preserve their list and mark-read behavior', async () => {
+    const listRes = await fetch(`${BASE_URL}/api/v1/student/notifications`, {
+      headers: { Cookie: notificationStudentCookies },
+    });
+    expect(listRes.status).toBe(200);
+    const notificationList = await listRes.json();
+    expect(Array.isArray(notificationList.notifications)).toBe(true);
+    expect(notificationList.unreadCount).toBeGreaterThan(0);
+
+    const notification = notificationList.notifications[0];
+    const markReadRes = await fetch(
+      `${BASE_URL}/api/v1/student/notifications/${notification.id}/read`,
+      {
+        method: 'POST',
+        headers: {
+          Cookie: notificationStudentCookies,
+          'x-csrf-token': notificationStudentCsrfToken,
+        },
+      },
+    );
+    expect(markReadRes.status).toBe(201);
+    expect(await markReadRes.json()).toEqual({ success: true });
+
+    const persisted = await dbClient.query(
+      'SELECT read_at FROM notification_outbox WHERE id = $1',
+      [notification.id],
+    );
+    expect(persisted.rows[0]?.read_at).not.toBeNull();
   });
 
   // -------------------------------------------------------------

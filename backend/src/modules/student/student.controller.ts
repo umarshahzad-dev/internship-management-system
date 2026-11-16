@@ -25,7 +25,6 @@ import {
   UpdateDraftInternshipDto,
   CreateDailyLogDto,
   UpdateDailyLogDto,
-  UpdateStudentProfileDto,
 } from './dto/student.dto';
 
 @Controller('student')
@@ -195,37 +194,4 @@ export class StudentController {
     return this.studentService.resendEmployerLink(id, req.user!.id);
   }
 
-  // -------------------------------------------------------------
-  // 4.1.7 PROFILE
-  // -------------------------------------------------------------
-  @Get('profile')
-  async getProfile(@Req() req: AuthenticatedRequest) {
-    return this.studentService.getProfile(req.user!.id);
-  }
-
-  @Patch('profile')
-  @UseGuards(CsrfGuard)
-  async updateProfile(
-    @Req() req: AuthenticatedRequest,
-    @Body() dto: UpdateStudentProfileDto,
-  ) {
-    return this.studentService.updateProfile(req.user!.id, dto);
-  }
-
-  // -------------------------------------------------------------
-  // IN-APP NOTIFICATIONS
-  // -------------------------------------------------------------
-  @Get('notifications')
-  async getNotifications(@Req() req: AuthenticatedRequest) {
-    return this.studentService.getNotifications(req.user!.id);
-  }
-
-  @Post('notifications/:id/read')
-  @UseGuards(CsrfGuard)
-  async markNotificationRead(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
-    return this.studentService.markNotificationRead(id, req.user!.id);
-  }
 }
