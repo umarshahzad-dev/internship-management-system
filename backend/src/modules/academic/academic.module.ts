@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { AcademicController } from './academic.controller';
+import { AcademicArchiveController } from './academic-archive.controller';
 import { StudentResourceController } from './student-resource.controller';
 import { AcademicService } from './academic.service';
 import { AcademicDocumentTypesService } from './academic-document-types.service';
@@ -92,7 +93,7 @@ import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tr
       SgkTrackingEntity,
     ]),
   ],
-  controllers: [AcademicController, StudentResourceController],
+  controllers: [AcademicController, AcademicArchiveController, StudentResourceController],
   providers: [
     AcademicService,
     AcademicDocumentTypesService,

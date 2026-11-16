@@ -29,6 +29,7 @@ import { FinalizeEvaluationDto } from './dto/finalize-evaluation.dto';
 import { ManualEvaluationDto } from './dto/manual-evaluation.dto';
 import { CreateAcademicDocumentTypeDto } from './dto/create-document-type.dto';
 import { UpdateAcademicDocumentTypeDto } from './dto/update-document-type.dto';
+import { getAcademicDepartmentId } from './academic-request-context';
 
 @Controller('academic')
 @UseGuards(AuthGuard, RolesGuard)
@@ -37,23 +38,7 @@ export class AcademicController {
   constructor(private readonly academicService: AcademicService) {}
 
   private getDepartmentId(req: AuthenticatedRequest): string {
-    // R1: Derive departmentId server-side from req.user.departmentId
-    // R3: ADMIN can override via X-Department-Id header (if admin role allowed)
-    if (req.user?.role === UserRole.ADMIN) {
-      const dept = req.headers['x-department-id'];
-      if (!dept) {
-        throw new DomainException(
-          'VALIDATION_ERROR',
-          'X-Department-Id header is required for admin',
-          400,
-        );
-      }
-      return dept as string;
-    }
-    if (!req.user?.departmentId) {
-      throw new DomainException('FORBIDDEN', 'User has no department', 403);
-    }
-    return req.user.departmentId;
+    return getAcademicDepartmentId(req);
   }
 
   // ==========================================
@@ -410,87 +395,4 @@ export class AcademicController {
     return this.academicService.updateProfile(req.user!.id, dto);
   }
 
-  // ==========================================
-  // 2.2.10 ARCHIVE & EXPORTS
-  // ==========================================
-  @Get('archive')
-  async listArchive(
-    @Req() req: AuthenticatedRequest,
-    @Query('search') search?: string,
-    @Query('result') result?: string,
-    @Query('termId') termId?: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    return this.academicService.getArchive(departmentId, {
-      search,
-      result,
-      termId,
-      page: page ? parseInt(page, 10) : 1,
-      limit: limit ? parseInt(limit, 10) : 20,
-    });
-  }
-
-  @Get('archive/export-excel')
-  async exportArchiveExcel(
-    @Req() req: AuthenticatedRequest,
-    @Res() res: Response,
-    @Query('search') search?: string,
-    @Query('result') result?: string,
-    @Query('termId') termId?: string,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    const { buffer, filename } = await this.academicService.exportArchiveExcel(
-      departmentId,
-      { search, result, termId },
-    );
-
-    res.set({
-      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
-      'Content-Length': buffer.length,
-    });
-    res.end(buffer);
-  }
-
-  @Get('archive/export-bulk-zip')
-  async exportArchiveBulkZip(
-    @Req() req: AuthenticatedRequest,
-    @Res() res: Response,
-    @Query('search') search?: string,
-    @Query('result') result?: string,
-    @Query('termId') termId?: string,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    const { stream, filename } = await this.academicService.exportArchiveBulkZip(
-      departmentId,
-      { search, result, termId },
-    );
-
-    res.set({
-      'Content-Type': 'application/zip',
-      'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
-    });
-    stream.pipe(res);
-  }
-
-  @Get('archive/:id/export-zip')
-  async exportInternshipZip(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Res() res: Response,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    const { stream, filename } = await this.academicService.exportInternshipZip(
-      id,
-      departmentId,
-    );
-
-    res.set({
-      'Content-Type': 'application/zip',
-      'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
-    });
-    stream.pipe(res);
-  }
 }

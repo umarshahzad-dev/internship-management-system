@@ -175,6 +175,34 @@ describe('Academic Integration Tests (Full Flow)', () => {
     expect((await summary!.async('nodebuffer')).subarray(0, 2).toString()).toBe('PK');
   });
 
+  it('returns the existing paginated department archive response', async () => {
+    const res = await fetch(
+      `${BASE_URL}/api/v1/academic/archive?result=PASS&page=2&limit=5`,
+      { headers: { Cookie: academicCookies } },
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      items: expect.any(Array),
+      total: expect.any(Number),
+      page: 2,
+      limit: 5,
+    });
+  });
+
+  it('exports the department archive as the existing XLSX download', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/academic/archive/export-excel?result=PASS`, {
+      headers: { Cookie: academicCookies },
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain(
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    expect(res.headers.get('content-disposition')).toMatch(/attachment; filename="staj-arsivi-.*\.xlsx"/u);
+    expect(Buffer.from(await res.arrayBuffer()).subarray(0, 2).toString()).toBe('PK');
+  });
+
   it('streams a department-owned single internship archive ZIP', async () => {
     expect(computerInternshipId).toBeTruthy();
     const res = await fetch(

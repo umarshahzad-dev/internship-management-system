@@ -27,10 +27,17 @@ import { TypeOrmAcademicEvaluationQueryRepository } from '../../infrastructure/r
 import { ExcelJsAcademicArchiveWorkbookGenerator } from '../../infrastructure/services/exceljs-academic-archive-workbook-generator'
 import { ArchiverZipArchiveFactory } from '../../infrastructure/services/archiver-zip-archive-factory'
 import { AcademicModule } from './academic.module'
+import { AcademicArchiveController } from './academic-archive.controller'
 import { AcademicEvaluationQueryService } from './academic-evaluation-query.service'
 import { AcademicArchiveExcelService } from './academic-archive-excel.service'
 
 describe('AcademicModule service dependency wiring', () => {
+  it('registers the archive endpoints as an AcademicModule controller', () => {
+    const controllers = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, AcademicModule) as unknown[]
+
+    expect(controllers).toContain(AcademicArchiveController)
+  })
+
   it('binds the archive workbook generation port to its ExcelJS adapter', () => {
     const declaredProviders = Reflect.getMetadata(
       MODULE_METADATA.PROVIDERS,
