@@ -55,7 +55,7 @@ export function StudentResourcesPage() {
                     <span className="text-[10px] text-gray-400">
                       {new Date(res.createdAt).toLocaleDateString('tr-TR')} ·{' '}
                       {(() => {
-                        const rawSize = res.fileSize ?? (res as any).sizeBytes ?? (res as any).size
+                        const rawSize = res.fileSize ?? res.sizeBytes ?? res.size
                         const size = rawSize != null ? Number(rawSize) : null
                         return size != null && Number.isFinite(size)
                           ? `${Math.round(size / 1024)} KB`

@@ -190,7 +190,9 @@ export interface StudentResource {
   title: string
   description: string
   filePath: string
-  fileSize: number
+  fileSize?: number | string | null
+  sizeBytes?: number | string | null
+  size?: number | string | null
   createdAt: string
 }
 

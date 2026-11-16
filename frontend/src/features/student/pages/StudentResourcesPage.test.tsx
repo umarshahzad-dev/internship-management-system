@@ -31,6 +31,26 @@ function renderPage() {
 describe('StudentResourcesPage', () => {
   afterEach(() => vi.restoreAllMocks())
 
+  it.each([
+    ['sizeBytes', '2048', '2 KB'],
+    ['size', 3072, '3 KB'],
+  ] as const)('renders the existing %s file-size fallback', async (field, value, expected) => {
+    const legacyResource = {
+      ...resource,
+      fileSize: undefined,
+      [field]: value,
+    }
+    vi.spyOn(api, 'get').mockResolvedValue({ data: [legacyResource] } as never)
+
+    renderPage()
+
+    expect(
+      await screen.findByText((_, element) =>
+        element?.tagName === 'SPAN' && element.textContent?.includes(expected) === true,
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('downloads the resource Blob with its existing title-based PDF filename', async () => {
     const documentBlob = new Blob(['handbook'], { type: 'application/pdf' })
     const get = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
