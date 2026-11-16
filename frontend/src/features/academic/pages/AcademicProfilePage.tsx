@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { normalizeApiError } from '../../../lib/api'
+import { useQuery } from '@tanstack/react-query'
 import {
   Button,
   ErrorState,
@@ -9,20 +8,17 @@ import {
   Modal,
   PageHeader,
   Panel,
-  useToast,
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
 import { Lock } from 'lucide-react'
 import { usePasswordChange } from '../../auth'
-import { fetchAcademicProfile, updateAcademicProfile } from '../api'
+import { fetchAcademicProfile } from '../api'
 import type { AcademicProfileData } from '../api'
+import { useAcademicProfileActions } from '../hooks'
 import { AcademicContactForm } from '../components/AcademicContactForm'
 import { AcademicIdentityCard } from '../components/AcademicIdentityCard'
 
 export const AcademicProfilePage: React.FC = () => {
-  const { addToast } = useToast()
-  const queryClient = useQueryClient()
-
   const [phone, setPhone] = useState('')
   const [address, setAddress] = useState('')
 
@@ -42,30 +38,7 @@ export const AcademicProfilePage: React.FC = () => {
       return profileData
     },
   })
-
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      const payload: { phone?: string; address?: string } = {}
-      if (phone.trim() !== (profile?.phone || '')) payload.phone = phone.trim()
-      if (address.trim() !== (profile?.address || '')) payload.address = address.trim()
-      return updateAcademicProfile(payload)
-    },
-    onSuccess: async () => {
-      addToast({
-        variant: 'success',
-        title: 'Başarılı',
-        message: 'İletişim bilgileriniz güncellendi.',
-      })
-      await queryClient.invalidateQueries({ queryKey: ['academic', 'profile'] })
-    },
-    onError: (err) => {
-      addToast({
-        variant: 'error',
-        title: 'Güncelleme Hatası',
-        message: normalizeApiError(err).message,
-      })
-    },
-  })
+  const { saveMutation } = useAcademicProfileActions(profile, phone, address)
 
   if (isLoading) {
     return (

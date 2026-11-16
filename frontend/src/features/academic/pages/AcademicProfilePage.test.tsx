@@ -121,3 +121,55 @@ describe('AcademicProfilePage password change', () => {
     )
   })
 })
+
+describe('AcademicProfilePage contact details', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    toast.addToast.mockClear()
+  })
+
+  it('sends only changed trimmed contact values and refreshes the profile after saving', async () => {
+    mockAcademicProfile()
+    const updateProfile = vi
+      .spyOn(academicApi, 'updateAcademicProfile')
+      .mockResolvedValue({} as never)
+    const fetchProfile = vi.spyOn(academicApi, 'fetchAcademicProfile')
+    renderPage()
+
+    await screen.findByText('Ada Yılmaz')
+    fireEvent.change(screen.getByLabelText('İletişim Telefonu'), {
+      target: { value: '  +90 555 123 45 67  ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Değişiklikleri Kaydet' }))
+
+    await waitFor(() => expect(updateProfile).toHaveBeenCalledWith({ phone: '+90 555 123 45 67' }))
+    expect(toast.addToast).toHaveBeenCalledWith({
+      variant: 'success',
+      title: 'Başarılı',
+      message: 'İletişim bilgileriniz güncellendi.',
+    })
+    await waitFor(() => expect(fetchProfile).toHaveBeenCalledTimes(2))
+  })
+
+  it('shows the normalized API error when saving contact details fails', async () => {
+    mockAcademicProfile()
+    vi.spyOn(academicApi, 'updateAcademicProfile').mockRejectedValue({
+      code: 'API_ERROR',
+      message: 'Profile update failed',
+      status: 400,
+    })
+    renderPage()
+
+    await screen.findByText('Ada Yılmaz')
+    fireEvent.change(screen.getByLabelText('İletişim Telefonu'), { target: { value: '5551234567' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Değişiklikleri Kaydet' }))
+
+    await waitFor(() =>
+      expect(toast.addToast).toHaveBeenCalledWith({
+        variant: 'error',
+        title: 'Güncelleme Hatası',
+        message: 'Profile update failed',
+      }),
+    )
+  })
+})
