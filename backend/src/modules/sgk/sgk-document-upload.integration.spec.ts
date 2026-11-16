@@ -66,12 +66,13 @@ describe('SGK document upload route integration', () => {
 
   it('uploads through both existing route aliases and persists each submission', async () => {
     const returnedPaths: string[] = [];
+    const documentContents = '%PDF-1.4\nSGK test document';
 
     for (const route of ['upload', 'document']) {
       const formData = new FormData();
       formData.append(
         'file',
-        new Blob(['%PDF-1.4\nSGK test document'], { type: 'application/pdf' }),
+        new Blob([documentContents], { type: 'application/pdf' }),
         'sgk-evidence.pdf',
       );
 
@@ -102,5 +103,16 @@ describe('SGK document upload route integration', () => {
       [trackingId],
     );
     expect(Number(historyCount.rows[0].count)).toBe(initialHistoryCount + 2);
+
+    const downloadResponse = await fetch(`${BASE_URL}/api/v1/sgk/${trackingId}/document`, {
+      headers: { Cookie: staffCookies },
+    });
+    expect(downloadResponse.status).toBe(200);
+    expect(downloadResponse.headers.get('content-type')).toContain('application/pdf');
+    expect(downloadResponse.headers.get('content-disposition')).toBe(
+      `attachment; filename="sgk-${trackingId}.pdf"`,
+    );
+    const downloadedContents = Buffer.from(await downloadResponse.arrayBuffer());
+    expect(downloadedContents).toEqual(Buffer.from(documentContents));
   });
 });
