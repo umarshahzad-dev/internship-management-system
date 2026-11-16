@@ -6,6 +6,7 @@ import { IReportRepository } from '../../application/ports/report.repository.por
 import { ADMIN_REPORT_WORKBOOK_GENERATOR } from '../../application/ports/admin-report-workbook-generator.port'
 import { GetAdminDashboardSummaryUseCase } from '../../application/use-cases/admin/get-admin-dashboard-summary.use-case'
 import { GenerateAdminReportUseCase } from '../../application/use-cases/admin/generate-admin-report.use-case'
+import { AdminReportQueriesUseCase } from '../../application/use-cases/admin/admin-report-queries.use-case'
 import { ListAdminCompaniesUseCase } from '../../application/use-cases/company/list-admin-companies.use-case'
 import { ExcelJsAdminReportWorkbookGenerator } from '../../infrastructure/services/exceljs-admin-report-workbook-generator'
 import { AdminModule } from './admin.module'
@@ -33,6 +34,9 @@ describe('AdminModule provider wiring', () => {
     )
     expect(testingModule.get(GetAdminDashboardSummaryUseCase)).toBeInstanceOf(
       GetAdminDashboardSummaryUseCase,
+    )
+    expect(testingModule.get(AdminReportQueriesUseCase)).toBeInstanceOf(
+      AdminReportQueriesUseCase,
     )
     expect(testingModule.get(GenerateAdminReportUseCase)).toBeInstanceOf(
       GenerateAdminReportUseCase,

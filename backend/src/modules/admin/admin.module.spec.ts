@@ -4,11 +4,19 @@ import { ADMIN_REPORT_WORKBOOK_GENERATOR } from '../../application/ports/admin-r
 import { IReportRepository } from '../../application/ports/report.repository.port';
 import { GenerateAdminReportUseCase } from '../../application/use-cases/admin/generate-admin-report.use-case';
 import { GetAdminDashboardSummaryUseCase } from '../../application/use-cases/admin/get-admin-dashboard-summary.use-case';
+import { AdminReportQueriesUseCase } from '../../application/use-cases/admin/admin-report-queries.use-case';
 import { ListAdminCompaniesUseCase } from '../../application/use-cases/company/list-admin-companies.use-case';
 import { ExcelJsAdminReportWorkbookGenerator } from '../../infrastructure/services/exceljs-admin-report-workbook-generator';
 import { AdminModule } from './admin.module';
 
 describe('AdminModule application wiring', () => {
+  it('constructs report queries from the exported report repository port', () => {
+    const binding = getProvider(AdminReportQueriesUseCase);
+
+    expect(binding?.inject).toEqual([IReportRepository]);
+    expect(binding?.useFactory?.({})).toBeInstanceOf(AdminReportQueriesUseCase);
+  });
+
   function getProvider(token: unknown) {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, AdminModule) as Array<{
       provide?: unknown;

@@ -56,4 +56,33 @@ describe('Admin report controller integration', () => {
         .toEqual([0x50, 0x4b]);
     }
   });
+
+  it('preserves admin internship list and detail query responses', async () => {
+    const headers = { Cookie: adminCookies };
+    const listResponse = await fetch(
+      `${BASE_URL}/api/v1/admin/internships?page=1&pageSize=1`,
+      { headers },
+    );
+    expect(listResponse.status).toBe(200);
+    const listing = await listResponse.json();
+    expect(listing).toMatchObject({ page: 1, pageSize: 1 });
+    expect(Array.isArray(listing.items)).toBe(true);
+    expect(typeof listing.total).toBe('number');
+
+    if (listing.items.length > 0) {
+      const listed = listing.items[0];
+      const detailResponse = await fetch(
+        `${BASE_URL}/api/v1/admin/internships/${listed.id}`,
+        { headers },
+      );
+      expect(detailResponse.status).toBe(200);
+      expect(await detailResponse.json()).toEqual(listed);
+    }
+
+    const missingResponse = await fetch(
+      `${BASE_URL}/api/v1/admin/internships/00000000-0000-4000-8000-000000000001`,
+      { headers },
+    );
+    expect(missingResponse.status).toBe(404);
+  });
 });

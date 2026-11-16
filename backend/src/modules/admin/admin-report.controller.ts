@@ -15,7 +15,7 @@ import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { GetAdminDashboardSummaryUseCase } from '../../application/use-cases/admin/get-admin-dashboard-summary.use-case';
 import { GenerateAdminReportUseCase } from '../../application/use-cases/admin/generate-admin-report.use-case';
-import { IReportRepository } from '../../application/ports/report.repository.port';
+import { AdminReportQueriesUseCase } from '../../application/use-cases/admin/admin-report-queries.use-case';
 import { toAdminReportFileSlug } from './admin-report-file-slug';
 
 @Controller('admin')
@@ -24,13 +24,13 @@ export class AdminReportController {
   constructor(
     private readonly summary: GetAdminDashboardSummaryUseCase,
     private readonly report: GenerateAdminReportUseCase,
-    private readonly reports: IReportRepository,
+    private readonly reportQueries: AdminReportQueriesUseCase,
   ) {}
 
   @Get('historical-terms')
   @Roles(UserRole.ADMIN)
   historicalTerms() {
-    return this.reports.getHistoricalTerms();
+    return this.reportQueries.historicalTerms();
   }
 
   @Get('reports/current-term')
@@ -59,7 +59,7 @@ export class AdminReportController {
     @Param('termId') termId: string,
     @Res() res: Response,
   ) {
-    const terms = await this.reports.getHistoricalTerms();
+    const terms = await this.reportQueries.historicalTerms();
     if (!terms.some((term) => term.id === termId)) {
       throw new NotFoundException('Historical term data was not found');
     }

@@ -4,7 +4,7 @@ import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { GetAdminDashboardSummaryUseCase } from '../../application/use-cases/admin/get-admin-dashboard-summary.use-case';
-import { IReportRepository } from '../../application/ports/report.repository.port';
+import { AdminReportQueriesUseCase } from '../../application/use-cases/admin/admin-report-queries.use-case';
 import { ListAdminCompaniesUseCase } from '../../application/use-cases/company/list-admin-companies.use-case';
 
 @Controller('admin')
@@ -12,7 +12,7 @@ import { ListAdminCompaniesUseCase } from '../../application/use-cases/company/l
 export class AdminController {
   constructor(
     private readonly summary: GetAdminDashboardSummaryUseCase,
-    private readonly reports: IReportRepository,
+    private readonly reportQueries: AdminReportQueriesUseCase,
     private readonly companies: ListAdminCompaniesUseCase,
   ) {}
 
@@ -25,13 +25,13 @@ export class AdminController {
   @Get('internships')
   @Roles(UserRole.ADMIN)
   adminInternships(@Query('status') status?: string, @Query('departmentId') departmentId?: string, @Query('termId') termId?: string, @Query('term') term?: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
-    return this.reports.getAdminInternships({ status, departmentId, termId, term, page: Number(page) || 1, pageSize: Number(pageSize) || 20 });
+    return this.reportQueries.internships({ status, departmentId, termId, term, page: Number(page) || 1, pageSize: Number(pageSize) || 20 });
   }
 
   @Get('internships/:id')
   @Roles(UserRole.ADMIN)
   async adminInternshipDetail(@Param('id') id: string) {
-    const item = await this.reports.getAdminInternshipDetail(id);
+    const item = await this.reportQueries.internshipDetail(id);
     if (!item) throw new NotFoundException('Internship not found');
     return item;
   }
