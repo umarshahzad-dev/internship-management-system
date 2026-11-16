@@ -37,6 +37,7 @@ import { EmployerTokenEntity } from '../../infrastructure/database/entities/empl
 import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
 import { createHash } from 'crypto';
 import ExcelJS from 'exceljs';
+import JSZip from 'jszip';
 import { AcademicArchiveExcelService } from './academic-archive-excel.service';
 import { AcademicArchiveZipService } from './academic-archive-zip.service';
 
@@ -428,6 +429,22 @@ describe('AcademicService Unit Tests', () => {
       expect(zip.includes(Buffer.from('ozet.txt'))).toBe(true);
       expect(zip.includes(Buffer.from('belgeler/Transcript.pdf'))).toBe(true);
       expect(zip.includes(Buffer.from('sicil_fisi.pdf'))).toBe(true);
+
+      const archiveContents = await JSZip.loadAsync(zip);
+      expect(Object.keys(archiveContents.files)).toEqual([
+        'ozet.txt',
+        'belgeler/Transcript.pdf',
+        'sicil_fisi.pdf',
+      ]);
+      const summary = await archiveContents.file('ozet.txt')!.async('string');
+      expect(summary).toContain('Öğrenci: Ada Doe (S1)');
+      expect(summary).toContain('Kurum: Example Inc');
+      expect(await archiveContents.file('belgeler/Transcript.pdf')!.async('nodebuffer')).toEqual(
+        Buffer.from('dummy content'),
+      );
+      expect(await archiveContents.file('sicil_fisi.pdf')!.async('nodebuffer')).toEqual(
+        Buffer.from('dummy content'),
+      );
     });
 
     it('denies single-internship archive export before reading documents or storage across departments', async () => {
