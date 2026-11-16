@@ -11,20 +11,24 @@ import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
-import { StudentService } from './student.service';
+import { StudentDashboardService } from './student-dashboard.service';
+import { StudentInternshipQueryService } from './student-internship-query.service';
 
 @Controller('student')
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(UserRole.STUDENT)
 export class StudentController {
-  constructor(private readonly studentService: StudentService) {}
+  constructor(
+    private readonly studentDashboardService: StudentDashboardService,
+    private readonly studentInternshipQueryService: StudentInternshipQueryService,
+  ) {}
 
   // -------------------------------------------------------------
   // 4.1.1 DASHBOARD
   // -------------------------------------------------------------
   @Get('dashboard')
   async getDashboard(@Req() req: AuthenticatedRequest) {
-    return this.studentService.getDashboard(req.user!.id);
+    return this.studentDashboardService.getDashboard(req.user!.id);
   }
 
   // -------------------------------------------------------------
@@ -36,7 +40,7 @@ export class StudentController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.studentService.listInternships(
+    return this.studentInternshipQueryService.listInternships(
       req.user!.id,
       Number(page) || 1,
       Number(limit) || 20,
@@ -48,7 +52,7 @@ export class StudentController {
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return this.studentService.getInternshipDetail(id, req.user!.id);
+    return this.studentInternshipQueryService.getInternshipDetail(id, req.user!.id);
   }
 
 }

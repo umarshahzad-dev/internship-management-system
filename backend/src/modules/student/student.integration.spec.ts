@@ -218,6 +218,18 @@ describe('Student Portal Integration Tests', () => {
     expect(Array.isArray(body.announcements)).toBe(true);
   });
 
+  it('Student internship list preserves its pagination response contract', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/student/internships?page=2&limit=3`, {
+      headers: { Cookie: studentCookies },
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(Array.isArray(body.data)).toBe(true);
+    expect(body.meta).toMatchObject({ page: 2, limit: 3 });
+    expect(body.meta).toHaveProperty('total');
+    expect(body.meta).toHaveProperty('totalPages');
+  });
+
   // -------------------------------------------------------------
   // CATALOGS
   // -------------------------------------------------------------
