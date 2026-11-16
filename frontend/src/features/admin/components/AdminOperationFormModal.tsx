@@ -1,6 +1,6 @@
-import { Button, Input, Modal, Select } from '../../../components/ui'
-import ktunData from '../../../data/ktun-departments.json'
-import { DepartmentSelect } from '../../departments'
+import { Button, Modal } from '../../../components/ui'
+import { AdminDepartmentFormFields } from './AdminDepartmentFormFields'
+import { AdminUserFormFields } from './AdminUserFormFields'
 
 type FormValues = Record<string, unknown>
 type FormErrors = Record<string, string>
@@ -40,9 +40,6 @@ export function AdminOperationFormModal({
   onSave,
 }: AdminOperationFormModalProps) {
   const isUsers = mode === 'users'
-  const role = String(form.role ?? 'STUDENT')
-  const availableDepartments =
-    ktunData.find((item) => item.faculty === form.facultyName)?.departments ?? []
 
   return (
     <Modal
@@ -58,169 +55,21 @@ export function AdminOperationFormModal({
     >
       <div className="grid gap-3">
         {isUsers ? (
-          <>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Input
-                label="Ad"
-                value={String(form.firstName ?? '')}
-                error={fieldErrors.firstName}
-                onChange={(event) => onFieldChange('firstName', event.target.value)}
-              />
-              <Input
-                label="Soyad"
-                value={String(form.lastName ?? '')}
-                error={fieldErrors.lastName}
-                onChange={(event) => onFieldChange('lastName', event.target.value)}
-              />
-            </div>
-            <Input
-              label="E-posta"
-              type="email"
-              value={String(form.email ?? '')}
-              error={fieldErrors.email}
-              onChange={(event) => onFieldChange('email', event.target.value)}
-            />
-            <Select
-              label="Rol"
-              value={role}
-              onChange={(event) => onFieldChange('role', event.target.value)}
-              options={roles}
-            />
-            {role !== 'ADMIN' ? (
-              <DepartmentSelect
-                value={String(form.departmentId ?? '')}
-                onChange={(value) => onFieldChange('departmentId', value)}
-                placeholder="Bölüm seçin"
-                required
-                error={fieldErrors.departmentId}
-              />
-            ) : null}
-            {role === 'STUDENT' ? (
-              <>
-                <Input
-                  label="Öğrenci numarası"
-                  value={String(form.studentNumber ?? '')}
-                  error={fieldErrors.studentNumber}
-                  onChange={(event) =>
-                    onFieldChange('studentNumber', event.target.value)
-                  }
-                />
-                <Input
-                  label="T.C. Kimlik Numarası"
-                  maxLength={11}
-                  value={String(form.tcKimlik ?? '')}
-                  error={fieldErrors.tcKimlik}
-                  onChange={
-                    modal === 'edit'
-                      ? undefined
-                      : (event) => onFieldChange('tcKimlik', event.target.value)
-                  }
-                  disabled={modal === 'edit'}
-                  helperText={
-                    modal === 'edit'
-                      ? 'TC Kimlik numarası değiştirilemez'
-                      : undefined
-                  }
-                  placeholder="11 haneli T.C. Kimlik No"
-                />
-              </>
-            ) : (
-              <Input
-                label="T.C. Kimlik Numarası (İsteğe bağlı)"
-                maxLength={11}
-                value={String(form.tcKimlik ?? '')}
-                error={fieldErrors.tcKimlik}
-                onChange={
-                  modal === 'edit'
-                    ? undefined
-                    : (event) => onFieldChange('tcKimlik', event.target.value)
-                }
-                disabled={modal === 'edit'}
-                helperText={
-                  modal === 'edit'
-                    ? 'TC Kimlik numarası değiştirilemez'
-                    : undefined
-                }
-                placeholder="11 haneli T.C. Kimlik No"
-              />
-            )}
-            {modal === 'edit' ? (
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={
-                    form.isActive !== false &&
-                    String(editingId) !== String(currentUserId)
-                  }
-                  disabled={String(editingId) === String(currentUserId)}
-                  onChange={(event) =>
-                    onFieldChange('isActive', event.target.checked)
-                  }
-                />
-                Aktif kullanıcı
-              </label>
-            ) : null}
-          </>
+          <AdminUserFormFields
+            modal={modal}
+            form={form}
+            fieldErrors={fieldErrors}
+            roles={roles}
+            currentUserId={currentUserId}
+            editingId={editingId}
+            onFieldChange={onFieldChange}
+          />
         ) : (
-          <>
-            <Select
-              label="Fakülte Seçiniz"
-              value={String(form.facultyName ?? '')}
-              onChange={(event) => {
-                onFieldChange('facultyName', event.target.value)
-                onFieldChange('name', '')
-              }}
-              options={[
-                { value: '', label: 'Fakülte seçin...' },
-                ...ktunData.map((item) => ({
-                  value: item.faculty,
-                  label: item.faculty,
-                })),
-              ]}
-              error={fieldErrors.facultyName}
-            />
-            {availableDepartments.length > 0 ? (
-              <Select
-                label="Bölüm Seçiniz"
-                value={String(form.name ?? '')}
-                onChange={(event) => onFieldChange('name', event.target.value)}
-                options={[
-                  { value: '', label: 'Bölüm seçin...' },
-                  ...availableDepartments.map((department) => ({
-                    value: department,
-                    label: department,
-                  })),
-                ]}
-                error={fieldErrors.name}
-              />
-            ) : (
-              <Input
-                label="Bölüm adı"
-                value={String(form.name ?? '')}
-                error={fieldErrors.name}
-                onChange={(event) => onFieldChange('name', event.target.value)}
-                placeholder="Bölüm adını yazınız"
-              />
-            )}
-            <div className="mt-2 grid grid-cols-2 gap-3">
-              <Input
-                label="Asgari Staj Günü"
-                type="number"
-                value={String(form.minInternshipDays ?? 20)}
-                onChange={(event) =>
-                  onFieldChange('minInternshipDays', Number(event.target.value))
-                }
-              />
-              <Input
-                label="Azami Staj Günü"
-                type="number"
-                value={String(form.maxInternshipDays ?? 60)}
-                onChange={(event) =>
-                  onFieldChange('maxInternshipDays', Number(event.target.value))
-                }
-              />
-            </div>
-          </>
+          <AdminDepartmentFormFields
+            form={form}
+            fieldErrors={fieldErrors}
+            onFieldChange={onFieldChange}
+          />
         )}
         {error ? (
           <p
