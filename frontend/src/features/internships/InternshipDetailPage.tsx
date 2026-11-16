@@ -1,18 +1,18 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import {
   Badge,
   Button,
   ErrorState,
   Input,
   LoadingState,
-  PageHeader,
   Panel,
 } from '../../components/ui'
 import type { UserRole } from '../auth'
 import { EmployerEvaluationPanel } from '../evaluations'
 import { DocumentTitle } from '../../routes/pages'
 import { calculateWorkingDays } from './api/internships'
+import { InternshipDetailHeader } from './components/InternshipDetailHeader'
 import { InternshipReadOnlyResults } from './components/InternshipReadOnlyResults'
 import { DailyLogPanel } from './components/DailyLogPanel'
 import {
@@ -103,53 +103,11 @@ export function InternshipDetailPage({ role }: InternshipDetailPageProps) {
   return (
     <>
       <DocumentTitle title="Staj detayı" />
-      <PageHeader
-        title={companyName ?? 'Staj detayı'}
-        description="Staj başvurusu, belgeler ve günlük kayıtlar."
-        backHref="/internships"
-        backLabel="Staj listesine dön"
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Link
-              className="rounded-md border border-navy px-3 py-2 text-sm font-semibold text-navy hover:bg-gray-50"
-              to={`/internships/${id}/documents`}
-            >
-              Belgeler
-            </Link>
-            <Link
-              className="rounded-md border border-navy px-3 py-2 text-sm font-semibold text-navy hover:bg-gray-50"
-              to={`/internships/${id}/application-form`}
-            >
-              Başvuru formu
-            </Link>
-            {['STUDENT', 'ACADEMIC'].includes(role) &&
-            ['EVALUATION', 'GRADED', 'COMPLETED'].includes(item.status) ? (
-              <Link
-                className="rounded-md border border-navy px-3 py-2 text-sm font-semibold text-navy hover:bg-gray-50"
-                to={`/internships/${id}/staj-defteri`}
-              >
-                Staj defteri
-              </Link>
-            ) : null}
-            {role === 'ACADEMIC' &&
-            ['EVALUATION', 'GRADED', 'COMPLETED'].includes(item.status) ? (
-              <Link
-                className="rounded-md border border-navy px-3 py-2 text-sm font-semibold text-navy hover:bg-gray-50"
-                to={`/internships/${id}/sicil-fisi`}
-              >
-                Sicil fişi
-              </Link>
-            ) : null}
-            {role === 'ACADEMIC' && item.status === 'EVALUATION' ? (
-              <Link
-                className="rounded-md bg-red px-3 py-2 text-sm font-semibold text-white hover:bg-red/90"
-                to={`/scoring/${id}`}
-              >
-                Akademik puan
-              </Link>
-            ) : null}
-          </div>
-        }
+      <InternshipDetailHeader
+        role={role}
+        internshipId={id}
+        companyName={companyName}
+        status={item.status}
       />
 
       <div className="grid gap-4 lg:grid-cols-[1fr_1.5fr]">

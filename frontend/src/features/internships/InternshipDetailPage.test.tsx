@@ -195,11 +195,37 @@ describe('InternshipDetailPage', () => {
 
     expect(mocks.useEmployerEvaluation).toHaveBeenCalledWith('internship-1', true)
     expect(mocks.useFinalGrade).toHaveBeenCalledWith('internship-1', true)
+    expect(screen.getByRole('link', { name: 'Staj defteri' })).toHaveAttribute(
+      'href',
+      '/internships/internship-1/staj-defteri',
+    )
+    expect(screen.queryByRole('link', { name: 'Akademik puan' })).not.toBeInTheDocument()
     expect(screen.getByText('Quality')).toBeVisible()
     expect(screen.getByText('Good work')).toBeVisible()
     expect(screen.getByText(/Example Employer/)).toBeVisible()
     expect(screen.getByText('AA')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Düzenle' })).not.toBeInTheDocument()
+  })
+
+  it('keeps academic documents visible after completion while hiding the scoring action', () => {
+    mocks.useInternship.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: { ...internship, status: 'COMPLETED' },
+      refetch: vi.fn(),
+    })
+
+    renderPage('ACADEMIC')
+
+    expect(screen.getByRole('link', { name: 'Staj defteri' })).toHaveAttribute(
+      'href',
+      '/internships/internship-1/staj-defteri',
+    )
+    expect(screen.getByRole('link', { name: 'Sicil fişi' })).toHaveAttribute(
+      'href',
+      '/internships/internship-1/sicil-fisi',
+    )
+    expect(screen.queryByRole('link', { name: 'Akademik puan' })).not.toBeInTheDocument()
   })
 
   it('keeps result retry actions and employer log approval details', () => {
