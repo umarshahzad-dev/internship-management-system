@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -14,14 +14,14 @@ function CurrentSearch() {
   return <output aria-label="current search">{location.search}</output>
 }
 
-function renderPage() {
+function renderPage(initialEntry = '/?status=PENDING') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/?status=PENDING']}>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <AdministrativeSgkQueuePage />
         <CurrentSearch />
       </MemoryRouter>
@@ -123,5 +123,27 @@ describe('AdministrativeSgkQueuePage', () => {
     expect(screen.queryByRole('row', { name: /Pending Student/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('row', { name: /Active Student/ })).not.toBeInTheDocument()
     expect(screen.getByLabelText('current search')).toHaveTextContent('?status=SUBMITTED&page=1')
+  })
+
+  it('keeps active rows complete while retaining their document actions', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: [{
+        id: 'active-1',
+        internshipId: 'internship-1',
+        studentName: 'Active Student',
+        studentNumber: '2026003',
+        companyName: 'Example Ltd',
+        status: 'ACTIVE',
+        documentPath: '/documents/sgk.pdf',
+      }],
+    } as never)
+
+    renderPage('/?status=ACTIVE')
+
+    const row = await screen.findByRole('row', { name: /Active Student/ })
+    expect(within(row).getByText('Tamamlandı')).toBeVisible()
+    expect(within(row).queryByRole('button', { name: 'SGK Kaydını Tamamla' })).not.toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'Görüntüle' })).toBeVisible()
+    expect(within(row).getByRole('button', { name: 'Belgeyi İndir' })).toBeVisible()
   })
 })

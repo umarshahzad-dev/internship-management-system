@@ -1,23 +1,18 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { Download, FileDown } from 'lucide-react'
-import { Badge, Button, DataToolbar, DocumentPreviewModal, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Select, Table } from '../../../components/ui'
+import { Download } from 'lucide-react'
+import { Button, DataToolbar, DocumentPreviewModal, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Select } from '../../../components/ui'
 import { downloadBlob } from '../../../lib/download-blob'
 import { DocumentTitle } from '../../../routes/pages'
-import { SgkProcessingModal, type SgkItemContext } from '../components/SgkProcessingModal'
+import { AdministrativeSgkQueueTable, type SgkQueueItem } from '../components/AdministrativeSgkQueueTable'
+import { SgkProcessingModal } from '../components/SgkProcessingModal'
 import { matchesAdministrativeSgkSearch } from '../model/administrative-sgk-search'
 import {
   exportAdministrativeSgkQueue,
   fetchSgkDocument,
 } from '../../sgk'
 import { useAdministrativeSgkQueue } from '../hooks'
-
-interface SgkQueueItem extends SgkItemContext {
-  documentPath?: string | null
-  internshipStatus?: string
-}
 
 const statusOptions = [
   { value: '', label: 'Tümü' },
@@ -82,113 +77,6 @@ export function AdministrativeSgkQueuePage() {
   const handleRefresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ['sgk'] })
   }
-
-  const columns = [
-    {
-      key: "studentName",
-      header: "ÖĞRENCİ ADI",
-      render: (row: SgkQueueItem) =>
-        row.studentName && row.studentId ? (
-          <Link
-            to={`/admin-staff/students/${row.studentId}/file`}
-            className="font-semibold text-navy underline hover:text-red"
-          >
-            {row.studentName}
-          </Link>
-        ) : (
-          <span>{row.studentName || "—"}</span>
-        ),
-    },
-    {
-      key: "studentNumber",
-      header: "ÖĞRENCİ NUMARASI",
-      render: (row: SgkQueueItem) => (
-        <span className="tabular-nums text-gray-700">
-          {row.studentNumber || "—"}
-        </span>
-      ),
-    },
-    {
-      key: "dates",
-      header: "STAJ (BAŞLANGIÇ-BİTİŞ)",
-      render: (row: SgkQueueItem) => (
-        <span className="tabular-nums text-gray-600">
-          {row.startDate ? `${row.startDate} — ${row.endDate}` : "—"}
-        </span>
-      ),
-    },
-    {
-      key: "companyName",
-      header: "FİRMA",
-      render: (row: SgkQueueItem) => (
-        <span className="font-medium text-gray-800">
-          {row.companyName || "—"}
-        </span>
-      ),
-    },
-    {
-      key: "status",
-      header: "SGK DURUMU",
-      render: (row: SgkQueueItem) => {
-        const variant =
-          row.status === "ACTIVE"
-            ? "success"
-            : row.status === "SUBMITTED"
-              ? "warning"
-              : "danger";
-        const label =
-          row.status === "ACTIVE"
-            ? "Aktif"
-            : row.status === "SUBMITTED"
-              ? "Gönderildi"
-              : "Bekliyor";
-        return <Badge variant={variant}>{label}</Badge>;
-      },
-    },
-    {
-      key: "actions",
-      header: "İŞLEMLER",
-      render: (row: SgkQueueItem) => (
-        <div className="flex items-center gap-2">
-          {row.status !== "ACTIVE" ? (
-            <Button
-              variant="primary"
-              className="text-xs"
-              onClick={() => handleOpenModal(row)}
-            >
-              SGK Kaydını Tamamla
-            </Button>
-          ) : (
-            <span className="text-xs text-emerald-700 font-semibold">
-              Tamamlandı
-            </span>
-          )}
-          {row.documentPath ? (
-            <>
-              <button
-                type="button"
-                onClick={() => setPreviewRow(row)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-navy underline hover:text-red transition"
-              >
-                Görüntüle
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  void handleDownloadDocument(row.id, row.studentName)
-                }
-                className="inline-flex items-center gap-1 text-xs font-semibold text-navy underline hover:text-red transition"
-                title="SGK İşe Giriş Bildirgesini İndir"
-              >
-                <FileDown className="h-4 w-4" aria-hidden="true" />
-                <span>Belgeyi İndir</span>
-              </button>
-            </>
-          ) : null}
-        </div>
-      ),
-    },
-  ];
 
   return (
     <>
@@ -260,11 +148,13 @@ export function AdministrativeSgkQueuePage() {
         ) : (
           <>
             <div className="mt-4 overflow-x-auto">
-              <Table
-                caption="SGK işlem kuyruğu"
-                columns={columns}
-                data={paginatedRows}
-                rowKey={(row) => row.id}
+              <AdministrativeSgkQueueTable
+                rows={paginatedRows}
+                onComplete={handleOpenModal}
+                onPreview={setPreviewRow}
+                onDownloadDocument={(row) =>
+                  void handleDownloadDocument(row.id, row.studentName)
+                }
               />
             </div>
             <Pagination
