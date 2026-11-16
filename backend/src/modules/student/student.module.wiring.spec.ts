@@ -4,9 +4,19 @@ import { Test } from '@nestjs/testing'
 import { describe, expect, it } from 'vitest'
 import { ITokenGenerator } from '../../application/ports/token-generator.port'
 import { StudentService } from './student.service'
+import { StudentCatalogController } from './student-catalog.controller'
 import { StudentModule } from './student.module'
 
 describe('StudentModule service dependency wiring', () => {
+  it('registers the student catalog controller with the module', () => {
+    const controllers = Reflect.getMetadata(
+      MODULE_METADATA.CONTROLLERS,
+      StudentModule,
+    ) as unknown[]
+
+    expect(controllers).toContain(StudentCatalogController)
+  })
+
   it('resolves StudentService and its declared service collaborators through Nest DI', async () => {
     const declaredProviders = Reflect.getMetadata(
       MODULE_METADATA.PROVIDERS,

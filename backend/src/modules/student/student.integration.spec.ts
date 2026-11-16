@@ -220,6 +220,43 @@ describe('Student Portal Integration Tests', () => {
     expect(Array.isArray(resources)).toBe(true);
   });
 
+  it('4.1.6: Student catalog routes preserve their existing response shapes', async () => {
+    const announcementsRes = await fetch(`${BASE_URL}/api/v1/student/announcements`, {
+      headers: { Cookie: studentCookies },
+    });
+    expect(announcementsRes.status).toBe(200);
+    expect(Array.isArray(await announcementsRes.json())).toBe(true);
+
+    const calendarRes = await fetch(`${BASE_URL}/api/v1/student/calendar`, {
+      headers: { Cookie: studentCookies },
+    });
+    expect(calendarRes.status).toBe(200);
+    const calendar = await calendarRes.json();
+    expect(Array.isArray(calendar.terms)).toBe(true);
+    expect(Array.isArray(calendar.holidays)).toBe(true);
+    expect(calendar.activeWindow === null || typeof calendar.activeWindow === 'object').toBe(true);
+
+    const companiesRes = await fetch(`${BASE_URL}/api/v1/student/companies?limit=10`, {
+      headers: { Cookie: studentCookies },
+    });
+    expect(companiesRes.status).toBe(200);
+    const companies = await companiesRes.json();
+    expect(companies.data.length).toBeGreaterThan(0);
+
+    const companyDetailRes = await fetch(
+      `${BASE_URL}/api/v1/student/companies/${companies.data[0].id}`,
+      { headers: { Cookie: studentCookies } },
+    );
+    expect(companyDetailRes.status).toBe(200);
+    expect((await companyDetailRes.json()).id).toBe(companies.data[0].id);
+
+    const missingResourceRes = await fetch(
+      `${BASE_URL}/api/v1/student/resources/00000000-0000-4000-8000-000000000000/download`,
+      { headers: { Cookie: studentCookies } },
+    );
+    expect(missingResourceRes.status).toBe(404);
+  });
+
   // -------------------------------------------------------------
   // PROFILE
   // -------------------------------------------------------------

@@ -8,13 +8,11 @@ import {
   Body,
   Query,
   Req,
-  Res,
   UseGuards,
   UseInterceptors,
   UploadedFile,
   ParseUUIDPipe,
 } from '@nestjs/common';
-import { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
@@ -28,7 +26,6 @@ import {
   CreateDailyLogDto,
   UpdateDailyLogDto,
   UpdateStudentProfileDto,
-  PaginationQueryDto,
 } from './dto/student.dto';
 
 @Controller('student')
@@ -196,50 +193,6 @@ export class StudentController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
     return this.studentService.resendEmployerLink(id, req.user!.id);
-  }
-
-  // -------------------------------------------------------------
-  // 4.1.6 ANNOUNCEMENTS, CALENDAR, RESOURCES, COMPANIES
-  // -------------------------------------------------------------
-  @Get('announcements')
-  async getAnnouncements(@Req() req: AuthenticatedRequest) {
-    return this.studentService.getAnnouncements(req.user!.id);
-  }
-
-  @Get('calendar')
-  async getCalendar(@Req() req: AuthenticatedRequest) {
-    return this.studentService.getCalendar(req.user!.id);
-  }
-
-  @Get('resources')
-  async getResources(@Req() req: AuthenticatedRequest) {
-    return this.studentService.getResources(req.user!.id);
-  }
-
-  @Get('resources/:id/download')
-  async downloadResource(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Req() req: AuthenticatedRequest,
-    @Res() res: Response,
-  ) {
-    const { buffer, mimeType, filename } =
-      await this.studentService.downloadResource(id, req.user!.id);
-    res.setHeader('Content-Type', mimeType);
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="${encodeURIComponent(filename)}"`,
-    );
-    res.send(buffer);
-  }
-
-  @Get('companies')
-  async getCompanies(@Query() query: PaginationQueryDto) {
-    return this.studentService.getCompanies(query);
-  }
-
-  @Get('companies/:id')
-  async getCompanyDetail(@Param('id', new ParseUUIDPipe()) id: string) {
-    return this.studentService.getCompanyDetail(id);
   }
 
   // -------------------------------------------------------------
