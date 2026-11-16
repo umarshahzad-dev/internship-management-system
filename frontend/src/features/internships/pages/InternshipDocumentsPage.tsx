@@ -1,5 +1,4 @@
 /* oxlint-disable react(only-export-components), react-hooks(exhaustive-deps) */
-import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import {
@@ -10,7 +9,6 @@ import {
   Select,
   Textarea,
 } from '../../../components/ui'
-import { queryKeys } from '../../../lib/query-keys'
 import { canReviewDocuments } from '../../../routes/capabilities'
 import { DocumentTitle } from '../../../routes/pages'
 import type { UserRole } from '../../auth'
@@ -19,11 +17,8 @@ import {
   filterAndSortApplicationDocuments,
   buildDocumentChecklist,
 } from '../model/documents'
-import {
-  fetchInternshipDocuments,
-  fetchRequiredDocumentTypes,
-} from '../api/documents'
 import { InternshipDocumentsTablePanel } from '../components/InternshipDocumentsTablePanel'
+import { useInternshipDocumentQueries } from '../hooks/useInternshipDocumentQueries'
 import { useInternshipDocumentActions } from '../hooks/useInternshipDocumentActions'
 
 export type { ApplicationDocument, RequiredDocumentType } from '../model/documents'
@@ -37,15 +32,7 @@ export function canReviewApplicationDocument(role: UserRole, status?: string) {
 export function InternshipDocumentsPage({ role = 'STUDENT' }: { role?: UserRole }) {
   const { id } = useParams<{ id: string }>()
   const table = useTableUrlState()
-  const query = useQuery({
-    queryKey: [...queryKeys.internships.detail(id ?? ''), 'documents'],
-    queryFn: () => fetchInternshipDocuments(String(id)),
-    enabled: Boolean(id),
-  })
-  const documentTypes = useQuery({
-    queryKey: queryKeys.documentTypes.all,
-    queryFn: fetchRequiredDocumentTypes,
-  })
+  const { documents: query, documentTypes } = useInternshipDocumentQueries(id)
   const actions = useInternshipDocumentActions(id)
 
   const rows = query.data ?? []
