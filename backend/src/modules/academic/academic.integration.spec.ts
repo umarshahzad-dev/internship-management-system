@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import JSZip from 'jszip';
 
 const BASE_URL = process.env.API_BASE_URL || 'http://127.0.0.1:3000';
 
@@ -157,6 +158,36 @@ describe('Academic Integration Tests (Full Flow)', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toContainEqual(expect.objectContaining({ id: ownedDocumentTypeId, name: ownedDocumentTypeName }));
+  });
+
+  it('streams a department-scoped bulk archive ZIP with its XLSX summary', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/academic/archive/export-bulk-zip?result=PASS`, {
+      headers: { Cookie: academicCookies },
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('application/zip');
+    expect(res.headers.get('content-disposition')).toMatch(/toplu-staj-arsivi-\d{8}\.zip/u);
+
+    const zip = await JSZip.loadAsync(Buffer.from(await res.arrayBuffer()));
+    const summary = zip.file('staj-arsivi-ozet.xlsx');
+    expect(summary).not.toBeNull();
+    expect((await summary!.async('nodebuffer')).subarray(0, 2).toString()).toBe('PK');
+  });
+
+  it('streams a department-owned single internship archive ZIP', async () => {
+    expect(computerInternshipId).toBeTruthy();
+    const res = await fetch(
+      `${BASE_URL}/api/v1/academic/archive/${computerInternshipId}/export-zip`,
+      { headers: { Cookie: academicCookies } },
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('application/zip');
+    expect(res.headers.get('content-disposition')).toMatch(/staj-arsiv-.*\.zip/u);
+
+    const zip = await JSZip.loadAsync(Buffer.from(await res.arrayBuffer()));
+    expect(await zip.file('ozet.txt')?.async('string')).toContain('STAJ ARŞİV DOSYASI');
   });
 
   it('4. C2: Cross-dept academic tries to GET /api/v1/academic/applications/:id for foreign internship -> 403', async () => {
