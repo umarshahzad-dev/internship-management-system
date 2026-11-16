@@ -2,19 +2,17 @@ import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import {
   Badge,
-  Button,
   ErrorState,
-  Input,
   LoadingState,
   Panel,
 } from '../../components/ui'
 import type { UserRole } from '../auth'
 import { EmployerEvaluationPanel } from '../evaluations'
 import { DocumentTitle } from '../../routes/pages'
-import { calculateWorkingDays } from './api/internships'
 import { InternshipDetailHeader } from './components/InternshipDetailHeader'
 import { InternshipReadOnlyResults } from './components/InternshipReadOnlyResults'
 import { DailyLogPanel } from './components/DailyLogPanel'
+import { StudentWorkingDayCalculator } from './components/StudentWorkingDayCalculator'
 import {
   canManageEmployerEvaluation,
   canRoleViewDailyLogs,
@@ -54,8 +52,6 @@ export function InternshipDetailPage({ role }: InternshipDetailPageProps) {
   )
   const finalGrade = useFinalGrade(id, role === 'STUDENT' && hasFinalResults)
 
-  const [workingDays, setWorkingDays] = useState<number | null>(null)
-  const [range, setRange] = useState({ startDate: '', endDate: '' })
   const [selectedLogDate, setSelectedLogDate] = useState('')
   const dailyLogEditor = useDailyLogEditor(id ?? '')
 
@@ -156,49 +152,7 @@ export function InternshipDetailPage({ role }: InternshipDetailPageProps) {
         />
       </div>
 
-      {role === 'STUDENT' ? (
-        <Panel
-          className="mt-4"
-          title="Çalışma günü hesapla"
-          description="Staj tarih aralığınız için resmi tatilleri dikkate alarak çalışma gününü hesaplayın."
-        >
-          <div className="grid gap-3 sm:grid-cols-[12rem_12rem_auto] sm:items-end">
-            <Input
-              label="Başlangıç"
-              type="date"
-              value={range.startDate}
-              onChange={(event) =>
-                setRange({ ...range, startDate: event.target.value })
-              }
-            />
-            <Input
-              label="Bitiş"
-              type="date"
-              value={range.endDate}
-              onChange={(event) =>
-                setRange({ ...range, endDate: event.target.value })
-              }
-            />
-            <Button
-              onClick={() =>
-                void calculateWorkingDays(range).then((result) =>
-                  setWorkingDays(result.totalDays),
-                )
-              }
-            >
-              Hesapla
-            </Button>
-          </div>
-          {workingDays !== null ? (
-            <p
-              className="mt-3 text-sm font-semibold text-navy"
-              role="status"
-            >
-              Toplam çalışma günü: {workingDays}
-            </p>
-          ) : null}
-        </Panel>
-      ) : null}
+      {role === 'STUDENT' ? <StudentWorkingDayCalculator /> : null}
 
       {role === 'STUDENT' && hasFinalResults ? (
         <InternshipReadOnlyResults

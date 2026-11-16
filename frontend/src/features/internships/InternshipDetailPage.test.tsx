@@ -150,6 +150,7 @@ describe('InternshipDetailPage', () => {
     student.unmount()
 
     renderPage('ACADEMIC')
+    expect(screen.queryByText('Çalışma günü hesapla')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Sicil fişi' })).toBeVisible()
     expect(screen.getByRole('link', { name: 'Akademik puan' })).toHaveAttribute(
       'href',
