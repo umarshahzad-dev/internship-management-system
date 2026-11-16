@@ -63,7 +63,8 @@ describe('InternshipDocumentsPage', () => {
   })
 
   it('lets a student upload a selected document type and creates multipart form data', async () => {
-    renderDocuments('STUDENT')
+    const { queryClient } = renderDocuments('STUDENT')
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
 
     expect(await screen.findByText('PENDING · v1')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Kabul et' })).not.toBeInTheDocument()
@@ -85,6 +86,11 @@ describe('InternshipDocumentsPage', () => {
     expect(formData).toBeInstanceOf(FormData)
     expect(formData.get('documentTypeId')).toBe('type-1')
     expect(formData.get('file')).toBeInstanceOf(File)
+    await waitFor(() =>
+      expect(invalidateQueries).toHaveBeenCalledWith({
+        queryKey: ['internships', 'internship-1', 'documents'],
+      }),
+    )
   })
 
   it('lets an academic reviewer accept a pending document', async () => {

@@ -1,6 +1,6 @@
 /* oxlint-disable react(only-export-components), react-hooks(exhaustive-deps) */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import {
   ConfirmDialog,
@@ -10,7 +10,6 @@ import {
   Select,
   Textarea,
 } from '../../../components/ui'
-import { normalizeApiError } from '../../../lib/api'
 import { queryKeys } from '../../../lib/query-keys'
 import { canReviewDocuments } from '../../../routes/capabilities'
 import { DocumentTitle } from '../../../routes/pages'
@@ -23,10 +22,9 @@ import {
 import {
   fetchInternshipDocuments,
   fetchRequiredDocumentTypes,
-  reviewApplicationDocument,
-  uploadInternshipDocument,
 } from '../api/documents'
 import { InternshipDocumentsTablePanel } from '../components/InternshipDocumentsTablePanel'
+import { useInternshipDocumentActions } from '../hooks/useInternshipDocumentActions'
 
 export type { ApplicationDocument, RequiredDocumentType } from '../model/documents'
 export { buildDocumentChecklist } from '../model/documents'
@@ -39,7 +37,6 @@ export function canReviewApplicationDocument(role: UserRole, status?: string) {
 export function InternshipDocumentsPage({ role = 'STUDENT' }: { role?: UserRole }) {
   const { id } = useParams<{ id: string }>()
   const table = useTableUrlState()
-  const queryClient = useQueryClient()
   const query = useQuery({
     queryKey: [...queryKeys.internships.detail(id ?? ''), 'documents'],
     queryFn: () => fetchInternshipDocuments(String(id)),
@@ -49,46 +46,7 @@ export function InternshipDocumentsPage({ role = 'STUDENT' }: { role?: UserRole 
     queryKey: queryKeys.documentTypes.all,
     queryFn: fetchRequiredDocumentTypes,
   })
-  const [documentTypeId, setDocumentTypeId] = useState('')
-  const [rejectingId, setRejectingId] = useState<string | null>(null)
-  const [reason, setReason] = useState('')
-  const [reviewError, setReviewError] = useState<string | null>(null)
-  const [reviewMessage, setReviewMessage] = useState<string | null>(null)
-  const review = useMutation({
-    mutationFn: ({
-      documentId,
-      decision,
-      rejectionReason,
-    }: {
-      documentId: string
-      decision: 'accept' | 'reject'
-      rejectionReason?: string
-    }) => reviewApplicationDocument(documentId, decision, rejectionReason),
-    onSuccess: (_response, variables) => {
-      setRejectingId(null)
-      setReason('')
-      setReviewError(null)
-      setReviewMessage(variables.decision === 'accept' ? 'Belge kabul edildi.' : 'Belge reddedildi.')
-      void queryClient.invalidateQueries({
-        queryKey: [...queryKeys.internships.detail(id ?? ''), 'documents'],
-      })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.documentTypes.all })
-    },
-    onError: (error) => {
-      setReviewMessage(null)
-      setReviewError((error as { message?: string }).message ?? normalizeApiError(error).message)
-    },
-  })
-
-  async function upload(file: File) {
-    const formData = new FormData()
-    formData.append('file', file)
-    formData.append('documentTypeId', documentTypeId)
-    await uploadInternshipDocument(String(id), formData)
-    await queryClient.invalidateQueries({
-      queryKey: [...queryKeys.internships.detail(id ?? ''), 'documents'],
-    })
-  }
+  const actions = useInternshipDocumentActions(id)
 
   const rows = query.data ?? []
   const filteredRows = useMemo(
@@ -156,8 +114,8 @@ export function InternshipDocumentsPage({ role = 'STUDENT' }: { role?: UserRole 
             <>
               <Select
                 label="Belge türü"
-                value={documentTypeId}
-                onChange={(event) => setDocumentTypeId(event.target.value)}
+                value={actions.documentTypeId}
+                onChange={(event) => actions.setDocumentTypeId(event.target.value)}
                 options={(documentTypes.data ?? []).map((item) => ({
                   value: item.id,
                   label: `${item.name}${item.isRequired ? ' · zorunlu' : ''}`,
@@ -166,10 +124,10 @@ export function InternshipDocumentsPage({ role = 'STUDENT' }: { role?: UserRole 
               <div className="mt-3">
                 <FileUpload
                   label="Belge dosyası"
-                  disabled={!documentTypeId}
+                  disabled={!actions.documentTypeId}
                   onFilesSelected={(files) => {
                     const file = files[0]
-                    if (file) void upload(file)
+                    if (file) void actions.upload(file)
                   }}
                 />
               </div>
@@ -198,55 +156,33 @@ export function InternshipDocumentsPage({ role = 'STUDENT' }: { role?: UserRole 
             onPageChange: (page) => table.update({ page }),
           }}
           review={{
-            message: reviewMessage,
-            error: reviewError,
-            isPending: review.isPending,
-            variables: review.variables,
-            onAccept: (documentId) => {
-              setReviewError(null)
-              setReviewMessage(null)
-              review.mutate({ documentId, decision: 'accept' })
-            },
-            onReject: (documentId) => {
-              setReviewError(null)
-              setReviewMessage(null)
-              setRejectingId(documentId)
-              setReason('')
-            },
+            message: actions.reviewMessage,
+            error: actions.reviewError,
+            isPending: actions.reviewPending,
+            variables: actions.reviewVariables,
+            onAccept: actions.acceptDocument,
+            onReject: actions.startDocumentRejection,
           }}
         />
       </div>
       <ConfirmDialog
-        open={Boolean(rejectingId)}
+        open={Boolean(actions.rejectingId)}
         title="Belgeyi reddet"
         description="Red gerekçesi başvuru sahibine gösterilir ve zorunludur."
         confirmLabel="Reddet"
-        confirmDisabled={!reason.trim() || review.isPending}
-        confirmLoading={review.isPending}
-        onCancel={() => {
-          if (!review.isPending) {
-            setRejectingId(null)
-            setReason('')
-          }
-        }}
-        onConfirm={() => {
-          if (rejectingId && reason.trim()) {
-            review.mutate({
-              documentId: rejectingId,
-              decision: 'reject',
-              rejectionReason: reason.trim(),
-            })
-          }
-        }}
+        confirmDisabled={!actions.reason.trim() || actions.reviewPending}
+        confirmLoading={actions.reviewPending}
+        onCancel={actions.cancelRejection}
+        onConfirm={actions.confirmRejection}
       >
         <Textarea
           label="Red gerekçesi"
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
+          value={actions.reason}
+          onChange={(event) => actions.setReason(event.target.value)}
         />
-        {reviewError ? (
+        {actions.reviewError ? (
           <p className="mt-2 text-sm text-red" role="alert">
-            {reviewError}
+            {actions.reviewError}
           </p>
         ) : null}
       </ConfirmDialog>
