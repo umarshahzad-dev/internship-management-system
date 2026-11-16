@@ -10,8 +10,15 @@ import { ListAdminCompaniesUseCase } from '../../application/use-cases/company/l
 import { ExcelJsAdminReportWorkbookGenerator } from '../../infrastructure/services/exceljs-admin-report-workbook-generator'
 import { AdminModule } from './admin.module'
 import { RolesGuard } from '../user/guards/roles.guard'
+import { AdminReportController } from './admin-report.controller'
 
 describe('AdminModule provider wiring', () => {
+  it('registers the dedicated report controller with the module', () => {
+    const controllers = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, AdminModule) as unknown[]
+
+    expect(controllers).toContain(AdminReportController)
+  })
+
   it('resolves the declared report providers and use-case factories', async () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, AdminModule) as Provider[]
     const testingModule = await Test.createTestingModule({

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AdminController } from './admin.controller';
+import { AdminReportController } from './admin-report.controller';
 import { UserRole } from '../../domain/value-objects/role.vo';
 
-describe('AdminController report downloads', () => {
+describe('AdminReportController downloads', () => {
   function createController() {
     const summary = { execute: vi.fn() };
     const report = { execute: vi.fn().mockResolvedValue(Buffer.from('xlsx')) };
@@ -13,7 +13,7 @@ describe('AdminController report downloads', () => {
     };
     const companies = { execute: vi.fn() };
     return {
-      controller: new AdminController(summary as never, report as never, reports as never, companies as never),
+      controller: new AdminReportController(summary as never, report as never, reports as never),
       summary,
       report,
       reports,

@@ -3,6 +3,7 @@ import { AuthModule } from '../auth/auth.module';
 import { ReportModule } from '../report/report.module';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { AdminController } from './admin.controller';
+import { AdminReportController } from './admin-report.controller';
 import { GetAdminDashboardSummaryUseCase } from '../../application/use-cases/admin/get-admin-dashboard-summary.use-case';
 import { IReportRepository } from '../../application/ports/report.repository.port';
 import {
@@ -14,7 +15,7 @@ import { ListAdminCompaniesUseCase } from '../../application/use-cases/company/l
 import { ExcelJsAdminReportWorkbookGenerator } from '../../infrastructure/services/exceljs-admin-report-workbook-generator';
 @Module({
   imports: [AuthModule, ReportModule],
-  controllers: [AdminController],
+  controllers: [AdminController, AdminReportController],
   providers: [
     {
       provide: GetAdminDashboardSummaryUseCase,

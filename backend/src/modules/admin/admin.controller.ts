@@ -1,21 +1,17 @@
-import { Controller, Get, NotFoundException, Param, Query, Req, Res, UseGuards } from '@nestjs/common';
-import { Response } from 'express';
+import { Controller, Get, NotFoundException, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { GetAdminDashboardSummaryUseCase } from '../../application/use-cases/admin/get-admin-dashboard-summary.use-case';
-import { GenerateAdminReportUseCase } from '../../application/use-cases/admin/generate-admin-report.use-case';
 import { IReportRepository } from '../../application/ports/report.repository.port';
 import { ListAdminCompaniesUseCase } from '../../application/use-cases/company/list-admin-companies.use-case';
-import { toAdminReportFileSlug } from './admin-report-file-slug';
 
 @Controller('admin')
 @UseGuards(AuthGuard, RolesGuard)
 export class AdminController {
   constructor(
     private readonly summary: GetAdminDashboardSummaryUseCase,
-    private readonly report: GenerateAdminReportUseCase,
     private readonly reports: IReportRepository,
     private readonly companies: ListAdminCompaniesUseCase,
   ) {}
@@ -24,32 +20,6 @@ export class AdminController {
   @Roles(UserRole.ADMIN)
   dashboardSummary(@Req() req: AuthenticatedRequest, @Query('departmentId') departmentId?: string) {
     return this.summary.execute(req.user!.role, departmentId);
-  }
-
-  @Get('historical-terms')
-  @Roles(UserRole.ADMIN)
-  historicalTerms() { return this.reports.getHistoricalTerms(); }
-
-  @Get('reports/current-term')
-  @Roles(UserRole.ADMIN)
-  async currentReport(@Req() req: AuthenticatedRequest, @Query('departmentId') departmentId: string | undefined, @Res() res: Response) {
-    const buffer = await this.report.execute(req.user!.role, departmentId);
-    const summary = await this.summary.execute(req.user!.role, departmentId);
-    const scope = departmentId ? 'Bolum' : 'TumUniversite';
-    const termName = toAdminReportFileSlug(summary.term?.name ?? 'Aktif-Donem');
-    res.set({ 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="KTUN_IMAS_Rapor_${scope}_${termName}.xlsx"`, 'Content-Length': buffer.length.toString() });
-    res.end(buffer);
-  }
-
-  @Get('reports/historical/:termId')
-  @Roles(UserRole.ADMIN)
-  async historicalReport(@Req() req: AuthenticatedRequest, @Param('termId') termId: string, @Res() res: Response) {
-    const terms = await this.reports.getHistoricalTerms();
-    if (!terms.some((term) => term.id === termId)) throw new NotFoundException('Historical term data was not found');
-    const buffer = await this.report.execute(req.user!.role, undefined, termId);
-    const termName = toAdminReportFileSlug(terms.find((term) => term.id === termId)?.name ?? 'Arsiv');
-    res.set({ 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="KTUN_IMAS_Rapor_Arsiv_${termName}.xlsx"`, 'Content-Length': buffer.length.toString() });
-    res.end(buffer);
   }
 
   @Get('internships')
