@@ -1,19 +1,14 @@
 import { useState, useRef, useMemo, useEffect } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, Send } from 'lucide-react'
-import {
-  createStudentDailyLog,
-  fetchStudentExpectedWorkingDays,
-  submitStudentLogbook,
-  updateStudentDailyLog,
-} from '../api/logbook'
-import { useToast } from '../../../components/ui'
+import { fetchStudentExpectedWorkingDays } from '../api/logbook'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
 import type { ExpectedWorkingDay } from '../types'
 import { groupLogbookDaysByWeek } from '../model/logbook-weeks'
 import { StudentLogbookAccordionView } from './StudentLogbookAccordionView'
 import { StudentLogbookWeekNavigation } from './StudentLogbookWeekNavigation'
 import { StudentLogbookDayEditor } from './StudentLogbookDayEditor'
+import { useStudentLogbookActions } from '../hooks/useStudentLogbookActions'
 
 interface MasterDetailLogbookProps {
   internshipId: string
@@ -26,8 +21,6 @@ export function MasterDetailLogbook({
   status,
   onSubmitted,
 }: MasterDetailLogbookProps) {
-  const { addToast } = useToast()
-  const queryClient = useQueryClient()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [selectedDayIndex, setSelectedDayIndex] = useState<number>(0)
@@ -63,6 +56,18 @@ export function MasterDetailLogbook({
   // Synchronize local input state whenever selected day changes
   const currentDay: ExpectedWorkingDay | undefined = days[selectedDayIndex]
 
+  const { saveLogMutation, submitLogbookMutation } = useStudentLogbookActions({
+    internshipId,
+    currentDay,
+    department: departmentInput,
+    content: contentInput,
+    selectedFile,
+    setSelectedFile,
+    refetch,
+    onSubmitted,
+    setShowSubmitConfirm,
+  })
+
   // Update inputs when switching days
   const handleSelectDay = (index: number) => {
     setSelectedDayIndex(index)
@@ -73,60 +78,6 @@ export function MasterDetailLogbook({
       setContentInput(target.content || '')
     }
   }
-
-  // Mutation to save / update daily log (multipart/form-data)
-  const saveLogMutation = useMutation({
-    mutationFn: async () => {
-      if (!currentDay) return
-
-      const formData = new FormData()
-      formData.append('date', currentDay.date)
-      if (departmentInput.trim()) {
-        formData.append('department', departmentInput.trim())
-      }
-      formData.append('content', contentInput.trim())
-
-      if (selectedFile) {
-        if (selectedFile.size > 5 * 1024 * 1024) {
-          throw new Error('Dosya boyutu en fazla 5MB olabilir.')
-        }
-        formData.append('file', selectedFile)
-      }
-
-      if (currentDay.id) {
-        // PATCH existing log
-        await updateStudentDailyLog(currentDay.id, formData)
-      } else {
-        // POST new log
-        await createStudentDailyLog(internshipId, formData)
-      }
-    },
-    onSuccess: async () => {
-      addToast({ variant: 'success', title: 'Günlük başarıyla kaydedildi.' })
-      setSelectedFile(null)
-      await refetch()
-      void queryClient.invalidateQueries({ queryKey: ['student', 'internship', internshipId] })
-    },
-    onError: (err: { message?: string } | Error) => {
-      addToast({ variant: 'error', title: err.message || 'Günlük kaydedilemedi.' })
-    },
-  })
-
-  // Mutation to submit complete logbook
-  const submitLogbookMutation = useMutation({
-    mutationFn: async () => {
-      return submitStudentLogbook(internshipId)
-    },
-    onSuccess: () => {
-      addToast({ variant: 'success', title: 'Staj defteriniz komisyona başarıyla teslim edildi!' })
-      setShowSubmitConfirm(false)
-      void queryClient.invalidateQueries({ queryKey: ['student'] })
-      if (onSubmitted) onSubmitted()
-    },
-    onError: (err: { message?: string } | Error) => {
-      addToast({ variant: 'error', title: err.message || 'Defter teslim edilemedi.' })
-    },
-  })
 
   const isOngoing = status === 'ONGOING'
   const isRevision = status === 'REVISION_REQUESTED'
