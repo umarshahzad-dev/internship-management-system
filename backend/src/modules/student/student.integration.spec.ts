@@ -494,6 +494,31 @@ describe('Student Portal Integration Tests', () => {
       is_verified: false,
       created_by_student_id: result.rows[0].student_id,
     });
+
+    const invalidDateUpdate = await fetch(
+      `${BASE_URL}/api/v1/student/internships/${draftInternshipId}/draft`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: foreignStudentCookies,
+          'x-csrf-token': foreignStudentCsrfToken,
+        },
+        body: JSON.stringify({ startDate: '2027-07-01', endDate: '2027-07-15' }),
+      },
+    );
+
+    expect(invalidDateUpdate.status).toBe(400);
+
+    const unchangedDates = await dbClient.query(
+      `SELECT start_date::date::text AS start_date, end_date::date::text AS end_date
+       FROM internships WHERE id = $1`,
+      [draftInternshipId],
+    );
+    expect(unchangedDates.rows[0]).toEqual({
+      start_date: '2027-07-01',
+      end_date: '2027-09-10',
+    });
   });
 
   it('Q1: Creating a second active internship while one exists returns 409 CONFLICT', async () => {
