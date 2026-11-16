@@ -869,6 +869,107 @@ describe('Academic Integration Tests (Full Flow)', () => {
     }
   });
 
+  it('11. Owning academic approval creates SGK work and administrative notifications', async () => {
+    expect(computerInternshipId).toBeTruthy();
+    const beforeResponse = await fetch(
+      `${BASE_URL}/api/v1/academic/applications/${computerInternshipId}`,
+      { headers: { Cookie: academicCookies } },
+    );
+    expect(beforeResponse.status).toBe(200);
+    await expect(beforeResponse.json()).resolves.toMatchObject({ status: 'PENDING_COMMISSION' });
+
+    const approveResponse = await fetch(
+      `${BASE_URL}/api/v1/academic/applications/${computerInternshipId}/approve`,
+      {
+        method: 'POST',
+        headers: {
+          Cookie: academicCookies,
+          'x-csrf-token': academicCsrfToken,
+        },
+      },
+    );
+    expect(approveResponse.status).toBe(201);
+    await expect(approveResponse.json()).resolves.toMatchObject({ success: true });
+
+    const { Client } = await import('pg');
+    const client = new Client({
+      host: process.env.DB_HOST || '127.0.0.1',
+      port: Number(process.env.DB_PORT) || 5432,
+      user: process.env.DB_USER || 'postgres',
+      password: process.env.DB_PASSWORD || 'postgres',
+      database: process.env.DB_NAME || 'imas',
+    });
+    await client.connect();
+    try {
+      const persisted = await client.query(
+        `SELECT status, department_id, commission_approval_user_id,
+                commission_approval_timestamp, student_id
+         FROM internships WHERE id = $1`,
+        [computerInternshipId],
+      );
+      expect(persisted.rows[0].status).toBe('APPROVED_PENDING_SGK');
+      expect(persisted.rows[0].department_id).toBe(academicDeptId);
+      expect(persisted.rows[0].commission_approval_timestamp).toBeTruthy();
+
+      const actor = await client.query('SELECT id FROM users WHERE email = $1', ['academic@example.com']);
+      expect(persisted.rows[0].commission_approval_user_id).toBe(actor.rows[0].id);
+
+      const history = await client.query(
+        `SELECT from_status, to_status, reason, changed_by
+         FROM internship_status_history
+         WHERE internship_id = $1 AND to_status = 'APPROVED_PENDING_SGK'`,
+        [computerInternshipId],
+      );
+      expect(history.rows).toHaveLength(1);
+      expect(history.rows[0]).toMatchObject({
+        from_status: 'PENDING_COMMISSION',
+        to_status: 'APPROVED_PENDING_SGK',
+        reason: 'Staj Komisyonu tarafından onaylandı',
+        changed_by: actor.rows[0].id,
+      });
+
+      const sgk = await client.query(
+        'SELECT status FROM sgk_tracking WHERE internship_id = $1',
+        [computerInternshipId],
+      );
+      expect(sgk.rows).toEqual([{ status: 'PENDING' }]);
+
+      const student = await client.query(
+        'SELECT first_name, last_name FROM users WHERE id = $1',
+        [persisted.rows[0].student_id],
+      );
+      const staff = await client.query(
+        `SELECT id, email FROM users
+         WHERE department_id = $1 AND role = 'ADMINISTRATIVE' AND is_active = true`,
+        [academicDeptId],
+      );
+      const notifications = await client.query(
+        `SELECT recipient_user_id, recipient_email, link_route
+         FROM notification_outbox
+         WHERE subject = 'Yeni SGK İşlemi Bekleyen Staj'
+           AND body LIKE $1 AND link_route = '/admin-dashboard'`,
+        [`%${student.rows[0].first_name} ${student.rows[0].last_name}%`],
+      );
+      expect(notifications.rows).toHaveLength(staff.rows.length);
+      for (const recipient of staff.rows) {
+        expect(notifications.rows).toContainEqual({
+          recipient_user_id: recipient.id,
+          recipient_email: recipient.email,
+          link_route: '/admin-dashboard',
+        });
+      }
+
+      const afterResponse = await fetch(
+        `${BASE_URL}/api/v1/academic/applications/${computerInternshipId}`,
+        { headers: { Cookie: academicCookies } },
+      );
+      expect(afterResponse.status).toBe(200);
+      await expect(afterResponse.json()).resolves.toMatchObject({ status: 'APPROVED_PENDING_SGK' });
+    } finally {
+      await client.end();
+    }
+  });
+
   afterAll(async () => {
     try {
       const { Client } = await import('pg');
