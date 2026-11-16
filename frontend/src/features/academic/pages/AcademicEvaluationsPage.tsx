@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { DocumentTitle } from '../../../routes/pages'
-import { downloadEvaluationDocument } from '../api'
 import {
   PageHeader,
   Panel,
@@ -19,6 +18,7 @@ import { AcademicEvaluationQueueTable } from '../components/AcademicEvaluationQu
 import { AcademicEvaluationDetailView } from '../components/AcademicEvaluationDetailView'
 import {
   useAcademicEvaluationActions,
+  useAcademicEvaluationDocumentDownload,
   useAcademicEvaluationDetail,
   useAcademicEvaluations,
 } from '../hooks'
@@ -30,6 +30,7 @@ export function AcademicEvaluationsPage() {
   const pageSize = 15
 
   const { addToast } = useToast()
+  const downloadDocument = useAcademicEvaluationDocumentDownload()
 
   // Active view: list vs master-detail
   const [selectedInternshipId, setSelectedInternshipId] = useState<string | null>(null)
@@ -54,23 +55,6 @@ export function AcademicEvaluationsPage() {
     selectedInternshipId,
     () => setSelectedInternshipId(null),
   )
-
-  // Document download handler
-  const handleDownloadDoc = async (url: string, filename: string) => {
-    try {
-      const data = await downloadEvaluationDocument(url)
-      const blobUrl = window.URL.createObjectURL(new Blob([data]))
-      const link = document.createElement('a')
-      link.href = blobUrl
-      link.setAttribute('download', filename)
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.URL.revokeObjectURL(blobUrl)
-    } catch {
-      addToast({ variant: 'error', title: 'Belge indirilemedi.' })
-    }
-  }
 
   const {
     confirmModal,
@@ -113,7 +97,7 @@ export function AcademicEvaluationsPage() {
           expandedLogs={expandedLogs}
           isResendingEmployerLink={resendLinkMutation.isPending}
           onBack={() => setSelectedInternshipId(null)}
-          onDownloadDocument={(url, filename) => void handleDownloadDoc(url, filename)}
+          onDownloadDocument={(url, filename) => void downloadDocument(url, filename)}
           onPreviewDocument={setPreviewDocument}
           onToggleLog={toggleLog}
           onResendEmployerLink={() => resendLinkMutation.mutate()}

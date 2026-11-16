@@ -2,6 +2,7 @@ export { useInternships, useInternship, useDailyLogs, useInternshipAction } from
 export { useAcademicApplicationDetail, useAcademicApplications } from './useAcademicApplications'
 export { useAcademicEvaluationDetail, useAcademicEvaluations } from './useAcademicEvaluations'
 export { useAcademicEvaluationActions } from './useAcademicEvaluationActions'
+export { useAcademicEvaluationDocumentDownload } from './useAcademicEvaluationDocumentDownload'
 export { useAcademicApplicationActions } from './useAcademicApplicationActions'
 export { useAcademicDocumentTypeActions } from './useAcademicDocumentTypeActions'
 export { useAcademicScoringActions } from './useAcademicScoringActions'

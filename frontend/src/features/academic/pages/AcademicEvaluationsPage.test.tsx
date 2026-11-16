@@ -71,7 +71,90 @@ function mockEvaluationReads(detail: EvaluationDetail) {
 }
 
 describe('AcademicEvaluationsPage', () => {
-  afterEach(() => vi.restoreAllMocks())
+  let createObjectUrlDescriptor: PropertyDescriptor | undefined
+  let revokeObjectUrlDescriptor: PropertyDescriptor | undefined
+
+  afterEach(() => {
+    if (createObjectUrlDescriptor) {
+      Object.defineProperty(window.URL, 'createObjectURL', createObjectUrlDescriptor)
+    } else {
+      delete (window.URL as Partial<typeof URL>).createObjectURL
+    }
+    if (revokeObjectUrlDescriptor) {
+      Object.defineProperty(window.URL, 'revokeObjectURL', revokeObjectUrlDescriptor)
+    } else {
+      delete (window.URL as Partial<typeof URL>).revokeObjectURL
+    }
+    createObjectUrlDescriptor = undefined
+    revokeObjectUrlDescriptor = undefined
+    vi.restoreAllMocks()
+  })
+
+  it('downloads the selected evaluation PDF with its current filename and revokes the object URL', async () => {
+    const detail = evaluationDetail(null)
+    const pdf = new Blob(['pdf'], { type: 'application/pdf' })
+    const get = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/academic/evaluations') {
+        return { data: { items: [queueItem], total: 1, page: 1, limit: 15 } } as never
+      }
+      if (url === '/academic/evaluations/internship-1') return { data: detail } as never
+      return { data: pdf } as never
+    })
+    const createObjectURL = vi.fn(() => 'blob:evaluation-document')
+    const revokeObjectURL = vi.fn()
+    const clickedAnchors: HTMLAnchorElement[] = []
+    createObjectUrlDescriptor = Object.getOwnPropertyDescriptor(window.URL, 'createObjectURL')
+    revokeObjectUrlDescriptor = Object.getOwnPropertyDescriptor(window.URL, 'revokeObjectURL')
+    Object.defineProperty(window.URL, 'createObjectURL', { configurable: true, value: createObjectURL })
+    Object.defineProperty(window.URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL })
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clickedAnchors.push(this)
+    })
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Değerlendir' }))
+    await screen.findByRole('heading', {
+      name: 'Staj Defteri ve Notlandırma: Ada Student (2026001)',
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Staj Defteri PDF' }))
+
+    await waitFor(() => {
+      expect(get).toHaveBeenCalledWith('/internships/internship-1/staj-defteri', {
+        responseType: 'blob',
+      })
+    })
+    expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob))
+    expect(clickedAnchors).toHaveLength(1)
+    expect(clickedAnchors[0].href).toBe('blob:evaluation-document')
+    expect(clickedAnchors[0].getAttribute('download')).toBe('staj-defteri-2026001.pdf')
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:evaluation-document')
+  })
+
+  it('shows the current error toast when an evaluation PDF download fails', async () => {
+    mockToast.addToast.mockClear()
+    const detail = evaluationDetail(null)
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/academic/evaluations') {
+        return { data: { items: [queueItem], total: 1, page: 1, limit: 15 } } as never
+      }
+      if (url === '/academic/evaluations/internship-1') return { data: detail } as never
+      throw new Error('Download failed')
+    })
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Değerlendir' }))
+    await screen.findByRole('heading', {
+      name: 'Staj Defteri ve Notlandırma: Ada Student (2026001)',
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Staj Defteri PDF' }))
+
+    await waitFor(() => {
+      expect(mockToast.addToast).toHaveBeenCalledWith({
+        variant: 'error',
+        title: 'Belge indirilemedi.',
+      })
+    })
+  })
 
   it('keeps revision available and finalization disabled without employer evaluation', async () => {
     const get = mockEvaluationReads(evaluationDetail(null))
