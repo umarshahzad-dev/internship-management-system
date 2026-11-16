@@ -5,12 +5,12 @@ import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { DomainException } from '../../common/exceptions/domain.exception';
-import { AcademicService } from './academic.service';
+import { AcademicResourcesService } from './academic-resources.service';
 
 @Controller('resources')
 @UseGuards(AuthGuard, RolesGuard)
 export class StudentResourceController {
-  constructor(private readonly academicService: AcademicService) {}
+  constructor(private readonly academicResourcesService: AcademicResourcesService) {}
 
   @Get('my-department')
   @Roles(UserRole.STUDENT)
@@ -19,7 +19,7 @@ export class StudentResourceController {
     if (!departmentId) {
       throw new DomainException('FORBIDDEN', 'Öğrencinin kayıtlı olduğu bir bölüm bulunamadı', 403);
     }
-    return this.academicService.listResources(departmentId);
+    return this.academicResourcesService.listResources(departmentId);
   }
 
   @Get(':id/download')
@@ -34,7 +34,7 @@ export class StudentResourceController {
       throw new DomainException('FORBIDDEN', 'Öğrencinin kayıtlı olduğu bir bölüm bulunamadı', 403);
     }
     const { buffer, mimeType, filename } =
-      await this.academicService.downloadResource(id, departmentId);
+      await this.academicResourcesService.downloadResource(id, departmentId);
 
     res.set({
       'Content-Type': mimeType,
