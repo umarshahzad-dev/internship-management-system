@@ -184,6 +184,81 @@ describe('MasterDetailLogbook', () => {
     )
   })
 
+  it('refetches saved days before invalidating the internship query', async () => {
+    const { queryClient } = renderLogbook('ONGOING', [makeDay({ date: '2026-06-04' })])
+    const fetchCountsAtInvalidation: number[] = []
+    vi.spyOn(queryClient, 'invalidateQueries').mockImplementation(async () => {
+      fetchCountsAtInvalidation.push(mocks.fetchExpectedWorkingDays.mock.calls.length)
+    })
+
+    await screen.findByLabelText('Yapılan İşler ve Kazanımlar')
+    fireEvent.change(screen.getByLabelText('Yapılan İşler ve Kazanımlar'), {
+      target: { value: 'Yeni kayıt' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Günü Kaydet' }))
+
+    await waitFor(() => expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['student', 'internship', 'internship-1'],
+    }))
+    expect(fetchCountsAtInvalidation).toEqual([2])
+  })
+
+  it('keeps the existing 5 MB file limit and reports its validation message', async () => {
+    const { container } = renderLogbook()
+    await screen.findByLabelText('Yapılan İşler ve Kazanımlar')
+
+    const oversizedFile = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'large.pdf', {
+      type: 'application/pdf',
+    })
+    const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]')
+    expect(fileInput).not.toBeNull()
+    fireEvent.change(fileInput!, { target: { files: [oversizedFile] } })
+    fireEvent.change(screen.getByLabelText('Yapılan İşler ve Kazanımlar'), {
+      target: { value: 'Dosya boyutu denetimi' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Günü Kaydet' }))
+
+    await waitFor(() => expect(mocks.addToast).toHaveBeenCalledWith({
+      variant: 'error',
+      title: 'Dosya boyutu en fazla 5MB olabilir.',
+    }))
+    expect(mocks.createDailyLog).not.toHaveBeenCalled()
+    expect(mocks.updateDailyLog).not.toHaveBeenCalled()
+  })
+
+  it('keeps the existing save failure toast and does not invalidate the internship query', async () => {
+    const { queryClient } = renderLogbook('ONGOING', [makeDay({ id: 'daily-log-2' })])
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    mocks.updateDailyLog.mockRejectedValueOnce(new Error('Kayıt başarısız'))
+
+    await screen.findByLabelText('Yapılan İşler ve Kazanımlar')
+    fireEvent.change(screen.getByLabelText('Yapılan İşler ve Kazanımlar'), {
+      target: { value: 'Hata durumu denetimi' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Günü Kaydet' }))
+
+    await waitFor(() => expect(mocks.addToast).toHaveBeenCalledWith({
+      variant: 'error',
+      title: 'Kayıt başarısız',
+    }))
+    expect(invalidate).not.toHaveBeenCalled()
+  })
+
+  it('keeps the existing logbook submission failure feedback', async () => {
+    mocks.submitLogbook.mockRejectedValueOnce(new Error('Teslim başarısız'))
+    renderLogbook('ONGOING', [makeDay({ isFilled: true })])
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Defteri Komisyona Gönder' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Evet, Teslim Et' }))
+
+    await waitFor(() => expect(mocks.addToast).toHaveBeenCalledWith({
+      variant: 'error',
+      title: 'Teslim başarısız',
+    }))
+    expect(screen.getByRole('dialog')).toBeVisible()
+  })
+
   it('requires every day before submission and confirms before submitting the logbook', async () => {
     const days = [
       makeDay({ dayNumber: 1, date: '2026-06-01', isFilled: true }),
