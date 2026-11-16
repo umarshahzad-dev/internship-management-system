@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Link } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Download, FileDown } from 'lucide-react'
 import { Badge, Button, DataToolbar, DocumentPreviewModal, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Select, Table } from '../../../components/ui'
 import { downloadBlob } from '../../../lib/download-blob'
@@ -10,9 +10,9 @@ import { SgkProcessingModal, type SgkItemContext } from '../components/SgkProces
 import { matchesAdministrativeSgkSearch } from '../model/administrative-sgk-search'
 import {
   exportAdministrativeSgkQueue,
-  fetchAdministrativeSgkQueue,
   fetchSgkDocument,
 } from '../../sgk'
+import { useAdministrativeSgkQueue } from '../hooks'
 
 interface SgkQueueItem extends SgkItemContext {
   documentPath?: string | null
@@ -38,10 +38,7 @@ export function AdministrativeSgkQueuePage() {
   const [modalOpen, setModalOpen] = useState(false)
   const [previewRow, setPreviewRow] = useState<SgkQueueItem | null>(null)
 
-  const query = useQuery({
-    queryKey: ['sgk', 'administrative', 'queue'],
-    queryFn: () => fetchAdministrativeSgkQueue<SgkQueueItem>(),
-  })
+  const query = useAdministrativeSgkQueue<SgkQueueItem>()
 
   const allRows = query.data ?? []
 

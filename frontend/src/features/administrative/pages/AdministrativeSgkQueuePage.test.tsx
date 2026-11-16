@@ -33,7 +33,7 @@ describe('AdministrativeSgkQueuePage', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('filters the current SGK status queue by the existing company search field', async () => {
-    vi.spyOn(api, 'get').mockResolvedValue({
+    const get = vi.spyOn(api, 'get').mockResolvedValue({
       data: [
         {
           id: 'queue-1',
@@ -61,6 +61,7 @@ describe('AdministrativeSgkQueuePage', () => {
     renderPage()
 
     expect(await screen.findByRole('row', { name: /İpek Student/ })).toBeVisible()
+    expect(get).toHaveBeenCalledWith('/sgk', { params: { pageSize: 200 } })
     expect(screen.getByRole('row', { name: /Bora Student/ })).toBeVisible()
 
     fireEvent.change(screen.getByPlaceholderText('Öğrenci adı, no veya firma ara…'), {

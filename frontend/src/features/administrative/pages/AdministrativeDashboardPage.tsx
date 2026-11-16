@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, BriefcaseBusiness, CalendarClock, ShieldAlert } from 'lucide-react'
 import { Button, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Table } from '../../../components/ui'
-import { fetchAdministrativeSgkRows } from '../../sgk'
 import { DocumentTitle } from '../../../routes/pages'
 import { SgkProcessingModal, type SgkItemContext } from '../components/SgkProcessingModal'
 import { getAdministrativeDashboardSummary } from '../model/dashboard-summary'
+import { useAdministrativeDashboardRows } from '../hooks'
 
 interface SgkRow extends SgkItemContext {
   documentPath?: string | null
@@ -18,10 +18,7 @@ export function AdministrativeDashboardPage() {
   const [selectedRow, setSelectedRow] = useState<SgkRow | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
 
-  const query = useQuery({
-    queryKey: ['sgk', 'administrative', 'dashboard'],
-    queryFn: () => fetchAdministrativeSgkRows<SgkRow>(100),
-  })
+  const query = useAdministrativeDashboardRows<SgkRow>()
 
   const rows = query.data ?? []
   const { pendingRows, pendingCount, activeCount, upcomingEndingCount } =

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import {
   DataToolbar,
   EmptyState,
@@ -11,14 +10,13 @@ import {
   Table,
 } from '../../../components/ui'
 import type { TableColumn } from '../../../components/ui/Table'
-import { fetchAdministrativeSgkRows } from '../../sgk'
 import { DocumentTitle } from '../../../routes/pages'
 import {
-  buildDepartmentCompanyList,
   filterDepartmentCompanies,
   paginateDepartmentCompanies,
 } from '../model/department-companies'
 import type { DepartmentCompanyItem } from '../model/department-companies'
+import { useAdministrativeCompanyDirectory } from '../hooks'
 
 const companyColumns: TableColumn<DepartmentCompanyItem>[] = [
   {
@@ -56,18 +54,7 @@ export function AdministrativeCompaniesPage() {
   const [page, setPage] = useState(1)
   const pageSize = 15
 
-  const query = useQuery({
-    queryKey: ['sgk', 'administrative', 'department-companies'],
-    queryFn: async () => {
-      const items = await fetchAdministrativeSgkRows<{
-        companyName?: string
-        taxNumber?: string
-        sgkNumber?: string | null
-        city?: string | null
-      }>(300)
-      return buildDepartmentCompanyList(items)
-    },
-  })
+  const query = useAdministrativeCompanyDirectory()
 
   const allCompanies = query.data ?? []
 

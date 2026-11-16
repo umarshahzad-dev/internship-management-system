@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Badge, DataToolbar, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Table } from '../../../components/ui'
 import type { TableColumn } from '../../../components/ui/Table'
-import { announcementApi, matchesAnnouncementSearch, type AdministrativeAnnouncement } from '../../announcement'
+import { matchesAnnouncementSearch, type AdministrativeAnnouncement } from '../../announcement'
 import { DocumentTitle } from '../../../routes/pages'
+import { useAdministrativeAnnouncements } from '../hooks'
 
 const announcementColumns: TableColumn<AdministrativeAnnouncement>[] = [
   {
@@ -41,10 +41,7 @@ export function AdministrativeAnnouncementsPage() {
   const [page, setPage] = useState(1)
   const pageSize = 15
 
-  const query = useQuery({
-    queryKey: ['announcements', 'administrative'],
-    queryFn: announcementApi.listAdministrativePortal,
-  })
+  const query = useAdministrativeAnnouncements()
 
   const allItems = query.data ?? []
 
