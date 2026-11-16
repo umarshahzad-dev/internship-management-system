@@ -12,7 +12,7 @@ import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
-import { StudentService } from './student.service';
+import { StudentInternshipQueryService } from './student-internship-query.service';
 import { StudentPdfService } from './student-pdf.service';
 
 @Controller('student')
@@ -20,7 +20,7 @@ import { StudentPdfService } from './student-pdf.service';
 @Roles(UserRole.STUDENT)
 export class StudentPdfController {
   constructor(
-    private readonly studentService: StudentService,
+    private readonly studentInternshipQueryService: StudentInternshipQueryService,
     private readonly studentPdfService: StudentPdfService,
   ) {}
 
@@ -66,10 +66,11 @@ export class StudentPdfController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Res() res: Response,
   ) {
-    const pdf = await this.studentService.getZorunluStajBelgesiPdf(
+    const companyName = await this.studentInternshipQueryService.getCompanyNameForInternship(
       id,
       req.user!.id,
     );
+    const pdf = await this.studentPdfService.generateMandatoryLetter(req.user!.id, companyName);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader(
       'Content-Disposition',

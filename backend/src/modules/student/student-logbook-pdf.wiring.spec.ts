@@ -16,7 +16,7 @@ import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { StudentModule } from './student.module';
 import { StudentPdfController } from './student-pdf.controller';
 import { StudentPdfService } from './student-pdf.service';
-import { StudentService } from './student.service';
+import { StudentInternshipQueryService } from './student-internship-query.service';
 
 describe('StudentModule logbook PDF wiring', () => {
   it('registers the student PDF controller with its service dependency', () => {
@@ -24,9 +24,48 @@ describe('StudentModule logbook PDF wiring', () => {
       unknown[];
     expect(controllers).toContain(StudentPdfController);
     expect(Reflect.getMetadata('design:paramtypes', StudentPdfController)).toEqual([
-      StudentService,
+      StudentInternshipQueryService,
       StudentPdfService,
     ]);
+  });
+
+  it('loads the owned company name before generating an internship mandatory letter', async () => {
+    const order: string[] = [];
+    const queryService = {
+      getCompanyNameForInternship: vi.fn(async () => {
+        order.push('load-company-name');
+        return 'Fixture Company';
+      }),
+    };
+    const pdfService = {
+      generateMandatoryLetter: vi.fn(async () => {
+        order.push('generate-letter');
+        return Buffer.from('fixture-pdf');
+      }),
+    };
+    const controller = new StudentPdfController(
+      queryService as unknown as StudentInternshipQueryService,
+      pdfService as unknown as StudentPdfService,
+    );
+    const response = { setHeader: vi.fn(), send: vi.fn() };
+    const request = { user: { id: 'student-fixture' } };
+
+    await controller.getZorunluStajBelgesi(
+      request as never,
+      'internship-fixture',
+      response as never,
+    );
+
+    expect(order).toEqual(['load-company-name', 'generate-letter']);
+    expect(queryService.getCompanyNameForInternship).toHaveBeenCalledWith(
+      'internship-fixture',
+      'student-fixture',
+    );
+    expect(pdfService.generateMandatoryLetter).toHaveBeenCalledWith(
+      'student-fixture',
+      'Fixture Company',
+    );
+    expect(response.send).toHaveBeenCalledWith(Buffer.from('fixture-pdf'));
   });
 
   it('resolves the declared PDF provider with its ports and generates a document', async () => {
