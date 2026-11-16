@@ -14,13 +14,13 @@ import { normalizeApiError } from '../../../lib/api'
 import { invalidateDomainQueries } from '../../../lib/mutation-invalidation'
 import { queryClient } from '../../../lib/query-client'
 import { queryKeys } from '../../../lib/query-keys'
-import { ProfilePhotoUpload } from '../components/ProfilePhotoUpload'
 import { ProfilePasswordChangeModal } from '../components/ProfilePasswordChangeModal'
 import { ProfileContactDetailsForm } from '../components/ProfileContactDetailsForm'
-import { Building, Lock, Mail, Shield } from 'lucide-react'
+import { Lock } from 'lucide-react'
 import { changePassword } from '../../auth'
 import { fetchCurrentUserProfile, fetchProfileDepartments, updateUserProfile } from '../api/user-profile'
 import { formatUnitDepartment } from '../model/profile-formatters'
+import { ProfileIdentityCard } from '../components/ProfileIdentityCard'
 
 export function ProfilePage() {
   const { addToast } = useToast()
@@ -172,46 +172,14 @@ export function ProfilePage() {
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Identity Card */}
-          <Panel title="Kurumsal Kimlik" className="lg:col-span-1">
-            <div className="flex flex-col items-center text-center p-4">
-              <div className="mb-4">
-                <ProfilePhotoUpload
-                  currentPhotoPath={profile.data.profilePhotoPath}
-                  initials={`${profile.data.firstName?.[0] || ''}${profile.data.lastName?.[0] || ''}`}
-                  size="md"
-                />
-              </div>
-              <h3 className="text-lg font-bold text-gray-900">
-                {profile.data.firstName} {profile.data.lastName}
-              </h3>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-navy/10 text-navy mt-1">
-                <Shield className="w-3.5 h-3.5" />
-                {roleLabel}
-              </span>
-
-              <div className="w-full mt-6 space-y-3 text-left border-t border-gray-100 pt-4 text-sm">
-                <div>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                    Birim / Bölüm
-                  </span>
-                  <p className="font-medium text-navy flex items-center gap-2 mt-0.5">
-                    <Building className="w-4 h-4 text-gray-400 shrink-0" />
-                    {departmentName}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                    Kurumsal E-posta
-                  </span>
-                  <p className="font-medium text-gray-900 flex items-center gap-2 mt-0.5 break-all">
-                    <Mail className="w-4 h-4 text-gray-400 shrink-0" />
-                    {profile.data.email}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </Panel>
+          <ProfileIdentityCard
+            firstName={profile.data.firstName}
+            lastName={profile.data.lastName}
+            roleLabel={roleLabel}
+            departmentName={departmentName}
+            email={profile.data.email}
+            profilePhotoPath={profile.data.profilePhotoPath}
+          />
 
           {/* Contact Details & Password */}
           <div className="lg:col-span-2 space-y-6">
