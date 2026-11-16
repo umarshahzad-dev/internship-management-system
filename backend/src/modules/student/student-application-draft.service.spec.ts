@@ -118,4 +118,85 @@ describe('StudentApplicationDraftService', () => {
     );
     expect(internship.companyId).toBe('company-new');
   });
+
+  it('validates explicit create dates using department holidays and the current rule limits', async () => {
+    const repository = makeRepository();
+    const holidayDate = '2030-01-02';
+    repository.findHolidays.mockResolvedValue([{ holidayDate }] as never);
+    const workingDaysCalc = {
+      calculate: vi.fn().mockReturnValue({ workingDays: [], workingDaysCount: 24 }),
+      validateWorkingDays: vi.fn(),
+    } as unknown as WorkingDaysCalculator;
+    const service = new StudentApplicationDraftService(repository, workingDaysCalc);
+    const start = new Date('2030-01-01');
+    const end = new Date('2030-02-10');
+
+    await expect(
+      service.createDraft(studentId, {
+        companyId: 'company-1',
+        startDate: '2030-01-01',
+        endDate: '2030-02-10',
+      }),
+    ).resolves.toBe('internship-new');
+
+    expect(repository.findHolidays).toHaveBeenCalledWith(departmentId);
+    expect(workingDaysCalc.calculate).toHaveBeenCalledWith(start, end, [holidayDate]);
+    expect(repository.findDepartmentRules).toHaveBeenCalledWith(departmentId);
+    expect(workingDaysCalc.validateWorkingDays).toHaveBeenCalledWith(24, 20, 60);
+    expect(repository.findHolidays.mock.invocationCallOrder[0]).toBeLessThan(
+      workingDaysCalc.calculate.mock.invocationCallOrder[0],
+    );
+    expect(workingDaysCalc.calculate.mock.invocationCallOrder[0]).toBeLessThan(
+      repository.findDepartmentRules.mock.invocationCallOrder[0],
+    );
+    expect(repository.findDepartmentRules.mock.invocationCallOrder[0]).toBeLessThan(
+      workingDaysCalc.validateWorkingDays.mock.invocationCallOrder[0],
+    );
+    expect(workingDaysCalc.validateWorkingDays.mock.invocationCallOrder[0]).toBeLessThan(
+      repository.createInternship.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('validates updated dates before checking daily logs and saving the draft', async () => {
+    const repository = makeRepository();
+    const holidayDate = '2030-01-02';
+    repository.findHolidays.mockResolvedValue([{ holidayDate }] as never);
+    const internship = {
+      id: 'internship-existing',
+      departmentId,
+      studentId,
+      status: InternshipStatus.DRAFT,
+      startDate: new Date('2030-01-01T00:00:00.000Z'),
+      endDate: new Date('2030-02-10T00:00:00.000Z'),
+    };
+    repository.findInternship = vi.fn().mockResolvedValue(internship);
+    const workingDaysCalc = {
+      calculate: vi.fn().mockReturnValue({ workingDays: [], workingDaysCount: 24 }),
+      validateWorkingDays: vi.fn(),
+    } as unknown as WorkingDaysCalculator;
+    const service = new StudentApplicationDraftService(repository, workingDaysCalc);
+    const start = new Date('2030-01-05');
+    const end = new Date('2030-02-15');
+
+    await expect(
+      service.updateDraft(internship.id, studentId, {
+        startDate: '2030-01-05',
+        endDate: '2030-02-15',
+      }),
+    ).resolves.toBe(internship.id);
+
+    expect(repository.findHolidays).toHaveBeenCalledWith(departmentId);
+    expect(workingDaysCalc.calculate).toHaveBeenCalledWith(start, end, [holidayDate]);
+    expect(repository.findDepartmentRules).toHaveBeenCalledWith(departmentId);
+    expect(workingDaysCalc.validateWorkingDays).toHaveBeenCalledWith(24, 20, 60);
+    expect(repository.countDailyLogsOutsideDateRange).toHaveBeenCalledWith(internship.id, start, end);
+    expect(workingDaysCalc.validateWorkingDays.mock.invocationCallOrder[0]).toBeLessThan(
+      repository.countDailyLogsOutsideDateRange.mock.invocationCallOrder[0],
+    );
+    expect(repository.countDailyLogsOutsideDateRange.mock.invocationCallOrder[0]).toBeLessThan(
+      repository.saveInternship.mock.invocationCallOrder[0],
+    );
+    expect(internship.startDate).toEqual(start);
+    expect(internship.endDate).toEqual(end);
+  });
 });

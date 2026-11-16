@@ -436,7 +436,7 @@ describe('Student Portal Integration Tests', () => {
     draftInternshipId = body.id;
   });
 
-  it('updates a draft to a new company and persists the existing field mapping', async () => {
+  it('updates a draft company and dates with the existing validation and persistence behavior', async () => {
     const response = await fetch(
       `${BASE_URL}/api/v1/student/internships/${draftInternshipId}/draft`,
       {
@@ -447,6 +447,8 @@ describe('Student Portal Integration Tests', () => {
           'x-csrf-token': foreignStudentCsrfToken,
         },
         body: JSON.stringify({
+          startDate: '2027-07-01',
+          endDate: '2027-09-10',
           newCompany: {
             name: 'Updated Draft Company',
             taxNumber: '8877665544',
@@ -465,7 +467,8 @@ describe('Student Portal Integration Tests', () => {
     expect(response.status).toBe(200);
 
     const result = await dbClient.query(
-      `SELECT i.company_id, c.name, c.tax_number, c.sgk_number, c.city, c.address,
+      `SELECT i.company_id, i.start_date::date::text AS start_date, i.end_date::date::text AS end_date,
+              c.name, c.tax_number, c.sgk_number, c.city, c.address,
               c.industry, c.contact_phone, c.contact_email, c.website,
               c.is_verified, c.created_by_student_id, u.id AS student_id
        FROM internships i
@@ -477,6 +480,8 @@ describe('Student Portal Integration Tests', () => {
 
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0]).toMatchObject({
+      start_date: '2027-07-01',
+      end_date: '2027-09-10',
       name: 'Updated Draft Company',
       tax_number: '8877665544',
       sgk_number: null,

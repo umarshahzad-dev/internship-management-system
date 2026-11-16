@@ -51,13 +51,7 @@ export class StudentApplicationDraftService {
           400,
         );
       }
-      const holidays = await this.applicationDraftRepository.findHolidays(student.departmentId);
-      const holidayDates = holidays.map((holiday) => holiday.holidayDate);
-      const daysResult = this.workingDaysCalc.calculate(start, end, holidayDates);
-      const department = await this.applicationDraftRepository.findDepartmentRules(student.departmentId);
-      const minDays = department?.minInternshipDays ?? 20;
-      const maxDays = department?.maxInternshipDays ?? 60;
-      this.workingDaysCalc.validateWorkingDays(daysResult.workingDaysCount, minDays, maxDays);
+      await this.validateWorkingDays(student.departmentId, start, end);
     } else {
       start = dto.startDate ? new Date(dto.startDate) : new Date();
       end = dto.endDate ? new Date(dto.endDate) : new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
@@ -138,13 +132,7 @@ export class StudentApplicationDraftService {
         );
       }
 
-      const holidays = await this.applicationDraftRepository.findHolidays(internship.departmentId);
-      const holidayDates = holidays.map((holiday) => holiday.holidayDate);
-      const daysResult = this.workingDaysCalc.calculate(start, end, holidayDates);
-      const department = await this.applicationDraftRepository.findDepartmentRules(internship.departmentId);
-      const minDays = department?.minInternshipDays ?? 20;
-      const maxDays = department?.maxInternshipDays ?? 60;
-      this.workingDaysCalc.validateWorkingDays(daysResult.workingDaysCount, minDays, maxDays);
+      await this.validateWorkingDays(internship.departmentId, start, end);
 
       const outsideLogs = await this.applicationDraftRepository.countDailyLogsOutsideDateRange(
         internshipId,
@@ -213,5 +201,15 @@ export class StudentApplicationDraftService {
       await this.applicationDraftRepository.saveCompany(company);
     }
     return company;
+  }
+
+  private async validateWorkingDays(departmentId: string, start: Date, end: Date): Promise<void> {
+    const holidays = await this.applicationDraftRepository.findHolidays(departmentId);
+    const holidayDates = holidays.map((holiday) => holiday.holidayDate);
+    const daysResult = this.workingDaysCalc.calculate(start, end, holidayDates);
+    const department = await this.applicationDraftRepository.findDepartmentRules(departmentId);
+    const minDays = department?.minInternshipDays ?? 20;
+    const maxDays = department?.maxInternshipDays ?? 60;
+    this.workingDaysCalc.validateWorkingDays(daysResult.workingDaysCount, minDays, maxDays);
   }
 }
