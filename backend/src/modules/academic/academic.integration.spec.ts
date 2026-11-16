@@ -15,6 +15,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
   let computerInternshipId = '';
   let computerInternshipStatus = '';
   let electricalInternshipId = '';
+  let electricalPendingInternshipId = '';
   let ownedDocumentTypeId = '';
   let academicResourceId = '';
   const ownedDocumentTypeName = `IMAS-IT-OWNER-CHECK-${Date.now()}`;
@@ -97,6 +98,10 @@ describe('Academic Integration Tests (Full Flow)', () => {
     const body = await res.json();
     if (body.items.length > 0) {
       electricalInternshipId = body.items[0].id;
+    }
+    const pendingApp = body.items.find((item: any) => item.status === 'PENDING_COMMISSION');
+    if (pendingApp) {
+      electricalPendingInternshipId = pendingApp.id;
     }
   });
 
@@ -965,6 +970,85 @@ describe('Academic Integration Tests (Full Flow)', () => {
       );
       expect(afterResponse.status).toBe(200);
       await expect(afterResponse.json()).resolves.toMatchObject({ status: 'APPROVED_PENDING_SGK' });
+    } finally {
+      await client.end();
+    }
+  });
+
+  it('12. Owning electrical academic rejection records status history and queues student notification', async () => {
+    expect(electricalPendingInternshipId).toBeTruthy();
+    const reason = 'Eksik başvuru belgesi nedeniyle ret';
+    const beforeResponse = await fetch(
+      `${BASE_URL}/api/v1/academic/applications/${electricalPendingInternshipId}`,
+      { headers: { Cookie: foreignCookies } },
+    );
+    expect(beforeResponse.status).toBe(200);
+    await expect(beforeResponse.json()).resolves.toMatchObject({ status: 'PENDING_COMMISSION' });
+
+    const rejectResponse = await fetch(
+      `${BASE_URL}/api/v1/academic/applications/${electricalPendingInternshipId}/reject`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: foreignCookies,
+          'x-csrf-token': foreignCsrfToken,
+        },
+        body: JSON.stringify({ reason }),
+      },
+    );
+    expect(rejectResponse.status).toBe(201);
+    await expect(rejectResponse.json()).resolves.toMatchObject({ success: true });
+
+    const { Client } = await import('pg');
+    const client = new Client({
+      host: process.env.DB_HOST || '127.0.0.1',
+      port: Number(process.env.DB_PORT) || 5432,
+      user: process.env.DB_USER || 'postgres',
+      password: process.env.DB_PASSWORD || 'postgres',
+      database: process.env.DB_NAME || 'imas',
+    });
+    await client.connect();
+    try {
+      const persisted = await client.query(
+        `SELECT status, department_id, student_id
+         FROM internships WHERE id = $1`,
+        [electricalPendingInternshipId],
+      );
+      expect(persisted.rows[0].status).toBe('REJECTED');
+      expect(persisted.rows[0].department_id).toBe(foreignDeptId);
+
+      const actor = await client.query('SELECT id FROM users WHERE email = $1', ['academic.ee@example.com']);
+      const history = await client.query(
+        `SELECT from_status, to_status, reason, changed_by
+         FROM internship_status_history
+         WHERE internship_id = $1 AND to_status = 'REJECTED'`,
+        [electricalPendingInternshipId],
+      );
+      expect(history.rows).toHaveLength(1);
+      expect(history.rows[0]).toMatchObject({
+        from_status: 'PENDING_COMMISSION',
+        to_status: 'REJECTED',
+        reason,
+        changed_by: actor.rows[0].id,
+      });
+
+      const student = await client.query('SELECT email FROM users WHERE id = $1', [persisted.rows[0].student_id]);
+      const notifications = await client.query(
+        `SELECT recipient_email, subject, body
+         FROM notification_outbox
+         WHERE recipient_email = $1 AND subject = 'Staj Başvurunuz Reddedildi'
+           AND body LIKE $2`,
+        [student.rows[0].email, `%${reason}%`],
+      );
+      expect(notifications.rows).toHaveLength(1);
+
+      const afterResponse = await fetch(
+        `${BASE_URL}/api/v1/academic/applications/${electricalPendingInternshipId}`,
+        { headers: { Cookie: foreignCookies } },
+      );
+      expect(afterResponse.status).toBe(200);
+      await expect(afterResponse.json()).resolves.toMatchObject({ status: 'REJECTED' });
     } finally {
       await client.end();
     }
