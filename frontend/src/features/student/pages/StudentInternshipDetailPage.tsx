@@ -1,30 +1,26 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import {
   AlertTriangle,
   ArrowLeft,
 } from 'lucide-react'
 import { DocumentTitle } from '../../../routes/pages'
-import { DocumentPreviewModal, useToast } from '../../../components/ui'
+import { DocumentPreviewModal } from '../../../components/ui'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
 import { PipelineTracker } from '../components/PipelineTracker'
 import { StudentInternshipDetailHeader } from '../components/StudentInternshipDetailHeader'
 import { StudentInternshipStatusPanels } from '../components/StudentInternshipStatusPanels'
 import type { StudentInternshipDetail } from '../types'
 import { getInternshipDetailErrorMessage } from '../model/internship-detail-error'
+import { useStudentInternshipDetailActions } from '../hooks'
 import {
   fetchStudentInternshipDetail,
-  fetchStudentInternshipDocument,
-  resendStudentEmployerLink,
-  withdrawStudentInternship,
 } from '../api/internship-detail'
 
 export function StudentInternshipDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { addToast } = useToast()
-  const queryClient = useQueryClient()
 
   const [showWithdrawConfirm, setShowWithdrawConfirm] = useState(false)
   const [previewDocument, setPreviewDocument] = useState<{ endpoint: string; filename: string } | null>(null)
@@ -38,56 +34,8 @@ export function StudentInternshipDetailPage() {
     enabled: Boolean(id),
   })
 
-  // Withdraw Mutation
-  const withdrawMutation = useMutation({
-    mutationFn: async () => {
-      if (!id) return
-      await withdrawStudentInternship(id)
-    },
-    onSuccess: () => {
-      addToast({ variant: 'success', title: 'Staj başvurunuz başarıyla geri çekildi.' })
-      setShowWithdrawConfirm(false)
-      void queryClient.invalidateQueries({ queryKey: ['student'] })
-      navigate('/student/dashboard')
-    },
-    onError: (err: { message?: string } | Error) => {
-      addToast({ variant: 'error', title: err.message || 'Başvuru geri çekilemedi.' })
-    },
-  })
-
-  // Resend Employer Link Mutation
-  const resendLinkMutation = useMutation({
-    mutationFn: async () => {
-      if (!id) return
-      await resendStudentEmployerLink(id)
-    },
-    onSuccess: () => {
-      addToast({
-        variant: 'success',
-        title: 'İşveren değerlendirme bağlantısı başarıyla tekrar gönderildi.',
-      })
-      void refetch()
-    },
-    onError: (err: { message?: string } | Error) => {
-      addToast({ variant: 'error', title: err.message || 'Bağlantı yenilenemedi.' })
-    },
-  })
-
-  const downloadPdf = async (endpoint: string, defaultFilename: string) => {
-    try {
-      const blob = await fetchStudentInternshipDocument(endpoint)
-      const url = window.URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }))
-      const link = document.createElement('a')
-      link.href = url
-      link.setAttribute('download', defaultFilename)
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.URL.revokeObjectURL(url)
-    } catch {
-      window.open(`/api/v1${endpoint}`, '_blank')
-    }
-  }
+  const { withdrawMutation, resendLinkMutation, downloadPdf } =
+    useStudentInternshipDetailActions(id, refetch, () => setShowWithdrawConfirm(false))
 
   if (isLoading) {
     return (

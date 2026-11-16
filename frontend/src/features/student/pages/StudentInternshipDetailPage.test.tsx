@@ -1,12 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ToastContext } from '../../../components/ui/toast-context'
 import { api } from '../../../lib/api'
 import { StudentInternshipDetailPage } from './StudentInternshipDetailPage'
 
 const toast = { addToast: vi.fn(), dismissToast: vi.fn() }
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  toast.addToast.mockClear()
+})
 
 const baseInternship = {
   id: 'internship-state-check',
@@ -49,6 +54,7 @@ function renderDetailPage(status: string) {
         <MemoryRouter initialEntries={['/student/internships/internship-state-check']}>
           <Routes>
             <Route path="/student/internships/:id" element={<StudentInternshipDetailPage />} />
+            <Route path="/student/dashboard" element={<p>Student dashboard destination</p>} />
           </Routes>
         </MemoryRouter>
       </ToastContext.Provider>
@@ -99,5 +105,41 @@ describe('StudentInternshipDetailPage existing status gates', () => {
     expect(await screen.findByText('Komisyon Kararı: BAŞARISIZ (REJECTED)')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Yeni Staj Başlat' })).toBeEnabled()
     expect(screen.queryByRole('heading', { name: 'Staj Günlüğü & Defteri' })).not.toBeInTheDocument()
+  })
+})
+
+describe('StudentInternshipDetailPage actions', () => {
+  it('withdraws from the existing confirmation flow, notifies, and navigates to the dashboard', async () => {
+    renderDetailPage('PENDING_COMMISSION')
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Başvuruyu Geri Çek' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Evet, Geri Çek' }))
+
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/student/internships/internship-state-check/withdraw'),
+    )
+    expect(toast.addToast).toHaveBeenCalledWith({
+      variant: 'success',
+      title: 'Staj başvurunuz başarıyla geri çekildi.',
+    })
+    expect(await screen.findByText('Student dashboard destination')).toBeVisible()
+  })
+
+  it('resends the employer link and refetches internship detail on success', async () => {
+    renderDetailPage('PENDING_EVALUATION')
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Değerlendirme Linkini Yeniden Gönder' }))
+
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith(
+        '/student/internships/internship-state-check/resend-employer-link',
+      ),
+    )
+    expect(toast.addToast).toHaveBeenCalledWith({
+      variant: 'success',
+      title: 'İşveren değerlendirme bağlantısı başarıyla tekrar gönderildi.',
+    })
   })
 })
