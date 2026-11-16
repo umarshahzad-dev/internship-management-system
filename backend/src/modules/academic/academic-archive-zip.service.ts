@@ -1,6 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
-import archiver from 'archiver';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 
+import {
+  ZIP_ARCHIVE_FACTORY,
+  type ZipArchiveFactoryPort,
+} from '../../application/ports/zip-archive-factory.port';
 import { IAcademicArchiveZipQueryRepository } from '../../application/ports/academic-archive-zip-query-repository.port';
 import { IAcademicRepository } from '../../application/ports/academic.repository.port';
 import { IFileStorage } from '../../application/ports/file-storage.port';
@@ -17,6 +20,8 @@ export class AcademicArchiveZipService {
     private readonly academicRepository: IAcademicRepository,
     private readonly fileStorage: IFileStorage,
     private readonly academicArchiveExcelService: AcademicArchiveExcelService,
+    @Inject(ZIP_ARCHIVE_FACTORY)
+    private readonly zipArchiveFactory: ZipArchiveFactoryPort,
   ) {}
 
   async exportInternshipZip(
@@ -31,7 +36,7 @@ export class AcademicArchiveZipService {
       throw new DomainException('FORBIDDEN', 'Access denied to other department records', 403);
     }
 
-    const archive = archiver('zip', { zlib: { level: 9 } });
+    const archive = this.zipArchiveFactory.create(9);
 
     // 1. Add Summary Info TXT
     const summaryText = [
@@ -44,7 +49,7 @@ export class AcademicArchiveZipService {
       `Kesinleştirilme: ${internship.academicFinalizedAt ? internship.academicFinalizedAt.toISOString() : '—'}`,
       `Komisyon Notu: ${internship.academicNote || '—'}`,
     ].join('\n');
-    archive.append(summaryText, { name: 'ozet.txt' });
+    archive.append(summaryText, 'ozet.txt');
 
     // 2. Fetch Application Documents and append to zip
     const docs = await this.archiveQueryRepository.findDocuments(id);
@@ -56,7 +61,7 @@ export class AcademicArchiveZipService {
           if (fileBuf) {
             const ext = doc.filePath.split('.').pop() || 'pdf';
             const cleanName = (doc.documentType?.name || 'belge').replace(/[^a-zA-Z0-9_-]/g, '_');
-            archive.append(fileBuf, { name: `belgeler/${cleanName}.${ext}` });
+            archive.append(fileBuf, `belgeler/${cleanName}.${ext}`);
           }
         }
       } catch (err) {
@@ -70,18 +75,18 @@ export class AcademicArchiveZipService {
       try {
         const sicilBuf = await this.fileStorage.get(evaluation.scannedSicilFisiPath);
         if (sicilBuf) {
-          archive.append(sicilBuf, { name: 'sicil_fisi.pdf' });
+          archive.append(sicilBuf, 'sicil_fisi.pdf');
         }
       } catch (err) {
         this.logger.warn(`Could not add sicil fisi to archive zip: ${err}`);
       }
     }
 
-    void archive.finalize();
+    archive.finalize();
 
     const studentSafe = `${internship.student.studentNumber || 'ogrenci'}_${internship.student.firstName}_${internship.student.lastName}`.replace(/[^a-zA-Z0-9_-]/g, '_');
     return {
-      stream: archive,
+      stream: archive.stream,
       filename: `staj-arsiv-${studentSafe}.zip`,
     };
   }
@@ -90,14 +95,14 @@ export class AcademicArchiveZipService {
     departmentId: string,
     params: { search?: string; result?: string; termId?: string },
   ): Promise<{ stream: NodeJS.ReadableStream; filename: string }> {
-    const archive = archiver('zip', { zlib: { level: 6 } });
+    const archive = this.zipArchiveFactory.create(6);
 
     // 1. Generate the Excel summary and add it to the root of the zip
     const { buffer: excelBuffer } = await this.academicArchiveExcelService.exportArchiveExcel(
       departmentId,
       params,
     );
-    archive.append(excelBuffer, { name: 'staj-arsivi-ozet.xlsx' });
+    archive.append(excelBuffer, 'staj-arsivi-ozet.xlsx');
 
     // 2. Fetch top 50 internships to bundle documents
     const result = await this.academicRepository.findArchive(departmentId, {
@@ -109,7 +114,7 @@ export class AcademicArchiveZipService {
     for (const item of result.items) {
       const folderName = `${item.studentNumber || 'ogrenci'}_${item.studentName}`.replace(/[^a-zA-Z0-9_-]/g, '_');
       const txt = `Öğrenci: ${item.studentName} (${item.studentNumber})\nFirma: ${item.companyName}\nStaj: ${item.startDate} - ${item.endDate}\nSonuç: ${item.result}\nNot: ${item.academicNote || ''}`;
-      archive.append(txt, { name: `${folderName}/bilgi.txt` });
+      archive.append(txt, `${folderName}/bilgi.txt`);
 
       try {
         const docs = await this.archiveQueryRepository.findDocuments(item.id);
@@ -118,7 +123,7 @@ export class AcademicArchiveZipService {
             const buf = await this.fileStorage.get(doc.filePath);
             if (buf) {
               const cleanName = (doc.documentType?.name || 'belge').replace(/[^a-zA-Z0-9_-]/g, '_');
-              archive.append(buf, { name: `${folderName}/${cleanName}.pdf` });
+              archive.append(buf, `${folderName}/${cleanName}.pdf`);
             }
           }
         }
@@ -127,10 +132,10 @@ export class AcademicArchiveZipService {
       }
     }
 
-    void archive.finalize();
+    archive.finalize();
     const dateStr = safeDate(new Date()).replace(/-/g, '');
     return {
-      stream: archive,
+      stream: archive.stream,
       filename: `toplu-staj-arsivi-${dateStr}.zip`,
     };
   }

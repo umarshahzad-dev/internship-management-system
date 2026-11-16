@@ -41,6 +41,7 @@ import JSZip from 'jszip';
 import { AcademicArchiveExcelService } from './academic-archive-excel.service';
 import { AcademicArchiveZipService } from './academic-archive-zip.service';
 import { ExcelJsAcademicArchiveWorkbookGenerator } from '../../infrastructure/services/exceljs-academic-archive-workbook-generator';
+import { ArchiverZipArchiveFactory } from '../../infrastructure/services/archiver-zip-archive-factory';
 
 describe('AcademicService Unit Tests', () => {
   let service: AcademicService;
@@ -285,6 +286,7 @@ describe('AcademicService Unit Tests', () => {
           mockAcademicRepo,
           new ExcelJsAcademicArchiveWorkbookGenerator(),
         ),
+        new ArchiverZipArchiveFactory(),
       ),
     );
   });

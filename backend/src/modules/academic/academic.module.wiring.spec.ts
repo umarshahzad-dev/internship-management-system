@@ -7,6 +7,7 @@ import { DataSource } from 'typeorm'
 import { describe, expect, it } from 'vitest'
 import { IAcademicEvaluationQueryRepository } from '../../application/ports/academic-evaluation-query-repository.port'
 import { ACADEMIC_ARCHIVE_WORKBOOK_GENERATOR } from '../../application/ports/academic-archive-workbook-generator.port'
+import { ZIP_ARCHIVE_FACTORY } from '../../application/ports/zip-archive-factory.port'
 import { IAcademicRepository } from '../../application/ports/academic.repository.port'
 import { IFileStorage } from '../../application/ports/file-storage.port'
 import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity'
@@ -24,6 +25,7 @@ import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tr
 import { UserEntity } from '../../infrastructure/database/entities/user.entity'
 import { TypeOrmAcademicEvaluationQueryRepository } from '../../infrastructure/repositories/typeorm-academic-evaluation-query.repository'
 import { ExcelJsAcademicArchiveWorkbookGenerator } from '../../infrastructure/services/exceljs-academic-archive-workbook-generator'
+import { ArchiverZipArchiveFactory } from '../../infrastructure/services/archiver-zip-archive-factory'
 import { AcademicModule } from './academic.module'
 import { AcademicEvaluationQueryService } from './academic-evaluation-query.service'
 import { AcademicArchiveExcelService } from './academic-archive-excel.service'
@@ -44,6 +46,23 @@ describe('AcademicModule service dependency wiring', () => {
     ) as { useClass: typeof ExcelJsAcademicArchiveWorkbookGenerator } | undefined
 
     expect(binding?.useClass).toBe(ExcelJsAcademicArchiveWorkbookGenerator)
+  })
+
+  it('binds the archive writer port to its archiver adapter', () => {
+    const declaredProviders = Reflect.getMetadata(
+      MODULE_METADATA.PROVIDERS,
+      AcademicModule,
+    ) as unknown[]
+    const binding = declaredProviders.find(
+      (provider) =>
+        typeof provider === 'object' &&
+        provider !== null &&
+        'provide' in provider &&
+        provider.provide === ZIP_ARCHIVE_FACTORY &&
+        'useClass' in provider,
+    ) as { useClass: typeof ArchiverZipArchiveFactory } | undefined
+
+    expect(binding?.useClass).toBe(ArchiverZipArchiveFactory)
   })
 
   it('resolves the archive export service with the registered workbook adapter', async () => {
