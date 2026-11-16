@@ -3,5 +3,6 @@ export { useAcademicApplicationDetail, useAcademicApplications } from './useAcad
 export { useAcademicEvaluationDetail, useAcademicEvaluations } from './useAcademicEvaluations'
 export { useAcademicEvaluationActions } from './useAcademicEvaluationActions'
 export { useAcademicApplicationActions } from './useAcademicApplicationActions'
+export { useAcademicDocumentTypeActions } from './useAcademicDocumentTypeActions'
 export { useAcademicCompanies } from './useAcademicCompanies'
 export { useAcademicStudentHistory, useAcademicStudents } from './useAcademicStudents'
