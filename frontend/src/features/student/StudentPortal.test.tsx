@@ -59,7 +59,22 @@ function renderWithProviders(ui: React.ReactElement, initialRoute = '/', routePa
 }
 
 describe('Student Portal Frontend Features', () => {
+  let createObjectUrlDescriptor: PropertyDescriptor | undefined
+  let revokeObjectUrlDescriptor: PropertyDescriptor | undefined
+
   afterEach(() => {
+    if (createObjectUrlDescriptor) {
+      Object.defineProperty(window.URL, 'createObjectURL', createObjectUrlDescriptor)
+    } else {
+      delete (window.URL as Partial<typeof URL>).createObjectURL
+    }
+    if (revokeObjectUrlDescriptor) {
+      Object.defineProperty(window.URL, 'revokeObjectURL', revokeObjectUrlDescriptor)
+    } else {
+      delete (window.URL as Partial<typeof URL>).revokeObjectURL
+    }
+    createObjectUrlDescriptor = undefined
+    revokeObjectUrlDescriptor = undefined
     vi.restoreAllMocks()
   })
 
@@ -130,6 +145,60 @@ describe('Student Portal Frontend Features', () => {
     expect(screen.getByText('Önceki Kurum A.Ş.')).toBeInTheDocument()
     expect(screen.getByText('BAŞARILI')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Tümünü Gör' })).toBeInTheDocument()
+  })
+
+  it('downloads the required internship document and revokes its object URL', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/student/dashboard') {
+        return {
+          data: { activeInternship: null, history: [], announcements: [], upcomingCalendar: { terms: [], holidays: [], activeWindow: null } },
+        } as never
+      }
+      return { data: new Blob(['certificate']) } as never
+    })
+    const createObjectURL = vi.fn(() => 'blob:required-document')
+    const revokeObjectURL = vi.fn()
+    const clickedAnchors: HTMLAnchorElement[] = []
+    createObjectUrlDescriptor = Object.getOwnPropertyDescriptor(window.URL, 'createObjectURL')
+    revokeObjectUrlDescriptor = Object.getOwnPropertyDescriptor(window.URL, 'revokeObjectURL')
+    Object.defineProperty(window.URL, 'createObjectURL', { configurable: true, value: createObjectURL })
+    Object.defineProperty(window.URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL })
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clickedAnchors.push(this)
+    })
+    renderWithProviders(<StudentDashboardPage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: /Zorunlu Staj Belgesi İndir/i }))
+
+    await waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith('/student/documents/zorunlu-staj-belgesi', {
+        responseType: 'blob',
+      })
+    })
+    expect(createObjectURL).toHaveBeenCalledWith(expect.objectContaining({ type: 'application/pdf' }))
+    expect(clickedAnchors).toHaveLength(1)
+    expect(clickedAnchors[0].href).toBe('blob:required-document')
+    expect(clickedAnchors[0].getAttribute('download')).toBe('zorunlu-staj-belgesi.pdf')
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:required-document')
+  })
+
+  it('opens the established document URL in a new tab when the download request fails', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/student/dashboard') {
+        return {
+          data: { activeInternship: null, history: [], announcements: [], upcomingCalendar: { terms: [], holidays: [], activeWindow: null } },
+        } as never
+      }
+      throw new Error('Download unavailable')
+    })
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    renderWithProviders(<StudentDashboardPage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: /Zorunlu Staj Belgesi İndir/i }))
+
+    await waitFor(() => {
+      expect(open).toHaveBeenCalledWith('/api/v1/student/documents/zorunlu-staj-belgesi', '_blank')
+    })
   })
 
   it('renders StudentInternshipsPage with paginated history and Yeni Staj Başlat button', async () => {

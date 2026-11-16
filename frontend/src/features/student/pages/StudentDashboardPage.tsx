@@ -7,10 +7,12 @@ import { DynamicActionBanner } from '../components/DynamicActionBanner'
 import { StudentDashboardUpdates } from '../components/StudentDashboardUpdates'
 import { StudentActiveInternshipCard } from '../components/StudentActiveInternshipCard'
 import type { StudentDashboardData } from '../types'
-import { downloadRequiredInternshipDocument, fetchStudentDashboard } from '../api'
+import { fetchStudentDashboard } from '../api'
+import { useStudentRequiredDocumentDownload } from '../hooks'
 
 export function StudentDashboardPage() {
   const navigate = useNavigate()
+  const downloadRequiredDocument = useStudentRequiredDocumentDownload()
 
   const { data, isLoading } = useQuery<StudentDashboardData>({
     queryKey: ['student', 'dashboard'],
@@ -21,23 +23,6 @@ export function StudentDashboardPage() {
   const history = data?.history || []
   const announcements = data?.announcements || []
   const upcomingCalendar = data?.upcomingCalendar
-
-  // Function to download Zorunlu Staj Belgesi
-  const handleDownloadZorunluBelge = async () => {
-    try {
-      const data = await downloadRequiredInternshipDocument()
-      const url = window.URL.createObjectURL(new Blob([data], { type: 'application/pdf' }))
-      const link = document.createElement('a')
-      link.href = url
-      link.setAttribute('download', 'zorunlu-staj-belgesi.pdf')
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.URL.revokeObjectURL(url)
-    } catch {
-      window.open('/api/v1/student/documents/zorunlu-staj-belgesi', '_blank')
-    }
-  }
 
   return (
     <div className="space-y-6">
@@ -59,7 +44,7 @@ export function StudentDashboardPage() {
         <button
           type="button"
           id="download-zorunlu-belge-btn"
-          onClick={handleDownloadZorunluBelge}
+          onClick={() => void downloadRequiredDocument()}
           className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-navy text-white text-sm font-bold hover:bg-navy-light transition shadow-sm shrink-0"
         >
           <FileDown className="h-4 w-4 text-white" />
