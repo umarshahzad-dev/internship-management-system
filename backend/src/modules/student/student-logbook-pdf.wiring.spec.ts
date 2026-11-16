@@ -14,8 +14,19 @@ import { IConfigProvider } from '../../application/ports/config-provider.port';
 import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { StudentModule } from './student.module';
+import { StudentPdfController } from './student-pdf.controller';
+import { StudentService } from './student.service';
 
 describe('StudentModule logbook PDF wiring', () => {
+  it('registers the student PDF controller with its service dependency', () => {
+    const controllers = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, StudentModule) as
+      unknown[];
+    expect(controllers).toContain(StudentPdfController);
+    expect(Reflect.getMetadata('design:paramtypes', StudentPdfController)).toEqual([
+      StudentService,
+    ]);
+  });
+
   it('resolves the declared PDF provider with its ports and generates a document', async () => {
     const declared = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, StudentModule) as Provider[];
     const provider = declared.find((entry) =>

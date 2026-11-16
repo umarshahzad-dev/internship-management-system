@@ -24,6 +24,7 @@ import { InternshipModule } from '../internship/internship.module';
 import { DailyLogModule } from '../daily-log/daily-log.module';
 import { NotificationModule } from '../notification/notification.module';
 import { StudentController } from './student.controller';
+import { StudentPdfController } from './student-pdf.controller';
 import { StudentService } from './student.service';
 import { StudentResourcesService } from './student-resources.service';
 import { StudentProfileService } from './student-profile.service';
@@ -139,7 +140,7 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
       DepartmentEntity,
     ]),
   ],
-  controllers: [StudentController],
+  controllers: [StudentController, StudentPdfController],
   providers: [
     StudentService,
     StudentResourcesService,

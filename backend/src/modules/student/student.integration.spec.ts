@@ -18,6 +18,7 @@ describe('Student Portal Integration Tests', () => {
 
   let academicCookies = '';
   let electricalAcademicCookies = '';
+  let completedElectricalStudentCookies = '';
   let completedElectricalInternshipId = '';
 
   let draftInternshipId = '';
@@ -120,6 +121,17 @@ describe('Student Portal Integration Tests', () => {
       ? electricalAcademicRes.headers.getSetCookie()
       : [];
     electricalAcademicCookies = rawElectricalAcademicCookies.map((c) => c.split(';')[0]).join('; ');
+
+    const completedStudentRes = await fetch(`${BASE_URL}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'student.ee2@example.com', password: 'Test1234' }),
+    });
+    expect(completedStudentRes.status).toBe(200);
+    const rawCompletedStudentCookies = completedStudentRes.headers.getSetCookie
+      ? completedStudentRes.headers.getSetCookie()
+      : [];
+    completedElectricalStudentCookies = rawCompletedStudentCookies.map((c) => c.split(';')[0]).join('; ');
 
     const completedInternship = await dbClient.query(
       `SELECT i.id
@@ -610,5 +622,27 @@ describe('Student Portal Integration Tests', () => {
       'attachment; filename="sicil_fisi.pdf"',
     );
     expect(Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
+  it('student internship PDF routes preserve inline filenames and PDF responses', async () => {
+    const documents = [
+      ['basvuru-formu', 'basvuru-formu.pdf'],
+      ['staj-defteri', 'staj-defteri.pdf'],
+      ['sicil-fisi', 'sicil-fisi.pdf'],
+      ['zorunlu-staj-belgesi', 'zorunlu-staj-belgesi.pdf'],
+    ] as const;
+
+    for (const [documentPath, filename] of documents) {
+      const response = await fetch(
+        `${BASE_URL}/api/v1/student/internships/${completedElectricalInternshipId}/documents/${documentPath}`,
+        { headers: { Cookie: completedElectricalStudentCookies } },
+      );
+      expect(response.status, documentPath).toBe(200);
+      expect(response.headers.get('content-type'), documentPath).toContain('application/pdf');
+      expect(response.headers.get('content-disposition'), documentPath).toBe(
+        `inline; filename="${filename}"`,
+      );
+      expect(Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString(), documentPath).toBe('%PDF-');
+    }
   });
 });

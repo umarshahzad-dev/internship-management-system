@@ -4,6 +4,7 @@ import { ROLES_KEY } from './user/decorators/roles.decorator';
 import { UserRole } from '../domain/value-objects/role.vo';
 import { InternshipController } from './internship/internship.controller';
 import { InternshipDocumentsController } from './internship/internship-documents.controller';
+import { StudentPdfController } from './student/student-pdf.controller';
 import { ApplicationDocumentController } from './application-document/application-document.controller';
 import { DailyLogController } from './daily-log/daily-log.controller';
 import { EmployerEvaluationController } from './employer-evaluation/employer-evaluation.controller';
@@ -116,5 +117,9 @@ describe('Priority 0/1 authorization contract', () => {
 
   it('restricts all Academic portal endpoints to UserRole.ACADEMIC', () => {
     expect(classRolesFor(AcademicController)).toEqual([UserRole.ACADEMIC]);
+  });
+
+  it('keeps Student PDF endpoints restricted to UserRole.STUDENT', () => {
+    expect(classRolesFor(StudentPdfController)).toEqual([UserRole.STUDENT]);
   });
 });

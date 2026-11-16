@@ -1,0 +1,92 @@
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import { Response } from 'express';
+import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
+import { RolesGuard } from '../user/guards/roles.guard';
+import { Roles } from '../user/decorators/roles.decorator';
+import { UserRole } from '../../domain/value-objects/role.vo';
+import { StudentService } from './student.service';
+
+@Controller('student')
+@UseGuards(AuthGuard, RolesGuard)
+@Roles(UserRole.STUDENT)
+export class StudentPdfController {
+  constructor(private readonly studentService: StudentService) {}
+
+  @Get('internships/:id/documents/basvuru-formu')
+  async getBasvuruFormu(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Res() res: Response,
+  ) {
+    const pdf = await this.studentService.getBasvuruFormuPdf(id, req.user!.id);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'inline; filename="basvuru-formu.pdf"');
+    res.send(pdf);
+  }
+
+  @Get('internships/:id/documents/staj-defteri')
+  async getStajDefteri(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Res() res: Response,
+  ) {
+    const pdf = await this.studentService.getStajDefteriPdf(id, req.user!.id);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'inline; filename="staj-defteri.pdf"');
+    res.send(pdf);
+  }
+
+  @Get('internships/:id/documents/sicil-fisi')
+  async getSicilFisi(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Res() res: Response,
+  ) {
+    const pdf = await this.studentService.getSicilFisiPdf(id, req.user!.id);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'inline; filename="sicil-fisi.pdf"');
+    res.send(pdf);
+  }
+
+  @Get('internships/:id/documents/zorunlu-staj-belgesi')
+  async getZorunluStajBelgesi(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Res() res: Response,
+  ) {
+    const pdf = await this.studentService.getZorunluStajBelgesiPdf(
+      id,
+      req.user!.id,
+    );
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      'inline; filename="zorunlu-staj-belgesi.pdf"',
+    );
+    res.send(pdf);
+  }
+
+  @Get('documents/zorunlu-staj-belgesi')
+  async getPreApplicationZorunluStajBelgesi(
+    @Req() req: AuthenticatedRequest,
+    @Res() res: Response,
+  ) {
+    const pdf = await this.studentService.getPreApplicationZorunluStajBelgesiPdf(
+      req.user!.id,
+    );
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      'inline; filename="zorunlu-staj-belgesi.pdf"',
+    );
+    res.send(pdf);
+  }
+}
