@@ -17,7 +17,7 @@ import {
 } from '../../../components/ui'
 import { AcademicInternshipStatusBadge } from '../components/AcademicInternshipStatusBadge'
 import { AcademicStudentHistoryModal } from '../components/AcademicStudentHistoryModal'
-import { useAcademicStudentHistory, useAcademicStudents } from '../hooks'
+import { useAcademicStudentHistoryDialog, useAcademicStudents } from '../hooks'
 
 export function AcademicStudentsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -26,7 +26,8 @@ export function AcademicStudentsPage() {
   const [page, setPage] = useState(1)
   const pageSize = 15
 
-  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null)
+  const { isOpen: isHistoryOpen, historyQuery, openHistory, closeHistory } =
+    useAcademicStudentHistoryDialog()
 
   const setFilterStatus = (status: string) => {
     const next = new URLSearchParams(searchParams)
@@ -50,8 +51,6 @@ export function AcademicStudentsPage() {
     page,
     limit: pageSize,
   })
-  const historyQuery = useAcademicStudentHistory(selectedStudentId)
-
   // Filter if status URL parameter exists (e.g. from KPI card "Aktif Stajlar")
   const filteredItems = (data?.items ?? []).filter((item) => {
     if (!filterStatus) return true
@@ -103,7 +102,7 @@ export function AcademicStudentsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
-            onClick={() => setSelectedStudentId(row.id)}
+            onClick={() => openHistory(row.id)}
             className="flex items-center gap-1 text-xs"
           >
             <History className="h-3.5 w-3.5" />
@@ -195,10 +194,10 @@ export function AcademicStudentsPage() {
       </div>
 
       <AcademicStudentHistoryModal
-        open={Boolean(selectedStudentId)}
+        open={isHistoryOpen}
         isLoading={historyQuery.isLoading}
         history={historyQuery.data ?? undefined}
-        onClose={() => setSelectedStudentId(null)}
+        onClose={closeHistory}
       />
     </>
   )

@@ -66,6 +66,9 @@ describe('AcademicStudentsPage', () => {
     expect(await screen.findByText('Example Ltd')).toBeInTheDocument()
     expect(screen.getAllByText('Değerlendirme Aşamasında')).toHaveLength(2)
     expect(get).toHaveBeenCalledWith('/academic/students/student-1/history')
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Kapat' }).at(-1)!)
+    expect(screen.queryByRole('heading', { name: 'Öğrenci Staj Geçmişi' })).not.toBeInTheDocument()
   })
 
   it('passes the URL status filter to the API and filters returned rows by that status', async () => {
