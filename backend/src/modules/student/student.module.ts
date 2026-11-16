@@ -27,6 +27,7 @@ import { StudentController } from './student.controller';
 import { StudentAccountController } from './student-account.controller';
 import { StudentCatalogController } from './student-catalog.controller';
 import { StudentPdfController } from './student-pdf.controller';
+import { StudentLogbookController } from './student-logbook.controller';
 import { StudentService } from './student.service';
 import { StudentResourcesService } from './student-resources.service';
 import { StudentProfileService } from './student-profile.service';
@@ -142,7 +143,13 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
       DepartmentEntity,
     ]),
   ],
-  controllers: [StudentController, StudentAccountController, StudentCatalogController, StudentPdfController],
+  controllers: [
+    StudentController,
+    StudentAccountController,
+    StudentCatalogController,
+    StudentPdfController,
+    StudentLogbookController,
+  ],
   providers: [
     StudentService,
     StudentResourcesService,
