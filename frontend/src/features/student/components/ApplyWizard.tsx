@@ -1,20 +1,10 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle } from 'lucide-react'
 import { useToast } from '../../../components/ui'
-import {
-  createStudentApplicationDraft,
-  deleteStudentApplicationDocument,
-  saveStudentApplicationDraft,
-  submitStudentApplication,
-  uploadStudentApplicationDocument,
-} from '../api/application'
 import {
   buildFilledStudentApplicationDraftPayload,
   buildStudentApplicationDraftPayload,
 } from '../model/application-payload'
-import { extractApplicationErrorMessage } from '../model/application-error'
 import { calculateApplicationWorkingDays } from '../model/application-working-days'
 import { isRequiredApplicationDocument } from '../model/application-documents'
 import { useStudentApplicationData } from '../hooks/useStudentApplicationData'
@@ -33,16 +23,14 @@ import {
   type SupervisorInformation,
 } from './SupervisorInformationSection'
 import { ApplicationWizardFooter } from './ApplicationWizardFooter'
+import { useStudentApplicationActions } from '../hooks/useStudentApplicationActions'
 
 interface ApplyWizardProps {
   existingInternshipId?: string | null
 }
 
 export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
-  const navigate = useNavigate()
   const { addToast } = useToast()
-  const queryClient = useQueryClient()
-
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [internshipId, setInternshipId] = useState<string | null>(existingInternshipId || null)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -80,6 +68,46 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
 
   const { companies, calendarData, docTypes, studentProfile, existingData } =
     useStudentApplicationData(internshipId)
+
+  const buildDraftPayload = () =>
+    buildStudentApplicationDraftPayload({
+      supervisor,
+      startDate,
+      endDate,
+      scopes,
+      scopeOtherNote,
+      isRemote,
+      companyMode,
+      selectedCompanyId,
+      newCompany,
+    })
+
+  const buildFilledDraftPayload = () =>
+    buildFilledStudentApplicationDraftPayload({
+      supervisor,
+      startDate,
+      endDate,
+      scopes,
+      scopeOtherNote,
+      isRemote,
+      isPaidInternship,
+      companyMode,
+      selectedCompanyId,
+      newCompany,
+    })
+
+  const {
+    saveDraftMutation,
+    submitApplicationMutation,
+    uploadDocMutation,
+    deleteDocMutation,
+  } = useStudentApplicationActions({
+    internshipId,
+    setInternshipId,
+    buildDraftPayload,
+    buildFilledDraftPayload,
+    setSubmitError,
+  })
 
   const minInternshipDays = studentProfile?.minInternshipDays ?? 20
   const maxInternshipDays = studentProfile?.maxInternshipDays ?? 60
@@ -131,37 +159,6 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
   const isWorkingDaysValid =
     calculatedWorkingDays >= minInternshipDays && calculatedWorkingDays <= maxInternshipDays
 
-  // Create / Update Draft Mutation (sends only currently filled fields)
-  const saveDraftMutation = useMutation({
-    mutationFn: async () => {
-      setSubmitError(null)
-      const payload = buildFilledStudentApplicationDraftPayload({
-        supervisor,
-        startDate,
-        endDate,
-        scopes,
-        scopeOtherNote,
-        isRemote,
-        isPaidInternship,
-        companyMode,
-        selectedCompanyId,
-        newCompany,
-      })
-      return saveStudentApplicationDraft(internshipId, payload)
-    },
-    onSuccess: (data) => {
-      setSubmitError(null)
-      setInternshipId(data.id)
-      void queryClient.invalidateQueries({ queryKey: ['student'] })
-      addToast({ variant: 'success', title: 'Başvuru taslağı kaydedildi.' })
-    },
-    onError: (err: unknown) => {
-      const msg = extractApplicationErrorMessage(err, 'Taslak kaydedilemedi.')
-      setSubmitError(msg)
-      addToast({ variant: 'error', title: msg })
-    },
-  })
-
   // Advance step locally without network calls
   const handleNextStep = () => {
     setSubmitError(null)
@@ -181,92 +178,6 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
       }
     }
   }
-
-  // Submit Application Mutation
-  const submitApplicationMutation = useMutation({
-    mutationFn: async () => {
-      setSubmitError(null)
-      let activeId = internshipId
-      if (!activeId) {
-        const payload = buildStudentApplicationDraftPayload({
-          supervisor,
-          startDate,
-          endDate,
-          scopes,
-          scopeOtherNote,
-          isRemote,
-          companyMode,
-          selectedCompanyId,
-          newCompany,
-        })
-        const draft = await createStudentApplicationDraft(payload)
-        activeId = draft.id
-        setInternshipId(activeId)
-      }
-      return submitStudentApplication(activeId)
-    },
-    onSuccess: () => {
-      setSubmitError(null)
-      addToast({ variant: 'success', title: 'Staj başvurunuz başarıyla komisyona iletildi!' })
-      void queryClient.invalidateQueries({ queryKey: ['student'] })
-      navigate('/student/dashboard')
-    },
-    onError: (err: unknown) => {
-      const msg = extractApplicationErrorMessage(err, 'Başvuru tamamlanamadı.')
-      setSubmitError(msg)
-      addToast({ variant: 'error', title: msg })
-    },
-  })
-
-  // Document Upload Mutation
-  const uploadDocMutation = useMutation({
-    mutationFn: async ({ docTypeId, file }: { docTypeId: string; file: File }) => {
-      setSubmitError(null)
-      let activeId = internshipId
-      if (!activeId) {
-        const payload = buildStudentApplicationDraftPayload({
-          supervisor,
-          startDate,
-          endDate,
-          scopes,
-          scopeOtherNote,
-          isRemote,
-          companyMode,
-          selectedCompanyId,
-          newCompany,
-        })
-        const draft = await createStudentApplicationDraft(payload)
-        activeId = draft.id
-        setInternshipId(activeId)
-      }
-      return uploadStudentApplicationDocument(activeId, docTypeId, file)
-    },
-    onSuccess: () => {
-      setSubmitError(null)
-      addToast({ variant: 'success', title: 'Belge başarıyla yüklendi.' })
-      void queryClient.invalidateQueries({ queryKey: ['student', 'internship', internshipId] })
-    },
-    onError: (err: unknown) => {
-      const msg = extractApplicationErrorMessage(err, 'Belge yüklenemedi.')
-      setSubmitError(msg)
-      addToast({ variant: 'error', title: msg })
-    },
-  })
-
-  // Document Delete Mutation
-  const deleteDocMutation = useMutation({
-    mutationFn: async (docId: string) => {
-      if (!internshipId) return
-      await deleteStudentApplicationDocument(internshipId, docId)
-    },
-    onSuccess: () => {
-      addToast({ variant: 'success', title: 'Belge silindi.' })
-      void queryClient.invalidateQueries({ queryKey: ['student', 'internship', internshipId] })
-    },
-    onError: (err: { message?: string } | Error) => {
-      addToast({ variant: 'error', title: err.message || 'Belge silinemedi.' })
-    },
-  })
 
   const isStep1Valid = isApplicationStepOneValid({
     companyMode,
