@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -112,5 +112,56 @@ describe('AcademicStudentsPage', () => {
     expect(get).toHaveBeenCalledWith('/academic/students', {
       params: { search: undefined, status: 'ONGOING', page: 1, limit: 15 },
     })
+  })
+
+  it('keeps the student table status, date, and file-link output', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        items: [
+          {
+            id: 'student-active',
+            studentNumber: '2024001',
+            fullName: 'Ada Active',
+            classYear: '3',
+            currentInternshipStatus: 'ONGOING',
+            lastInternshipAt: '2026-06-01T12:00:00.000Z',
+          },
+          {
+            id: 'student-none',
+            studentNumber: '2024002',
+            fullName: 'Bora No Internship',
+            classYear: '1',
+            currentInternshipStatus: null,
+            lastInternshipAt: null,
+          },
+        ],
+        total: 2,
+        page: 1,
+        limit: 15,
+      },
+    } as never)
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <AcademicStudentsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Ada Active')).toBeVisible()
+    const table = within(screen.getByRole('table'))
+    expect(table.getByText('Staj Devam Ediyor')).toBeVisible()
+    expect(table.getByText('Staj Kaydı Yok')).toBeVisible()
+    expect(table.getByText(new Date('2026-06-01T12:00:00.000Z').toLocaleDateString('tr-TR'))).toBeVisible()
+    expect(table.getByText('—')).toBeVisible()
+    expect(
+      table.getAllByRole('link', { name: 'Öğrenci Dosyası' }).map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/academic/students/student-active/file',
+      '/academic/students/student-none/file',
+    ])
+    expect(table.getAllByRole('button', { name: /Staj Geçmişi/ })).toHaveLength(2)
   })
 })
