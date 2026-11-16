@@ -17,7 +17,7 @@ import { queryKeys } from '../../../lib/query-keys'
 import { ProfilePasswordChangeModal } from '../components/ProfilePasswordChangeModal'
 import { ProfileContactDetailsForm } from '../components/ProfileContactDetailsForm'
 import { Lock } from 'lucide-react'
-import { changePassword } from '../../auth'
+import { usePasswordChange } from '../../auth'
 import { fetchCurrentUserProfile, fetchProfileDepartments, updateUserProfile } from '../api/user-profile'
 import { formatUnitDepartment } from '../model/profile-formatters'
 import { ProfileIdentityCard } from '../components/ProfileIdentityCard'
@@ -49,13 +49,7 @@ export function ProfilePage() {
   const [address, setAddress] = useState('')
   const [initial, setInitial] = useState({ firstName: '', lastName: '', phone: '', address: '' })
 
-  // Password Modal
-  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false)
-  const [currentPassword, setCurrentPassword] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [passwordError, setPasswordError] = useState<string | null>(null)
-  const [isChangingPassword, setIsChangingPassword] = useState(false)
+  const passwordChange = usePasswordChange()
 
   useEffect(() => {
     if (profile.data) {
@@ -97,35 +91,6 @@ export function ProfilePage() {
       })
     },
   })
-
-  const handlePasswordChange = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!currentPassword || !newPassword || newPassword !== confirmPassword) return
-    if (newPassword.length < 8) {
-      setPasswordError('Yeni şifre en az 8 karakter olmalıdır.')
-      return
-    }
-
-    setIsChangingPassword(true)
-    setPasswordError(null)
-
-    try {
-      await changePassword(currentPassword, newPassword)
-      addToast({
-        variant: 'success',
-        title: 'Şifre Güncellendi',
-        message: 'Şifreniz başarıyla değiştirildi.',
-      })
-      setIsPasswordModalOpen(false)
-      setCurrentPassword('')
-      setNewPassword('')
-      setConfirmPassword('')
-    } catch (err) {
-      setPasswordError(normalizeApiError(err).message)
-    } finally {
-      setIsChangingPassword(false)
-    }
-  }
 
   if (profile.isLoading) {
     return (
@@ -213,13 +178,7 @@ export function ProfilePage() {
                   type="button"
                   variant="outline"
                   id="open-password-modal-btn"
-                  onClick={() => {
-                    setCurrentPassword('')
-                    setNewPassword('')
-                    setConfirmPassword('')
-                    setPasswordError(null)
-                    setIsPasswordModalOpen(true)
-                  }}
+                  onClick={passwordChange.open}
                 >
                   <Lock className="w-4 h-4 mr-2" />
                   Şifre Değiştir
@@ -231,17 +190,17 @@ export function ProfilePage() {
       </div>
 
       <ProfilePasswordChangeModal
-        open={isPasswordModalOpen}
-        currentPassword={currentPassword}
-        newPassword={newPassword}
-        confirmPassword={confirmPassword}
-        error={passwordError}
-        isChanging={isChangingPassword}
-        onCurrentPasswordChange={setCurrentPassword}
-        onNewPasswordChange={setNewPassword}
-        onConfirmPasswordChange={setConfirmPassword}
-        onClose={() => setIsPasswordModalOpen(false)}
-        onSubmit={handlePasswordChange}
+        open={passwordChange.isOpen}
+        currentPassword={passwordChange.currentPassword}
+        newPassword={passwordChange.newPassword}
+        confirmPassword={passwordChange.confirmPassword}
+        error={passwordChange.error}
+        isChanging={passwordChange.isChanging}
+        onCurrentPasswordChange={passwordChange.setCurrentPassword}
+        onNewPasswordChange={passwordChange.setNewPassword}
+        onConfirmPasswordChange={passwordChange.setConfirmPassword}
+        onClose={passwordChange.close}
+        onSubmit={passwordChange.onSubmit}
       />
     </>
   )

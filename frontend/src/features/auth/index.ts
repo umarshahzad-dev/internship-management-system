@@ -10,3 +10,4 @@ export {
   requestPasswordReset,
 } from './auth.service'
 export type { LoginRequest, LoginResponse, UserProfile, UserRole } from './auth.types'
+export { usePasswordChange } from './usePasswordChange'

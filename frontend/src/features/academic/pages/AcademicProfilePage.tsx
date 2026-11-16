@@ -13,7 +13,7 @@ import {
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
 import { Lock } from 'lucide-react'
-import { changePassword } from '../../auth'
+import { usePasswordChange } from '../../auth'
 import { fetchAcademicProfile, updateAcademicProfile } from '../api'
 import type { AcademicProfileData } from '../api'
 import { AcademicContactForm } from '../components/AcademicContactForm'
@@ -26,13 +26,7 @@ export const AcademicProfilePage: React.FC = () => {
   const [phone, setPhone] = useState('')
   const [address, setAddress] = useState('')
 
-  // Password Change Modal State
-  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false)
-  const [currentPassword, setCurrentPassword] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [passwordError, setPasswordError] = useState<string | null>(null)
-  const [isChangingPassword, setIsChangingPassword] = useState(false)
+  const passwordChange = usePasswordChange()
 
   const {
     data: profile,
@@ -72,36 +66,6 @@ export const AcademicProfilePage: React.FC = () => {
       })
     },
   })
-
-  const handlePasswordChange = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!currentPassword || !newPassword || newPassword !== confirmPassword) return
-
-    if (newPassword.length < 8) {
-      setPasswordError('Yeni şifre en az 8 karakter olmalıdır.')
-      return
-    }
-
-    setIsChangingPassword(true)
-    setPasswordError(null)
-
-    try {
-      await changePassword(currentPassword, newPassword)
-      addToast({
-        variant: 'success',
-        title: 'Şifre Güncellendi',
-        message: 'Şifreniz başarıyla değiştirildi.',
-      })
-      setIsPasswordModalOpen(false)
-      setCurrentPassword('')
-      setNewPassword('')
-      setConfirmPassword('')
-    } catch (err) {
-      setPasswordError(normalizeApiError(err).message)
-    } finally {
-      setIsChangingPassword(false)
-    }
-  }
 
   if (isLoading) {
     return (
@@ -177,13 +141,7 @@ export const AcademicProfilePage: React.FC = () => {
                 </div>
                 <Button
                   variant="outline"
-                  onClick={() => {
-                    setPasswordError(null)
-                    setCurrentPassword('')
-                    setNewPassword('')
-                    setConfirmPassword('')
-                    setIsPasswordModalOpen(true)
-                  }}
+                  onClick={passwordChange.open}
                 >
                   Şifre Değiştir
                 </Button>
@@ -195,30 +153,30 @@ export const AcademicProfilePage: React.FC = () => {
 
       {/* Password Change Modal */}
       <Modal
-        open={isPasswordModalOpen}
-        onClose={() => setIsPasswordModalOpen(false)}
+        open={passwordChange.isOpen}
+        onClose={passwordChange.close}
         title="Şifre Değiştirme"
       >
-        <form onSubmit={handlePasswordChange} className="space-y-4">
-          {passwordError && (
+        <form onSubmit={passwordChange.onSubmit} className="space-y-4">
+          {passwordChange.error && (
             <div className="p-3 bg-red/10 border border-red/20 rounded text-xs text-red">
-              {passwordError}
+              {passwordChange.error}
             </div>
           )}
 
           <Input
             label="Mevcut Şifre"
             type="password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
+            value={passwordChange.currentPassword}
+            onChange={(e) => passwordChange.setCurrentPassword(e.target.value)}
             required
           />
 
           <Input
             label="Yeni Şifre"
             type="password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
+            value={passwordChange.newPassword}
+            onChange={(e) => passwordChange.setNewPassword(e.target.value)}
             helperText="En az 8 karakter; büyük harf, küçük harf ve rakam içermelidir."
             required
           />
@@ -226,10 +184,11 @@ export const AcademicProfilePage: React.FC = () => {
           <Input
             label="Yeni Şifre (Tekrar)"
             type="password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            value={passwordChange.confirmPassword}
+            onChange={(e) => passwordChange.setConfirmPassword(e.target.value)}
             error={
-              confirmPassword && newPassword !== confirmPassword
+              passwordChange.confirmPassword &&
+              passwordChange.newPassword !== passwordChange.confirmPassword
                 ? 'Şifreler birbiriyle eşleşmiyor'
                 : undefined
             }
@@ -240,18 +199,18 @@ export const AcademicProfilePage: React.FC = () => {
             <Button
               type="button"
               variant="outline"
-              onClick={() => setIsPasswordModalOpen(false)}
+              onClick={passwordChange.close}
             >
               Vazgeç
             </Button>
             <Button
               type="submit"
-              loading={isChangingPassword}
+              loading={passwordChange.isChanging}
               disabled={
-                !currentPassword ||
-                !newPassword ||
-                newPassword !== confirmPassword ||
-                isChangingPassword
+                !passwordChange.currentPassword ||
+                !passwordChange.newPassword ||
+                passwordChange.newPassword !== passwordChange.confirmPassword ||
+                passwordChange.isChanging
               }
             >
               Şifreyi Güncelle

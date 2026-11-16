@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ToastContext } from '../../../components/ui/toast-context'
-import * as auth from '../../auth'
+import * as auth from '../../auth/auth.service'
 import * as profileApi from '../api/user-profile'
 import { ProfilePage } from './ProfilePage'
 
