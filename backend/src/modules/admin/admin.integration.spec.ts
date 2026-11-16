@@ -163,4 +163,50 @@ describe('Admin report controller integration', () => {
       await client.end();
     }
   });
+
+  it('preserves a department when its existing user dependency blocks deletion', async () => {
+    const { Client } = await import('pg');
+    const client = new Client({
+      host: process.env.DB_HOST || '127.0.0.1',
+      port: Number(process.env.DB_PORT) || 5432,
+      user: process.env.DB_USER || 'postgres',
+      password: process.env.DB_PASSWORD || 'postgres',
+      database: process.env.DB_NAME || 'imas',
+    });
+    await client.connect();
+
+    try {
+      const department = await client.query(
+        `SELECT d.id, COUNT(u.id)::int AS user_count
+         FROM departments d
+         INNER JOIN users u ON u.department_id = d.id
+         GROUP BY d.id
+         ORDER BY user_count DESC
+         LIMIT 1`,
+      );
+      expect(department.rows).toHaveLength(1);
+
+      const { id, user_count: userCount } = department.rows[0];
+      const deleteResponse = await fetch(`${BASE_URL}/api/v1/departments/${id}`, {
+        method: 'DELETE',
+        headers: {
+          Cookie: adminCookies,
+          'x-csrf-token': adminCsrfToken,
+        },
+      });
+      expect(deleteResponse.status, await deleteResponse.clone().text()).toBe(409);
+
+      const persistedAfterDelete = await client.query(
+        `SELECT d.id, COUNT(u.id)::int AS user_count
+         FROM departments d
+         LEFT JOIN users u ON u.department_id = d.id
+         WHERE d.id = $1
+         GROUP BY d.id`,
+        [id],
+      );
+      expect(persistedAfterDelete.rows).toEqual([{ id, user_count: userCount }]);
+    } finally {
+      await client.end();
+    }
+  });
 });
