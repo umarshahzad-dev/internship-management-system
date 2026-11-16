@@ -1,9 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { randomUUID } from 'crypto';
 
 const BASE_URL = process.env.API_BASE_URL || 'http://127.0.0.1:3000';
 
 describe('Admin report controller integration', () => {
   let adminCookies = '';
+  let adminCsrfToken = '';
 
   beforeAll(async () => {
     const login = await fetch(`${BASE_URL}/api/v1/auth/login`, {
@@ -12,6 +14,8 @@ describe('Admin report controller integration', () => {
       body: JSON.stringify({ email: 'admin@example.com', password: 'Test1234' }),
     });
     expect(login.status).toBe(200);
+    const loginBody = await login.json();
+    adminCsrfToken = loginBody.csrfToken;
     adminCookies = (login.headers.getSetCookie?.() || [])
       .map((cookie) => cookie.split(';')[0])
       .join('; ');
@@ -84,5 +88,79 @@ describe('Admin report controller integration', () => {
       { headers },
     );
     expect(missingResponse.status).toBe(404);
+  });
+
+  it('deletes an empty department through the existing guarded API and persistence adapter', async () => {
+    const { Client } = await import('pg');
+    const client = new Client({
+      host: process.env.DB_HOST || '127.0.0.1',
+      port: Number(process.env.DB_PORT) || 5432,
+      user: process.env.DB_USER || 'postgres',
+      password: process.env.DB_PASSWORD || 'postgres',
+      database: process.env.DB_NAME || 'imas',
+    });
+    await client.connect();
+
+    let departmentId = '';
+    const name = `Behavior-preserved delete ${randomUUID()}`;
+    try {
+      const createResponse = await fetch(`${BASE_URL}/api/v1/departments`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: adminCookies,
+          'x-csrf-token': adminCsrfToken,
+        },
+        body: JSON.stringify({
+          name,
+          facultyName: 'Synthetic Faculty',
+          minInternshipDays: 25,
+          maxInternshipDays: 65,
+        }),
+      });
+      expect(createResponse.status, await createResponse.clone().text()).toBe(201);
+      const created = await createResponse.json();
+      departmentId = created.id;
+      expect(created).toMatchObject({
+        name,
+        facultyName: 'Synthetic Faculty',
+        minInternshipDays: 25,
+        maxInternshipDays: 65,
+      });
+
+      const persistedBeforeDelete = await client.query(
+        'SELECT id, name, faculty_name FROM departments WHERE id = $1',
+        [departmentId],
+      );
+      expect(persistedBeforeDelete.rows).toMatchObject([{
+        id: departmentId,
+        name,
+        faculty_name: 'Synthetic Faculty',
+      }]);
+
+      const deleteResponse = await fetch(`${BASE_URL}/api/v1/departments/${departmentId}`, {
+        method: 'DELETE',
+        headers: {
+          Cookie: adminCookies,
+          'x-csrf-token': adminCsrfToken,
+        },
+      });
+      expect(deleteResponse.status, await deleteResponse.clone().text()).toBe(200);
+      await expect(deleteResponse.json()).resolves.toEqual({
+        success: true,
+        message: 'Bölüm başarıyla silindi.',
+      });
+
+      const persistedAfterDelete = await client.query(
+        'SELECT COUNT(*)::int AS count FROM departments WHERE id = $1',
+        [departmentId],
+      );
+      expect(persistedAfterDelete.rows[0].count).toBe(0);
+    } finally {
+      if (departmentId) {
+        await client.query('DELETE FROM departments WHERE id = $1', [departmentId]);
+      }
+      await client.end();
+    }
   });
 });
