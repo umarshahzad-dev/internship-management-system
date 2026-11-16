@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import {
   ErrorState,
@@ -10,14 +9,13 @@ import {
 } from '../../../components/ui'
 import { normalizeApiError } from '../../../lib/api'
 import { DocumentTitle } from '../../../routes/pages'
-import { employerEvaluationCriteria } from '../../evaluations'
 import { EmployerDailyLogsPanel } from '../components/EmployerDailyLogsPanel'
 import { EmployerEvaluationForm } from '../components/EmployerEvaluationForm'
 import {
   fetchEmployerDailyLogs,
   fetchEmployerEvaluationContext,
-  submitEmployerEvaluation,
 } from '../api/employer'
+import { useEmployerEvaluationSubmission } from '../hooks/useEmployerEvaluationSubmission'
 import {
   CheckCircle2,
   Calendar,
@@ -28,12 +26,7 @@ import {
 
 export function EmployerEvaluationPage() {
   const { token = '' } = useParams<{ token: string }>()
-  const [employerName, setEmployerName] = useState('')
-  const [comments, setComments] = useState('')
-  const [grades, setGrades] = useState<Record<string, string>>({})
-  const [submitState, setSubmitState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
-  const [submitError, setSubmitError] = useState('')
-  const [signedAt, setSignedAt] = useState<string | null>(null)
+  const submission = useEmployerEvaluationSubmission(token)
 
   const context = useQuery({
     queryKey: ['public-employer-evaluation', token],
@@ -46,30 +39,6 @@ export function EmployerEvaluationPage() {
     queryFn: () => fetchEmployerDailyLogs(token),
     enabled: Boolean(token),
   })
-
-  const complete = useMemo(
-    () => employerEvaluationCriteria.every(([key]) => Boolean(grades[key])),
-    [grades],
-  )
-
-  async function submit() {
-    setSubmitState('loading')
-    try {
-      const response = await submitEmployerEvaluation({
-        token,
-        employerName: employerName.trim(),
-        grades,
-        comments: comments || null,
-      })
-      setSignedAt(
-        response.employerLogsApprovedAt ?? response.submittedAt ?? new Date().toISOString(),
-      )
-      setSubmitState('success')
-    } catch (error) {
-      setSubmitError(normalizeApiError(error).message)
-      setSubmitState('error')
-    }
-  }
 
   if (context.isLoading) {
     return (
@@ -100,7 +69,7 @@ export function EmployerEvaluationPage() {
     )
   }
 
-  if (submitState === 'success') {
+  if (submission.submitState === 'success') {
     return (
       <main className="mx-auto flex min-h-[80vh] max-w-2xl items-center justify-center p-4 sm:p-6">
         <DocumentTitle title="Değerlendirme Tamamlandı" />
@@ -112,9 +81,9 @@ export function EmployerEvaluationPage() {
           <p className="text-sm text-gray-600">
             Öğrencinin staj performansı değerlendirilmiş ve günlük kayıtlar tarafınızdan dijital olarak onaylanmıştır.
           </p>
-          {signedAt ? (
+          {submission.signedAt ? (
             <div className="rounded-xl border border-gold/30 bg-gold/10 p-4 text-xs font-semibold text-navy">
-              Dijital İmza Zaman Damgası: {new Date(signedAt).toLocaleString('tr-TR')}
+              Dijital İmza Zaman Damgası: {new Date(submission.signedAt).toLocaleString('tr-TR')}
             </div>
           ) : null}
         </Panel>
@@ -190,17 +159,17 @@ export function EmployerEvaluationPage() {
         {/* RIGHT COLUMN: STICKY EVALUATION FORM (5 Cols) */}
         <div className="md:col-span-5 md:sticky md:top-6 space-y-4">
           <EmployerEvaluationForm
-            employerName={employerName}
-            grades={grades}
-            comments={comments}
-            submitError={submitError}
-            showSubmitError={submitState === 'error'}
-            isSubmitting={submitState === 'loading'}
-            isComplete={complete}
-            onEmployerNameChange={setEmployerName}
-            onGradeChange={(key, value) => setGrades({ ...grades, [key]: value })}
-            onCommentsChange={setComments}
-            onSubmit={() => void submit()}
+            employerName={submission.employerName}
+            grades={submission.grades}
+            comments={submission.comments}
+            submitError={submission.submitError}
+            showSubmitError={submission.submitState === 'error'}
+            isSubmitting={submission.submitState === 'loading'}
+            isComplete={submission.complete}
+            onEmployerNameChange={submission.setEmployerName}
+            onGradeChange={submission.changeGrade}
+            onCommentsChange={submission.setComments}
+            onSubmit={() => void submission.submit()}
           />
         </div>
       </div>
