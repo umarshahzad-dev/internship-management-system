@@ -55,7 +55,7 @@ export function useAcademicEvaluationActions(
       setConfirmNote('')
       onClearSelection()
     },
-    onError: (err: any) => {
+    onError: (err) => {
       addToast({ title: 'Hata', message: err.message || 'Kesinleştirme işlemi yapılamadı.', variant: 'error' })
     },
   })
@@ -78,7 +78,7 @@ export function useAcademicEvaluationActions(
       setRevisionReason('')
       onClearSelection()
     },
-    onError: (err: any) => {
+    onError: (err) => {
       addToast({ title: 'Hata', message: err.message || 'Revizyon talebi gönderilemedi.', variant: 'error' })
     },
   })
@@ -91,7 +91,7 @@ export function useAcademicEvaluationActions(
     onSuccess: (res) => {
       addToast({ title: 'Bağlantı Gönderildi', message: res?.message || 'İşveren değerlendirme linki yenilendi.', variant: 'success' })
     },
-    onError: (err: any) => {
+    onError: (err) => {
       addToast({ title: 'Hata', message: err.message || 'Link gönderilemedi.', variant: 'error' })
     },
   })
@@ -119,7 +119,7 @@ export function useAcademicEvaluationActions(
       setManualFileBase64(null)
       setManualFileName('')
     },
-    onError: (err: any) => {
+    onError: (err) => {
       addToast({ title: 'Hata', message: err.message || 'Sicil fişi kaydedilemedi.', variant: 'error' })
     },
   })

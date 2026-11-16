@@ -25,7 +25,7 @@ export function useAcademicApplicationActions(onClearSelection: () => void) {
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       onClearSelection()
     },
-    onError: (err: any) => {
+    onError: (err) => {
       addToast({ title: 'İşlem Başarısız', message: err.message || 'Onay verilirken hata oluştu.', variant: 'error' })
     },
   })
@@ -41,7 +41,7 @@ export function useAcademicApplicationActions(onClearSelection: () => void) {
       setReasonText('')
       onClearSelection()
     },
-    onError: (err: any) => {
+    onError: (err) => {
       addToast({ title: 'İşlem Başarısız', message: err.message || 'Hata oluştu.', variant: 'error' })
     },
   })
@@ -57,7 +57,7 @@ export function useAcademicApplicationActions(onClearSelection: () => void) {
       setReasonText('')
       onClearSelection()
     },
-    onError: (err: any) => {
+    onError: (err) => {
       addToast({ title: 'İşlem Başarısız', message: err.message || 'Hata oluştu.', variant: 'error' })
     },
   })

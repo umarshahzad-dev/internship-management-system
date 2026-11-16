@@ -83,7 +83,7 @@ export function useAcademicDocumentTypeActions() {
       queryClient.invalidateQueries({ queryKey: ['academic', 'document-types'] })
       setModalOpen(false)
     },
-    onError: (err: any) => {
+    onError: (err) => {
       addToast({ title: 'Kayıt Başarısız', message: err.message || 'Hata oluştu.', variant: 'error' })
     },
   })
@@ -95,7 +95,7 @@ export function useAcademicDocumentTypeActions() {
       queryClient.invalidateQueries({ queryKey: ['academic', 'document-types'] })
       setDeleteConfirmId(null)
     },
-    onError: (err: any) => {
+    onError: (err) => {
       addToast({ title: 'Hata', message: err.message || 'Silme işlemi gerçekleştirilemedi.', variant: 'error' })
     },
   })

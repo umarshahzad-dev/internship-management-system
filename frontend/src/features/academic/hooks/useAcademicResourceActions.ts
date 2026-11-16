@@ -35,7 +35,7 @@ export function useAcademicResourceActions() {
       setSelectedFile(null)
       setUploadError(null)
     },
-    onError: (err: any) => {
+    onError: (err) => {
       addToast({ title: 'Yükleme Başarısız', message: err.message || 'Dosya yüklenemedi.', variant: 'error' })
     },
   })
@@ -47,7 +47,7 @@ export function useAcademicResourceActions() {
       queryClient.invalidateQueries({ queryKey: ['academic', 'resources'] })
       setDeleteConfirmId(null)
     },
-    onError: (err: any) => {
+    onError: (err) => {
       addToast({ title: 'Hata', message: err.message || 'Silme işlemi yapılamadı.', variant: 'error' })
     },
   })
