@@ -15,6 +15,7 @@ import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { StudentModule } from './student.module';
 import { StudentPdfController } from './student-pdf.controller';
+import { StudentPdfService } from './student-pdf.service';
 import { StudentService } from './student.service';
 
 describe('StudentModule logbook PDF wiring', () => {
@@ -24,6 +25,7 @@ describe('StudentModule logbook PDF wiring', () => {
     expect(controllers).toContain(StudentPdfController);
     expect(Reflect.getMetadata('design:paramtypes', StudentPdfController)).toEqual([
       StudentService,
+      StudentPdfService,
     ]);
   });
 
