@@ -1,4 +1,6 @@
 export { useInternships, useInternship, useInternshipAction } from '../../internships'
+export { useAdministrativeDashboardActions } from './useAdministrativeDashboardActions'
+export type { AdministrativeDashboardRow } from './useAdministrativeDashboardActions'
 export { useAdministrativeInternshipArchive } from './useAdministrativeInternshipArchive'
 export {
   useAdministrativeAnnouncements,
