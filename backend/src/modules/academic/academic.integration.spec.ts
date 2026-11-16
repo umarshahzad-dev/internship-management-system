@@ -510,6 +510,88 @@ describe('Academic Integration Tests (Full Flow)', () => {
     }
   });
 
+  it('7a. Evaluation revision transaction rolls back when outbox insertion fails', async () => {
+    const applicationsResponse = await fetch(`${BASE_URL}/api/v1/academic/applications?status=ALL`, {
+      headers: { Cookie: academicCookies },
+    });
+    expect(applicationsResponse.status).toBe(200);
+    const applications = await applicationsResponse.json();
+    const completed = applications.items.find((item: any) => item.status === 'COMPLETED');
+    expect(completed).toBeTruthy();
+
+    const reason = 'Rollback check for failed evaluation revision notification.';
+    const { Client } = await import('pg');
+    const client = new Client({
+      host: process.env.DB_HOST || '127.0.0.1',
+      port: Number(process.env.DB_PORT) || 5432,
+      user: process.env.DB_USER || 'postgres',
+      password: process.env.DB_PASSWORD || 'postgres',
+      database: process.env.DB_NAME || 'imas',
+    });
+    await client.connect();
+    try {
+      const baselineLogs = await client.query(
+        `SELECT COUNT(*)::int AS total,
+                COUNT(*) FILTER (WHERE revision_requested)::int AS requested
+         FROM daily_logs WHERE internship_id = $1`,
+        [completed.id],
+      );
+      expect(baselineLogs.rows[0].total).toBeGreaterThan(0);
+
+      await client.query(`
+        CREATE OR REPLACE FUNCTION fail_evaluation_revision_outbox_insert()
+        RETURNS trigger AS $$
+        BEGIN
+          IF NEW.subject = 'Staj Günlükleri İçin Düzeltme Talebi' THEN
+            RAISE EXCEPTION 'synthetic evaluation revision outbox failure';
+          END IF;
+          RETURN NEW;
+        END;
+        $$ LANGUAGE plpgsql;
+      `);
+      await client.query(`
+        CREATE TRIGGER fail_evaluation_revision_outbox_insert
+        BEFORE INSERT ON notification_outbox
+        FOR EACH ROW EXECUTE FUNCTION fail_evaluation_revision_outbox_insert();
+      `);
+
+      const revisionResponse = await fetch(
+        `${BASE_URL}/api/v1/academic/evaluations/${completed.id}/request-revision`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Cookie: academicCookies,
+            'x-csrf-token': academicCsrfToken,
+          },
+          body: JSON.stringify({ reason }),
+        },
+      );
+      expect(revisionResponse.status).toBe(500);
+
+      const persistedInternship = await client.query('SELECT status FROM internships WHERE id = $1', [completed.id]);
+      expect(persistedInternship.rows[0].status).toBe('COMPLETED');
+
+      const history = await client.query(
+        'SELECT COUNT(*)::int AS count FROM internship_status_history WHERE internship_id = $1 AND reason = $2',
+        [completed.id, reason],
+      );
+      expect(history.rows[0].count).toBe(0);
+
+      const persistedLogs = await client.query(
+        `SELECT COUNT(*)::int AS total,
+                COUNT(*) FILTER (WHERE revision_requested)::int AS requested
+         FROM daily_logs WHERE internship_id = $1`,
+        [completed.id],
+      );
+      expect(persistedLogs.rows[0]).toEqual(baselineLogs.rows[0]);
+    } finally {
+      await client.query('DROP TRIGGER IF EXISTS fail_evaluation_revision_outbox_insert ON notification_outbox');
+      await client.query('DROP FUNCTION IF EXISTS fail_evaluation_revision_outbox_insert()');
+      await client.end();
+    }
+  });
+
   it('8. Existing completed internships accept an evaluation revision request', async () => {
     const applicationsResponse = await fetch(`${BASE_URL}/api/v1/academic/applications?status=ALL`, {
       headers: { Cookie: academicCookies },
