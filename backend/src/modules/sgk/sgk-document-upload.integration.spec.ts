@@ -64,7 +64,7 @@ describe('SGK document upload route integration', () => {
     await dbClient?.end();
   });
 
-  it('uploads through both existing route aliases and persists each submission', async () => {
+  it('preserves upload/download results and current effects when SGK history persistence fails', async () => {
     const returnedPaths: string[] = [];
     const documentContents = '%PDF-1.4\nSGK test document';
 
@@ -114,5 +114,57 @@ describe('SGK document upload route integration', () => {
     );
     const downloadedContents = Buffer.from(await downloadResponse.arrayBuffer());
     expect(downloadedContents).toEqual(Buffer.from(documentContents));
+
+    const failureContents = '%PDF-1.4\nSGK history failure document';
+    await dbClient.query(`
+      CREATE OR REPLACE FUNCTION fail_sgk_history_insert()
+      RETURNS trigger AS $$
+      BEGIN
+        RAISE EXCEPTION 'synthetic SGK history persistence failure';
+      END;
+      $$ LANGUAGE plpgsql;
+    `);
+    try {
+      await dbClient.query(`
+        CREATE TRIGGER fail_sgk_history_insert
+        BEFORE INSERT ON sgk_status_history
+        FOR EACH ROW EXECUTE FUNCTION fail_sgk_history_insert();
+      `);
+
+      const failureForm = new FormData();
+      failureForm.append(
+        'file',
+        new Blob([failureContents], { type: 'application/pdf' }),
+        'sgk-history-failure.pdf',
+      );
+      const failedUpload = await fetch(`${BASE_URL}/api/v1/sgk/${trackingId}/document`, {
+        method: 'POST',
+        headers: { Cookie: staffCookies, 'X-CSRF-Token': csrfToken },
+        body: failureForm,
+      });
+      expect(failedUpload.status).toBe(500);
+
+      const persistedAfterFailure = await dbClient.query<{ status: string; document_path: string }>(
+        'SELECT status, document_path FROM sgk_tracking WHERE id = $1',
+        [trackingId],
+      );
+      expect(persistedAfterFailure.rows[0].status).toBe('SUBMITTED');
+      expect(persistedAfterFailure.rows[0].document_path).not.toBe(returnedPaths[1]);
+
+      const historyAfterFailure = await dbClient.query<{ count: string }>(
+        'SELECT count(*)::text AS count FROM sgk_status_history WHERE sgk_tracking_id = $1',
+        [trackingId],
+      );
+      expect(Number(historyAfterFailure.rows[0].count)).toBe(initialHistoryCount + 2);
+
+      const persistedFileResponse = await fetch(`${BASE_URL}/api/v1/sgk/${trackingId}/document`, {
+        headers: { Cookie: staffCookies },
+      });
+      expect(persistedFileResponse.status).toBe(200);
+      expect(Buffer.from(await persistedFileResponse.arrayBuffer())).toEqual(Buffer.from(failureContents));
+    } finally {
+      await dbClient.query('DROP TRIGGER IF EXISTS fail_sgk_history_insert ON sgk_status_history');
+      await dbClient.query('DROP FUNCTION IF EXISTS fail_sgk_history_insert()');
+    }
   });
 });
