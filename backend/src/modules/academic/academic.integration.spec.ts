@@ -670,6 +670,69 @@ describe('Academic Integration Tests (Full Flow)', () => {
     }
   });
 
+  it('9. Evaluation finalization is rejected when the employer evaluation is missing', async () => {
+    const loginResponse = await fetch(`${BASE_URL}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'academic.se@example.com', password: 'Test1234' }),
+    });
+    expect(loginResponse.status).toBe(200);
+    const loginBody = await loginResponse.json();
+    expect(loginBody.user.role).toBe('ACADEMIC');
+    const cookies = (loginResponse.headers.getSetCookie ? loginResponse.headers.getSetCookie() : [])
+      .map((cookie) => cookie.split(';')[0])
+      .join('; ');
+    const csrfToken = loginBody.csrfToken;
+
+    const applicationsResponse = await fetch(`${BASE_URL}/api/v1/academic/applications?status=ALL`, {
+      headers: { Cookie: cookies },
+    });
+    expect(applicationsResponse.status).toBe(200);
+    const applications = await applicationsResponse.json();
+    const pendingEvaluation = applications.items.find((item: any) => item.status === 'PENDING_EVALUATION');
+    expect(pendingEvaluation).toBeTruthy();
+
+    const { Client } = await import('pg');
+    const client = new Client({
+      host: process.env.DB_HOST || '127.0.0.1',
+      port: Number(process.env.DB_PORT) || 5432,
+      user: process.env.DB_USER || 'postgres',
+      password: process.env.DB_PASSWORD || 'postgres',
+      database: process.env.DB_NAME || 'imas',
+    });
+    await client.connect();
+    try {
+      const evaluation = await client.query(
+        'SELECT COUNT(*)::int AS count FROM employer_evaluations WHERE internship_id = $1',
+        [pendingEvaluation.id],
+      );
+      expect(evaluation.rows[0].count).toBe(0);
+    } finally {
+      await client.end();
+    }
+
+    const finalizeResponse = await fetch(
+      `${BASE_URL}/api/v1/academic/evaluations/${pendingEvaluation.id}/finalize`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: cookies,
+          'x-csrf-token': csrfToken,
+        },
+        body: JSON.stringify({ result: 'PASS', note: 'Missing evaluation guard characterization.' }),
+      },
+    );
+    expect(finalizeResponse.status).toBe(409);
+
+    const persistedResponse = await fetch(
+      `${BASE_URL}/api/v1/academic/applications/${pendingEvaluation.id}`,
+      { headers: { Cookie: cookies } },
+    );
+    expect(persistedResponse.status).toBe(200);
+    await expect(persistedResponse.json()).resolves.toMatchObject({ status: 'PENDING_EVALUATION' });
+  });
+
   afterAll(async () => {
     try {
       const { Client } = await import('pg');
