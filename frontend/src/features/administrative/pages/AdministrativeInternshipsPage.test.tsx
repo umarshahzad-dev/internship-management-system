@@ -42,11 +42,12 @@ describe('AdministrativeInternshipsPage', () => {
   })
 
   it('shows the archive row and opens its read-only detail modal', async () => {
-    vi.spyOn(api, 'get').mockResolvedValue({ data: [archiveRow] } as never)
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: [archiveRow] } as never)
 
     renderPage()
 
     const row = await screen.findByRole('row', { name: /Ada Student/ })
+    expect(get).toHaveBeenCalledWith('/sgk', { params: { pageSize: 200 } })
     expect(within(row).getByText('2024001')).toBeVisible()
     expect(within(row).getByText('Example Ltd')).toBeVisible()
     expect(within(row).getByText('Aktif Staj')).toBeVisible()

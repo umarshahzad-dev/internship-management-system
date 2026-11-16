@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
 import {
   DataToolbar,
   EmptyState,
@@ -11,13 +10,14 @@ import {
   Pagination,
   Select,
 } from '../../../components/ui'
-import { fetchAdministrativeSgkRows, fetchSgkDocument } from '../../sgk'
+import { fetchSgkDocument } from '../../sgk'
 import { downloadBlob } from '../../../lib/download-blob'
 import { DocumentTitle } from '../../../routes/pages'
 import { AdministrativeInternshipDetailModal } from '../components/AdministrativeInternshipDetailModal'
 import { AdministrativeInternshipsTable } from '../components/AdministrativeInternshipsTable'
 import { filterAdministrativeInternshipArchive } from '../model/internship-archive-filter'
 import type { InternshipArchiveItem } from '../components/AdministrativeInternshipsTable'
+import { useAdministrativeInternshipArchive } from '../hooks'
 
 const statusOptions = [
   { value: '', label: 'Tüm Durumlar' },
@@ -45,10 +45,7 @@ export function AdministrativeInternshipsPage() {
   const pageSize = 15
   const [detailRow, setDetailRow] = useState<InternshipArchiveItem | null>(null)
 
-  const query = useQuery({
-    queryKey: ['sgk', 'administrative', 'internships-archive'],
-    queryFn: () => fetchAdministrativeSgkRows<InternshipArchiveItem>(200),
-  })
+  const query = useAdministrativeInternshipArchive<InternshipArchiveItem>()
 
   const allRows = query.data ?? []
 
