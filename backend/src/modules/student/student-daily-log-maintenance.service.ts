@@ -71,14 +71,7 @@ export class StudentDailyLogMaintenanceService {
 
     let attachmentStorageKey: string | null = null;
     if (file) {
-      assertMimeType(file, ['application/pdf', 'image/jpeg', 'image/png']);
-      const ext = path.extname(file.originalname).slice(1).toLowerCase();
-      const filename = `${randomUUID()}.${ext}`;
-      attachmentStorageKey = await this.fileStorage.save(
-        file.buffer,
-        'daily-logs',
-        filename,
-      );
+      attachmentStorageKey = await this.saveAttachment(file);
     }
 
     const log = this.dailyLogRepository.create({
@@ -130,14 +123,7 @@ export class StudentDailyLogMaintenanceService {
     if (dto.department !== undefined) log.department = dto.department;
 
     if (file) {
-      assertMimeType(file, ['application/pdf', 'image/jpeg', 'image/png']);
-      const ext = path.extname(file.originalname).slice(1).toLowerCase();
-      const filename = `${randomUUID()}.${ext}`;
-      log.attachmentStorageKey = await this.fileStorage.save(
-        file.buffer,
-        'daily-logs',
-        filename,
-      );
+      log.attachmentStorageKey = await this.saveAttachment(file);
     }
 
     // If it was revision flagged, editing un-flags it
@@ -181,5 +167,12 @@ export class StudentDailyLogMaintenanceService {
 
     await this.dailyLogRepository.deleteById(log.id);
     return { success: true };
+  }
+
+  private async saveAttachment(file: Express.Multer.File): Promise<string> {
+    assertMimeType(file, ['application/pdf', 'image/jpeg', 'image/png']);
+    const ext = path.extname(file.originalname).slice(1).toLowerCase();
+    const filename = `${randomUUID()}.${ext}`;
+    return this.fileStorage.save(file.buffer, 'daily-logs', filename);
   }
 }
