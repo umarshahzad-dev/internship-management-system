@@ -146,6 +146,136 @@ describe('AdminOperationsPage', () => {
     expect(screen.queryByLabelText('E-posta')).not.toBeInTheDocument()
   })
 
+  it('preserves department creation payload, success effects, and modal close', async () => {
+    mockToast.addToast.mockClear()
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { items: [], total: 0, page: 1, pageSize: 20 },
+    } as never)
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
+
+    const { queryClient } = renderAdminOperationsPage('departments')
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
+    fireEvent.click(await screen.findByRole('button', { name: 'Yeni Bölüm Ekle' }))
+    fireEvent.change(screen.getByLabelText('Fakülte Seçiniz'), {
+      target: { value: 'Bilgisayar ve Bilişim Bilimleri Fakültesi' },
+    })
+    fireEvent.change(screen.getByLabelText('Bölüm Seçiniz'), {
+      target: { value: 'Bilgisayar Mühendisliği' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }))
+
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/departments', {
+        name: 'Bilgisayar Mühendisliği',
+        facultyName: 'Bilgisayar ve Bilişim Bilimleri Fakültesi',
+        minInternshipDays: 20,
+        maxInternshipDays: 60,
+      }),
+    )
+    await waitFor(() => expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['departments'] }))
+    expect(mockToast.addToast).toHaveBeenCalledWith({
+      variant: 'success',
+      title: 'Kayıt başarıyla kaydedildi',
+    })
+    expect(screen.queryByRole('heading', { name: 'Yeni Bölüm Ekle' })).not.toBeInTheDocument()
+  })
+
+  it('preserves academic user creation payload and optional identity normalization', async () => {
+    mockToast.addToast.mockClear()
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/users') return { data: { items: [], total: 0, page: 1, pageSize: 20 } } as never
+      if (url === '/departments') {
+        return { data: { items: [{ id: 'department-1', name: 'Bilgisayar Mühendisliği' }], total: 1, page: 1, pageSize: 100 } } as never
+      }
+      return { data: {} } as never
+    })
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
+
+    renderAdminOperationsPage('users')
+    fireEvent.click(await screen.findByRole('button', { name: 'Yeni Kullanıcı Ekle' }))
+    fireEvent.change(screen.getByLabelText('Ad'), { target: { value: 'Ada' } })
+    fireEvent.change(screen.getByLabelText('Soyad'), { target: { value: 'Lovelace' } })
+    fireEvent.change(screen.getByLabelText('E-posta'), { target: { value: 'ada@example.test' } })
+    fireEvent.change(screen.getAllByLabelText('Rol')[1], { target: { value: 'ACADEMIC' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Bölüm *' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Bilgisayar Mühendisliği' }))
+    fireEvent.change(screen.getByLabelText('T.C. Kimlik Numarası (İsteğe bağlı)'), {
+      target: { value: ' 10000000146 ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }))
+
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/users', {
+        email: 'ada@example.test',
+        role: 'ACADEMIC',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        studentNumber: undefined,
+        departmentId: 'department-1',
+        tcKimlik: '10000000146',
+      }),
+    )
+    expect(mockToast.addToast).toHaveBeenCalledWith({
+      variant: 'success',
+      title: 'Kayıt başarıyla kaydedildi',
+    })
+    expect(screen.queryByRole('heading', { name: 'Yeni Kullanıcı Ekle' })).not.toBeInTheDocument()
+  })
+
+  it('preserves user update payload, success notification, and cache invalidation', async () => {
+    mockToast.addToast.mockClear()
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/users') {
+        return {
+          data: {
+            items: [{
+              id: 'user-1',
+              email: 'ada@example.test',
+              role: 'ACADEMIC',
+              firstName: 'Ada',
+              lastName: 'Byron',
+              departmentId: 'department-1',
+              isActive: true,
+            }],
+            total: 1,
+            page: 1,
+            pageSize: 20,
+          },
+        } as never
+      }
+      if (url === '/departments') {
+        return { data: { items: [{ id: 'department-1', name: 'Bilgisayar Mühendisliği' }], total: 1, page: 1, pageSize: 100 } } as never
+      }
+      if (url === '/users/user-1') return { data: { tcKimlik: '10000000146' } } as never
+      return { data: {} } as never
+    })
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: {} } as never)
+
+    const { queryClient } = renderAdminOperationsPage('users')
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
+    const row = await screen.findByRole('row', { name: /Ada Byron/ })
+    fireEvent.click(within(row).getByRole('button', { name: 'Düzenle' }))
+    fireEvent.change(screen.getByLabelText('Ad'), { target: { value: 'Ada Lovelace' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }))
+
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith('/users/user-1', {
+        firstName: 'Ada Lovelace',
+        lastName: 'Byron',
+        role: 'ACADEMIC',
+        isActive: true,
+        studentNumber: null,
+        departmentId: 'department-1',
+      }),
+    )
+    await waitFor(() => expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['users'] }))
+    expect(mockToast.addToast).toHaveBeenCalledWith({
+      variant: 'success',
+      title: 'Kayıt başarıyla kaydedildi',
+    })
+    expect(screen.queryByRole('heading', { name: 'Kaydı düzenle' })).not.toBeInTheDocument()
+  })
+
   it('preserves user table values and prevents the current admin from changing their own active status', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/users') {

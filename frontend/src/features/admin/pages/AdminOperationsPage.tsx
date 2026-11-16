@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import {
   Button,
   ConfirmDialog,
@@ -11,9 +11,7 @@ import {
   Panel,
   Pagination,
   Select,
-  useToast,
 } from '../../../components/ui'
-import { normalizeApiError } from '../../../lib/api'
 import { useTableUrlState } from '../../shared'
 import { useAuth } from '../../auth'
 import { DocumentTitle } from '../../../routes/pages'
@@ -22,19 +20,10 @@ import { AdminOperationFormModal } from '../components/AdminOperationFormModal'
 import { AdminOperationsTable } from '../components/AdminOperationsTable'
 import { AdminUserImportModal } from '../components/AdminUserImportModal'
 import {
-  createAdminOperation,
   fetchAdminOperationDepartments,
   fetchAdminOperations,
-  fetchAdminUser,
-  updateAdminOperation,
 } from '../api/operations'
-import { useAdminOperationActions, useAdminUserImport } from '../hooks'
-import { getAdminOperationRequiredFields, validateTurkishIdentityNumber } from '../model/admin-operations-validation'
-import {
-  buildAdminDepartmentPayload,
-  buildAdminUserCreatePayload,
-  buildAdminUserUpdatePayload,
-} from '../model/admin-operations-payload'
+import { useAdminOperationActions, useAdminOperationForm, useAdminUserImport } from '../hooks'
 // KTUN faculty-department structure loaded from ktunData
 
 type Row = Record<string, unknown>
@@ -44,21 +33,13 @@ const roles = [
   { value: 'ADMINISTRATIVE', label: 'İdari Personel' },
   { value: 'STUDENT', label: 'Öğrenci' },
 ]
-const blankUser = { email: '', role: 'STUDENT', firstName: '', lastName: '', studentNumber: '', departmentId: '', tcKimlik: '' }
-
 export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' }) {
   const isUsers = mode === 'users'
   const table = useTableUrlState()
-  const client = useQueryClient()
   const auth = useAuth()
-  const { addToast } = useToast()
 
-  const [modal, setModal] = useState<'create' | 'edit' | 'import' | null>(null)
-  const [editing, setEditing] = useState<Row | null>(null)
   const [deletingDepartment, setDeletingDepartment] = useState<Row | null>(null)
-  const [form, setForm] = useState<Row>(isUsers ? { ...blankUser } : { name: '', facultyName: '', minInternshipDays: 20, maxInternshipDays: 60 })
-  const [error, setError] = useState('')
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const operationForm = useAdminOperationForm(mode)
 
   const list = useQuery({
     queryKey: [mode, table.search, table.filters, table.page, table.pageSize, table.sort, table.sortDir],
@@ -79,114 +60,14 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
     enabled: isUsers,
   })
 
-  const role = String(form.role ?? 'STUDENT')
-  const requiredFields = getAdminOperationRequiredFields(mode, role, modal)
   const userImport = useAdminUserImport({
-    setError,
-    closeModal: () => setModal(null),
+    setError: operationForm.setError,
+    closeModal: () => operationForm.setModal(null),
   })
   const operationActions = useAdminOperationActions(() => setDeletingDepartment(null))
 
-  const validate = () => {
-    const next = Object.fromEntries(
-      requiredFields.filter((key) => !String(form[key] ?? '').trim()).map((key) => [key, 'Bu alan zorunludur']),
-    ) as Record<string, string>
-
-    if (isUsers && form.tcKimlik) {
-      const identityError = validateTurkishIdentityNumber(form.tcKimlik)
-      if (identityError) next.tcKimlik = identityError
-    }
-
-    setFieldErrors(next)
-    return Object.keys(next).length === 0
-  }
-
-  const formValid = requiredFields.every((key) => String(form[key] ?? '').trim().length > 0)
-
-  const save = useMutation({
-    mutationFn: async (): Promise<unknown> => {
-      setError('')
-      if (!validate()) throw new Error('Lütfen zorunlu alanları doldurun.')
-      if (modal === "edit") {
-        const payload = isUsers
-          ? buildAdminUserUpdatePayload(form)
-          : buildAdminDepartmentPayload(form)
-        return updateAdminOperation(mode, String(editing?.id), payload)
-      }
-      const payload = isUsers
-        ? buildAdminUserCreatePayload(form, role)
-        : buildAdminDepartmentPayload(form)
-      return createAdminOperation(mode, payload)
-    },
-    onSuccess: async () => {
-      setModal(null)
-      setEditing(null)
-      setError('')
-      setFieldErrors({})
-      addToast({ variant: 'success', title: 'Kayıt başarıyla kaydedildi' })
-      await client.invalidateQueries({ queryKey: [mode] })
-      if (!isUsers) await client.invalidateQueries({ queryKey: ['departments'] })
-    },
-    onError: (err) => {
-      const msg = normalizeApiError(err).message
-      setError(msg)
-      addToast({ variant: 'error', title: 'İşlem Başarısız', message: msg })
-    },
-  })
-
   const rows = list.data?.items ?? []
   const totalPages = Math.max(1, Math.ceil((list.data?.total ?? rows.length) / table.pageSize))
-
-  const openCreate = () => {
-    setEditing(null)
-    setForm(isUsers ? { ...blankUser } : { name: '', facultyName: '' })
-    setError('')
-    setFieldErrors({})
-    setModal('create')
-  }
-
-  const openEdit = async (row: Row) => {
-    setEditing(row)
-    setForm(
-      isUsers
-        ? {
-            email: row.email ?? '',
-            role: row.role ?? 'STUDENT',
-            firstName: row.firstName ?? '',
-            lastName: row.lastName ?? '',
-            studentNumber: row.studentNumber ?? '',
-            tcKimlik: row.tcKimlik ?? '',
-            departmentId: row.departmentId ?? '',
-            isActive: row.isActive !== false,
-          }
-        : {
-            name: row.name ?? '',
-            facultyName: row.facultyName ?? '',
-            minInternshipDays: row.minInternshipDays ?? 20,
-            maxInternshipDays: row.maxInternshipDays ?? 60,
-          },
-    )
-    setError('')
-    setFieldErrors({})
-    setModal('edit')
-    if (isUsers && row.id) {
-      try {
-        const user = await fetchAdminUser(String(row.id))
-        setForm((current) => ({ ...current, ...user, tcKimlik: user.tcKimlik ?? '' }))
-      } catch {
-        // Keep the list projection if the detail request is unavailable.
-      }
-    }
-  }
-
-  const setField = (key: string, value: unknown) => {
-    setForm((current) => ({ ...current, [key]: value }))
-    setFieldErrors((current) => {
-      const next = { ...current }
-      delete next[key]
-      return next
-    })
-  }
 
   return (
     <>
@@ -223,13 +104,12 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
           }
           actions={
             <div className="flex gap-2">
-              <Button onClick={openCreate}>{isUsers ? 'Yeni Kullanıcı Ekle' : 'Yeni Bölüm Ekle'}</Button>
+              <Button onClick={operationForm.openCreate}>{isUsers ? 'Yeni Kullanıcı Ekle' : 'Yeni Bölüm Ekle'}</Button>
               {isUsers ? (
                 <Button
                   variant="secondary"
                   onClick={() => {
-                    setError('')
-                    setModal('import')
+                    operationForm.openImport()
                   }}
                 >
                   CSV İçe Aktar
@@ -253,7 +133,7 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
               departments={departments.data ?? []}
               roles={roles}
               currentUserId={auth.user?.id}
-              onEdit={openEdit}
+              onEdit={operationForm.openEdit}
               onToggleActive={(row) => void operationActions.toggleUserActive(row, auth.user?.id)}
               onDeleteDepartment={setDeletingDepartment}
             />
@@ -264,26 +144,26 @@ export function AdminOperationsPage({ mode }: { mode: 'users' | 'departments' })
 
       <AdminOperationFormModal
         mode={mode}
-        modal={modal === 'create' || modal === 'edit' ? modal : null}
-        form={form}
-        fieldErrors={fieldErrors}
-        error={error}
+        modal={operationForm.modal === 'create' || operationForm.modal === 'edit' ? operationForm.modal : null}
+        form={operationForm.form}
+        fieldErrors={operationForm.fieldErrors}
+        error={operationForm.error}
         roles={roles}
         currentUserId={auth.user?.id}
-        editingId={editing?.id == null ? undefined : String(editing.id)}
-        formValid={formValid}
-        isSaving={save.isPending}
-        onFieldChange={setField}
-        onClose={() => setModal(null)}
-        onSave={() => void save.mutateAsync()}
+        editingId={operationForm.editing?.id == null ? undefined : String(operationForm.editing.id)}
+        formValid={operationForm.formValid}
+        isSaving={operationForm.save.isPending}
+        onFieldChange={operationForm.setField}
+        onClose={() => operationForm.setModal(null)}
+        onSave={() => void operationForm.save.mutateAsync()}
       />
 
       <AdminUserImportModal
-        open={modal === 'import'}
+        open={operationForm.modal === 'import'}
         file={userImport.file}
-        error={error}
+        error={operationForm.error}
         isImporting={userImport.importUsers.isPending}
-        onClose={() => setModal(null)}
+        onClose={() => operationForm.setModal(null)}
         onDownloadTemplate={() => void userImport.downloadTemplate()}
         onFilesSelected={userImport.selectCsv}
         onImport={() => void userImport.importUsers.mutateAsync()}
