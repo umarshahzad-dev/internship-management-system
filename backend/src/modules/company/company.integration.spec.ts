@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Client } from 'pg';
 
 const BASE_URL = process.env.API_BASE_URL || 'http://127.0.0.1:3000';
@@ -8,6 +8,7 @@ describe('Company authorization integration', () => {
   let dbClient: Client;
   let adminCookies = '';
   let adminCsrfToken = '';
+  let studentCookies = '';
   let companyId = '';
 
   beforeAll(async () => {
@@ -32,12 +33,26 @@ describe('Company authorization integration', () => {
       .map((cookie) => cookie.split(';')[0])
       .join('; ');
 
+    const studentLogin = await fetch(`${BASE_URL}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'student@example.com', password: 'Test1234' }),
+    });
+    expect(studentLogin.status).toBe(200);
+    studentCookies = (studentLogin.headers.getSetCookie?.() || [])
+      .map((cookie) => cookie.split(';')[0])
+      .join('; ');
+
     const company = await dbClient.query(
       'SELECT id, is_verified FROM companies WHERE tax_number = $1',
       [UNVERIFIED_COMPANY_TAX_NUMBER],
     );
     expect(company.rows[0]?.is_verified).toBe(false);
     companyId = company.rows[0].id;
+  });
+
+  beforeEach(async () => {
+    await dbClient.query('UPDATE companies SET is_verified = false WHERE id = $1', [companyId]);
   });
 
   afterAll(async () => {
@@ -65,5 +80,19 @@ describe('Company authorization integration', () => {
     );
     expect(result.rows[0]?.is_verified).toBe(true);
     expect(adminCsrfToken).toBeTruthy();
+  });
+
+  it('currently allows a Student to verify a company despite Admin role metadata', async () => {
+    const response = await fetch(`${BASE_URL}/api/v1/companies/${companyId}/verify`, {
+      method: 'POST',
+      headers: { Cookie: studentCookies },
+    });
+
+    expect(response.status).toBe(200);
+    const result = await dbClient.query(
+      'SELECT is_verified FROM companies WHERE id = $1',
+      [companyId],
+    );
+    expect(result.rows[0]?.is_verified).toBe(true);
   });
 });
