@@ -1159,6 +1159,36 @@ describe('AcademicService Unit Tests', () => {
       ]);
     });
 
+    it('characterizes revision requests without a source-status gate', async () => {
+      const internship = {
+        id: internshipId,
+        departmentId: deptA,
+        status: InternshipStatus.COMPLETED,
+        student: { email: 'student@example.com' },
+      };
+      mockInternshipRepo.findOne.mockResolvedValue(internship);
+
+      await expect(
+        service.requestRevisionEvaluation(
+          internshipId,
+          deptA,
+          academicId,
+          'Please revise the completed internship logbook records.',
+        ),
+      ).resolves.not.toThrow();
+
+      expect(internship.status).toBe(InternshipStatus.REVISION_REQUESTED);
+      expect(mockTransactionManager.create).toHaveBeenCalledWith(
+        InternshipStatusHistoryEntity,
+        expect.objectContaining({
+          internshipId,
+          fromStatus: InternshipStatus.COMPLETED,
+          toStatus: InternshipStatus.REVISION_REQUESTED,
+          changedBy: academicId,
+        }),
+      );
+    });
+
     it('resends employer magic link with rate limit under 3', async () => {
       mockInternshipRepo.findOne.mockResolvedValue({
         id: internshipId,
