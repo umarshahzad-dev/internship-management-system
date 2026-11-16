@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Eye } from 'lucide-react'
 import {
@@ -14,7 +13,7 @@ import {
   Table,
 } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
-import { fetchAdminInternships } from '../api/internships'
+import { useAdminInternshipList } from '../hooks'
 import { adminInternshipStatusLabels } from '../model/internship-status-labels'
 
 export function AdminInternshipsPage() {
@@ -23,10 +22,7 @@ export function AdminInternshipsPage() {
   const term = params.get('term') ?? ''
   const page = Number(params.get('page') ?? 1)
 
-  const query = useQuery({
-    queryKey: ['admin', 'internships', { status, term, page }],
-    queryFn: () => fetchAdminInternships(status, term, page),
-  })
+  const query = useAdminInternshipList(status, term, page)
 
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params)

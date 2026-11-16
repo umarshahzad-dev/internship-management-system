@@ -53,6 +53,24 @@ describe('Admin internship read-only pages', () => {
     expect(screen.getByText('Yönetici görünümü — salt okunur erişim.')).toBeInTheDocument()
   })
 
+  it('loads the list using the current URL status, term, and page filters', async () => {
+    const get = vi.spyOn(api, 'get').mockResolvedValue({
+      data: { items: [], total: 0 },
+    } as never)
+
+    renderRoute('/admin/internships?status=ONGOING&term=current&page=2')
+
+    expect(await screen.findByText('Kayıt bulunamadı')).toBeVisible()
+    expect(get).toHaveBeenCalledWith('/admin/internships', {
+      params: {
+        status: 'ONGOING',
+        term: 'current',
+        page: 2,
+        pageSize: 20,
+      },
+    })
+  })
+
   it('loads the read-only detail at the existing id route', async () => {
     const get = vi.spyOn(api, 'get').mockResolvedValue({
       data: {
