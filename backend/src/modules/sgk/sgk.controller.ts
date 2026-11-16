@@ -103,6 +103,14 @@ export class SgkController {
     @UploadedFile() file: Express.Multer.File,
     @Req() req: AuthenticatedRequest,
   ) {
+    return this.executeDocumentUpload(sgkTrackingId, file, req);
+  }
+
+  private async executeDocumentUpload(
+    sgkTrackingId: string,
+    file: Express.Multer.File,
+    req: AuthenticatedRequest,
+  ) {
     if (!file)
       throw new DomainException('VALIDATION_ERROR', 'File is required', 400);
     return this.uploadSgkDocumentUseCase.execute({
@@ -123,7 +131,7 @@ export class SgkController {
     @UploadedFile() file: Express.Multer.File,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.uploadDocument(sgkTrackingId, file, req);
+    return this.executeDocumentUpload(sgkTrackingId, file, req);
   }
 
   @Get('sgk/:id/document')
