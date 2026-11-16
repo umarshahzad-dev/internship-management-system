@@ -18,6 +18,26 @@ describe('Report export integration', () => {
       .join('; ');
   });
 
+  it('denies unauthenticated and non-admin export requests', async () => {
+    const anonymousResponse = await fetch(`${BASE_URL}/api/v1/reports/export?type=all`);
+    expect(anonymousResponse.status).toBe(401);
+
+    const studentLogin = await fetch(`${BASE_URL}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'student.se3@example.com', password: 'Test1234' }),
+    });
+    expect(studentLogin.status).toBe(200);
+    const studentCookies = (studentLogin.headers.getSetCookie?.() ?? [])
+      .map((cookie) => cookie.split(';')[0])
+      .join('; ');
+
+    const studentResponse = await fetch(`${BASE_URL}/api/v1/reports/export?type=all`, {
+      headers: { Cookie: studentCookies },
+    });
+    expect(studentResponse.status).toBe(403);
+  });
+
   it('serves the authenticated CSV export through the report repository', async () => {
     const response = await fetch(
       `${BASE_URL}/api/v1/reports/export?type=internships&format=csv&status=ONGOING`,
