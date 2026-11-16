@@ -5,6 +5,8 @@ import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { AcademicService } from './academic.service';
+import { AcademicApplicationQueryService } from './academic-application-query.service';
+import { AcademicApplicationReviewService } from './academic-application-review.service';
 import { RejectApplicationDto } from './dto/reject-application.dto';
 import { RequestRevisionDto } from './dto/request-revision.dto';
 import { getAcademicDepartmentId } from './academic-request-context';
@@ -13,7 +15,11 @@ import { getAcademicDepartmentId } from './academic-request-context';
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(UserRole.ACADEMIC)
 export class AcademicApplicationsController {
-  constructor(private readonly academicService: AcademicService) {}
+  constructor(
+    private readonly academicService: AcademicService,
+    private readonly academicApplicationQueryService: AcademicApplicationQueryService,
+    private readonly academicApplicationReviewService: AcademicApplicationReviewService,
+  ) {}
 
   @Get('applications')
   async listApplications(
@@ -38,7 +44,7 @@ export class AcademicApplicationsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    return this.academicService.getApplicationDetail(id, departmentId);
+    return this.academicApplicationQueryService.getApplicationDetail(id, departmentId);
   }
 
   @Post('applications/:id/approve')
@@ -48,7 +54,7 @@ export class AcademicApplicationsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    await this.academicService.approveApplication(id, departmentId, req.user!.id);
+    await this.academicApplicationReviewService.approveApplication(id, departmentId, req.user!.id);
     return { success: true, message: 'Başvuru başarıyla onaylandı' };
   }
 
@@ -60,7 +66,7 @@ export class AcademicApplicationsController {
     @Body() dto: RejectApplicationDto,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    await this.academicService.rejectApplication(
+    await this.academicApplicationReviewService.rejectApplication(
       id,
       departmentId,
       req.user!.id,
@@ -77,7 +83,7 @@ export class AcademicApplicationsController {
     @Body() dto: RequestRevisionDto,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    await this.academicService.requestRevisionApplication(
+    await this.academicApplicationReviewService.requestRevisionApplication(
       id,
       departmentId,
       req.user!.id,
