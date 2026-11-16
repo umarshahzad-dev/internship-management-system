@@ -72,11 +72,19 @@ describe('AcademicEvaluationsPage', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('keeps revision available and finalization disabled without employer evaluation', async () => {
-    mockEvaluationReads(evaluationDetail(null))
+    const get = mockEvaluationReads(evaluationDetail(null))
     renderPage()
 
+    await screen.findByRole('button', { name: 'Değerlendir' })
+    expect(get).toHaveBeenCalledWith('/academic/evaluations', {
+      params: { status: undefined, page: 1, limit: 15 },
+    })
+    expect(get).not.toHaveBeenCalledWith('/academic/evaluations/internship-1')
     fireEvent.click(await screen.findByRole('button', { name: 'Değerlendir' }))
 
+    await waitFor(() => {
+      expect(get).toHaveBeenCalledWith('/academic/evaluations/internship-1')
+    })
     expect(await screen.findByText('İşveren henüz dijital değerlendirme bağlantısını onaylamadı.')).toBeVisible()
     expect(await screen.findByRole('button', { name: 'Düzeltme İste' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Kaldı (Başarısız)' })).toBeDisabled()

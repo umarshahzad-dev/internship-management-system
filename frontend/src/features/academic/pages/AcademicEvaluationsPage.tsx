@@ -1,10 +1,8 @@
 import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { DocumentTitle } from '../../../routes/pages'
 import {
   downloadEvaluationDocument,
-  fetchEvaluation,
-  fetchEvaluations,
   finalizeEvaluation,
   requestEvaluationRevision,
   resendEmployerEvaluationLink,
@@ -26,6 +24,7 @@ import { EvaluationRevisionModal } from '../components/EvaluationRevisionModal'
 import { ManualEvaluationModal } from '../components/ManualEvaluationModal'
 import { AcademicEvaluationQueueTable } from '../components/AcademicEvaluationQueueTable'
 import { AcademicEvaluationDetailView } from '../components/AcademicEvaluationDetailView'
+import { useAcademicEvaluationDetail, useAcademicEvaluations } from '../hooks'
 
 export function AcademicEvaluationsPage() {
   const [activeTab] = useState('ALL')
@@ -72,25 +71,13 @@ export function AcademicEvaluationsPage() {
   const [manualFileBase64, setManualFileBase64] = useState<string | null>(null)
   const [manualFileName, setManualFileName] = useState('')
 
-  // Query evaluations list
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['academic', 'evaluations', activeTab, search, page],
-    queryFn: () => fetchEvaluations(
-      activeTab === 'ALL' ? undefined : activeTab,
-      page,
-      pageSize,
-    ),
-  })
-
-  // Query evaluation detail
-  const detailQuery = useQuery({
-    queryKey: ['academic', 'evaluation-detail', selectedInternshipId],
-    queryFn: async () => {
-      if (!selectedInternshipId) return null
-      return fetchEvaluation(selectedInternshipId)
-    },
-    enabled: Boolean(selectedInternshipId),
-  })
+  const { data, isLoading, isError, refetch } = useAcademicEvaluations(
+    activeTab,
+    search,
+    page,
+    pageSize,
+  )
+  const detailQuery = useAcademicEvaluationDetail(selectedInternshipId)
 
   // Document download handler
   const handleDownloadDoc = async (url: string, filename: string) => {
