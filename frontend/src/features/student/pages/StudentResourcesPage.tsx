@@ -2,29 +2,15 @@ import { useQuery } from '@tanstack/react-query'
 import { FileText, Download, FolderGit2 } from 'lucide-react'
 import { DocumentTitle } from '../../../routes/pages'
 import type { StudentResource } from '../types'
-import { downloadStudentResource, fetchStudentResources } from '../api'
+import { fetchStudentResources } from '../api'
+import { useStudentResourceDownload } from '../hooks'
 
 export function StudentResourcesPage() {
+  const { handleDownload } = useStudentResourceDownload()
   const { data: resources = [], isLoading } = useQuery<StudentResource[]>({
     queryKey: ['student', 'resources'],
     queryFn: fetchStudentResources,
   })
-
-  const handleDownload = async (resource: StudentResource) => {
-    try {
-      const data = await downloadStudentResource(resource.id)
-      const url = window.URL.createObjectURL(new Blob([data]))
-      const link = document.createElement('a')
-      link.href = url
-      link.setAttribute('download', `${resource.title}.pdf`)
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.URL.revokeObjectURL(url)
-    } catch {
-      window.open(`/api/v1/student/resources/${resource.id}/download`, '_blank')
-    }
-  }
 
   return (
     <div className="space-y-6">
