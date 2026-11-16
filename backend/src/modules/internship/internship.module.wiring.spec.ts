@@ -13,8 +13,13 @@ import { IInternshipRepository } from '../../application/ports/internship.reposi
 import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port'
 import { ITokenGenerator } from '../../application/ports/token-generator.port'
 import { CompleteInternshipUseCase } from '../../application/use-cases/internship/complete-internship.use-case'
+import { GenerateApplicationFormUseCase } from '../../application/use-cases/internship/generate-application-form.use-case'
+import { GenerateSicilFisiUseCase } from '../../application/use-cases/internship/generate-sicil-fisi.use-case'
+import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/generate-zorunlu-staj-belgesi.use-case'
+import { DownloadApplicationDocumentUseCase } from '../../application/use-cases/application-document/download-application-document.use-case'
 import { TypeOrmInternshipCompletionPersistence } from '../../infrastructure/repositories/typeorm-internship-completion-persistence'
 import { InternshipModule } from './internship.module'
+import { InternshipDocumentsController } from './internship-documents.controller'
 
 interface ModuleProviderBinding {
   provide?: unknown
@@ -22,6 +27,18 @@ interface ModuleProviderBinding {
 }
 
 describe('InternshipModule runtime wiring', () => {
+  it('registers the internship documents controller with its use-case dependencies', () => {
+    const controllers = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, InternshipModule) as
+      unknown[]
+    expect(controllers).toContain(InternshipDocumentsController)
+    expect(Reflect.getMetadata('design:paramtypes', InternshipDocumentsController)).toEqual([
+      GenerateApplicationFormUseCase,
+      GenerateZorunluStajBelgesiUseCase,
+      GenerateSicilFisiUseCase,
+      DownloadApplicationDocumentUseCase,
+    ])
+  })
+
   it('resolves the completion use case through the module persistence adapter binding', async () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as
       ModuleProviderBinding[]

@@ -17,6 +17,8 @@ describe('Student Portal Integration Tests', () => {
   let withdrawStudentCsrfToken = '';
 
   let academicCookies = '';
+  let electricalAcademicCookies = '';
+  let completedElectricalInternshipId = '';
 
   let draftInternshipId = '';
   let testDocTypeId = '';
@@ -107,6 +109,26 @@ describe('Student Portal Integration Tests', () => {
     expect(academicRes.status).toBe(200);
     const rawAcademicCookies = academicRes.headers.getSetCookie ? academicRes.headers.getSetCookie() : [];
     academicCookies = rawAcademicCookies.map((c) => c.split(';')[0]).join('; ');
+
+    const electricalAcademicRes = await fetch(`${BASE_URL}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'academic.ee@example.com', password: 'Test1234' }),
+    });
+    expect(electricalAcademicRes.status).toBe(200);
+    const rawElectricalAcademicCookies = electricalAcademicRes.headers.getSetCookie
+      ? electricalAcademicRes.headers.getSetCookie()
+      : [];
+    electricalAcademicCookies = rawElectricalAcademicCookies.map((c) => c.split(';')[0]).join('; ');
+
+    const completedInternship = await dbClient.query(
+      `SELECT i.id
+       FROM internships i
+       JOIN users u ON u.id = i.student_id
+       WHERE u.email = 'student.ee2@example.com' AND i.status = 'COMPLETED'`,
+    );
+    completedElectricalInternshipId = completedInternship.rows[0]?.id || '';
+    expect(completedElectricalInternshipId).toBeTruthy();
   });
 
   afterAll(async () => {
@@ -397,6 +419,23 @@ describe('Student Portal Integration Tests', () => {
     expect(uploaded.originalFilename).toBe('staj_kabul.pdf');
     uploadedDocId = uploaded.id;
 
+    const ownerDownload = await fetch(
+      `${BASE_URL}/api/v1/internships/${draftInternshipId}/documents/${uploadedDocId}/download`,
+      { headers: { Cookie: electricalAcademicCookies } },
+    );
+    expect(ownerDownload.status).toBe(200);
+    expect(ownerDownload.headers.get('content-type')).toContain('application/pdf');
+    expect(ownerDownload.headers.get('content-disposition')).toBe(
+      'attachment; filename="staj_kabul.pdf"',
+    );
+    expect(Buffer.from(await ownerDownload.arrayBuffer()).toString()).toBe(fileContent);
+
+    const foreignDepartmentDownload = await fetch(
+      `${BASE_URL}/api/v1/internships/${draftInternshipId}/documents/${uploadedDocId}/download`,
+      { headers: { Cookie: academicCookies } },
+    );
+    expect(foreignDepartmentDownload.status).toBe(403);
+
     // Delete document
     const deleteRes = await fetch(`${BASE_URL}/api/v1/student/internships/${draftInternshipId}/documents/${uploadedDocId}`, {
       method: 'DELETE',
@@ -545,5 +584,31 @@ describe('Student Portal Integration Tests', () => {
         [draftInternshipId, previous.rows[0].status],
       );
     }
+  });
+
+  it('general mandatory certificate route generates a student PDF', async () => {
+    const response = await fetch(
+      `${BASE_URL}/api/v1/internships/documents/zorunlu-staj-belgesi`,
+      { headers: { Cookie: studentCookies } },
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('application/pdf');
+    expect(response.headers.get('content-disposition')).toBe(
+      'attachment; filename="zorunlu_staj_belgesi.pdf"',
+    );
+    expect(Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
+  it('Sicil Fişi route generates an evaluated internship PDF for its department academic', async () => {
+    const response = await fetch(
+      `${BASE_URL}/api/v1/internships/${completedElectricalInternshipId}/sicil-fisi`,
+      { headers: { Cookie: electricalAcademicCookies } },
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('application/pdf');
+    expect(response.headers.get('content-disposition')).toBe(
+      'attachment; filename="sicil_fisi.pdf"',
+    );
+    expect(Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-');
   });
 });

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ROLES_KEY } from './user/decorators/roles.decorator';
 import { UserRole } from '../domain/value-objects/role.vo';
 import { InternshipController } from './internship/internship.controller';
+import { InternshipDocumentsController } from './internship/internship-documents.controller';
 import { ApplicationDocumentController } from './application-document/application-document.controller';
 import { DailyLogController } from './daily-log/daily-log.controller';
 import { EmployerEvaluationController } from './employer-evaluation/employer-evaluation.controller';
@@ -85,19 +86,19 @@ describe('Priority 0/1 authorization contract', () => {
     expect(rolesFor(InternshipController.prototype, 'finalize')).toEqual([
       UserRole.ACADEMIC,
     ]);
-    expect(rolesFor(InternshipController.prototype, 'getSicilFisi')).toEqual([
+    expect(rolesFor(InternshipDocumentsController.prototype, 'getSicilFisi')).toEqual([
       UserRole.ACADEMIC,
       UserRole.STUDENT,
     ]);
   });
 
   it('exposes the official document ecosystem to the documented roles', () => {
-    expect(rolesFor(InternshipController.prototype, 'getZorunluStajBelgesi')).toEqual([
+    expect(rolesFor(InternshipDocumentsController.prototype, 'getZorunluStajBelgesi')).toEqual([
       UserRole.STUDENT,
       UserRole.ACADEMIC,
       UserRole.ADMIN,
     ]);
-    expect(rolesFor(InternshipController.prototype, 'getApplicationForm')).toEqual([
+    expect(rolesFor(InternshipDocumentsController.prototype, 'getApplicationForm')).toEqual([
       UserRole.STUDENT,
       UserRole.ACADEMIC,
       UserRole.ADMINISTRATIVE,
@@ -105,6 +106,11 @@ describe('Priority 0/1 authorization contract', () => {
     expect(rolesFor(DailyLogController.prototype, 'generateDefter')).toEqual([
       UserRole.STUDENT,
       UserRole.ACADEMIC,
+    ]);
+    expect(rolesFor(InternshipDocumentsController.prototype, 'downloadDocument')).toEqual([
+      UserRole.ACADEMIC,
+      UserRole.ADMINISTRATIVE,
+      UserRole.ADMIN,
     ]);
   });
 
