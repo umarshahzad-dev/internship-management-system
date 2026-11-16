@@ -5,11 +5,44 @@ import {
   FileText,
   GraduationCap,
   Users,
+  type LucideIcon,
 } from 'lucide-react'
 import { Button } from '../../../components/ui'
 import type { DepartmentOption } from '../api'
 import type { AdminReportExportType, AdminReportFormat } from '../model/report-export'
 export type { AdminReportExportType, AdminReportFormat } from '../model/report-export'
+
+const exportTypeOptions: Array<{
+  value: AdminReportExportType
+  icon: LucideIcon
+  title: string
+  description: string
+}> = [
+  {
+    value: 'all',
+    icon: FileSpreadsheet,
+    title: 'Tüm Veriler',
+    description: 'Stajlar, Kullanıcılar ve Firmalar (3 Sayfalı Konsolide Excel)',
+  },
+  {
+    value: 'internships',
+    icon: GraduationCap,
+    title: 'Sadece Stajlar',
+    description: 'Tüm staj başvuruları, durumları ve akademik notları',
+  },
+  {
+    value: 'users',
+    icon: Users,
+    title: 'Sadece Kullanıcılar',
+    description: 'Öğrenci, akademisyen ve idari personel listesi',
+  },
+  {
+    value: 'companies',
+    icon: Building2,
+    title: 'Sadece Firmalar',
+    description: 'Kayıtlı şirketler, vergi no, SGK no ve iletişim',
+  },
+]
 
 interface AdminReportExportConsoleProps {
   exportType: AdminReportExportType
@@ -49,89 +82,31 @@ export function AdminReportExportConsole({
           Dışa Aktarılacak Kapsam
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <button
-            type="button"
-            id="export-type-all"
-            onClick={() => onExportTypeChange('all')}
-            className={`p-4 rounded-xl border text-left transition flex items-start gap-3 ${
-              exportType === 'all'
-                ? 'border-navy bg-navy/5 ring-2 ring-navy'
-                : 'border-gray-200 bg-white hover:bg-gray-50'
-            }`}
-          >
-            <FileSpreadsheet
-              className={`h-5 w-5 mt-0.5 shrink-0 ${exportType === 'all' ? 'text-navy' : 'text-gray-400'}`}
-            />
-            <div>
-              <div className="text-sm font-bold text-navy">Tüm Veriler</div>
-              <div className="text-xs text-gray-500 mt-0.5">
-                Stajlar, Kullanıcılar ve Firmalar (3 Sayfalı Konsolide Excel)
-              </div>
-            </div>
-          </button>
+          {exportTypeOptions.map(({ value, icon: Icon, title, description }) => {
+            const isSelected = exportType === value
 
-          <button
-            type="button"
-            id="export-type-internships"
-            onClick={() => onExportTypeChange('internships')}
-            className={`p-4 rounded-xl border text-left transition flex items-start gap-3 ${
-              exportType === 'internships'
-                ? 'border-navy bg-navy/5 ring-2 ring-navy'
-                : 'border-gray-200 bg-white hover:bg-gray-50'
-            }`}
-          >
-            <GraduationCap
-              className={`h-5 w-5 mt-0.5 shrink-0 ${exportType === 'internships' ? 'text-navy' : 'text-gray-400'}`}
-            />
-            <div>
-              <div className="text-sm font-bold text-navy">Sadece Stajlar</div>
-              <div className="text-xs text-gray-500 mt-0.5">
-                Tüm staj başvuruları, durumları ve akademik notları
-              </div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            id="export-type-users"
-            onClick={() => onExportTypeChange('users')}
-            className={`p-4 rounded-xl border text-left transition flex items-start gap-3 ${
-              exportType === 'users'
-                ? 'border-navy bg-navy/5 ring-2 ring-navy'
-                : 'border-gray-200 bg-white hover:bg-gray-50'
-            }`}
-          >
-            <Users
-              className={`h-5 w-5 mt-0.5 shrink-0 ${exportType === 'users' ? 'text-navy' : 'text-gray-400'}`}
-            />
-            <div>
-              <div className="text-sm font-bold text-navy">Sadece Kullanıcılar</div>
-              <div className="text-xs text-gray-500 mt-0.5">
-                Öğrenci, akademisyen ve idari personel listesi
-              </div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            id="export-type-companies"
-            onClick={() => onExportTypeChange('companies')}
-            className={`p-4 rounded-xl border text-left transition flex items-start gap-3 ${
-              exportType === 'companies'
-                ? 'border-navy bg-navy/5 ring-2 ring-navy'
-                : 'border-gray-200 bg-white hover:bg-gray-50'
-            }`}
-          >
-            <Building2
-              className={`h-5 w-5 mt-0.5 shrink-0 ${exportType === 'companies' ? 'text-navy' : 'text-gray-400'}`}
-            />
-            <div>
-              <div className="text-sm font-bold text-navy">Sadece Firmalar</div>
-              <div className="text-xs text-gray-500 mt-0.5">
-                Kayıtlı şirketler, vergi no, SGK no ve iletişim
-              </div>
-            </div>
-          </button>
+            return (
+              <button
+                key={value}
+                type="button"
+                id={`export-type-${value}`}
+                onClick={() => onExportTypeChange(value)}
+                className={`p-4 rounded-xl border text-left transition flex items-start gap-3 ${
+                  isSelected
+                    ? 'border-navy bg-navy/5 ring-2 ring-navy'
+                    : 'border-gray-200 bg-white hover:bg-gray-50'
+                }`}
+              >
+                <Icon
+                  className={`h-5 w-5 mt-0.5 shrink-0 ${isSelected ? 'text-navy' : 'text-gray-400'}`}
+                />
+                <div>
+                  <div className="text-sm font-bold text-navy">{title}</div>
+                  <div className="text-xs text-gray-500 mt-0.5">{description}</div>
+                </div>
+              </button>
+            )
+          })}
         </div>
       </div>
 

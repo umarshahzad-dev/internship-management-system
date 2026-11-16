@@ -41,6 +41,7 @@ describe('AdminReportExportConsole', () => {
   it('keeps export choices, department options, and filter callbacks', () => {
     const { callbacks } = renderConsole()
 
+    fireEvent.click(screen.getByRole('button', { name: /Tüm Veriler/ }))
     fireEvent.click(screen.getByRole('button', { name: /Sadece Stajlar/ }))
     fireEvent.click(screen.getByRole('button', { name: /Sadece Kullanıcılar/ }))
     fireEvent.click(screen.getByRole('button', { name: /Sadece Firmalar/ }))
@@ -55,6 +56,7 @@ describe('AdminReportExportConsole', () => {
     })
 
     expect(callbacks.onExportTypeChange.mock.calls.map(([type]) => type)).toEqual([
+      'all',
       'internships',
       'users',
       'companies',
