@@ -19,6 +19,7 @@ import { CreateDailyLogUseCase } from '../../application/use-cases/daily-log/cre
 import { GenerateStajDefteriUseCase } from '../../application/use-cases/daily-log/generate-staj-defteri.use-case'
 import { ListDailyLogsUseCase } from '../../application/use-cases/daily-log/list-daily-logs.use-case'
 import { UpdateDailyLogUseCase } from '../../application/use-cases/daily-log/update-daily-log.use-case'
+import { DownloadDailyLogAttachmentUseCase } from '../../application/use-cases/daily-log/download-daily-log-attachment.use-case'
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity'
 import { DailyLogRepository } from '../../infrastructure/repositories/daily-log.repository'
 import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service'
@@ -71,6 +72,9 @@ describe('DailyLogModule provider wiring', () => {
     expect(testingModule.get(CreateDailyLogUseCase)).toBeInstanceOf(CreateDailyLogUseCase)
     expect(testingModule.get(ListDailyLogsUseCase)).toBeInstanceOf(ListDailyLogsUseCase)
     expect(testingModule.get(UpdateDailyLogUseCase)).toBeInstanceOf(UpdateDailyLogUseCase)
+    expect(testingModule.get(DownloadDailyLogAttachmentUseCase)).toBeInstanceOf(
+      DownloadDailyLogAttachmentUseCase,
+    )
     expect(testingModule.get(GenerateStajDefteriUseCase)).toBeInstanceOf(
       GenerateStajDefteriUseCase,
     )

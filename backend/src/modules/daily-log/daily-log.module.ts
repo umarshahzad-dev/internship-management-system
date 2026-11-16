@@ -9,6 +9,7 @@ import { CreateDailyLogUseCase } from '../../application/use-cases/daily-log/cre
 import { ListDailyLogsUseCase } from '../../application/use-cases/daily-log/list-daily-logs.use-case';
 import { UpdateDailyLogUseCase } from '../../application/use-cases/daily-log/update-daily-log.use-case';
 import { GenerateStajDefteriUseCase } from '../../application/use-cases/daily-log/generate-staj-defteri.use-case';
+import { DownloadDailyLogAttachmentUseCase } from '../../application/use-cases/daily-log/download-daily-log-attachment.use-case';
 import { DailyLogRepository } from '../../infrastructure/repositories/daily-log.repository';
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity';
 import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
@@ -60,6 +61,12 @@ import { MinioFileStorageService } from '../../infrastructure/services/minio-fil
       useFactory: (dailyLogRepository: IDailyLogRepository, internshipRepository: IInternshipRepository) =>
         new ListDailyLogsUseCase(dailyLogRepository, internshipRepository),
       inject: [IDailyLogRepository, IInternshipRepository],
+    },
+    {
+      provide: DownloadDailyLogAttachmentUseCase,
+      useFactory: (dailyLogRepository: IDailyLogRepository, fileStorage: IFileStorage) =>
+        new DownloadDailyLogAttachmentUseCase(dailyLogRepository, fileStorage),
+      inject: [IDailyLogRepository, IFileStorage],
     },
     {
       provide: UpdateDailyLogUseCase,

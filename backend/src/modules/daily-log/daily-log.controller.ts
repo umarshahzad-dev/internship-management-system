@@ -19,12 +19,10 @@ import { CreateDailyLogUseCase } from '../../application/use-cases/daily-log/cre
 import { ListDailyLogsUseCase } from '../../application/use-cases/daily-log/list-daily-logs.use-case';
 import { UpdateDailyLogUseCase } from '../../application/use-cases/daily-log/update-daily-log.use-case';
 import { GenerateStajDefteriUseCase } from '../../application/use-cases/daily-log/generate-staj-defteri.use-case';
+import { DownloadDailyLogAttachmentUseCase } from '../../application/use-cases/daily-log/download-daily-log-attachment.use-case';
 import { CreateDailyLogDto } from './dto/create-daily-log.dto';
 import { UpdateDailyLogDto } from './dto/update-daily-log.dto';
 import { UserRole } from '../../domain/value-objects/role.vo';
-import { DomainException } from '../../common/exceptions/domain.exception';
-import { IFileStorage } from '../../application/ports/file-storage.port';
-import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
 import { buildDailyLogAttachmentHeaders } from '../../common/http/daily-log-attachment-response';
 
 @Controller()
@@ -35,8 +33,7 @@ export class DailyLogController {
     private readonly listDailyLogsUseCase: ListDailyLogsUseCase,
     private readonly updateDailyLogUseCase: UpdateDailyLogUseCase,
     private readonly generateStajDefteriUseCase: GenerateStajDefteriUseCase,
-    private readonly dailyLogRepository: IDailyLogRepository,
-    private readonly fileStorage: IFileStorage,
+    private readonly downloadDailyLogAttachmentUseCase: DownloadDailyLogAttachmentUseCase,
   ) {}
 
   @Post('internships/:id/daily-logs')
@@ -93,13 +90,13 @@ export class DailyLogController {
     @Param('id', new ParseUUIDPipe()) logId: string,
     @Res() res: Response,
   ) {
-    const log = await this.dailyLogRepository.findById(logId);
-    if (!log || !log.attachmentStorageKey) {
-      throw new DomainException('NOT_FOUND', 'Ek dosya bulunamadı', 404);
-    }
-    const buffer = await this.fileStorage.get(log.attachmentStorageKey);
-    res.set(buildDailyLogAttachmentHeaders(log.attachmentStorageKey, log.logDate, buffer.length));
-    res.send(buffer);
+    const attachment = await this.downloadDailyLogAttachmentUseCase.execute(logId);
+    res.set(buildDailyLogAttachmentHeaders(
+      attachment.storageKey,
+      attachment.logDate,
+      attachment.buffer.length,
+    ));
+    res.send(attachment.buffer);
   }
 
   @Get('internships/:id/staj-defteri')

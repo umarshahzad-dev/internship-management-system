@@ -9,6 +9,7 @@ describe('Daily-log attachment authorization integration', () => {
   let studentCookies = '';
   let foreignLogId = '';
   let foreignLogOwnerEmail = '';
+  let expectedFilename = '';
 
   beforeAll(async () => {
     dbClient = new Client({
@@ -33,7 +34,7 @@ describe('Daily-log attachment authorization integration', () => {
       .join('; ');
 
     const foreignAttachment = await dbClient.query(
-      `SELECT dl.id, u.email
+      `SELECT dl.id, u.email, dl.log_date::text AS log_date, dl.attachment_storage_key
        FROM daily_logs dl
        JOIN internships i ON i.id = dl.internship_id
        JOIN users u ON u.id = i.student_id
@@ -45,6 +46,8 @@ describe('Daily-log attachment authorization integration', () => {
     expect(foreignAttachment.rows.length).toBe(1);
     foreignLogId = foreignAttachment.rows[0].id;
     foreignLogOwnerEmail = foreignAttachment.rows[0].email;
+    const extension = foreignAttachment.rows[0].attachment_storage_key.match(/\.[^.]+$/)?.[0] || '.pdf';
+    expectedFilename = `gunluk_ek_${foreignAttachment.rows[0].log_date}${extension}`;
     expect(foreignLogOwnerEmail).not.toBe(CALLER_EMAIL);
   });
 
@@ -60,6 +63,11 @@ describe('Daily-log attachment authorization integration', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('application/pdf');
-    expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0);
+    expect(response.headers.get('content-disposition')).toBe(
+      `inline; filename="${encodeURIComponent(expectedFilename)}"`,
+    );
+    const bytes = await response.arrayBuffer();
+    expect(bytes.byteLength).toBeGreaterThan(0);
+    expect(response.headers.get('content-length')).toBe(String(bytes.byteLength));
   });
 });

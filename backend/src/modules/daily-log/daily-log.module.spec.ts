@@ -14,6 +14,8 @@ import { ListDailyLogsUseCase } from '../../application/use-cases/daily-log/list
 import { CreateDailyLogUseCase } from '../../application/use-cases/daily-log/create-daily-log.use-case';
 import { UpdateDailyLogUseCase } from '../../application/use-cases/daily-log/update-daily-log.use-case';
 import { GenerateStajDefteriUseCase } from '../../application/use-cases/daily-log/generate-staj-defteri.use-case';
+import { DownloadDailyLogAttachmentUseCase } from '../../application/use-cases/daily-log/download-daily-log-attachment.use-case';
+import { IFileStorage } from '../../application/ports/file-storage.port';
 import { DailyLogModule } from './daily-log.module';
 
 describe('DailyLogModule application wiring', () => {
@@ -75,5 +77,17 @@ describe('DailyLogModule application wiring', () => {
 
     expect(binding?.inject).toEqual([IDailyLogRepository, IInternshipRepository]);
     expect(binding?.useFactory?.({}, {})).toBeInstanceOf(ListDailyLogsUseCase);
+  });
+
+  it('constructs attachment download from its existing repository and storage ports', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, DailyLogModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find((provider) => provider.provide === DownloadDailyLogAttachmentUseCase);
+
+    expect(binding?.inject).toEqual([IDailyLogRepository, IFileStorage]);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(DownloadDailyLogAttachmentUseCase);
   });
 });
