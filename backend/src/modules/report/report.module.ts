@@ -3,6 +3,7 @@ import { AuthModule } from '../auth/auth.module';
 import { UserModule } from '../user/user.module';
 import { GenerateInternshipCsvUseCase } from '../../application/use-cases/report/generate-internship-csv.use-case';
 import { GetInternshipSummaryUseCase } from '../../application/use-cases/report/get-internship-summary.use-case';
+import { ExportAdminReportUseCase } from '../../application/use-cases/report/export-admin-report.use-case';
 import { IReportRepository } from '../../application/ports/report.repository.port';
 import {
   REPORT_WORKBOOK_GENERATOR,
@@ -12,7 +13,6 @@ import { ReportRepository } from '../../infrastructure/repositories/report.repos
 import { ExcelJsReportWorkbookGenerator } from '../../infrastructure/services/exceljs-report-workbook-generator';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { ReportController } from './report.controller';
-import { ReportExportService } from './report-export.service';
 
 @Module({
   imports: [AuthModule, UserModule],
@@ -34,9 +34,9 @@ import { ReportExportService } from './report-export.service';
       useClass: ExcelJsReportWorkbookGenerator,
     },
     {
-      provide: ReportExportService,
+      provide: ExportAdminReportUseCase,
       useFactory: (repository: IReportRepository, workbookGenerator: ReportWorkbookGeneratorPort) =>
-        new ReportExportService(repository, workbookGenerator),
+        new ExportAdminReportUseCase(repository, workbookGenerator),
       inject: [IReportRepository, REPORT_WORKBOOK_GENERATOR],
     },
     RolesGuard,

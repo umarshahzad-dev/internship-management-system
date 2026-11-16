@@ -6,7 +6,7 @@ import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { GenerateInternshipCsvUseCase } from '../../application/use-cases/report/generate-internship-csv.use-case';
 import { GetInternshipSummaryUseCase } from '../../application/use-cases/report/get-internship-summary.use-case';
-import { ReportExportService } from './report-export.service';
+import { ExportAdminReportUseCase } from '../../application/use-cases/report/export-admin-report.use-case';
 
 @Controller('reports')
 @UseGuards(AuthGuard, RolesGuard)
@@ -14,7 +14,7 @@ export class ReportController {
   constructor(
     private readonly generateCsvUseCase: GenerateInternshipCsvUseCase,
     private readonly getSummaryUseCase: GetInternshipSummaryUseCase,
-    private readonly reportExportService: ReportExportService,
+    private readonly exportAdminReport: ExportAdminReportUseCase,
   ) {}
 
   @Get('summary')
@@ -57,7 +57,7 @@ export class ReportController {
     @Query('status') status?: string,
     @Query('role') userRole?: string,
   ) {
-    const file = await this.reportExportService.execute({
+    const file = await this.exportAdminReport.execute({
       type,
       format,
       departmentId,

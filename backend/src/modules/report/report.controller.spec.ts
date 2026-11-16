@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import ExcelJS from 'exceljs';
 import { ReportController } from './report.controller';
-import { ReportExportService } from './report-export.service';
+import { ExportAdminReportUseCase } from '../../application/use-cases/report/export-admin-report.use-case';
 import { ExcelJsReportWorkbookGenerator } from '../../infrastructure/services/exceljs-report-workbook-generator';
 import { UserRole } from '../../domain/value-objects/role.vo';
 
 describe('ReportController export', () => {
   function createController(data: any) {
     const reportRepo = { getAdminReportData: vi.fn().mockResolvedValue(data) };
-    const reportExportService = new ReportExportService(
+    const reportExportService = new ExportAdminReportUseCase(
       reportRepo as never,
       new ExcelJsReportWorkbookGenerator(),
     );

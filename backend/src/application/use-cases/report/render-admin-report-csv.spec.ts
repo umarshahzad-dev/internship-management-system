@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { renderReportCsv } from './report-csv-renderer';
-import type { AdminReportData } from '../../application/ports/report.repository.port';
+import { renderReportCsv } from './render-admin-report-csv';
+import type { AdminReportData } from '../../ports/report.repository.port';
 
 describe('renderReportCsv', () => {
   it('preserves internship headers, UTF-8 BOM, and CSV escaping', () => {

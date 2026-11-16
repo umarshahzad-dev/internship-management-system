@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { AdminReportData, IReportRepository } from '../../application/ports/report.repository.port'
-import type { ReportWorkbookGeneratorPort } from '../../application/ports/report-workbook-generator.port'
-import { ReportExportService } from './report-export.service'
+import type { AdminReportData, IReportRepository } from '../../ports/report.repository.port'
+import type { ReportWorkbookGeneratorPort } from '../../ports/report-workbook-generator.port'
+import { ExportAdminReportUseCase } from './export-admin-report.use-case'
 
 const reportData: AdminReportData = {
   internships: [
@@ -37,7 +37,7 @@ const reportData: AdminReportData = {
   ],
 }
 
-describe('ReportExportService', () => {
+describe('ExportAdminReportUseCase', () => {
   function createService() {
     const reportRepository = {
       getAdminReportData: vi.fn().mockResolvedValue(reportData),
@@ -45,7 +45,7 @@ describe('ReportExportService', () => {
     const workbookGenerator = {
       generate: vi.fn().mockResolvedValue(Buffer.from('xlsx-content')),
     }
-    const service = new ReportExportService(
+    const service = new ExportAdminReportUseCase(
       reportRepository as unknown as IReportRepository,
       workbookGenerator as unknown as ReportWorkbookGeneratorPort,
     )

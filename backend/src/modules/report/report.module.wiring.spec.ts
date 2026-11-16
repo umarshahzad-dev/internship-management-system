@@ -7,9 +7,9 @@ import { IReportRepository } from '../../application/ports/report.repository.por
 import { REPORT_WORKBOOK_GENERATOR } from '../../application/ports/report-workbook-generator.port'
 import { GenerateInternshipCsvUseCase } from '../../application/use-cases/report/generate-internship-csv.use-case'
 import { GetInternshipSummaryUseCase } from '../../application/use-cases/report/get-internship-summary.use-case'
+import { ExportAdminReportUseCase } from '../../application/use-cases/report/export-admin-report.use-case'
 import { ExcelJsReportWorkbookGenerator } from '../../infrastructure/services/exceljs-report-workbook-generator'
 import { ReportRepository } from '../../infrastructure/repositories/report.repository'
-import { ReportExportService } from './report-export.service'
 import { ReportModule } from './report.module'
 import { RolesGuard } from '../user/guards/roles.guard'
 
@@ -33,7 +33,7 @@ describe('ReportModule provider wiring', () => {
     expect(testingModule.get(GetInternshipSummaryUseCase)).toBeInstanceOf(
       GetInternshipSummaryUseCase,
     )
-    expect(testingModule.get(ReportExportService)).toBeInstanceOf(ReportExportService)
+    expect(testingModule.get(ExportAdminReportUseCase)).toBeInstanceOf(ExportAdminReportUseCase)
 
     await testingModule.close()
   })

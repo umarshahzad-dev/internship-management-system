@@ -1,4 +1,4 @@
-import type { AdminReportData } from '../../application/ports/report.repository.port';
+import type { AdminReportData } from '../../ports/report.repository.port';
 
 export function renderReportCsv(
   type: string,

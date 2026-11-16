@@ -2,11 +2,11 @@ import { MODULE_METADATA } from '@nestjs/common/constants';
 import { describe, expect, it } from 'vitest';
 import { GenerateInternshipCsvUseCase } from '../../application/use-cases/report/generate-internship-csv.use-case';
 import { GetInternshipSummaryUseCase } from '../../application/use-cases/report/get-internship-summary.use-case';
+import { ExportAdminReportUseCase } from '../../application/use-cases/report/export-admin-report.use-case';
 import { IReportRepository } from '../../application/ports/report.repository.port';
 import { REPORT_WORKBOOK_GENERATOR } from '../../application/ports/report-workbook-generator.port';
 import { ExcelJsReportWorkbookGenerator } from '../../infrastructure/services/exceljs-report-workbook-generator';
 import { ReportModule } from './report.module';
-import { ReportExportService } from './report-export.service';
 
 describe('ReportModule application wiring', () => {
   function getProvider(token: unknown) {
@@ -35,9 +35,9 @@ describe('ReportModule application wiring', () => {
   });
 
   it('constructs report export from the repository and workbook ports', () => {
-    const binding = getProvider(ReportExportService);
+    const binding = getProvider(ExportAdminReportUseCase);
 
     expect(binding?.inject).toEqual([IReportRepository, REPORT_WORKBOOK_GENERATOR]);
-    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(ReportExportService);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(ExportAdminReportUseCase);
   });
 });

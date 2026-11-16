@@ -1,8 +1,6 @@
-import { Injectable } from '@nestjs/common';
-
-import type { IReportRepository } from '../../application/ports/report.repository.port';
-import type { ReportWorkbookGeneratorPort } from '../../application/ports/report-workbook-generator.port';
-import { renderReportCsv } from './report-csv-renderer';
+import type { IReportRepository } from '../../ports/report.repository.port';
+import type { ReportWorkbookGeneratorPort } from '../../ports/report-workbook-generator.port';
+import { renderReportCsv } from './render-admin-report-csv';
 
 export type ReportExportFile =
   | {
@@ -18,8 +16,7 @@ export type ReportExportFile =
       content: Buffer;
     };
 
-@Injectable()
-export class ReportExportService {
+export class ExportAdminReportUseCase {
   constructor(
     private readonly reportRepository: IReportRepository,
     private readonly workbookGenerator: ReportWorkbookGeneratorPort,
