@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '../../../components/ui'
+import { api } from '../../../lib/api'
 import { CalendarHolidaysPage } from './CalendarHolidaysPage'
 
 vi.mock('../../../lib/api', () => ({
@@ -35,5 +36,37 @@ describe('CalendarHolidaysPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Düzenle' }))
     expect(screen.getByLabelText('Tarih')).toHaveValue('2032-08-30')
     expect(screen.getByLabelText('Açıklama')).toHaveValue('Zafer Bayramı')
+  })
+
+  it('creates a term with the existing form payload and success feedback', async () => {
+    const user = userEvent.setup()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<MemoryRouter initialEntries={['/calendar']}><QueryClientProvider client={client}><ToastProvider><CalendarHolidaysPage /></ToastProvider></QueryClientProvider></MemoryRouter>)
+
+    await user.click(await screen.findByRole('button', { name: '+ Yeni Dönem Ekle' }))
+    await user.type(screen.getByLabelText('Dönem adı'), '2033 Bahar')
+    await user.type(screen.getByLabelText('Başvuru başlangıcı'), '2033-01-01')
+    await user.type(screen.getByLabelText('Başvuru bitişi'), '2033-01-31')
+    await user.type(screen.getByLabelText('Staj başlangıcı'), '2033-02-01')
+    await user.type(screen.getByLabelText('Staj bitişi'), '2033-02-28')
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
+
+    expect(api.post).toHaveBeenCalledWith('/calendars', {
+      termName: '2033 Bahar', applicationStart: '2033-01-01', applicationEnd: '2033-01-31',
+      internshipStart: '2033-02-01', internshipEnd: '2033-02-28',
+    })
+    expect(await screen.findByText('Kayıt kaydedildi')).toBeInTheDocument()
+  })
+
+  it('deletes a selected holiday and preserves the success message', async () => {
+    const user = userEvent.setup()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<MemoryRouter initialEntries={['/calendar?tab=holidays']}><QueryClientProvider client={client}><ToastProvider><CalendarHolidaysPage /></ToastProvider></QueryClientProvider></MemoryRouter>)
+
+    await user.click(await screen.findByRole('button', { name: 'Sil' }))
+    await user.click(screen.getByRole('button', { name: 'Sil' }))
+
+    expect(api.delete).toHaveBeenCalledWith('/holidays/holiday-1')
+    expect(await screen.findByText('Tatil silindi')).toBeInTheDocument()
   })
 })

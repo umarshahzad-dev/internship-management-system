@@ -1,13 +1,13 @@
-import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { Button, ConfirmDialog, DataToolbar, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Select, Table, useToast } from '../../../components/ui'
+import { Button, ConfirmDialog, DataToolbar, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Select, Table } from '../../../components/ui'
 import { DocumentTitle } from '../../../routes/pages'
 import { useTableUrlState } from '../../shared'
 import { useDepartments } from '../../departments'
-import { deleteCalendarEntry, fetchCalendarRows, saveCalendarEntry } from '../api/calendar'
+import { fetchCalendarRows } from '../api/calendar'
 import type { CalendarRow } from '../api/calendar'
 import { HolidayFormModal, TermFormModal } from '../components/CalendarEntryFormModals'
+import { useCalendarEntryActions } from '../hooks'
 
 type Row = CalendarRow
 
@@ -15,41 +15,12 @@ export function CalendarHolidaysPage() {
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'holidays' ? 'holidays' : 'terms'
   const table = useTableUrlState()
-  const client = useQueryClient()
-  const { addToast } = useToast()
+  const actions = useCalendarEntryActions()
   const { data: departments = [] } = useDepartments()
-  const [termModal, setTermModal] = useState(false)
-  const [holidayModal, setHolidayModal] = useState(false)
-  const [termEditing, setTermEditing] = useState<Row | null>(null)
-  const [holidayEditing, setHolidayEditing] = useState<Row | null>(null)
-  const [deleting, setDeleting] = useState<{ id: string; type: 'term' | 'holiday' } | null>(null)
 
   const query = useQuery({
     queryKey: ['calendar', tab, table.search, table.page, table.pageSize, table.sortDir, table.filters.year],
     queryFn: () => fetchCalendarRows({ tab, search: table.search, year: table.filters.year, page: table.page, pageSize: table.pageSize, sortDir: table.sortDir })
-  })
-
-  const save = useMutation({
-    mutationFn: (payload: Row) => saveCalendarEntry(payload, holidayEditing, termEditing),
-    onSuccess: async () => {
-      setTermModal(false)
-      setHolidayModal(false)
-      setTermEditing(null)
-      setHolidayEditing(null)
-      addToast({ variant: 'success', title: 'Kayıt kaydedildi' })
-      await client.invalidateQueries({ queryKey: ['calendar'] })
-    },
-    onError: (error: Error) => addToast({ variant: 'error', title: 'Kayıt kaydedilemedi', message: error.message }),
-  })
-
-  const remove = useMutation({
-    mutationFn: ({ id, type }: { id: string; type: 'term' | 'holiday' }) => deleteCalendarEntry(id, type),
-    onSuccess: async (_, variables) => {
-      setDeleting(null)
-      addToast({ variant: 'success', title: variables.type === 'term' ? 'Dönem silindi' : 'Tatil silindi' })
-      await client.invalidateQueries({ queryKey: ['calendar'] })
-    },
-    onError: (error: Error) => addToast({ variant: 'error', title: 'Silme işlemi başarısız', message: error.message }),
   })
 
   const rows = query.data?.items ?? []
@@ -68,16 +39,6 @@ export function CalendarHolidaysPage() {
     return <span className="inline-flex items-center rounded bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">Aktif</span>
   }
 
-  const openTerm = (row?: Row) => {
-    setTermEditing(row ?? null)
-    setTermModal(true)
-  }
-
-  const openHoliday = (row?: Row) => {
-    setHolidayEditing(row ?? null)
-    setHolidayModal(true)
-  }
-
   const yearOptions = Array.from(new Set(rows.map((row) => String(row.termName ?? row.holidayDate ?? '').slice(0, 4)).filter(Boolean))).sort()
 
   const termColumns = [
@@ -90,8 +51,8 @@ export function CalendarHolidaysPage() {
       header: 'İŞLEMLER',
       render: (r: Row) => (
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => openTerm(r)}>Düzenle</Button>
-          <Button variant="danger" onClick={() => setDeleting({ id: String(r.id), type: 'term' })}>Sil</Button>
+          <Button variant="secondary" onClick={() => actions.openTerm(r)}>Düzenle</Button>
+          <Button variant="danger" onClick={() => actions.requestDelete(String(r.id), 'term')}>Sil</Button>
         </div>
       ),
     },
@@ -110,8 +71,8 @@ export function CalendarHolidaysPage() {
       header: 'İŞLEMLER',
       render: (r: Row) => (
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => openHoliday(r)}>Düzenle</Button>
-          <Button variant="danger" onClick={() => setDeleting({ id: String(r.id), type: 'holiday' })}>Sil</Button>
+          <Button variant="secondary" onClick={() => actions.openHoliday(r)}>Düzenle</Button>
+          <Button variant="danger" onClick={() => actions.requestDelete(String(r.id), 'holiday')}>Sil</Button>
         </div>
       ),
     },
@@ -137,8 +98,8 @@ export function CalendarHolidaysPage() {
           }
           actions={
             <div className="flex gap-2">
-              <Button onClick={() => openTerm()}>+ Yeni Dönem Ekle</Button>
-              <Button variant="secondary" onClick={() => openHoliday()}>+ Yeni Tatil Ekle</Button>
+              <Button onClick={() => actions.openTerm()}>+ Yeni Dönem Ekle</Button>
+              <Button variant="secondary" onClick={() => actions.openHoliday()}>+ Yeni Tatil Ekle</Button>
             </div>
           }
         />
@@ -174,17 +135,17 @@ export function CalendarHolidaysPage() {
           </>
         )}
       </Panel>
-      <TermFormModal open={termModal} row={termEditing} onClose={() => setTermModal(false)} onSubmit={(form) => void save.mutateAsync(form)} loading={save.isPending} />
-      <HolidayFormModal open={holidayModal} row={holidayEditing} onClose={() => setHolidayModal(false)} onSubmit={(form) => void save.mutateAsync({ ...form, departmentId: form.departmentId || null })} loading={save.isPending} />
+      <TermFormModal open={actions.termModal} row={actions.termEditing} onClose={actions.closeTerm} onSubmit={actions.save} loading={actions.savePending} />
+      <HolidayFormModal open={actions.holidayModal} row={actions.holidayEditing} onClose={actions.closeHoliday} onSubmit={(form) => actions.save({ ...form, departmentId: form.departmentId || null })} loading={actions.savePending} />
       <ConfirmDialog
-        open={Boolean(deleting)}
-        title={deleting?.type === 'term' ? 'Akademik dönemi sil' : 'Resmi tatili sil'}
-        description={deleting?.type === 'term' ? 'Bu akademik dönem kaydı silinecek.' : 'Bu tatil kaydı silinecek.'}
+        open={Boolean(actions.deleting)}
+        title={actions.deleting?.type === 'term' ? 'Akademik dönemi sil' : 'Resmi tatili sil'}
+        description={actions.deleting?.type === 'term' ? 'Bu akademik dönem kaydı silinecek.' : 'Bu tatil kaydı silinecek.'}
         confirmLabel="Sil"
         variant="danger"
-        loading={remove.isPending}
-        onCancel={() => setDeleting(null)}
-        onConfirm={() => deleting ? void remove.mutateAsync(deleting) : undefined}
+        loading={actions.removePending}
+        onCancel={actions.cancelDelete}
+        onConfirm={actions.remove}
       />
     </>
   )
