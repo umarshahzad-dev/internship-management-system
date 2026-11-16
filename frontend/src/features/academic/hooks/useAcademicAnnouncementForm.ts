@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  buildAnnouncementPayload,
   useCreateAnnouncement,
   useUpdateAnnouncement,
   type Announcement,
@@ -38,14 +39,12 @@ export function useAcademicAnnouncementForm(departmentId: string | null | undefi
     setErrors(next)
     if (next.title || next.content) return
 
-    const payload = {
-      title: title.trim(),
-      content: content.trim(),
-      targetRoles: ['STUDENT', 'ACADEMIC', 'ADMINISTRATIVE'],
-      departmentId: departmentId ?? null,
-      expiresAt: null,
-      isActive: active === 'true',
-    }
+    const payload = buildAnnouncementPayload(
+      title,
+      content,
+      departmentId ?? null,
+      active === 'true',
+    )
 
     if (editing) {
       await update.mutateAsync({ id: editing.id, payload })

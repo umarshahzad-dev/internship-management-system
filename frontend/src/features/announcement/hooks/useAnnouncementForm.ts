@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { UserProfile } from '../../auth'
 import type { Announcement } from '../api/announcement.api'
+import { buildAnnouncementPayload } from '../model/announcement-payload'
 
 type AnnouncementCreatePayload = Omit<Announcement, 'id' | 'createdAt' | 'updatedAt'>
 type AnnouncementUpdatePayload = Partial<AnnouncementCreatePayload>
@@ -48,17 +49,16 @@ export function useAnnouncementForm({
     setErrors(next)
     if (next.title || next.content) return
 
-    const payload: AnnouncementCreatePayload = {
-      title: title.trim(),
-      content: content.trim(),
-      targetRoles: ['STUDENT', 'ACADEMIC', 'ADMINISTRATIVE'],
-      departmentId:
-        user?.role === 'ACADEMIC'
-          ? user.departmentId ?? null
-          : scopeDepartmentId || null,
-      expiresAt: null,
-      isActive: active === 'true',
-    }
+    const departmentId =
+      user?.role === 'ACADEMIC'
+        ? user.departmentId ?? null
+        : scopeDepartmentId || null
+    const payload: AnnouncementCreatePayload = buildAnnouncementPayload(
+      title,
+      content,
+      departmentId,
+      active === 'true',
+    )
 
     if (editing) await updateAnnouncement({ id: editing.id, payload })
     else await createAnnouncement(payload)
