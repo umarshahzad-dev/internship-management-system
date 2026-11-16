@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { INotificationInboxRepository } from '../../application/ports/notification-inbox.repository.port';
 import { NotificationOutboxEntity } from '../../infrastructure/database/entities/notification-outbox.entity';
 import { TypeOrmNotificationInboxRepository } from '../../infrastructure/repositories/typeorm-notification-inbox.repository';
-import { NotificationService } from './notification.service';
+import { NotificationService } from '../../application/services/notification.service';
 import { NotificationModule } from './notification.module';
 
 describe('NotificationModule application wiring', () => {
@@ -14,13 +14,17 @@ describe('NotificationModule application wiring', () => {
       provide?: unknown;
       useClass?: unknown;
       inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
     }>;
     const binding = providers.find((provider) => provider.provide === INotificationInboxRepository);
+    const notificationServiceBinding = providers.find(
+      (provider) => provider.provide === NotificationService,
+    );
     const testingModule = await Test.createTestingModule({
       providers: [
         binding as never,
+        notificationServiceBinding as never,
         { provide: getRepositoryToken(NotificationOutboxEntity), useValue: {} },
-        NotificationService,
       ],
     }).compile();
 
@@ -29,6 +33,8 @@ describe('NotificationModule application wiring', () => {
       TypeOrmNotificationInboxRepository,
     );
     expect(testingModule.get(NotificationService)).toBeInstanceOf(NotificationService);
+    expect(notificationServiceBinding?.inject).toEqual([INotificationInboxRepository]);
+    expect(notificationServiceBinding?.useFactory?.({})).toBeInstanceOf(NotificationService);
 
     await testingModule.close();
   });

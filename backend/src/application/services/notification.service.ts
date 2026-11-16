@@ -1,7 +1,5 @@
-import { Injectable } from '@nestjs/common';
-import { INotificationInboxRepository } from '../../application/ports/notification-inbox.repository.port';
+import { INotificationInboxRepository } from '../ports/notification-inbox.repository.port';
 
-@Injectable()
 export class NotificationService {
   constructor(
     private readonly inboxRepository: INotificationInboxRepository,

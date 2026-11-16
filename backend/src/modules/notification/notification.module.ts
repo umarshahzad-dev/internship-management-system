@@ -8,7 +8,7 @@ import { IEmailSender } from '../../application/ports/email-sender.port';
 import { IConfigProvider } from '../../application/ports/config-provider.port';
 import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service';
 import { NotificationController } from './notification.controller';
-import { NotificationService } from './notification.service';
+import { NotificationService } from '../../application/services/notification.service';
 import { AuthModule } from '../auth/auth.module';
 import { INotificationInboxRepository } from '../../application/ports/notification-inbox.repository.port';
 import { TypeOrmNotificationInboxRepository } from '../../infrastructure/repositories/typeorm-notification-inbox.repository';
@@ -21,7 +21,12 @@ import { TypeOrmNotificationInboxRepository } from '../../infrastructure/reposit
   ],
   controllers: [NotificationController],
   providers: [
-    NotificationService,
+    {
+      provide: NotificationService,
+      useFactory: (inboxRepository: INotificationInboxRepository) =>
+        new NotificationService(inboxRepository),
+      inject: [INotificationInboxRepository],
+    },
     { provide: INotificationInboxRepository, useClass: TypeOrmNotificationInboxRepository },
     {
       provide: IEmailSender,

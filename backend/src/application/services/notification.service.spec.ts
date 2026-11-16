@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { NotificationInboxRecord } from '../../application/ports/notification-inbox.repository.port';
+import { NotificationInboxRecord } from '../ports/notification-inbox.repository.port';
 import { NotificationService } from './notification.service';
 
 function createService(options: { notifications?: NotificationInboxRecord[] } = {}) {

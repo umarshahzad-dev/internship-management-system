@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
-import { NotificationService } from './notification.service';
+import { NotificationService } from '../../application/services/notification.service';
 
 @Controller('notifications')
 @UseGuards(AuthGuard)
