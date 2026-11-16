@@ -1,21 +1,14 @@
 import { useState } from 'react'
 import { DocumentTitle } from '../../../routes/pages'
 import {
-  PageHeader,
-  Panel,
-  DataToolbar,
-  Pagination,
-  EmptyState,
-  ErrorState,
-  LoadingState,
   DocumentPreviewModal,
 } from '../../../components/ui'
 import { useToast } from '../../../components/ui/useToast'
 import { EvaluationFinalizationModal } from '../components/EvaluationFinalizationModal'
 import { EvaluationRevisionModal } from '../components/EvaluationRevisionModal'
 import { ManualEvaluationModal } from '../components/ManualEvaluationModal'
-import { AcademicEvaluationQueueTable } from '../components/AcademicEvaluationQueueTable'
 import { AcademicEvaluationDetailView } from '../components/AcademicEvaluationDetailView'
+import { AcademicEvaluationsListView } from '../components/AcademicEvaluationsListView'
 import {
   useAcademicEvaluationActions,
   useAcademicEvaluationDocumentDownload,
@@ -169,59 +162,24 @@ export function AcademicEvaluationsPage() {
   return (
     <>
       <DocumentTitle title="Staj Defteri Değerlendirmeleri" />
-      <div className="space-y-6">
-        <PageHeader
-          title="Staj Defteri Değerlendirmeleri"
-          description="Tamamlanan stajların günlük defter raporlarını, işveren sicil fişi notlarını inceleyin ve kesin not verin."
-          backHref="/academic/dashboard"
-          backLabel="Çalışma alanına dön"
-        />
-
-        <Panel>
-          <div className="mt-2">
-            <DataToolbar
-              search={{
-                value: search,
-                onChange: (val) => {
-                  setSearch(val)
-                  setPage(1)
-                },
-                placeholder: 'Öğrenci adı, no veya firma ara…',
-              }}
-            />
-          </div>
-
-          {isLoading ? (
-            <LoadingState label="Değerlendirme kuyruğu yükleniyor…" />
-          ) : isError ? (
-            <ErrorState
-              title="Değerlendirmeler alınamadı"
-              message="Veri yüklenirken bir hata meydana geldi."
-              onRetry={() => void refetch()}
-            />
-          ) : data?.items.length === 0 ? (
-            <EmptyState
-              title="Değerlendirme bekleyen staj yok"
-              message="Şu anda komisyon incelemesi bekleyen staj defteri bulunmamaktadır."
-            />
-          ) : (
-            <div className="mt-4 space-y-4">
-              <AcademicEvaluationQueueTable
-                evaluations={data?.items ?? []}
-                onSelect={(internshipId) => {
-                  setSelectedInternshipId(internshipId)
-                  setExpandedLogs({ 0: true })
-                }}
-              />
-              <Pagination
-                page={page}
-                totalPages={totalPages}
-                onPageChange={setPage}
-              />
-            </div>
-          )}
-        </Panel>
-      </div>
+      <AcademicEvaluationsListView
+        data={data}
+        isLoading={isLoading}
+        isError={isError}
+        search={search}
+        page={page}
+        totalPages={totalPages}
+        onSearchChange={(value) => {
+          setSearch(value)
+          setPage(1)
+        }}
+        onRetry={() => void refetch()}
+        onPageChange={setPage}
+        onSelect={(internshipId) => {
+          setSelectedInternshipId(internshipId)
+          setExpandedLogs({ 0: true })
+        }}
+      />
     </>
   )
 }
