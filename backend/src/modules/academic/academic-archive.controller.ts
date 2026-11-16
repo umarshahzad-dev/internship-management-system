@@ -5,13 +5,19 @@ import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { AcademicService } from './academic.service';
+import { AcademicArchiveExcelService } from './academic-archive-excel.service';
+import { AcademicArchiveZipService } from './academic-archive-zip.service';
 import { getAcademicDepartmentId } from './academic-request-context';
 
 @Controller('academic')
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(UserRole.ACADEMIC)
 export class AcademicArchiveController {
-  constructor(private readonly academicService: AcademicService) {}
+  constructor(
+    private readonly academicService: AcademicService,
+    private readonly archiveExcelService: AcademicArchiveExcelService,
+    private readonly archiveZipService: AcademicArchiveZipService,
+  ) {}
 
   @Get('archive')
   async listArchive(
@@ -41,7 +47,7 @@ export class AcademicArchiveController {
     @Query('termId') termId?: string,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    const { buffer, filename } = await this.academicService.exportArchiveExcel(
+    const { buffer, filename } = await this.archiveExcelService.exportArchiveExcel(
       departmentId,
       { search, result, termId },
     );
@@ -63,7 +69,7 @@ export class AcademicArchiveController {
     @Query('termId') termId?: string,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    const { stream, filename } = await this.academicService.exportArchiveBulkZip(
+    const { stream, filename } = await this.archiveZipService.exportArchiveBulkZip(
       departmentId,
       { search, result, termId },
     );
@@ -82,7 +88,7 @@ export class AcademicArchiveController {
     @Res() res: Response,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    const { stream, filename } = await this.academicService.exportInternshipZip(
+    const { stream, filename } = await this.archiveZipService.exportInternshipZip(
       id,
       departmentId,
     );
