@@ -1,12 +1,10 @@
 import {
   Body,
   Controller,
-  Get,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
-  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -15,15 +13,12 @@ import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { CreateDraftInternshipUseCase } from '../../application/use-cases/internship/create-draft-internship.use-case';
-import { ListInternshipsUseCase } from '../../application/use-cases/internship/list-internships.use-case';
-import { GetInternshipUseCase } from '../../application/use-cases/internship/get-internship.use-case';
 import { UpdateDraftInternshipUseCase } from '../../application/use-cases/internship/update-draft-internship.use-case';
 import { SubmitInternshipUseCase } from '../../application/use-cases/internship/submit-internship.use-case';
 import { WithdrawInternshipUseCase } from '../../application/use-cases/internship/withdraw-internship.use-case';
 import { ApproveInternshipUseCase } from '../../application/use-cases/internship/approve-internship.use-case';
 import { RejectInternshipUseCase } from '../../application/use-cases/internship/reject-internship.use-case';
 import { RequestRevisionInternshipUseCase } from '../../application/use-cases/internship/request-revision-internship.use-case';
-import { GetInternshipHistoryUseCase } from '../../application/use-cases/internship/get-internship-history.use-case';
 import { CompleteInternshipUseCase } from '../../application/use-cases/internship/complete-internship.use-case';
 import { FinalizeInternshipUseCase } from '../../application/use-cases/internship/finalize-internship.use-case';
 import { CreateDraftInternshipDto } from './dto/create-draft-internship.dto';
@@ -31,58 +26,22 @@ import { UpdateDraftInternshipDto } from './dto/update-draft-internship.dto';
 import { RejectInternshipDto } from './dto/reject-internship.dto';
 import { RequestRevisionInternshipDto } from './dto/request-revision-internship.dto';
 import { UserRole } from '../../domain/value-objects/role.vo';
-import { DomainException } from '../../common/exceptions/domain.exception';
-import { paginate } from '../../common/pagination/paginate';
+import { getInternshipDepartmentId } from './internship-request-context';
 
 @Controller('internships')
 @UseGuards(AuthGuard)
 export class InternshipController {
   constructor(
     private readonly createDraftInternshipUseCase: CreateDraftInternshipUseCase,
-    private readonly listInternshipsUseCase: ListInternshipsUseCase,
-    private readonly getInternshipUseCase: GetInternshipUseCase,
     private readonly updateDraftInternshipUseCase: UpdateDraftInternshipUseCase,
     private readonly submitInternshipUseCase: SubmitInternshipUseCase,
     private readonly withdrawInternshipUseCase: WithdrawInternshipUseCase,
     private readonly approveInternshipUseCase: ApproveInternshipUseCase,
     private readonly rejectInternshipUseCase: RejectInternshipUseCase,
     private readonly requestRevisionInternshipUseCase: RequestRevisionInternshipUseCase,
-    private readonly getInternshipHistoryUseCase: GetInternshipHistoryUseCase,
     private readonly completeInternshipUseCase: CompleteInternshipUseCase,
     private readonly finalizeInternshipUseCase: FinalizeInternshipUseCase,
   ) {}
-
-  private getDepartmentId(req: AuthenticatedRequest): string {
-    if (req.user?.role === UserRole.ADMIN) {
-      const dept = req.headers['x-department-id'];
-      if (!dept) {
-        throw new DomainException(
-          'VALIDATION_ERROR',
-          'X-Department-Id header is required for admin',
-          400,
-        );
-      }
-      return dept as string;
-    }
-    if (!req.user?.departmentId) {
-      throw new DomainException('FORBIDDEN', 'User has no department', 403);
-    }
-    return req.user.departmentId;
-  }
-
-  @Get()
-  @Roles(UserRole.STUDENT, UserRole.ACADEMIC)
-  @UseGuards(RolesGuard)
-  async list(@Req() req: AuthenticatedRequest, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
-    const role = req.user!.role;
-    const userId = req.user!.id;
-    const departmentId =
-      role === UserRole.STUDENT
-        ? req.user!.departmentId
-        : this.getDepartmentId(req);
-
-    return paginate(await this.listInternshipsUseCase.execute({ role, userId, departmentId }), page, pageSize);
-  }
 
   @Post()
   @Roles(UserRole.STUDENT)
@@ -91,28 +50,13 @@ export class InternshipController {
     @Req() req: AuthenticatedRequest,
     @Body() dto: CreateDraftInternshipDto,
   ) {
-    const departmentId = this.getDepartmentId(req);
+    const departmentId = getInternshipDepartmentId(req);
     return this.createDraftInternshipUseCase.execute({
       studentId: req.user!.id,
       departmentId,
       companyId: dto.companyId,
       startDate: new Date(dto.startDate),
       endDate: new Date(dto.endDate),
-    });
-  }
-
-  @Get(':id')
-  @Roles(UserRole.STUDENT, UserRole.ACADEMIC)
-  @UseGuards(RolesGuard)
-  async getById(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Req() req: AuthenticatedRequest,
-  ) {
-    return this.getInternshipUseCase.execute({
-      internshipId: id,
-      currentUserId: req.user!.id,
-      currentUserRole: req.user!.role,
-      currentUserDepartmentId: req.user!.departmentId,
     });
   }
 
@@ -219,28 +163,13 @@ export class InternshipController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Req() req: AuthenticatedRequest,
   ) {
-    const departmentId = this.getDepartmentId(req);
+    const departmentId = getInternshipDepartmentId(req);
     await this.finalizeInternshipUseCase.execute({
       internshipId: id,
       userId: req.user!.id,
       departmentId,
     });
     return { success: true };
-  }
-
-  @Get(':id/history')
-  @Roles(UserRole.STUDENT, UserRole.ACADEMIC)
-  @UseGuards(RolesGuard)
-  async history(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Req() req: AuthenticatedRequest,
-  ) {
-    return this.getInternshipHistoryUseCase.execute({
-      internshipId: id,
-      currentUserId: req.user!.id,
-      currentUserRole: req.user!.role,
-      currentUserDepartmentId: req.user!.departmentId,
-    });
   }
 
 }

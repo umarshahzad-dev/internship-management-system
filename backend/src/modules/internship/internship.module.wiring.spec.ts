@@ -16,10 +16,14 @@ import { CompleteInternshipUseCase } from '../../application/use-cases/internshi
 import { GenerateApplicationFormUseCase } from '../../application/use-cases/internship/generate-application-form.use-case'
 import { GenerateSicilFisiUseCase } from '../../application/use-cases/internship/generate-sicil-fisi.use-case'
 import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/generate-zorunlu-staj-belgesi.use-case'
+import { ListInternshipsUseCase } from '../../application/use-cases/internship/list-internships.use-case'
+import { GetInternshipUseCase } from '../../application/use-cases/internship/get-internship.use-case'
+import { GetInternshipHistoryUseCase } from '../../application/use-cases/internship/get-internship-history.use-case'
 import { DownloadApplicationDocumentUseCase } from '../../application/use-cases/application-document/download-application-document.use-case'
 import { TypeOrmInternshipCompletionPersistence } from '../../infrastructure/repositories/typeorm-internship-completion-persistence'
 import { InternshipModule } from './internship.module'
 import { InternshipDocumentsController } from './internship-documents.controller'
+import { InternshipQueryController } from './internship-query.controller'
 
 interface ModuleProviderBinding {
   provide?: unknown
@@ -36,6 +40,17 @@ describe('InternshipModule runtime wiring', () => {
       GenerateZorunluStajBelgesiUseCase,
       GenerateSicilFisiUseCase,
       DownloadApplicationDocumentUseCase,
+    ])
+  })
+
+  it('registers the internship query controller with its use-case dependencies', () => {
+    const controllers = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, InternshipModule) as
+      unknown[]
+    expect(controllers).toContain(InternshipQueryController)
+    expect(Reflect.getMetadata('design:paramtypes', InternshipQueryController)).toEqual([
+      ListInternshipsUseCase,
+      GetInternshipUseCase,
+      GetInternshipHistoryUseCase,
     ])
   })
 

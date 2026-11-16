@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ROLES_KEY } from './user/decorators/roles.decorator';
 import { UserRole } from '../domain/value-objects/role.vo';
 import { InternshipController } from './internship/internship.controller';
+import { InternshipQueryController } from './internship/internship-query.controller';
 import { InternshipDocumentsController } from './internship/internship-documents.controller';
 import { StudentPdfController } from './student/student-pdf.controller';
 import { ApplicationDocumentController } from './application-document/application-document.controller';
@@ -26,15 +27,15 @@ function classRolesFor(controller: object): UserRole[] {
 
 describe('Priority 0/1 authorization contract', () => {
   it('restricts internship records and review data to Student and Academic roles', () => {
-    expect(rolesFor(InternshipController.prototype, 'list')).toEqual([
+    expect(rolesFor(InternshipQueryController.prototype, 'list')).toEqual([
       UserRole.STUDENT,
       UserRole.ACADEMIC,
     ]);
-    expect(rolesFor(InternshipController.prototype, 'getById')).toEqual([
+    expect(rolesFor(InternshipQueryController.prototype, 'getById')).toEqual([
       UserRole.STUDENT,
       UserRole.ACADEMIC,
     ]);
-    expect(rolesFor(InternshipController.prototype, 'history')).toEqual([
+    expect(rolesFor(InternshipQueryController.prototype, 'history')).toEqual([
       UserRole.STUDENT,
       UserRole.ACADEMIC,
     ]);

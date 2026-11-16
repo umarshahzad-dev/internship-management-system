@@ -4,6 +4,7 @@ import { AuthModule } from '../auth/auth.module';
 import { CompanyModule } from '../company/company.module';
 import { DocumentTypeModule } from '../document-type/document-type.module';
 import { InternshipController } from './internship.controller';
+import { InternshipQueryController } from './internship-query.controller';
 import { InternshipDocumentsController } from './internship-documents.controller';
 import { PublicInternshipController } from './public-internship.controller';
 import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
@@ -88,7 +89,7 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
       EmployerEvaluationEntity,
     ]),
   ],
-  controllers: [InternshipController, InternshipDocumentsController, PublicInternshipController],
+  controllers: [InternshipController, InternshipQueryController, InternshipDocumentsController, PublicInternshipController],
   providers: [
     { provide: IQrCodeGenerator, useClass: QrCodeService },
     { provide: ILocalFileReader, useClass: NodeLocalFileReader },
