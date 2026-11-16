@@ -4,7 +4,7 @@ import { IStudentApplicationDraftRepository } from '../../application/ports/stud
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { WorkingDaysCalculator } from '../../application/services/working-days.calculator';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
-import { CreateDraftInternshipDto, UpdateDraftInternshipDto } from './dto/student.dto';
+import { CreateDraftInternshipDto, NewCompanyDto, UpdateDraftInternshipDto } from './dto/student.dto';
 import { ACTIVE_STATUSES } from './student-active-statuses';
 
 @Injectable()
@@ -31,23 +31,7 @@ export class StudentApplicationDraftService {
 
     let companyId = dto.companyId;
     if (!companyId && dto.newCompany) {
-      let company = await this.applicationDraftRepository.findCompanyByTaxNumber(dto.newCompany.taxNumber);
-      if (!company) {
-        company = this.applicationDraftRepository.createCompany({
-          name: dto.newCompany.name,
-          taxNumber: dto.newCompany.taxNumber,
-          sgkNumber: dto.newCompany.sgkNumber || null,
-          city: dto.newCompany.city,
-          address: dto.newCompany.address,
-          industry: dto.newCompany.industry,
-          contactPhone: dto.newCompany.phone || null,
-          contactEmail: dto.newCompany.contactEmail,
-          website: dto.newCompany.website || null,
-          isVerified: false,
-          createdByStudentId: studentId,
-        });
-        await this.applicationDraftRepository.saveCompany(company);
-      }
+      const company = await this.findOrCreateCompany(studentId, dto.newCompany);
       companyId = company.id;
     }
 
@@ -137,23 +121,7 @@ export class StudentApplicationDraftService {
     }
 
     if (dto.newCompany) {
-      let company = await this.applicationDraftRepository.findCompanyByTaxNumber(dto.newCompany.taxNumber);
-      if (!company) {
-        company = this.applicationDraftRepository.createCompany({
-          name: dto.newCompany.name,
-          taxNumber: dto.newCompany.taxNumber,
-          sgkNumber: dto.newCompany.sgkNumber || null,
-          city: dto.newCompany.city,
-          address: dto.newCompany.address,
-          industry: dto.newCompany.industry,
-          contactPhone: dto.newCompany.phone || null,
-          contactEmail: dto.newCompany.contactEmail,
-          website: dto.newCompany.website || null,
-          isVerified: false,
-          createdByStudentId: studentId,
-        });
-        await this.applicationDraftRepository.saveCompany(company);
-      }
+      const company = await this.findOrCreateCompany(studentId, dto.newCompany);
       internship.companyId = company.id;
     } else if (dto.companyId) {
       internship.companyId = dto.companyId;
@@ -224,5 +192,26 @@ export class StudentApplicationDraftService {
 
     await this.applicationDraftRepository.saveInternship(internship);
     return internship.id;
+  }
+
+  private async findOrCreateCompany(studentId: string, input: NewCompanyDto): Promise<{ id: string }> {
+    let company = await this.applicationDraftRepository.findCompanyByTaxNumber(input.taxNumber);
+    if (!company) {
+      company = this.applicationDraftRepository.createCompany({
+        name: input.name,
+        taxNumber: input.taxNumber,
+        sgkNumber: input.sgkNumber || null,
+        city: input.city,
+        address: input.address,
+        industry: input.industry,
+        contactPhone: input.phone || null,
+        contactEmail: input.contactEmail,
+        website: input.website || null,
+        isVerified: false,
+        createdByStudentId: studentId,
+      });
+      await this.applicationDraftRepository.saveCompany(company);
+    }
+    return company;
   }
 }

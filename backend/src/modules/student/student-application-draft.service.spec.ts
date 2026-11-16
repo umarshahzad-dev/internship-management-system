@@ -1,0 +1,121 @@
+import { describe, expect, it, vi } from 'vitest';
+import { InternshipStatus } from '../../domain/enums/internship-status.enum';
+import { WorkingDaysCalculator } from '../../application/services/working-days.calculator';
+import { IStudentApplicationDraftRepository } from '../../application/ports/student-application-draft-repository.port';
+import { CreateDraftInternshipDto, NewCompanyDto, UpdateDraftInternshipDto } from './dto/student.dto';
+import { StudentApplicationDraftService } from './student-application-draft.service';
+
+const studentId = 'student-1';
+const departmentId = 'department-1';
+const companyInput: NewCompanyDto = {
+  name: 'Example Company',
+  taxNumber: '1234567890',
+  sgkNumber: '',
+  city: 'Konya',
+  address: 'Example address',
+  industry: 'Software',
+  phone: '',
+  website: '',
+  contactEmail: 'contact@example.test',
+};
+const expectedCompany = {
+  name: companyInput.name,
+  taxNumber: companyInput.taxNumber,
+  sgkNumber: null,
+  city: companyInput.city,
+  address: companyInput.address,
+  industry: companyInput.industry,
+  contactPhone: null,
+  contactEmail: companyInput.contactEmail,
+  website: null,
+  isVerified: false,
+  createdByStudentId: studentId,
+};
+
+function makeRepository() {
+  const repository = {
+    findActiveInternship: vi.fn().mockResolvedValue(null),
+    findStudent: vi.fn().mockResolvedValue({ id: studentId, departmentId }),
+    findInternship: vi.fn(),
+    findCompanyByTaxNumber: vi.fn().mockResolvedValue(null),
+    createCompany: vi.fn().mockReturnValue({ id: 'company-new' }),
+    saveCompany: vi.fn().mockResolvedValue(undefined),
+    findHolidays: vi.fn().mockResolvedValue([]),
+    findDepartmentRules: vi.fn().mockResolvedValue({ minInternshipDays: 20, maxInternshipDays: 60 }),
+    countDailyLogsOutsideDateRange: vi.fn().mockResolvedValue(0),
+    createInternship: vi.fn((data) => ({ id: 'internship-new', ...data })),
+    saveInternship: vi.fn(async (internship) => internship),
+  };
+  return repository as unknown as IStudentApplicationDraftRepository & typeof repository;
+}
+
+describe('StudentApplicationDraftService', () => {
+  it('reuses a company with the same tax number without saving a duplicate', async () => {
+    const repository = makeRepository();
+    repository.findCompanyByTaxNumber.mockResolvedValue({ id: 'company-existing' });
+    const service = new StudentApplicationDraftService(repository, new WorkingDaysCalculator());
+
+    await expect(service.createDraft(studentId, { newCompany: companyInput })).resolves.toBe(
+      'internship-new',
+    );
+
+    expect(repository.createCompany).not.toHaveBeenCalled();
+    expect(repository.saveCompany).not.toHaveBeenCalled();
+    expect(repository.createInternship).toHaveBeenCalledWith(
+      expect.objectContaining({ companyId: 'company-existing' }),
+    );
+  });
+
+  it('creates a company from a new-company draft with the existing normalized fields', async () => {
+    const repository = makeRepository();
+    const service = new StudentApplicationDraftService(repository, new WorkingDaysCalculator());
+    const dto: CreateDraftInternshipDto = {
+      newCompany: companyInput,
+      startDate: '2030-01-01',
+      endDate: '2030-02-10',
+    };
+
+    await expect(service.createDraft(studentId, dto)).resolves.toBe('internship-new');
+
+    expect(repository.findCompanyByTaxNumber).toHaveBeenCalledWith(companyInput.taxNumber);
+    expect(repository.createCompany).toHaveBeenCalledWith(expectedCompany);
+    expect(repository.saveCompany).toHaveBeenCalledWith({ id: 'company-new' });
+    expect(repository.saveCompany.mock.invocationCallOrder[0]).toBeLessThan(
+      repository.createInternship.mock.invocationCallOrder[0],
+    );
+    expect(repository.createInternship).toHaveBeenCalledWith(
+      expect.objectContaining({ companyId: 'company-new', status: InternshipStatus.DRAFT }),
+    );
+  });
+
+  it('uses the same new-company mapping when updating a draft', async () => {
+    const repository = makeRepository();
+    const internship = {
+      id: 'internship-existing',
+      departmentId,
+      studentId,
+      companyId: 'company-old',
+      status: InternshipStatus.DRAFT,
+      startDate: new Date('2030-01-01T00:00:00.000Z'),
+      endDate: new Date('2030-02-10T00:00:00.000Z'),
+      isRemote: false,
+      isPaidInternship: true,
+      scope: [],
+      scopeOtherNote: null,
+      supervisor: null,
+      locked: false,
+    };
+    repository.findInternship = vi.fn().mockResolvedValue(internship);
+    const service = new StudentApplicationDraftService(repository, new WorkingDaysCalculator());
+    const dto: UpdateDraftInternshipDto = { newCompany: companyInput };
+
+    await expect(service.updateDraft(internship.id, studentId, dto)).resolves.toBe(internship.id);
+
+    expect(repository.createCompany).toHaveBeenCalledWith(expectedCompany);
+    expect(repository.saveCompany).toHaveBeenCalledWith({ id: 'company-new' });
+    expect(repository.saveCompany.mock.invocationCallOrder[0]).toBeLessThan(
+      repository.saveInternship.mock.invocationCallOrder[0],
+    );
+    expect(internship.companyId).toBe('company-new');
+  });
+});
