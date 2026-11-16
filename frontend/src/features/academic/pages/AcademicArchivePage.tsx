@@ -1,23 +1,17 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Archive, FileSpreadsheet, FolderArchive } from 'lucide-react'
-import { useToast, Button, Panel } from '../../../components/ui'
-import { downloadBlob } from '../../../lib/download-blob'
+import { Button, Panel } from '../../../components/ui'
 import { AcademicArchiveDetailModal } from '../components/AcademicArchiveDetailModal'
 import { AcademicArchiveFilters } from '../components/AcademicArchiveFilters'
 import { AcademicArchiveTable } from '../components/AcademicArchiveTable'
 import { buildArchiveFilterParams } from '../model/archive-filters'
 import type { ArchiveResultFilter } from '../model/archive-filters'
-import {
-  downloadArchiveDocument,
-  exportAcademicArchiveExcel,
-  exportAcademicArchiveZip,
-  fetchAcademicArchive,
-} from '../api'
+import { fetchAcademicArchive } from '../api'
 import type { AcademicArchiveItem, ArchiveResponse } from '../api'
+import { useAcademicArchiveDownloads } from '../hooks/useAcademicArchiveDownloads'
 
 export function AcademicArchivePage() {
-  const { addToast } = useToast()
   const [search, setSearch] = useState('')
   const [resultFilter, setResultFilter] = useState<ArchiveResultFilter>('ALL')
   const [termFilter, setTermFilter] = useState('')
@@ -25,7 +19,7 @@ export function AcademicArchivePage() {
   const pageSize = 15
 
   const [selectedDetail, setSelectedDetail] = useState<AcademicArchiveItem | null>(null)
-  const [isExporting, setIsExporting] = useState(false)
+  const downloads = useAcademicArchiveDownloads({ search, result: resultFilter, termId: termFilter })
 
   // Query archive list
   const { data, isLoading } = useQuery<ArchiveResponse>({
@@ -45,56 +39,6 @@ export function AcademicArchivePage() {
   const items = data?.items || []
   const total = data?.total || 0
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
-
-  // Download individual doc
-  const handleDownloadDoc = async (url: string, filename: string) => {
-    try {
-      const data = await downloadArchiveDocument(url)
-      downloadBlob(data, filename)
-    } catch {
-      addToast({ variant: 'error', title: 'Belge indirilemedi.' })
-    }
-  }
-
-  // Export Excel
-  const handleExportExcel = async () => {
-    try {
-      setIsExporting(true)
-      const data = await exportAcademicArchiveExcel(
-        buildArchiveFilterParams({
-          search,
-          result: resultFilter,
-          termId: termFilter,
-        }),
-      )
-      downloadBlob(data, `staj-arsivi-${new Date().toISOString().slice(0, 10)}.xlsx`)
-      addToast({ variant: 'success', title: 'Özet rapor başarıyla indirildi.' })
-    } catch {
-      addToast({ variant: 'error', title: 'Excel raporu oluşturulamadı.' })
-    } finally {
-      setIsExporting(false)
-    }
-  }
-
-  // Export Bulk ZIP
-  const handleExportBulkZip = async () => {
-    try {
-      setIsExporting(true)
-      const data = await exportAcademicArchiveZip(
-        buildArchiveFilterParams({
-          search,
-          result: resultFilter,
-          termId: termFilter,
-        }),
-      )
-      downloadBlob(data, `toplu-staj-arsivi-${new Date().toISOString().slice(0, 10)}.zip`)
-      addToast({ variant: 'success', title: 'Toplu arşiv dosyası başarıyla indirildi.' })
-    } catch {
-      addToast({ variant: 'error', title: 'Toplu arşiv dosyası oluşturulamadı.' })
-    } finally {
-      setIsExporting(false)
-    }
-  }
 
   return (
     <div className="space-y-6 pb-12">
@@ -120,8 +64,8 @@ export function AcademicArchivePage() {
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
-            onClick={handleExportExcel}
-            disabled={isExporting || total === 0}
+            onClick={() => void downloads.exportExcel()}
+            disabled={downloads.isExporting || total === 0}
             className="flex items-center gap-1.5 border-gray-300 text-xs text-navy hover:bg-gray-50"
           >
             <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
@@ -130,8 +74,8 @@ export function AcademicArchivePage() {
 
           <Button
             variant="secondary"
-            onClick={handleExportBulkZip}
-            disabled={isExporting || total === 0}
+            onClick={() => void downloads.exportBulkZip()}
+            disabled={downloads.isExporting || total === 0}
             className="flex items-center gap-1.5 text-xs text-navy"
           >
             <FolderArchive className="h-4 w-4 text-navy" />
@@ -179,7 +123,7 @@ export function AcademicArchivePage() {
           <AcademicArchiveTable
             items={items}
             onSelectDetail={setSelectedDetail}
-            onDownloadDocument={(url, filename) => void handleDownloadDoc(url, filename)}
+            onDownloadDocument={(url, filename) => void downloads.downloadDocument(url, filename)}
           />
         )}
 
@@ -220,7 +164,7 @@ export function AcademicArchivePage() {
       <AcademicArchiveDetailModal
         item={selectedDetail}
         onClose={() => setSelectedDetail(null)}
-        onDownloadDocument={(url, filename) => void handleDownloadDoc(url, filename)}
+        onDownloadDocument={(url, filename) => void downloads.downloadDocument(url, filename)}
       />
     </div>
   )
