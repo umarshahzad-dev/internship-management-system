@@ -410,6 +410,32 @@ describe('Academic Integration Tests (Full Flow)', () => {
     expect(body.status).toBe(computerInternshipStatus);
   });
 
+  it('4g. Evaluation mutations reject authenticated requests without CSRF tokens', async () => {
+    expect(computerInternshipId).toBeTruthy();
+
+    const linkResponse = await fetch(
+      `${BASE_URL}/api/v1/academic/evaluations/${computerInternshipId}/resend-employer-link`,
+      {
+        method: 'POST',
+        headers: { Cookie: academicCookies },
+      },
+    );
+    expect(linkResponse.status).toBe(403);
+
+    const manualResponse = await fetch(
+      `${BASE_URL}/api/v1/academic/evaluations/${computerInternshipId}/manual-evaluation`,
+      {
+        method: 'POST',
+        headers: {
+          Cookie: academicCookies,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({}),
+      },
+    );
+    expect(manualResponse.status).toBe(403);
+  });
+
   it('5. POST manual-evaluation -> creates row + stores PDF', async () => {
     // If we have an internship to evaluate
     if (computerInternshipId) {
