@@ -18,21 +18,29 @@ import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
-import { StudentService } from './student.service';
+import { StudentLogbookQueryService } from './student-logbook-query.service';
+import { StudentDailyLogMaintenanceService } from './student-daily-log-maintenance.service';
+import { StudentLogbookSubmissionService } from './student-logbook-submission.service';
+import { StudentEmployerLinkService } from './student-employer-link.service';
 import { CreateDailyLogDto, UpdateDailyLogDto } from './dto/student.dto';
 
 @Controller('student')
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(UserRole.STUDENT)
 export class StudentLogbookController {
-  constructor(private readonly studentService: StudentService) {}
+  constructor(
+    private readonly studentLogbookQueryService: StudentLogbookQueryService,
+    private readonly studentDailyLogMaintenanceService: StudentDailyLogMaintenanceService,
+    private readonly studentLogbookSubmissionService: StudentLogbookSubmissionService,
+    private readonly studentEmployerLinkService: StudentEmployerLinkService,
+  ) {}
 
   @Get('internships/:id/daily-logs')
   async getDailyLogs(
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return this.studentService.getDailyLogs(id, req.user!.id);
+    return this.studentLogbookQueryService.getDailyLogs(id, req.user!.id);
   }
 
   @Post('internships/:id/daily-logs')
@@ -44,7 +52,7 @@ export class StudentLogbookController {
     @Body() dto: CreateDailyLogDto,
     @UploadedFile() file?: Express.Multer.File,
   ) {
-    return this.studentService.createDailyLog(id, req.user!.id, dto, file);
+    return this.studentDailyLogMaintenanceService.createDailyLog(id, req.user!.id, dto, file);
   }
 
   @Patch('daily-logs/:id')
@@ -56,7 +64,7 @@ export class StudentLogbookController {
     @Body() dto: UpdateDailyLogDto,
     @UploadedFile() file?: Express.Multer.File,
   ) {
-    return this.studentService.updateDailyLog(id, req.user!.id, dto, file);
+    return this.studentDailyLogMaintenanceService.updateDailyLog(id, req.user!.id, dto, file);
   }
 
   @Delete('daily-logs/:id')
@@ -65,7 +73,7 @@ export class StudentLogbookController {
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return this.studentService.deleteDailyLog(id, req.user!.id);
+    return this.studentDailyLogMaintenanceService.deleteDailyLog(id, req.user!.id);
   }
 
   @Post('internships/:id/submit-logbook')
@@ -74,7 +82,7 @@ export class StudentLogbookController {
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return this.studentService.submitLogbook(id, req.user!.id);
+    return this.studentLogbookSubmissionService.submitLogbook(id, req.user!.id);
   }
 
   @Post('internships/:id/resend-employer-link')
@@ -83,6 +91,6 @@ export class StudentLogbookController {
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return this.studentService.resendEmployerLink(id, req.user!.id);
+    return this.studentEmployerLinkService.resendEmployerLink(id, req.user!.id);
   }
 }
