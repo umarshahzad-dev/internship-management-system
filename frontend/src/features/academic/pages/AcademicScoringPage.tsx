@@ -1,18 +1,14 @@
-import { useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { Button, ErrorState, Input, LoadingState, PageHeader, Panel } from '../../../components/ui'
-import { invalidateDomainQueries } from '../../../lib/mutation-invalidation'
-import { queryClient } from '../../../lib/query-client'
-import { queryKeys } from '../../../lib/query-keys'
 import { DocumentTitle } from '../../../routes/pages'
 import { useEmployerEvaluation, useInternship } from '../../internships'
-import { fetchInternshipGrade, submitAcademicScore } from '../api/scoring'
+import { fetchInternshipGrade } from '../api/scoring'
+import { useAcademicScoringActions } from '../hooks/useAcademicScoringActions'
 
 export function AcademicScoringPage() {
   const { internshipId = '' } = useParams<{ internshipId: string }>()
-  const [logQuality, setLogQuality] = useState('')
-  const [reportQuality, setReportQuality] = useState('')
+  const scoring = useAcademicScoringActions(internshipId)
   const internship = useInternship(internshipId)
   const evaluation = useEmployerEvaluation(
     internshipId,
@@ -22,15 +18,6 @@ export function AcademicScoringPage() {
     queryKey: ['grades', internshipId],
     queryFn: () => fetchInternshipGrade(internshipId),
     enabled: Boolean(internshipId),
-  })
-  const mutation = useMutation({
-    mutationFn: () =>
-      submitAcademicScore(internshipId, Number(logQuality), Number(reportQuality)),
-    onSuccess: () =>
-      invalidateDomainQueries(queryClient, [
-        queryKeys.internships.detail(internshipId),
-        ['grades', internshipId],
-      ]),
   })
   const ready = internship.data?.status === 'EVALUATION' && Boolean(evaluation.data)
 
@@ -76,19 +63,19 @@ export function AcademicScoringPage() {
                 type="number"
                 min={0}
                 max={100}
-                value={logQuality}
-                onChange={(event) => setLogQuality(event.target.value)}
+                value={scoring.logQuality}
+                onChange={(event) => scoring.setLogQuality(event.target.value)}
               />
               <Input
                 label="Rapor puanı"
                 type="number"
                 min={0}
                 max={100}
-                value={reportQuality}
-                onChange={(event) => setReportQuality(event.target.value)}
+                value={scoring.reportQuality}
+                onChange={(event) => scoring.setReportQuality(event.target.value)}
               />
             </div>
-            {mutation.isError || grade.isError ? (
+            {scoring.mutation.isError || grade.isError ? (
               <ErrorState
                 title="Puan işlemi tamamlanamadı"
                 message="Kayıtları kontrol edip tekrar deneyin."
@@ -96,9 +83,9 @@ export function AcademicScoringPage() {
             ) : null}
             <Button
               className="mt-5"
-              loading={mutation.isPending}
-              disabled={!logQuality || !reportQuality}
-              onClick={() => void mutation.mutateAsync()}
+              loading={scoring.mutation.isPending}
+              disabled={!scoring.logQuality || !scoring.reportQuality}
+              onClick={() => void scoring.mutation.mutateAsync()}
             >
               Puanı kaydet
             </Button>

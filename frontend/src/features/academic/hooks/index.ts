@@ -4,5 +4,6 @@ export { useAcademicEvaluationDetail, useAcademicEvaluations } from './useAcadem
 export { useAcademicEvaluationActions } from './useAcademicEvaluationActions'
 export { useAcademicApplicationActions } from './useAcademicApplicationActions'
 export { useAcademicDocumentTypeActions } from './useAcademicDocumentTypeActions'
+export { useAcademicScoringActions } from './useAcademicScoringActions'
 export { useAcademicCompanies } from './useAcademicCompanies'
 export { useAcademicStudentHistory, useAcademicStudents } from './useAcademicStudents'
