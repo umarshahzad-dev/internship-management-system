@@ -17,8 +17,11 @@ import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
-import { StudentService } from './student.service';
 import { StudentApplicationDocumentService } from './student-application-document.service';
+import { StudentApplicationDraftService } from './student-application-draft.service';
+import { StudentInternshipQueryService } from './student-internship-query.service';
+import { StudentInternshipSubmissionService } from './student-internship-submission.service';
+import { StudentInternshipWithdrawalService } from './student-internship-withdrawal.service';
 import { CreateDraftInternshipDto, UpdateDraftInternshipDto } from './dto/student.dto';
 
 @Controller('student')
@@ -26,8 +29,11 @@ import { CreateDraftInternshipDto, UpdateDraftInternshipDto } from './dto/studen
 @Roles(UserRole.STUDENT)
 export class StudentApplicationsController {
   constructor(
-    private readonly studentService: StudentService,
     private readonly applicationDocumentService: StudentApplicationDocumentService,
+    private readonly applicationDraftService: StudentApplicationDraftService,
+    private readonly internshipQueryService: StudentInternshipQueryService,
+    private readonly internshipSubmissionService: StudentInternshipSubmissionService,
+    private readonly internshipWithdrawalService: StudentInternshipWithdrawalService,
   ) {}
 
   @Post('internships/draft')
@@ -36,7 +42,8 @@ export class StudentApplicationsController {
     @Req() req: AuthenticatedRequest,
     @Body() dto: CreateDraftInternshipDto,
   ) {
-    return this.studentService.createDraft(req.user!.id, dto);
+    const internshipId = await this.applicationDraftService.createDraft(req.user!.id, dto);
+    return this.internshipQueryService.getInternshipDetail(internshipId, req.user!.id);
   }
 
   @Patch('internships/:id/draft')
@@ -46,7 +53,8 @@ export class StudentApplicationsController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: UpdateDraftInternshipDto,
   ) {
-    return this.studentService.updateDraft(id, req.user!.id, dto);
+    const internshipId = await this.applicationDraftService.updateDraft(id, req.user!.id, dto);
+    return this.internshipQueryService.getInternshipDetail(internshipId, req.user!.id);
   }
 
   @Post('internships/:id/documents')
@@ -82,7 +90,8 @@ export class StudentApplicationsController {
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return this.studentService.submitInternship(id, req.user!.id);
+    await this.internshipSubmissionService.submitInternship(id, req.user!.id);
+    return this.internshipQueryService.getInternshipDetail(id, req.user!.id);
   }
 
   @Post('internships/:id/withdraw')
@@ -91,6 +100,6 @@ export class StudentApplicationsController {
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return this.studentService.withdrawInternship(id, req.user!.id);
+    return this.internshipWithdrawalService.withdrawInternship(id, req.user!.id);
   }
 }
