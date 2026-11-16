@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
 import {
   Badge,
   DataToolbar,
@@ -16,53 +15,13 @@ import {
 import { queryKeys } from '../../../lib/query-keys'
 import { DocumentTitle } from '../../../routes/pages'
 import { useTableUrlState } from '../../shared'
-import { fetchSgkDocument, fetchSgkRows, updateSgkStatus, uploadSgkDocument } from '../api/sgk'
+import { fetchSgkRows } from '../api/sgk'
 import { getSgkStatusOptions, resolveSgkRowStatus } from '../model/status'
+import { useSgkActions } from '../hooks/useSgkActions'
 
 export function SgkPage() {
   const query = useQuery({ queryKey: queryKeys.sgk.all, queryFn: fetchSgkRows })
-  const [rowStatuses, setRowStatuses] = useState<Record<string, string>>({})
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
-
-  async function updateStatus(id: string, nextStatus: string) {
-    try {
-      await updateSgkStatus(id, nextStatus)
-      setRowStatuses((current) => ({ ...current, [id]: nextStatus }))
-      setMessage('SGK durumu güncellendi.')
-      setError('')
-      await query.refetch()
-    } catch (cause) {
-      setError((cause as { message?: string }).message ?? 'SGK durumu güncellenemedi.')
-    }
-  }
-
-  async function uploadDocument(id: string, file: File) {
-    try {
-      const data = new FormData()
-      data.append('file', file)
-      await uploadSgkDocument(id, data)
-      setMessage('SGK belgesi yüklendi.')
-      setError('')
-      await query.refetch()
-    } catch (cause) {
-      setError((cause as { message?: string }).message ?? 'SGK belgesi yüklenemedi.')
-    }
-  }
-
-  async function downloadDocument(id: string) {
-    try {
-      const blob = await fetchSgkDocument(id)
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'sgk-ise-giris-bildirgesi.pdf'
-      link.click()
-      URL.revokeObjectURL(url)
-    } catch (cause) {
-      setError((cause as { message?: string }).message ?? 'SGK belgesi indirilemedi.')
-    }
-  }
+  const actions = useSgkActions(query.refetch)
 
   const table = useTableUrlState()
   const rows = (query.data ?? []).filter((row) =>
@@ -101,7 +60,7 @@ export function SgkPage() {
       key: 'status',
       header: 'Durum',
       render: (row: (typeof pageRows)[number]) => (
-        <Badge variant="info">{resolveSgkRowStatus(row, rowStatuses)}</Badge>
+        <Badge variant="info">{resolveSgkRowStatus(row, actions.rowStatuses)}</Badge>
       ),
     },
     {
@@ -109,7 +68,7 @@ export function SgkPage() {
       header: 'İşlem',
       render: (row: (typeof pageRows)[number]) => {
         const id = String(row.id)
-        const currentStatus = resolveSgkRowStatus(row, rowStatuses)
+        const currentStatus = resolveSgkRowStatus(row, actions.rowStatuses)
 
         return (
           <div className="flex items-center gap-2">
@@ -117,21 +76,21 @@ export function SgkPage() {
               label={`Durum · ${id}`}
               value={currentStatus}
               disabled={currentStatus === 'ACTIVE'}
-              onChange={(event) => void updateStatus(id, event.target.value)}
+              onChange={(event) => void actions.updateStatus(id, event.target.value)}
               options={getSgkStatusOptions(currentStatus)}
             />
             <FileUpload
               label="Belge"
               onFilesSelected={(files) => {
                 const file = files[0]
-                if (file) void uploadDocument(id, file)
+                if (file) void actions.uploadDocument(id, file)
               }}
             />
             {row.documentPath ? (
               <button
                 type="button"
                 className="text-sm font-semibold text-navy underline"
-                onClick={() => void downloadDocument(id)}
+                onClick={() => void actions.downloadDocument(id)}
               >
                 Belgeyi indir
               </button>
@@ -194,14 +153,14 @@ export function SgkPage() {
             </>
           )}
         </div>
-        {message ? (
+        {actions.message ? (
           <p className="mt-3 text-sm text-navy" role="status">
-            {message}
+            {actions.message}
           </p>
         ) : null}
-        {error ? (
+        {actions.error ? (
           <p className="mt-3 text-sm text-red" role="alert">
-            {error}
+            {actions.error}
           </p>
         ) : null}
       </Panel>

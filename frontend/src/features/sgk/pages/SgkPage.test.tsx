@@ -126,4 +126,28 @@ describe('SgkPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Update denied')
     expect(screen.queryByText('SGK durumu güncellendi.')).not.toBeInTheDocument()
   })
+
+  it('shows the current upload error without reporting success or refetching', async () => {
+    mocks.uploadSgkDocument.mockRejectedValue(new Error('Upload denied'))
+    renderPage()
+    await screen.findByText('Ayşe Yılmaz')
+
+    fireEvent.change(screen.getByLabelText('Belge'), {
+      target: { files: [new File(['document'], 'sgk.pdf', { type: 'application/pdf' })] },
+    })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Upload denied')
+    expect(screen.queryByText('SGK belgesi yüklendi.')).not.toBeInTheDocument()
+    expect(mocks.fetchSgkRows).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the current download error when the service rejects', async () => {
+    mocks.fetchSgkRows.mockResolvedValue([sgkRow({ documentPath: 'sgk/record.pdf' })])
+    mocks.fetchSgkDocument.mockRejectedValue(new Error('Download denied'))
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Belgeyi indir' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Download denied')
+  })
 })
