@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import {
   Button,
   ConfirmDialog,
@@ -16,10 +15,9 @@ import {
 import { DocumentTitle } from '../../../routes/pages'
 import { useDepartments } from '../../departments'
 import { useTableUrlState } from '../../shared'
-import { fetchSystemConfigs } from '../api/system-configs'
 import type { SystemConfig } from '../api/system-configs'
 import { SystemConfigsTable } from '../components/SystemConfigsTable'
-import { useSystemConfigActions } from '../hooks'
+import { useSystemConfigActions, useSystemConfigsQuery } from '../hooks'
 
 export function SystemConfigsPage({ role }: { role: 'ADMIN' | 'PUBLIC' | string }) {
   const isAdmin = role === 'ADMIN'
@@ -28,25 +26,13 @@ export function SystemConfigsPage({ role }: { role: 'ADMIN' | 'PUBLIC' | string 
 
   const [departmentId, setDepartmentId] = useState('')
 
-  const query = useQuery({
-    queryKey: [
-      'system-configs',
-      {
-        departmentId,
-        role,
-        search: table.search,
-        page: table.page,
-        pageSize: table.pageSize,
-      },
-    ],
-    queryFn: () =>
-      fetchSystemConfigs({
-        isAdmin,
-        departmentId,
-        search: table.search,
-        page: table.page,
-        pageSize: table.pageSize,
-      }),
+  const query = useSystemConfigsQuery({
+    isAdmin,
+    departmentId,
+    role,
+    search: table.search,
+    page: table.page,
+    pageSize: table.pageSize,
   })
 
   const rows = (query.data?.items ?? []).filter((row) =>
