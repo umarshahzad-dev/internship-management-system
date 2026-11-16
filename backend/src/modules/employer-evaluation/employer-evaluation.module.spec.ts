@@ -15,6 +15,7 @@ import { IDateProvider } from '../../application/ports/date-provider.port';
 import { CreateManualEvaluationUseCase } from '../../application/use-cases/employer-evaluation/create-manual-evaluation.use-case';
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { SubmitDigitalEvaluationUseCase } from '../../application/use-cases/employer-evaluation/submit-digital-evaluation.use-case';
+import { DownloadEmployerEvaluationDailyLogAttachmentUseCase } from '../../application/use-cases/employer-evaluation/download-employer-evaluation-daily-log-attachment.use-case';
 
 describe('EmployerEvaluationModule application wiring', () => {
   it('constructs digital evaluation from its token, evaluation, internship, and clock ports', () => {
@@ -94,6 +95,22 @@ describe('EmployerEvaluationModule application wiring', () => {
 
     expect(binding?.inject).toEqual([ValidateEmployerTokenUseCase, IDailyLogRepository]);
     expect(binding?.useFactory?.({}, {})).toBeInstanceOf(GetEmployerEvaluationDailyLogsUseCase);
+  });
+
+  it('constructs employer daily-log attachment downloads from validation, log, and storage boundaries', () => {
+    const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, EmployerEvaluationModule) as Array<{
+      provide?: unknown;
+      inject?: unknown[];
+      useFactory?: (...dependencies: unknown[]) => unknown;
+    }>;
+    const binding = providers.find(
+      (provider) => provider.provide === DownloadEmployerEvaluationDailyLogAttachmentUseCase,
+    );
+
+    expect(binding?.inject).toEqual([ValidateEmployerTokenUseCase, IDailyLogRepository, IFileStorage]);
+    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(
+      DownloadEmployerEvaluationDailyLogAttachmentUseCase,
+    );
   });
 
   it('constructs evaluation queries from their existing repository ports', () => {

@@ -13,6 +13,7 @@ import { IDailyLogRepository } from '../../application/ports/daily-log.repositor
 import { CreateManualEvaluationUseCase } from '../../application/use-cases/employer-evaluation/create-manual-evaluation.use-case'
 import { GenerateEvaluationLinkUseCase } from '../../application/use-cases/employer-evaluation/generate-evaluation-link.use-case'
 import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cases/employer-evaluation/get-employer-evaluation-daily-logs.use-case'
+import { DownloadEmployerEvaluationDailyLogAttachmentUseCase } from '../../application/use-cases/employer-evaluation/download-employer-evaluation-daily-log-attachment.use-case'
 import { GetEmployerEvaluationUseCase } from '../../application/use-cases/employer-evaluation/get-employer-evaluation.use-case'
 import { SubmitDigitalEvaluationUseCase } from '../../application/use-cases/employer-evaluation/submit-digital-evaluation.use-case'
 import { ValidateEmployerTokenUseCase } from '../../application/use-cases/employer-evaluation/validate-employer-token.use-case'
@@ -106,6 +107,9 @@ describe('EmployerEvaluationModule provider wiring', () => {
     )
     expect(testingModule.get(GetEmployerEvaluationDailyLogsUseCase)).toBeInstanceOf(
       GetEmployerEvaluationDailyLogsUseCase,
+    )
+    expect(testingModule.get(DownloadEmployerEvaluationDailyLogAttachmentUseCase)).toBeInstanceOf(
+      DownloadEmployerEvaluationDailyLogAttachmentUseCase,
     )
 
     await testingModule.close()

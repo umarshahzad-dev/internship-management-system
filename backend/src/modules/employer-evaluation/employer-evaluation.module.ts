@@ -23,6 +23,7 @@ import { GetEmployerEvaluationUseCase } from '../../application/use-cases/employ
 import { RolesGuard } from '../user/guards/roles.guard';
 import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
 import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cases/employer-evaluation/get-employer-evaluation-daily-logs.use-case';
+import { DownloadEmployerEvaluationDailyLogAttachmentUseCase } from '../../application/use-cases/employer-evaluation/download-employer-evaluation-daily-log-attachment.use-case';
 
 @Module({
   imports: [
@@ -97,6 +98,15 @@ import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cas
         dailyLogs: IDailyLogRepository,
       ) => new GetEmployerEvaluationDailyLogsUseCase(validateToken, dailyLogs),
       inject: [ValidateEmployerTokenUseCase, IDailyLogRepository],
+    },
+    {
+      provide: DownloadEmployerEvaluationDailyLogAttachmentUseCase,
+      useFactory: (
+        validateToken: ValidateEmployerTokenUseCase,
+        dailyLogs: IDailyLogRepository,
+        storage: IFileStorage,
+      ) => new DownloadEmployerEvaluationDailyLogAttachmentUseCase(validateToken, dailyLogs, storage),
+      inject: [ValidateEmployerTokenUseCase, IDailyLogRepository, IFileStorage],
     },
     RolesGuard,
   ],

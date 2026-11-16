@@ -6,9 +6,8 @@ import { SubmitDigitalEvaluationUseCase } from '../../application/use-cases/empl
 import { SubmitDigitalEvaluationDto } from './dto/submit-digital-evaluation.dto';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { GetEmployerEvaluationDailyLogsUseCase } from '../../application/use-cases/employer-evaluation/get-employer-evaluation-daily-logs.use-case';
+import { DownloadEmployerEvaluationDailyLogAttachmentUseCase } from '../../application/use-cases/employer-evaluation/download-employer-evaluation-daily-log-attachment.use-case';
 import { Public } from '../../common/decorators/public.decorator';
-import { IFileStorage } from '../../application/ports/file-storage.port';
-import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
 import { buildDailyLogAttachmentHeaders } from '../../common/http/daily-log-attachment-response';
 
 @Public()
@@ -18,8 +17,7 @@ export class PublicEmployerEvaluationController {
     private readonly validateEmployerTokenUseCase: ValidateEmployerTokenUseCase,
     private readonly submitDigitalEvaluationUseCase: SubmitDigitalEvaluationUseCase,
     private readonly getEmployerEvaluationDailyLogsUseCase: GetEmployerEvaluationDailyLogsUseCase,
-    private readonly dailyLogRepository: IDailyLogRepository,
-    private readonly fileStorage: IFileStorage,
+    private readonly downloadEmployerEvaluationDailyLogAttachmentUseCase: DownloadEmployerEvaluationDailyLogAttachmentUseCase,
   ) {}
 
   @Get('validate')
@@ -50,15 +48,12 @@ export class PublicEmployerEvaluationController {
     if (!token) {
       throw new DomainException('VALIDATION_ERROR', 'Token is required', 400);
     }
-    const tokenContext = await this.validateEmployerTokenUseCase.execute({
-      plainToken: token,
-    });
-    const log = await this.dailyLogRepository.findById(logId);
-    if (!log || log.internshipId !== tokenContext.internshipId || !log.attachmentStorageKey) {
-      throw new DomainException('NOT_FOUND', 'Ek dosya bulunamadı', 404);
-    }
-    const buffer = await this.fileStorage.get(log.attachmentStorageKey);
-    res.set(buildDailyLogAttachmentHeaders(log.attachmentStorageKey, log.logDate, buffer.length));
+    const { storageKey, logDate, buffer } =
+      await this.downloadEmployerEvaluationDailyLogAttachmentUseCase.execute({
+        logId,
+        plainToken: token,
+      });
+    res.set(buildDailyLogAttachmentHeaders(storageKey, logDate, buffer.length));
     res.send(buffer);
   }
 
