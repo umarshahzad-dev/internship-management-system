@@ -5,11 +5,8 @@ import { AdminReportExportConsole } from '../components/AdminReportExportConsole
 import { AdminHistoricalReportsTable } from '../components/AdminHistoricalReportsTable'
 import { AdminReportSummaryPanel } from '../components/AdminReportSummaryPanel'
 import { useAdminReportExports } from '../hooks/useAdminReportExports'
-import {
-  fetchHistoricalTerms,
-  fetchReportDepartments,
-  fetchReportSummary,
-} from '../api'
+import { fetchReportSummary } from '../api'
+import { useAdminReportLookups } from '../hooks'
 
 export function AdminReportsPage() {
   const {
@@ -33,15 +30,7 @@ export function AdminReportsPage() {
     queryFn: fetchReportSummary,
   })
 
-  const departmentsQuery = useQuery({
-    queryKey: ['admin', 'departments'],
-    queryFn: fetchReportDepartments,
-  })
-
-  const historyQuery = useQuery({
-    queryKey: ['admin', 'historical-terms'],
-    queryFn: fetchHistoricalTerms,
-  })
+  const { departments: departmentsQuery, history: historyQuery } = useAdminReportLookups()
 
   return (
     <div className="space-y-6">
