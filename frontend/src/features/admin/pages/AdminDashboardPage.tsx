@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { AlertTriangle, CalendarDays, Download } from 'lucide-react'
 import { Badge, Button, ErrorState, LoadingState, PageHeader } from '../../../components/ui'
@@ -8,11 +7,8 @@ import { DocumentTitle } from '../../../routes/pages'
 import {
   downloadHistoricalReport,
   downloadCurrentTermReport,
-  fetchAdminDashboardSummary,
-  fetchHistoricalTerms,
-  fetchReportDepartments,
 } from '../api'
-import type { AdminDashboardSummary, HistoricalTerm } from '../api'
+import { useAdminDashboardData } from '../hooks'
 import { getAdminDashboardView } from '../model/dashboard-view'
 import { AdminDashboardDepartmentDistribution } from '../components/AdminDashboardDepartmentDistribution'
 import { AdminDashboardHistoricalReportsPanel } from '../components/AdminDashboardHistoricalReportsPanel'
@@ -24,18 +20,7 @@ export function AdminDashboardPage() {
   const { departmentId, setDepartmentId } = useAdminDepartment()
   const selectedDepartment = params.get('departmentId') ?? departmentId ?? ''
 
-  const departments = useQuery({
-    queryKey: ['admin', 'departments'],
-    queryFn: fetchReportDepartments,
-  })
-  const summary = useQuery<AdminDashboardSummary>({
-    queryKey: ['admin', 'dashboard', 'summary', { departmentId: selectedDepartment || undefined }],
-    queryFn: () => fetchAdminDashboardSummary(selectedDepartment || undefined),
-  })
-  const history = useQuery<HistoricalTerm[]>({
-    queryKey: ['admin', 'historical-terms'],
-    queryFn: fetchHistoricalTerms,
-  })
+  const { departments, summary, history } = useAdminDashboardData(selectedDepartment)
 
   const dashboardView = getAdminDashboardView(summary.data)
 
