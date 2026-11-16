@@ -23,8 +23,6 @@ import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { AcademicService } from './academic.service';
-import { RejectApplicationDto } from './dto/reject-application.dto';
-import { RequestRevisionDto } from './dto/request-revision.dto';
 import { CreateAcademicDocumentTypeDto } from './dto/create-document-type.dto';
 import { UpdateAcademicDocumentTypeDto } from './dto/update-document-type.dto';
 import { getAcademicDepartmentId } from './academic-request-context';
@@ -46,80 +44,6 @@ export class AcademicController {
   async getDashboard(@Req() req: AuthenticatedRequest) {
     const departmentId = this.getDepartmentId(req);
     return this.academicService.getDashboard(departmentId);
-  }
-
-  // ==========================================
-  // 2.2.2 APPLICATIONS (REVIEW QUEUE)
-  // ==========================================
-  @Get('applications')
-  async listApplications(
-    @Req() req: AuthenticatedRequest,
-    @Query('status') status?: string,
-    @Query('search') search?: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    return this.academicService.listApplications(departmentId, {
-      status,
-      search,
-      page: page ? parseInt(page, 10) : 1,
-      limit: limit ? parseInt(limit, 10) : 20,
-    });
-  }
-
-  @Get('applications/:id')
-  async getApplicationDetail(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    return this.academicService.getApplicationDetail(id, departmentId);
-  }
-
-  @Post('applications/:id/approve')
-  @UseGuards(CsrfGuard)
-  async approveApplication(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    await this.academicService.approveApplication(id, departmentId, req.user!.id);
-    return { success: true, message: 'Başvuru başarıyla onaylandı' };
-  }
-
-  @Post('applications/:id/reject')
-  @UseGuards(CsrfGuard)
-  async rejectApplication(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: RejectApplicationDto,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    await this.academicService.rejectApplication(
-      id,
-      departmentId,
-      req.user!.id,
-      dto.reason,
-    );
-    return { success: true, message: 'Başvuru reddedildi' };
-  }
-
-  @Post('applications/:id/request-revision')
-  @UseGuards(CsrfGuard)
-  async requestRevisionApplication(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: RequestRevisionDto,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    await this.academicService.requestRevisionApplication(
-      id,
-      departmentId,
-      req.user!.id,
-      dto.reason,
-    );
-    return { success: true, message: 'Düzeltme talebi öğrenciye iletildi' };
   }
 
   // ==========================================
