@@ -14,17 +14,22 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
 }))
 
-vi.mock('../hooks', () => ({
-  useAdminAnnouncements: () => ({
-    data: mocks.items,
-    isLoading: false,
-    isError: false,
-    refetch: mocks.refetch,
-  }),
-  useCreateAnnouncement: () => ({ mutateAsync: mocks.create, isPending: false }),
-  useUpdateAnnouncement: () => ({ mutateAsync: mocks.update, isPending: false }),
-  useDeleteAnnouncement: () => ({ mutateAsync: mocks.remove, isPending: false }),
-}))
+vi.mock('../hooks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../hooks')>()
+
+  return {
+    ...actual,
+    useAdminAnnouncements: () => ({
+      data: mocks.items,
+      isLoading: false,
+      isError: false,
+      refetch: mocks.refetch,
+    }),
+    useCreateAnnouncement: () => ({ mutateAsync: mocks.create, isPending: false }),
+    useUpdateAnnouncement: () => ({ mutateAsync: mocks.update, isPending: false }),
+    useDeleteAnnouncement: () => ({ mutateAsync: mocks.remove, isPending: false }),
+  }
+})
 
 vi.mock('../../auth/auth-context', () => ({
   useAuth: () => ({ user: mocks.user }),
@@ -72,6 +77,7 @@ describe('AdminAnnouncementsPage', () => {
         isActive: true,
       })
     })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('uses the academic user department and hides the scope selector', async () => {
@@ -133,6 +139,30 @@ describe('AdminAnnouncementsPage', () => {
         },
       })
     })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('reinitializes the form when closing an edit and opening a new announcement', () => {
+    mocks.items = [{
+      id: 'announcement-edit-1',
+      title: 'Old title',
+      content: 'Old content',
+      targetRoles: ['STUDENT'],
+      departmentId: 'department-1',
+      expiresAt: null,
+      isActive: true,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    }]
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Düzenle' }))
+    fireEvent.change(screen.getByLabelText('Başlık'), { target: { value: 'Unsaved change' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Kapat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni Duyuru Ekle' }))
+
+    expect(screen.getByLabelText('Başlık')).toHaveValue('')
+    expect(screen.getByLabelText('İçerik')).toHaveValue('')
   })
 
   it('filters announcements by Turkish text and active status', () => {

@@ -20,6 +20,7 @@ import { useDepartments } from '../../departments'
 import { matchesAnnouncementSearch } from '../model/announcement-search'
 import {
   useAdminAnnouncements,
+  useAnnouncementForm,
   useCreateAnnouncement,
   useDeleteAnnouncement,
   useUpdateAnnouncement,
@@ -33,26 +34,13 @@ export function AdminAnnouncementsPage() {
   const update = useUpdateAnnouncement()
   const remove = useDeleteAnnouncement()
   const { data: departments = [] } = useDepartments()
-
-  const [modalOpen, setModalOpen] = useState(false)
-  const [editing, setEditing] = useState<Announcement | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
-  const [title, setTitle] = useState('')
-  const [content, setContent] = useState('')
-  const [active, setActive] = useState('true')
   const [search, setSearch] = useState('')
-  const [scopeDepartmentId, setScopeDepartmentId] = useState('')
-  const [errors, setErrors] = useState<{ title?: string; content?: string }>({})
-
-  const open = (item?: Announcement) => {
-    setModalOpen(true)
-    setEditing(item ?? null)
-    setTitle(item?.title ?? '')
-    setContent(item?.content ?? '')
-    setActive(item?.isActive === false ? 'false' : 'true')
-    setScopeDepartmentId(item?.departmentId ?? '')
-    setErrors({})
-  }
+  const form = useAnnouncementForm({
+    user: auth.user,
+    createAnnouncement: create.mutateAsync,
+    updateAnnouncement: update.mutateAsync,
+  })
 
   const source = Array.isArray(list.data)
     ? list.data
@@ -60,37 +48,8 @@ export function AdminAnnouncementsPage() {
   const items = source.filter(
     (item) =>
       matchesAnnouncementSearch(item, search) &&
-      (active === '' || String(item.isActive !== false) === active),
+      (form.active === '' || String(item.isActive !== false) === form.active),
   )
-
-  const save = async () => {
-    const next = {
-      title: title.trim() ? undefined : 'Bu alan zorunludur',
-      content: content.trim() ? undefined : 'Bu alan zorunludur',
-    }
-    setErrors(next)
-    if (next.title || next.content) return
-
-    const payload = {
-      title: title.trim(),
-      content: content.trim(),
-      targetRoles: ['STUDENT', 'ACADEMIC', 'ADMINISTRATIVE'],
-      departmentId:
-        auth.user?.role === 'ACADEMIC'
-          ? auth.user.departmentId ?? null
-          : scopeDepartmentId || null,
-      expiresAt: null,
-      isActive: active === 'true',
-    }
-
-    if (editing) await update.mutateAsync({ id: editing.id, payload })
-    else await create.mutateAsync(payload)
-
-    setEditing(null)
-    setModalOpen(false)
-  }
-
-  const valid = Boolean(title.trim() && content.trim())
   const columns = [
     { key: 'title', header: 'Başlık' },
     {
@@ -117,7 +76,7 @@ export function AdminAnnouncementsPage() {
       header: 'İşlemler',
       render: (item: Announcement) => (
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => open(item)}>
+          <Button variant="secondary" onClick={() => form.open(item)}>
             Düzenle
           </Button>
           <Button variant="danger" onClick={() => setDeleting(item.id)}>
@@ -136,7 +95,7 @@ export function AdminAnnouncementsPage() {
         description="Kurum duyurularını modal formlarla yayınlayın."
         backHref="/dashboard"
         backLabel="Panele dön"
-        actions={<Button onClick={() => open()}>Yeni Duyuru Ekle</Button>}
+        actions={<Button onClick={() => form.open()}>Yeni Duyuru Ekle</Button>}
       />
 
       <Panel>
@@ -149,8 +108,8 @@ export function AdminAnnouncementsPage() {
           filters={
             <Select
               label="Durum"
-              value={active}
-              onChange={(event) => setActive(event.target.value)}
+              value={form.active}
+              onChange={(event) => form.setActive(event.target.value)}
               options={[
                 { value: '', label: 'Tümü' },
                 { value: 'true', label: 'Aktif' },
@@ -183,38 +142,28 @@ export function AdminAnnouncementsPage() {
       </Panel>
 
       <Modal
-        open={modalOpen}
-        title={editing ? 'Duyuruyu düzenle' : 'Yeni duyuru'}
-        onClose={() => {
-          setModalOpen(false)
-          setEditing(null)
-          setErrors({})
-        }}
+        open={form.modalOpen}
+        title={form.editing ? 'Duyuruyu düzenle' : 'Yeni duyuru'}
+        onClose={form.close}
       >
         <div className="grid gap-3">
           <Input
             label="Başlık"
-            value={title}
-            error={errors.title}
-            onChange={(event) => {
-              setTitle(event.target.value)
-              setErrors({ ...errors, title: undefined })
-            }}
+            value={form.title}
+            error={form.errors.title}
+            onChange={(event) => form.setTitle(event.target.value)}
           />
           <Textarea
             label="İçerik"
-            value={content}
-            error={errors.content}
-            onChange={(event) => {
-              setContent(event.target.value)
-              setErrors({ ...errors, content: undefined })
-            }}
+            value={form.content}
+            error={form.errors.content}
+            onChange={(event) => form.setContent(event.target.value)}
           />
           {auth.user?.role !== 'ACADEMIC' ? (
             <Select
               label="Kapsam"
-              value={scopeDepartmentId}
-              onChange={(event) => setScopeDepartmentId(event.target.value)}
+              value={form.scopeDepartmentId}
+              onChange={(event) => form.setScopeDepartmentId(event.target.value)}
               options={[
                 { value: '', label: 'Tüm Üniversite' },
                 ...departments.map((department) => ({
@@ -226,8 +175,8 @@ export function AdminAnnouncementsPage() {
           ) : null}
           <Select
             label="Durum"
-            value={active}
-            onChange={(event) => setActive(event.target.value)}
+            value={form.active}
+            onChange={(event) => form.setActive(event.target.value)}
             options={[
               { value: 'true', label: 'Aktif' },
               { value: 'false', label: 'Taslak' },
@@ -235,8 +184,8 @@ export function AdminAnnouncementsPage() {
           />
           <Button
             loading={create.isPending || update.isPending}
-            disabled={!valid || create.isPending || update.isPending}
-            onClick={() => void save()}
+            disabled={!form.valid || create.isPending || update.isPending}
+            onClick={() => void form.save()}
           >
             Kaydet
           </Button>
