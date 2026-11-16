@@ -190,6 +190,16 @@ describe('Academic Integration Tests (Full Flow)', () => {
     expect(await zip.file('ozet.txt')?.async('string')).toContain('STAJ ARŞİV DOSYASI');
   });
 
+  it('forbids another department from exporting an internship archive ZIP', async () => {
+    expect(computerInternshipId).toBeTruthy();
+    const res = await fetch(
+      `${BASE_URL}/api/v1/academic/archive/${computerInternshipId}/export-zip`,
+      { headers: { Cookie: foreignCookies } },
+    );
+
+    expect(res.status).toBe(403);
+  });
+
   it('4. C2: Cross-dept academic tries to GET /api/v1/academic/applications/:id for foreign internship -> 403', async () => {
     expect(computerInternshipId).toBeTruthy();
     const res = await fetch(`${BASE_URL}/api/v1/academic/applications/${computerInternshipId}`, {
