@@ -228,6 +228,21 @@ describe('Academic Integration Tests (Full Flow)', () => {
     expect(res.status).toBe(403);
   });
 
+  it('returns the existing paginated department evaluation queue', async () => {
+    const res = await fetch(
+      `${BASE_URL}/api/v1/academic/evaluations?status=ALL&page=1&limit=5`,
+      { headers: { Cookie: academicCookies } },
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      items: expect.any(Array),
+      total: expect.any(Number),
+      page: 1,
+      limit: 5,
+    });
+  });
+
   it('4. C2: Cross-dept academic tries to GET /api/v1/academic/applications/:id for foreign internship -> 403', async () => {
     expect(computerInternshipId).toBeTruthy();
     const res = await fetch(`${BASE_URL}/api/v1/academic/applications/${computerInternshipId}`, {

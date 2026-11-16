@@ -28,14 +28,16 @@ import { ExcelJsAcademicArchiveWorkbookGenerator } from '../../infrastructure/se
 import { ArchiverZipArchiveFactory } from '../../infrastructure/services/archiver-zip-archive-factory'
 import { AcademicModule } from './academic.module'
 import { AcademicArchiveController } from './academic-archive.controller'
+import { AcademicEvaluationsController } from './academic-evaluations.controller'
 import { AcademicEvaluationQueryService } from './academic-evaluation-query.service'
 import { AcademicArchiveExcelService } from './academic-archive-excel.service'
 
 describe('AcademicModule service dependency wiring', () => {
-  it('registers the archive endpoints as an AcademicModule controller', () => {
+  it('registers the archive and evaluation controllers in AcademicModule', () => {
     const controllers = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, AcademicModule) as unknown[]
 
     expect(controllers).toContain(AcademicArchiveController)
+    expect(controllers).toContain(AcademicEvaluationsController)
   })
 
   it('binds the archive workbook generation port to its ExcelJS adapter', () => {

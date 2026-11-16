@@ -25,8 +25,6 @@ import { DomainException } from '../../common/exceptions/domain.exception';
 import { AcademicService } from './academic.service';
 import { RejectApplicationDto } from './dto/reject-application.dto';
 import { RequestRevisionDto } from './dto/request-revision.dto';
-import { FinalizeEvaluationDto } from './dto/finalize-evaluation.dto';
-import { ManualEvaluationDto } from './dto/manual-evaluation.dto';
 import { CreateAcademicDocumentTypeDto } from './dto/create-document-type.dto';
 import { UpdateAcademicDocumentTypeDto } from './dto/update-document-type.dto';
 import { getAcademicDepartmentId } from './academic-request-context';
@@ -122,112 +120,6 @@ export class AcademicController {
       dto.reason,
     );
     return { success: true, message: 'Düzeltme talebi öğrenciye iletildi' };
-  }
-
-  // ==========================================
-  // 2.2.3 EVALUATIONS (LOGBOOK GRADING)
-  // ==========================================
-  @Get('evaluations')
-  async listEvaluations(
-    @Req() req: AuthenticatedRequest,
-    @Query('status') status?: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    return this.academicService.listEvaluations(departmentId, {
-      status,
-      page: page ? parseInt(page, 10) : 1,
-      limit: limit ? parseInt(limit, 10) : 20,
-    });
-  }
-
-  @Get('evaluations/:id')
-  async getEvaluationDetail(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    return this.academicService.getEvaluationDetail(id, departmentId);
-  }
-
-  @Post('evaluations/:id/finalize')
-  @UseGuards(CsrfGuard)
-  async finalizeEvaluation(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: FinalizeEvaluationDto,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    await this.academicService.finalizeEvaluation(
-      id,
-      departmentId,
-      req.user!.id,
-      dto,
-    );
-    return { success: true, message: 'Değerlendirme başarıyla sonuçlandırıldı' };
-  }
-
-  @Post('evaluations/:id/request-revision')
-  @UseGuards(CsrfGuard)
-  async requestRevisionEvaluation(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: RequestRevisionDto,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    await this.academicService.requestRevisionEvaluation(
-      id,
-      departmentId,
-      req.user!.id,
-      dto.reason,
-    );
-    return { success: true, message: 'Günlük kayıtlar düzeltmeye açıldı' };
-  }
-
-  @Post('evaluations/:id/resend-employer-link')
-  @UseGuards(CsrfGuard)
-  async resendEmployerLink(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    return this.academicService.resendEmployerLink(id, departmentId);
-  }
-
-  @Post('evaluations/:id/manual-evaluation')
-  @UseGuards(CsrfGuard)
-  async manualEvaluation(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: ManualEvaluationDto,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    return this.academicService.manualEvaluation(
-      id,
-      departmentId,
-      req.user!.id,
-      dto,
-    );
-  }
-
-  @Get('evaluations/:id/sicil-fisi-scan')
-  async getSicilFisiScan(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Res() res: Response,
-  ) {
-    const departmentId = this.getDepartmentId(req);
-    const { buffer, filename } = await this.academicService.getSicilFisiScan(
-      id,
-      departmentId,
-    );
-    res.set({
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="${filename}"`,
-      'Content-Length': buffer.length,
-    });
-    res.end(buffer);
   }
 
   // ==========================================
