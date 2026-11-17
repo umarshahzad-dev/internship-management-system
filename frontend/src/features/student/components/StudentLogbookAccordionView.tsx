@@ -1,5 +1,6 @@
 import { AlertTriangle, ChevronDown, ChevronUp, Paperclip } from 'lucide-react'
 import type { ExpectedWorkingDay } from '../types'
+import { getStudentDailyLogAttachmentUrl } from '../api/logbook'
 
 interface StudentLogbookAccordionViewProps {
   days: ExpectedWorkingDay[]
@@ -111,7 +112,7 @@ export function StudentLogbookAccordionView({
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                     {(day.attachmentStorageKey || day.attachmentUrl) ? (
                       <a
-                        href={day.attachmentUrl || `/api/v1/daily-logs/${day.id}/attachment`}
+                        href={day.attachmentUrl || getStudentDailyLogAttachmentUrl(day.id)}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-xs font-semibold text-navy hover:bg-navy/5 transition shadow-sm"

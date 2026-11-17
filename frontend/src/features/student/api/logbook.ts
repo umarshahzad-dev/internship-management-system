@@ -22,3 +22,7 @@ export async function submitStudentLogbook(internshipId: string): Promise<unknow
   const { data } = await api.post(`/student/internships/${internshipId}/submit-logbook`)
   return data
 }
+
+export function getStudentDailyLogAttachmentUrl(logId: string | null): string {
+  return `/api/v1/daily-logs/${logId}/attachment`
+}

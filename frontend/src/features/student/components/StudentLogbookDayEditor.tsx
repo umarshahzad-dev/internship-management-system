@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 import { AlertCircle, AlertTriangle, CheckCircle2, Paperclip, Save, Trash2, Upload } from 'lucide-react'
 import type { ExpectedWorkingDay } from '../types'
+import { getStudentDailyLogAttachmentUrl } from '../api/logbook'
 
 interface StudentLogbookDayEditorProps {
   day: ExpectedWorkingDay | undefined
@@ -131,7 +132,7 @@ export function StudentLogbookDayEditor({
               <div className="flex flex-wrap items-center gap-3">
                 {(day.attachmentStorageKey || day.attachmentUrl) && (
                   <a
-                    href={day.attachmentUrl || `/api/v1/daily-logs/${day.id}/attachment`}
+                    href={day.attachmentUrl || getStudentDailyLogAttachmentUrl(day.id)}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-navy/10 text-xs text-navy font-semibold border border-navy/20 hover:bg-navy/20 transition shadow-sm"

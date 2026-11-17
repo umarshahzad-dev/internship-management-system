@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../../lib/api'
-import { createStudentDailyLog, fetchStudentExpectedWorkingDays, submitStudentLogbook, updateStudentDailyLog } from './logbook'
+import {
+  createStudentDailyLog,
+  fetchStudentExpectedWorkingDays,
+  getStudentDailyLogAttachmentUrl,
+  submitStudentLogbook,
+  updateStudentDailyLog,
+} from './logbook'
 
 describe('student logbook API service', () => {
   afterEach(() => vi.restoreAllMocks())
@@ -44,5 +50,10 @@ describe('student logbook API service', () => {
 
     await expect(submitStudentLogbook('internship-1')).resolves.toEqual({ status: 'PENDING_EVALUATION' })
     expect(post).toHaveBeenCalledWith('/student/internships/internship-1/submit-logbook')
+  })
+
+  it('returns the current daily-log attachment fallback URL', () => {
+    expect(getStudentDailyLogAttachmentUrl('log-1')).toBe('/api/v1/daily-logs/log-1/attachment')
+    expect(getStudentDailyLogAttachmentUrl(null)).toBe('/api/v1/daily-logs/null/attachment')
   })
 })
