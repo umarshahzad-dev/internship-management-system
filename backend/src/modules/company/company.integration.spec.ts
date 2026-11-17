@@ -95,4 +95,30 @@ describe('Company authorization integration', () => {
     );
     expect(result.rows[0]?.is_verified).toBe(true);
   });
+
+  it('currently rejects a text/csv import at the document upload filter', async () => {
+    const taxNumber = `CSV${Date.now()}`;
+    const body = new FormData();
+    body.append(
+      'file',
+      new Blob([`name,taxnumber\nCSV Fixture,${taxNumber}`], { type: 'text/csv' }),
+      'companies.csv',
+    );
+
+    const response = await fetch(`${BASE_URL}/api/v1/companies/import`, {
+      method: 'POST',
+      headers: {
+        Cookie: adminCookies,
+        'X-CSRF-Token': adminCsrfToken,
+      },
+      body,
+    });
+
+    expect(response.status).toBe(400);
+    const result = await dbClient.query(
+      'SELECT count(*)::int AS count FROM companies WHERE tax_number = $1',
+      [taxNumber],
+    );
+    expect(result.rows[0]?.count).toBe(0);
+  });
 });
