@@ -9,10 +9,13 @@ describe('SgkController document upload routes', () => {
   const file = { buffer: Buffer.from('pdf') } as Express.Multer.File;
 
   function createController() {
+    const listSgkRecordsUseCase = {
+      execute: vi.fn().mockResolvedValue([{ id: 'record-1' }, { id: 'record-2' }]),
+    };
     const uploadSgkDocumentUseCase = { execute: vi.fn().mockResolvedValue({ success: true }) };
     const controller = new SgkController(
       {} as never,
-      {} as never,
+      listSgkRecordsUseCase as never,
       uploadSgkDocumentUseCase as never,
       {} as never,
       {} as never,
@@ -21,8 +24,28 @@ describe('SgkController document upload routes', () => {
       {} as never,
     );
 
-    return { controller, uploadSgkDocumentUseCase };
+    return { controller, listSgkRecordsUseCase, uploadSgkDocumentUseCase };
   }
+
+  it('preserves department scoping and pagination across both list routes', async () => {
+    const { controller, listSgkRecordsUseCase } = createController();
+
+    await expect(controller.list(request, '2', '1')).resolves.toEqual({
+      items: [{ id: 'record-2' }],
+      page: 2,
+      pageSize: 1,
+      total: 2,
+    });
+    await expect(controller.listByDepartment(request, '2', '1')).resolves.toEqual({
+      items: [{ id: 'record-2' }],
+      page: 2,
+      pageSize: 1,
+      total: 2,
+    });
+
+    expect(listSgkRecordsUseCase.execute).toHaveBeenNthCalledWith(1, 'department-1');
+    expect(listSgkRecordsUseCase.execute).toHaveBeenNthCalledWith(2, 'department-1');
+  });
 
   it('sends the same upload command through both existing document routes', async () => {
     const { controller, uploadSgkDocumentUseCase } = createController();

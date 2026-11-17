@@ -70,14 +70,23 @@ export class SgkController {
   @Roles(UserRole.ADMINISTRATIVE)
   @UseGuards(RolesGuard)
   async list(@Req() req: AuthenticatedRequest, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
-    return paginate(await this.listSgkRecordsUseCase.execute(this.getDepartmentId(req)), page, pageSize);
+    return this.listDepartmentRecords(req, page, pageSize);
   }
 
   @Get('sgk/department')
   @Roles(UserRole.ADMINISTRATIVE)
   @UseGuards(RolesGuard)
   async listByDepartment(@Req() req: AuthenticatedRequest, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
-    return paginate(await this.listSgkRecordsUseCase.execute(this.getDepartmentId(req)), page, pageSize);
+    return this.listDepartmentRecords(req, page, pageSize);
+  }
+
+  private async listDepartmentRecords(
+    req: AuthenticatedRequest,
+    page?: string,
+    pageSize?: string,
+  ) {
+    const records = await this.listSgkRecordsUseCase.execute(this.getDepartmentId(req));
+    return paginate(records, page, pageSize);
   }
 
   @Post('internships/:id/sgk')
