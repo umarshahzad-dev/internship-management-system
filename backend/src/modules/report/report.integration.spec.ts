@@ -54,6 +54,8 @@ describe('Report export integration', () => {
     expect(Array.from(csvBytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
     const csv = Buffer.from(csvBytes).toString('utf8');
     expect(csv).toContain('Öğrenci Adı,Öğrenci No,Bölüm,Firma Adı,Başlangıç,Bitiş,Durum,Akademik Not');
+    expect(csv).toContain(',ONGOING,');
+    expect(csv).not.toContain(',PENDING_EVALUATION,');
   });
 
   it('serves the default all-data workbook download', async () => {
