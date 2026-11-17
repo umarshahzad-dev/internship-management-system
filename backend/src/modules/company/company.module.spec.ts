@@ -2,6 +2,7 @@ import { MODULE_METADATA } from '@nestjs/common/constants';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it } from 'vitest';
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
+import { ICompanyImportCsvParser } from '../../application/ports/company-import-csv-parser.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { ListCompaniesUseCase } from '../../application/use-cases/company/list-companies.use-case';
 import { DeactivateCompanyUseCase } from '../../application/use-cases/company/deactivate-company.use-case';
@@ -64,18 +65,23 @@ describe('CompanyModule application wiring', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, CompanyModule) as Array<{
       provide?: unknown;
       inject?: unknown[];
-      useFactory?: (repository: unknown, dates: unknown) => unknown;
+      useFactory?: (...dependencies: unknown[]) => unknown;
     }>;
     const binding = providers.find((provider) => provider.provide === ImportCompaniesUseCase);
     const testingModule = await Test.createTestingModule({
       providers: [
         { provide: ICompanyRepository, useValue: {} },
         { provide: IDateProvider, useValue: {} },
+        { provide: ICompanyImportCsvParser, useValue: {} },
         binding as never,
       ],
     }).compile();
 
-    expect(binding?.inject).toEqual([ICompanyRepository, IDateProvider]);
+    expect(binding?.inject).toEqual([
+      ICompanyRepository,
+      IDateProvider,
+      ICompanyImportCsvParser,
+    ]);
     expect(testingModule.get(ImportCompaniesUseCase)).toBeInstanceOf(ImportCompaniesUseCase);
 
     await testingModule.close();

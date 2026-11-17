@@ -4,29 +4,35 @@ import { ImportCompaniesUseCase } from './import-companies.use-case';
 
 const timestamp = new Date('2026-11-12T10:00:00.000Z');
 
-function createHarness(existingCompany: Company | null = null) {
+function createHarness(
+  existingCompany: Company | null = null,
+  rows: Array<Record<string, string>> = [],
+) {
   const repository = {
     findByTaxNumber: vi.fn().mockResolvedValue(existingCompany),
     create: vi.fn(async (company: Company) => company),
     update: vi.fn(async (company: Company) => company),
   };
   const dates = { now: vi.fn(() => timestamp) };
+  const csvParser = { parse: vi.fn().mockReturnValue(rows) };
   return {
-    useCase: new ImportCompaniesUseCase(repository, dates),
+    useCase: new ImportCompaniesUseCase(repository, dates, csvParser as never),
     repository,
     dates,
+    csvParser,
   };
 }
 
 describe('ImportCompaniesUseCase', () => {
   it('normalizes CSV headers and cell values before creating a company', async () => {
-    const { useCase, repository, dates } = createHarness();
+    const rows = [{ name: ' Example Ltd ', taxnumber: '1234567890', contactemail: ' ada@example.test ' }];
+    const { useCase, repository, dates, csvParser } = createHarness(null, rows);
 
-    const result = await useCase.execute(Buffer.from(
-      ' Name , TaxNumber , ContactEmail \n Example Ltd , 1234567890 , ada@example.test ',
-    ));
+    const csvContent = ' Name , TaxNumber , ContactEmail \n Example Ltd , 1234567890 , ada@example.test ';
+    const result = await useCase.execute(Buffer.from(csvContent));
 
     expect(result).toEqual({ imported: 1, errors: [] });
+    expect(csvParser.parse).toHaveBeenCalledWith(csvContent);
     expect(repository.findByTaxNumber).toHaveBeenCalledWith('1234567890');
     const created = repository.create.mock.calls[0][0];
     expect(created).toBeInstanceOf(Company);
@@ -49,11 +55,10 @@ describe('ImportCompaniesUseCase', () => {
       'company-1', 'Old Name', '1234567890', null, null, 'Old City', null,
       null, null, null, null, null, true, false, createdAt, createdAt,
     );
-    const { useCase, repository } = createHarness(existing);
+    const rows = [{ name: 'New Name', taxnumber: '1234567890', city: 'Konya' }];
+    const { useCase, repository } = createHarness(existing, rows);
 
-    const result = await useCase.execute(Buffer.from(
-      'name,taxnumber,city\nNew Name,1234567890,Konya',
-    ));
+    const result = await useCase.execute(Buffer.from('name,taxnumber,city\nNew Name,1234567890,Konya'));
 
     expect(result).toEqual({ imported: 1, errors: [] });
     expect(repository.create).not.toHaveBeenCalled();
@@ -71,11 +76,13 @@ describe('ImportCompaniesUseCase', () => {
   });
 
   it('reports a bad row and continues importing later rows', async () => {
-    const { useCase, repository, dates } = createHarness();
+    const rows = [
+      { name: '', taxnumber: '1234567890' },
+      { name: 'Valid Company', taxnumber: '1234567890' },
+    ];
+    const { useCase, repository, dates } = createHarness(null, rows);
 
-    const result = await useCase.execute(Buffer.from(
-      'name,taxnumber\n,1234567890\nValid Company,1234567890',
-    ));
+    const result = await useCase.execute(Buffer.from('csv input supplied by parser port'));
 
     expect(result).toEqual({ imported: 1, errors: [{ row: 2, message: 'Missing name' }] });
     expect(repository.findByTaxNumber).toHaveBeenCalledOnce();

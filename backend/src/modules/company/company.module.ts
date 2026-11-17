@@ -11,8 +11,10 @@ import { ImportCompaniesUseCase } from '../../application/use-cases/company/impo
 import { CompanyRepository } from '../../infrastructure/repositories/company.repository';
 import { CompanyEntity } from '../../infrastructure/database/entities/company.entity';
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
+import { ICompanyImportCsvParser } from '../../application/ports/company-import-csv-parser.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
+import { PapaParseCompanyImportCsvParser } from '../../infrastructure/services/papaparse-company-import-csv-parser';
 import { RolesGuard } from '../user/guards/roles.guard';
 
 @Module({
@@ -20,6 +22,7 @@ import { RolesGuard } from '../user/guards/roles.guard';
   controllers: [CompanyController],
   providers: [
     { provide: ICompanyRepository, useClass: CompanyRepository },
+    { provide: ICompanyImportCsvParser, useClass: PapaParseCompanyImportCsvParser },
     { provide: IDateProvider, useClass: SystemDateProvider },
     {
       provide: ListCompaniesUseCase,
@@ -52,9 +55,12 @@ import { RolesGuard } from '../user/guards/roles.guard';
     },
     {
       provide: ImportCompaniesUseCase,
-      useFactory: (repository: ICompanyRepository, dates: IDateProvider) =>
-        new ImportCompaniesUseCase(repository, dates),
-      inject: [ICompanyRepository, IDateProvider],
+      useFactory: (
+        repository: ICompanyRepository,
+        dates: IDateProvider,
+        csvParser: ICompanyImportCsvParser,
+      ) => new ImportCompaniesUseCase(repository, dates, csvParser),
+      inject: [ICompanyRepository, IDateProvider, ICompanyImportCsvParser],
     },
     RolesGuard,
   ],
