@@ -114,3 +114,14 @@ export const NAVIGATION_ITEMS: NavigationDefinition[] = [
   { href: '/admin/reports', permission: 'adminReports', label: 'Raporlar', icon: 'documents' },
   { href: '/announcements', permission: 'announcements', label: 'Duyurular', icon: 'announcement' },
 ]
+
+export function getVisibleNavigationItems(role: UserRole, hasActiveInternship = false) {
+  const items = role === 'STUDENT' ? STUDENT_NAVIGATION_ITEMS : NAVIGATION_ITEMS
+
+  return items.filter((item) => {
+    if (role === 'STUDENT' && item.href === '/student/apply' && hasActiveInternship) {
+      return false
+    }
+    return canAccessRoute(item.permission, role)
+  })
+}

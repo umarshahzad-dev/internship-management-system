@@ -14,12 +14,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import type { UserRole } from '../features/auth'
-import {
-  canAccessRoute,
-  NAVIGATION_ITEMS,
-  STUDENT_NAVIGATION_ITEMS,
-  type NavigationIcon,
-} from '../routes/route-permissions'
+import { getVisibleNavigationItems, type NavigationIcon } from '../routes/route-permissions'
 import ktunLogo from '../assets/ktun-icon.png'
 
 const icons: Record<NavigationIcon, ReactNode> = {
@@ -45,15 +40,7 @@ export function MobileNavigation({
   const [open, setOpen] = useState(false)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
 
-  const visibleItems =
-    role === 'STUDENT'
-      ? STUDENT_NAVIGATION_ITEMS.filter((item) => {
-          if (item.href === '/student/apply' && hasActiveInternship) {
-            return false
-          }
-          return canAccessRoute(item.permission, role)
-        })
-      : NAVIGATION_ITEMS.filter((item) => canAccessRoute(item.permission, role))
+  const visibleItems = getVisibleNavigationItems(role, hasActiveInternship)
 
   useEffect(() => {
     if (!open) return undefined

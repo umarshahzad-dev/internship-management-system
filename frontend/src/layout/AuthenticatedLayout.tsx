@@ -15,9 +15,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useAuth, type UserRole } from '../features/auth'
 import {
-  canAccessRoute,
-  NAVIGATION_ITEMS,
-  STUDENT_NAVIGATION_ITEMS,
+  getVisibleNavigationItems,
   type NavigationIcon,
 } from '../routes/route-permissions'
 import { MobileNavigation } from './MobileNavigation'
@@ -74,15 +72,7 @@ export function AuthenticatedLayout({ role }: AuthenticatedLayoutProps) {
     }
   }, [role, location.pathname])
 
-  const navigation =
-    role === 'STUDENT'
-      ? STUDENT_NAVIGATION_ITEMS.filter((item) => {
-          if (item.href === '/student/apply' && hasActiveInternship) {
-            return false
-          }
-          return canAccessRoute(item.permission, role)
-        })
-      : NAVIGATION_ITEMS.filter((item) => canAccessRoute(item.permission, role))
+  const navigation = getVisibleNavigationItems(role, hasActiveInternship)
 
   async function handleLogout() {
     try {
