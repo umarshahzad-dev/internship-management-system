@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
 import { AlertTriangle } from 'lucide-react'
-import { useToast } from '../../../components/ui'
 import {
   buildFilledStudentApplicationDraftPayload,
   buildStudentApplicationDraftPayload,
@@ -31,7 +30,6 @@ interface ApplyWizardProps {
 }
 
 export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
-  const { addToast } = useToast()
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [internshipId, setInternshipId] = useState<string | null>(existingInternshipId || null)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -151,18 +149,8 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
     setSubmitError(null)
     if (step === 1 && isStep1Valid) {
       setStep(2)
-    } else if (step === 2) {
-      if (!isDateWithinTerm && activeTerm?.internshipStart && activeTerm?.internshipEnd) {
-        addToast({
-          variant: 'error',
-          title: 'Geçersiz Tarih Aralığı',
-          message: `Staj tarihleri ${activeTerm.internshipStart} ile ${activeTerm.internshipEnd} arasında olmalıdır.`,
-        })
-        return
-      }
-      if (isStep2Valid) {
-        setStep(3)
-      }
+    } else if (step === 2 && isStep2Valid) {
+      setStep(3)
     }
   }
 
