@@ -4,6 +4,8 @@ import {
   downloadRequiredInternshipDocument,
   downloadStudentResource,
   fetchStudentResources,
+  getRequiredInternshipDocumentFallbackUrl,
+  getStudentResourceDownloadFallbackUrl,
 } from './documents'
 
 describe('student documents API service', () => {
@@ -35,5 +37,14 @@ describe('student documents API service', () => {
     expect(get).toHaveBeenCalledWith('/student/documents/zorunlu-staj-belgesi', {
       responseType: 'blob',
     })
+  })
+
+  it('returns the current browser fallback URLs for student downloads', () => {
+    expect(getStudentResourceDownloadFallbackUrl('resource-1')).toBe(
+      '/api/v1/student/resources/resource-1/download',
+    )
+    expect(getRequiredInternshipDocumentFallbackUrl()).toBe(
+      '/api/v1/student/documents/zorunlu-staj-belgesi',
+    )
   })
 })

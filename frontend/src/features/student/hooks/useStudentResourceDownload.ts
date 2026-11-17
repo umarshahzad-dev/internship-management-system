@@ -1,4 +1,4 @@
-import { downloadStudentResource } from '../api'
+import { downloadStudentResource, getStudentResourceDownloadFallbackUrl } from '../api'
 import type { StudentResource } from '../types'
 
 export function useStudentResourceDownload() {
@@ -14,7 +14,7 @@ export function useStudentResourceDownload() {
       link.remove()
       window.URL.revokeObjectURL(url)
     } catch {
-      window.open(`/api/v1/student/resources/${resource.id}/download`, '_blank')
+      window.open(getStudentResourceDownloadFallbackUrl(resource.id), '_blank')
     }
   }
 

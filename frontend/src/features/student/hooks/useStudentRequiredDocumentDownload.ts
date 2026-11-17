@@ -1,4 +1,7 @@
-import { downloadRequiredInternshipDocument } from '../api'
+import {
+  downloadRequiredInternshipDocument,
+  getRequiredInternshipDocumentFallbackUrl,
+} from '../api'
 
 export function useStudentRequiredDocumentDownload() {
   return async () => {
@@ -15,7 +18,7 @@ export function useStudentRequiredDocumentDownload() {
       link.remove()
       window.URL.revokeObjectURL(url)
     } catch {
-      window.open('/api/v1/student/documents/zorunlu-staj-belgesi', '_blank')
+      window.open(getRequiredInternshipDocumentFallbackUrl(), '_blank')
     }
   }
 }

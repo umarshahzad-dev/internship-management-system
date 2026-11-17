@@ -19,3 +19,11 @@ export async function downloadRequiredInternshipDocument(): Promise<Blob> {
   })
   return data
 }
+
+export function getStudentResourceDownloadFallbackUrl(id: string): string {
+  return `/api/v1/student/resources/${id}/download`
+}
+
+export function getRequiredInternshipDocumentFallbackUrl(): string {
+  return '/api/v1/student/documents/zorunlu-staj-belgesi'
+}
