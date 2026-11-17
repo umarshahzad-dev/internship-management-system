@@ -1009,4 +1009,165 @@ describe('Student Portal Integration Tests', () => {
       expect(Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString(), documentPath).toBe('%PDF-');
     }
   });
+
+  it('completes an ONGOING student logbook and persists its existing completion effects', async () => {
+    const original = await dbClient.query(
+      `SELECT student_id, status, start_date::text AS start_date, end_date::text AS end_date, locked
+       FROM internships WHERE id = $1`,
+      [draftInternshipId],
+    );
+    expect(original.rows).toHaveLength(1);
+
+    const studentDepartment = await dbClient.query(
+      'SELECT department_id FROM users WHERE id = $1',
+      [studentId],
+    );
+    const holidayRows = await dbClient.query(
+      'SELECT holiday_date::text AS holiday_date FROM holidays WHERE department_id = $1 OR department_id IS NULL',
+      [studentDepartment.rows[0].department_id],
+    );
+    const holidays = new Set(holidayRows.rows.map((row) => row.holiday_date.slice(0, 10)));
+    const workingDates: string[] = [];
+    const candidate = new Date('2020-01-01T00:00:00.000Z');
+    while (workingDates.length < 2) {
+      const date = candidate.toISOString().slice(0, 10);
+      const weekday = candidate.getUTCDay();
+      if (weekday !== 0 && weekday !== 6 && !holidays.has(date)) workingDates.push(date);
+      candidate.setUTCDate(candidate.getUTCDate() + 1);
+    }
+
+    const priorHistoryIds = (await dbClient.query(
+      'SELECT id FROM internship_status_history WHERE internship_id = $1 ORDER BY id',
+      [draftInternshipId],
+    )).rows.map((row) => row.id);
+    const priorTokens = (await dbClient.query(
+      `SELECT token_hash::text AS token_hash, is_used, used_at, consumed_at
+       FROM employer_tokens WHERE internship_id = $1 ORDER BY token_hash`,
+      [draftInternshipId],
+    )).rows;
+    const recipient = await dbClient.query(
+      `SELECT COALESCE(NULLIF(BTRIM(i.supervisor->>'email'), ''), c.contact_email) AS email
+       FROM internships i JOIN companies c ON c.id = i.company_id WHERE i.id = $1`,
+      [draftInternshipId],
+    );
+    const recipientEmail = recipient.rows[0]?.email ?? null;
+    expect(recipientEmail).toBeTruthy();
+    const priorOutboxIds = recipientEmail
+      ? (await dbClient.query(
+        `SELECT id FROM notification_outbox
+         WHERE recipient_email = $1 AND subject = 'Öğrenci Staj Değerlendirme Anketi' ORDER BY id`,
+        [recipientEmail],
+      )).rows.map((row) => row.id)
+      : [];
+    const insertedLogIds: string[] = [];
+
+    try {
+      await dbClient.query(
+        `UPDATE internships SET status = 'ONGOING', start_date = $2, end_date = $3, locked = false
+         WHERE id = $1`,
+        [draftInternshipId, workingDates[0], workingDates[1]],
+      );
+      for (const [index, logDate] of workingDates.entries()) {
+        const inserted = await dbClient.query(
+          `INSERT INTO daily_logs (internship_id, log_date, content)
+           VALUES ($1, $2, $3) RETURNING id`,
+          [draftInternshipId, logDate, `Synthetic successful logbook ${index + 1}`],
+        );
+        insertedLogIds.push(inserted.rows[0].id);
+      }
+
+      const response = await fetch(
+        `${BASE_URL}/api/v1/student/internships/${draftInternshipId}/submit-logbook`,
+        {
+          method: 'POST',
+          headers: {
+            Cookie: foreignStudentCookies,
+            'x-csrf-token': foreignStudentCsrfToken,
+          },
+        },
+      );
+
+      expect(response.status).toBe(201);
+      const body = await response.json();
+      expect(body).toMatchObject({ success: true, status: 'PENDING_EVALUATION' });
+      expect(typeof body.stajDefteriGenerated).toBe('boolean');
+
+      const persisted = await dbClient.query(
+        'SELECT status FROM internships WHERE id = $1',
+        [draftInternshipId],
+      );
+      expect(persisted.rows[0].status).toBe('PENDING_EVALUATION');
+
+      const newHistory = (await dbClient.query(
+        `SELECT id, from_status, to_status, changed_by FROM internship_status_history
+         WHERE internship_id = $1 ORDER BY changed_at, id`,
+        [draftInternshipId],
+      )).rows.filter((row) => !priorHistoryIds.includes(row.id));
+      expect(newHistory).toHaveLength(1);
+      expect(newHistory[0]).toMatchObject({
+        from_status: 'ONGOING',
+        to_status: 'PENDING_EVALUATION',
+        changed_by: original.rows[0].student_id,
+      });
+
+      const tokens = (await dbClient.query(
+        `SELECT token_hash::text AS token_hash, is_used, "tokenType" AS token_type
+         FROM employer_tokens WHERE internship_id = $1 ORDER BY token_hash`,
+        [draftInternshipId],
+      )).rows;
+      const newTokens = tokens.filter((token) => !priorTokens.some((prior) => prior.token_hash === token.token_hash));
+      expect(newTokens).toHaveLength(1);
+      expect(newTokens[0]).toMatchObject({ is_used: false, token_type: 'EVALUATION' });
+      expect(tokens.filter((token) => !token.is_used)).toEqual([newTokens[0]]);
+
+      const newOutbox = recipientEmail
+        ? (await dbClient.query(
+          `SELECT id, recipient_email, subject, body FROM notification_outbox
+           WHERE recipient_email = $1 AND subject = 'Öğrenci Staj Değerlendirme Anketi' ORDER BY id`,
+          [recipientEmail],
+        )).rows.filter((row) => !priorOutboxIds.includes(row.id))
+        : [];
+      expect(newOutbox).toHaveLength(1);
+      expect(newOutbox[0].body).toContain('/employer/evaluate/');
+    } finally {
+      if (insertedLogIds.length) {
+        await dbClient.query('DELETE FROM daily_logs WHERE id = ANY($1::uuid[])', [insertedLogIds]);
+      }
+      const currentHistoryIds = (await dbClient.query(
+        'SELECT id FROM internship_status_history WHERE internship_id = $1',
+        [draftInternshipId],
+      )).rows.map((row) => row.id).filter((id) => !priorHistoryIds.includes(id));
+      if (currentHistoryIds.length) {
+        await dbClient.query('DELETE FROM internship_status_history WHERE id = ANY($1::uuid[])', [currentHistoryIds]);
+      }
+      const priorTokenHashes = priorTokens.map((token) => token.token_hash);
+      const currentTokenHashes = (await dbClient.query(
+        'SELECT token_hash::text AS token_hash FROM employer_tokens WHERE internship_id = $1',
+        [draftInternshipId],
+      )).rows.map((row) => row.token_hash).filter((hash) => !priorTokenHashes.includes(hash));
+      if (currentTokenHashes.length) {
+        await dbClient.query('DELETE FROM employer_tokens WHERE token_hash::text = ANY($1::text[])', [currentTokenHashes]);
+      }
+      for (const token of priorTokens) {
+        await dbClient.query(
+          'UPDATE employer_tokens SET is_used = $2, used_at = $3, consumed_at = $4 WHERE token_hash = $1',
+          [token.token_hash, token.is_used, token.used_at, token.consumed_at],
+        );
+      }
+      if (recipientEmail) {
+        const currentOutboxIds = (await dbClient.query(
+          `SELECT id FROM notification_outbox
+           WHERE recipient_email = $1 AND subject = 'Öğrenci Staj Değerlendirme Anketi'`,
+          [recipientEmail],
+        )).rows.map((row) => row.id).filter((id) => !priorOutboxIds.includes(id));
+        if (currentOutboxIds.length) {
+          await dbClient.query('DELETE FROM notification_outbox WHERE id = ANY($1::uuid[])', [currentOutboxIds]);
+        }
+      }
+      await dbClient.query(
+        `UPDATE internships SET status = $2, start_date = $3, end_date = $4, locked = $5 WHERE id = $1`,
+        [draftInternshipId, original.rows[0].status, original.rows[0].start_date, original.rows[0].end_date, original.rows[0].locked],
+      );
+    }
+  });
 });
