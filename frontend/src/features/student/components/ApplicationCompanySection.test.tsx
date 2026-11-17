@@ -76,6 +76,21 @@ describe('ApplicationCompanySection', () => {
     expect(onSelectedCompanyChange).toHaveBeenCalledWith('company-1')
   })
 
+  it('filters companies by name and shows the existing empty state when there are no matches', () => {
+    const view = renderSection({ companySearch: 'Other' })
+
+    expect(screen.getByText('Other Company')).toBeInTheDocument()
+    expect(screen.queryByText('Example Teknoloji')).not.toBeInTheDocument()
+
+    view.rerender(
+      <ApplicationCompanySection {...view.props} companySearch="no matching company" />,
+    )
+
+    expect(
+      screen.getByText('Eşleşen doğrulanmış firma bulunamadı. "Yeni Firma Ekle" sekmesini kullanabilirsiniz.'),
+    ).toBeInTheDocument()
+  })
+
   it('retains the existing new-company fields and emits updates', () => {
     const onCompanyModeChange = vi.fn()
     const onNewCompanyChange = vi.fn()
