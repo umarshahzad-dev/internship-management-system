@@ -11,11 +11,6 @@ import {
 } from '../../application/ports/academic.repository.port';
 import { AcademicDocumentTypeRecord } from '../../application/ports/academic-document-type-repository.port';
 import { AcademicResourceRecord } from '../../application/ports/academic-resource-repository.port';
-import { InternshipStatus } from '../../domain/enums/internship-status.enum';
-import { EvaluationMethod } from '../../domain/enums/evaluation-method.enum';
-import { ApplicationDocumentStatus } from '../../domain/enums/application-document-status.enum';
-import { DocumentSource } from '../../domain/enums/document-source.enum';
-import { UserRole } from '../../domain/value-objects/role.vo';
 import { CreateAcademicDocumentTypeDto } from './dto/create-document-type.dto';
 import { UpdateAcademicDocumentTypeDto } from './dto/update-document-type.dto';
 import { ManualEvaluationDto } from './dto/manual-evaluation.dto';
