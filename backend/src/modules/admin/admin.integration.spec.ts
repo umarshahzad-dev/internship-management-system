@@ -209,4 +209,81 @@ describe('Admin report controller integration', () => {
       await client.end();
     }
   });
+
+  it('preserves a department when an internship exists without department users', async () => {
+    const { Client } = await import('pg');
+    const client = new Client({
+      host: process.env.DB_HOST || '127.0.0.1',
+      port: Number(process.env.DB_PORT) || 5432,
+      user: process.env.DB_USER || 'postgres',
+      password: process.env.DB_PASSWORD || 'postgres',
+      database: process.env.DB_NAME || 'imas',
+    });
+    await client.connect();
+
+    let departmentId = '';
+    try {
+      const createResponse = await fetch(`${BASE_URL}/api/v1/departments`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: adminCookies,
+          'x-csrf-token': adminCsrfToken,
+        },
+        body: JSON.stringify({
+          name: `Behavior-preserved internship guard ${randomUUID()}`,
+          facultyName: 'Synthetic Faculty',
+          minInternshipDays: 25,
+          maxInternshipDays: 65,
+        }),
+      });
+      expect(createResponse.status, await createResponse.clone().text()).toBe(201);
+      departmentId = (await createResponse.json()).id;
+
+      const fixture = await client.query(
+        `SELECT
+           (SELECT id FROM users WHERE role = 'STUDENT' ORDER BY id LIMIT 1) AS student_id,
+           (SELECT id FROM companies ORDER BY id LIMIT 1) AS company_id`,
+      );
+      expect(fixture.rows).toHaveLength(1);
+      expect(fixture.rows[0].student_id).toBeTruthy();
+      expect(fixture.rows[0].company_id).toBeTruthy();
+
+      const insertedInternship = await client.query(
+        `INSERT INTO internships (department_id, student_id, company_id, start_date, end_date)
+         VALUES ($1, $2, $3, '2026-06-01', '2026-06-02')
+         RETURNING id`,
+        [departmentId, fixture.rows[0].student_id, fixture.rows[0].company_id],
+      );
+      expect(insertedInternship.rows).toHaveLength(1);
+
+      const deleteResponse = await fetch(`${BASE_URL}/api/v1/departments/${departmentId}`, {
+        method: 'DELETE',
+        headers: {
+          Cookie: adminCookies,
+          'x-csrf-token': adminCsrfToken,
+        },
+      });
+      expect(deleteResponse.status, await deleteResponse.clone().text()).toBe(409);
+
+      const persisted = await client.query(
+        `SELECT
+           (SELECT COUNT(*)::int FROM users WHERE department_id = $1) AS user_count,
+           (SELECT COUNT(*)::int FROM internships WHERE department_id = $1) AS internship_count,
+           (SELECT COUNT(*)::int FROM departments WHERE id = $1) AS department_count`,
+        [departmentId],
+      );
+      expect(persisted.rows).toEqual([{
+        user_count: 0,
+        internship_count: 1,
+        department_count: 1,
+      }]);
+    } finally {
+      if (departmentId) {
+        await client.query('DELETE FROM internships WHERE department_id = $1', [departmentId]);
+        await client.query('DELETE FROM departments WHERE id = $1', [departmentId]);
+      }
+      await client.end();
+    }
+  });
 });
