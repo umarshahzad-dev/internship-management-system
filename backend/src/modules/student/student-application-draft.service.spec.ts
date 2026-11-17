@@ -199,4 +199,72 @@ describe('StudentApplicationDraftService', () => {
     expect(internship.startDate).toEqual(start);
     expect(internship.endDate).toEqual(end);
   });
+
+  it.each([
+    {
+      name: 'explicit create dates',
+      execute: (service: StudentApplicationDraftService) =>
+        service.createDraft(studentId, {
+          companyId: 'company-1',
+          startDate: '2030-02-10',
+          endDate: '2030-01-01',
+        }),
+    },
+    {
+      name: 'equal explicit create dates',
+      execute: (service: StudentApplicationDraftService) =>
+        service.createDraft(studentId, {
+          companyId: 'company-1',
+          startDate: '2030-01-01',
+          endDate: '2030-01-01',
+        }),
+    },
+    {
+      name: 'defaulted create dates',
+      execute: (service: StudentApplicationDraftService) =>
+        service.createDraft(studentId, {
+          companyId: 'company-1',
+          startDate: '9999-01-01',
+        }),
+    },
+  ])('rejects invalid $name date ordering before validating or saving', async ({ execute }) => {
+    const repository = makeRepository();
+    const service = new StudentApplicationDraftService(repository, new WorkingDaysCalculator());
+
+    await expect(execute(service)).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+      message: 'Bitiş tarihi başlangıç tarihinden sonra olmalıdır',
+      statusCode: 400,
+    });
+
+    expect(repository.findHolidays).not.toHaveBeenCalled();
+    expect(repository.createInternship).not.toHaveBeenCalled();
+    expect(repository.saveInternship).not.toHaveBeenCalled();
+  });
+
+  it('rejects reversed updated dates before checking logs or saving', async () => {
+    const repository = makeRepository();
+    const internship = {
+      id: 'internship-existing',
+      departmentId,
+      studentId,
+      status: InternshipStatus.DRAFT,
+      startDate: new Date('2030-01-01T00:00:00.000Z'),
+      endDate: new Date('2030-02-10T00:00:00.000Z'),
+    };
+    repository.findInternship = vi.fn().mockResolvedValue(internship);
+    const service = new StudentApplicationDraftService(repository, new WorkingDaysCalculator());
+
+    await expect(
+      service.updateDraft(internship.id, studentId, { startDate: '2030-03-01' }),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+      message: 'Bitiş tarihi başlangıç tarihinden sonra olmalıdır',
+      statusCode: 400,
+    });
+
+    expect(repository.findHolidays).not.toHaveBeenCalled();
+    expect(repository.countDailyLogsOutsideDateRange).not.toHaveBeenCalled();
+    expect(repository.saveInternship).not.toHaveBeenCalled();
+  });
 });

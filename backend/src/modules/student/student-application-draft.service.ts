@@ -44,24 +44,12 @@ export class StudentApplicationDraftService {
     if (dto.startDate && dto.endDate) {
       start = new Date(dto.startDate);
       end = new Date(dto.endDate);
-      if (start >= end) {
-        throw new DomainException(
-          'VALIDATION_ERROR',
-          'Bitiş tarihi başlangıç tarihinden sonra olmalıdır',
-          400,
-        );
-      }
+      this.assertEndDateAfterStartDate(start, end);
       await this.validateWorkingDays(student.departmentId, start, end);
     } else {
       start = dto.startDate ? new Date(dto.startDate) : new Date();
       end = dto.endDate ? new Date(dto.endDate) : new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
-      if (start >= end) {
-        throw new DomainException(
-          'VALIDATION_ERROR',
-          'Bitiş tarihi başlangıç tarihinden sonra olmalıdır',
-          400,
-        );
-      }
+      this.assertEndDateAfterStartDate(start, end);
     }
 
     const internship = this.applicationDraftRepository.createInternship({
@@ -124,13 +112,7 @@ export class StudentApplicationDraftService {
     if (dto.startDate || dto.endDate) {
       const start = new Date(dto.startDate || internship.startDate);
       const end = new Date(dto.endDate || internship.endDate);
-      if (start >= end) {
-        throw new DomainException(
-          'VALIDATION_ERROR',
-          'Bitiş tarihi başlangıç tarihinden sonra olmalıdır',
-          400,
-        );
-      }
+      this.assertEndDateAfterStartDate(start, end);
 
       await this.validateWorkingDays(internship.departmentId, start, end);
 
@@ -201,6 +183,16 @@ export class StudentApplicationDraftService {
       await this.applicationDraftRepository.saveCompany(company);
     }
     return company;
+  }
+
+  private assertEndDateAfterStartDate(start: Date, end: Date): void {
+    if (start >= end) {
+      throw new DomainException(
+        'VALIDATION_ERROR',
+        'Bitiş tarihi başlangıç tarihinden sonra olmalıdır',
+        400,
+      );
+    }
   }
 
   private async validateWorkingDays(departmentId: string, start: Date, end: Date): Promise<void> {
