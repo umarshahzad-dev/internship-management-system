@@ -267,4 +267,56 @@ describe('StudentApplicationDraftService', () => {
     expect(repository.countDailyLogsOutsideDateRange).not.toHaveBeenCalled();
     expect(repository.saveInternship).not.toHaveBeenCalled();
   });
+
+  it('returns a revision-requested draft to DRAFT when the existing edit succeeds', async () => {
+    const repository = makeRepository();
+    const internship = {
+      id: 'internship-revision',
+      departmentId,
+      studentId,
+      status: InternshipStatus.REVISION_REQUESTED,
+      scope: [],
+      scopeOtherNote: null,
+    };
+    repository.findInternship = vi.fn().mockResolvedValue(internship);
+    const service = new StudentApplicationDraftService(repository, new WorkingDaysCalculator());
+
+    await expect(
+      service.updateDraft(internship.id, studentId, { scope: ['software'] }),
+    ).resolves.toBe(internship.id);
+
+    expect(internship.status).toBe(InternshipStatus.DRAFT);
+    expect(internship.scope).toEqual(['software']);
+    expect(repository.saveInternship).toHaveBeenCalledWith(internship);
+  });
+
+  it('preserves the existing draft when a date edit would exclude saved daily logs', async () => {
+    const repository = makeRepository();
+    const originalStart = new Date('2030-01-01T00:00:00.000Z');
+    const originalEnd = new Date('2030-02-10T00:00:00.000Z');
+    const internship = {
+      id: 'internship-with-logs',
+      departmentId,
+      studentId,
+      status: InternshipStatus.DRAFT,
+      startDate: originalStart,
+      endDate: originalEnd,
+    };
+    repository.findInternship = vi.fn().mockResolvedValue(internship);
+    repository.countDailyLogsOutsideDateRange.mockResolvedValue(2);
+    const service = new StudentApplicationDraftService(repository, new WorkingDaysCalculator());
+
+    await expect(
+      service.updateDraft(internship.id, studentId, { endDate: '2030-01-31' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR', statusCode: 400 });
+
+    expect(internship.startDate).toBe(originalStart);
+    expect(internship.endDate).toBe(originalEnd);
+    expect(repository.countDailyLogsOutsideDateRange).toHaveBeenCalledWith(
+      internship.id,
+      originalStart,
+      new Date('2030-01-31'),
+    );
+    expect(repository.saveInternship).not.toHaveBeenCalled();
+  });
 });
