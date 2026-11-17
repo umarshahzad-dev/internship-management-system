@@ -24,6 +24,7 @@ import {
 } from './SupervisorInformationSection'
 import { ApplicationWizardFooter } from './ApplicationWizardFooter'
 import { useStudentApplicationActions } from '../hooks/useStudentApplicationActions'
+import { mapStudentInternshipToApplicationFormState } from '../model/application-form-state'
 
 interface ApplyWizardProps {
   existingInternshipId?: string | null
@@ -116,34 +117,20 @@ export function ApplyWizard({ existingInternshipId }: ApplyWizardProps) {
   useEffect(() => {
     if (!existingData) return
     const timer = setTimeout(() => {
-      if (existingData.company?.id) {
-        setSelectedCompanyId(existingData.company.id)
+      const formState = mapStudentInternshipToApplicationFormState(existingData)
+      if (formState.companyId) {
+        setSelectedCompanyId(formState.companyId)
         setCompanyMode('SELECT')
       }
-      if (existingData.supervisor) {
-        setSupervisor({
-          fullName: existingData.supervisor.fullName || '',
-          branch: existingData.supervisor.branch || 'Yazılım',
-          title: existingData.supervisor.title || '',
-          email: existingData.supervisor.email || '',
-        })
-      }
-      if (existingData.startDate) {
-        setStartDate(new Date(existingData.startDate).toISOString().slice(0, 10))
-      }
-      if (existingData.endDate) {
-        setEndDate(new Date(existingData.endDate).toISOString().slice(0, 10))
-      }
-      if (existingData.scope) {
-        setScopes(existingData.scope)
-      }
-      if (existingData.scopeOtherNote) {
-        setScopeOtherNote(existingData.scopeOtherNote)
-      }
-      setIsRemote(Boolean(existingData.isRemote))
-      setIsPaidInternship(existingData.isPaidInternship !== false)
+      if (formState.supervisor) setSupervisor(formState.supervisor)
+      if (formState.startDate) setStartDate(formState.startDate)
+      if (formState.endDate) setEndDate(formState.endDate)
+      if (formState.scopes) setScopes(formState.scopes)
+      if (formState.scopeOtherNote) setScopeOtherNote(formState.scopeOtherNote)
+      setIsRemote(formState.isRemote)
+      setIsPaidInternship(formState.isPaidInternship)
 
-      if (existingData.status === 'REVISION_REQUESTED') {
+      if (formState.isRevisionRequested) {
         // If revision on application, preselect relevant step (e.g. Evrak or Kurum)
         setStep(3)
       }

@@ -240,6 +240,45 @@ describe('ApplyWizard', () => {
     )
   })
 
+  it('hydrates the existing revision fields before saving its draft', async () => {
+    const saveDraft = vi
+      .spyOn(applicationApi, 'saveStudentApplicationDraft')
+      .mockResolvedValue({ id: 'internship-revision' })
+
+    renderWizard('internship-revision')
+
+    expect(await screen.findByText('Lütfen eksik alanları tamamlayınız.')).toBeVisible()
+    expect(await screen.findByText('Adım 3: Zorunlu ve Ek Belgeler')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Geri' }))
+    await waitFor(() => {
+      const dates = document.querySelectorAll<HTMLInputElement>('input[type="date"]')
+      expect(dates[0]).toHaveValue('2026-06-01')
+      expect(dates[1]).toHaveValue('2026-06-10')
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Geri' }))
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText('Örn: Dr. Ahmet Yılmaz')).toHaveValue('Ada Supervisor')
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Taslak Olarak Kaydet' }))
+
+    await waitFor(() => {
+      expect(saveDraft).toHaveBeenCalledWith('internship-revision', {
+        supervisor: {
+          fullName: 'Ada Supervisor',
+          branch: 'Yazılım',
+          title: 'Engineer',
+          email: 'supervisor@example.test',
+        },
+        startDate: '2026-06-01',
+        endDate: '2026-06-10',
+        scope: ['SOFTWARE'],
+        isRemote: false,
+        isPaidInternship: true,
+        companyId: 'company-1',
+      })
+    })
+  })
+
   it('saves the currently filled draft fields and keeps the returned draft available', async () => {
     const saveDraft = vi
       .spyOn(applicationApi, 'saveStudentApplicationDraft')
