@@ -377,4 +377,39 @@ describe('ApplyWizard', () => {
     })
     expect(await screen.findByText('Belge silindi.')).toBeVisible()
   })
+
+  it('keeps the user on the schedule step and disables Next for dates outside the active term', async () => {
+    const createDraft = vi
+      .spyOn(applicationApi, 'createStudentApplicationDraft')
+      .mockResolvedValue({ id: 'draft-outside-term' })
+
+    renderWizard()
+
+    await screen.findByText('Example Ltd')
+    fireEvent.click(screen.getByRole('button', { name: /Example Ltd/ }))
+    fireEvent.change(screen.getByPlaceholderText('Örn: Dr. Ahmet Yılmaz'), {
+      target: { value: 'Ada Supervisor' },
+    })
+    fireEvent.change(screen.getByPlaceholderText('Örn: Kıdemli Yazılım Mühendisi'), {
+      target: { value: 'Engineer' },
+    })
+    fireEvent.change(screen.getByPlaceholderText('ahmet@firma.example'), {
+      target: { value: 'supervisor@example.test' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'İleri' }))
+
+    const dates = document.querySelectorAll<HTMLInputElement>('input[type="date"]')
+    fireEvent.change(dates[0], { target: { value: '2026-05-25' } })
+    fireEvent.change(dates[1], { target: { value: '2026-06-10' } })
+    const nextButton = screen.getByRole('button', { name: 'İleri' })
+    expect(nextButton).toBeDisabled()
+    fireEvent.click(nextButton)
+
+    expect(
+      screen.getByText(/Seçilen staj tarihleri, aktif akademik dönemin staj tarih aralığı/),
+    ).toBeVisible()
+    expect(screen.getByText('Adım 2: Staj Tarihleri ve Kapsamı')).toBeVisible()
+    expect(screen.queryByText('Adım 3: Zorunlu ve Ek Belgeler')).not.toBeInTheDocument()
+    expect(createDraft).not.toHaveBeenCalled()
+  })
 })
