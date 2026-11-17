@@ -1086,7 +1086,7 @@ describe('StudentService dashboard', () => {
       id: 'internship-17',
       studentId,
       departmentId,
-      status: InternshipStatus.REVISION_REQUESTED,
+      status: InternshipStatus.ONGOING,
       startDate: '2026-03-02T00:00:00.000Z',
       endDate: '2026-03-03T00:00:00.000Z',
     });
