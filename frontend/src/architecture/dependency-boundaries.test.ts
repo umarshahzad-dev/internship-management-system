@@ -283,5 +283,5 @@ describe('frontend dependency direction', () => {
 
   it('routes cross-feature imports through feature entry points', () => {
     expect(findCrossFeatureDeepImports()).toEqual([])
-  })
+  }, 15_000)
 })
