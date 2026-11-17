@@ -220,4 +220,67 @@ describe('Academic scoring route over the isolated API', () => {
       await dbClient.query('UPDATE internships SET status = $2 WHERE id = $1', [internshipId, original.status]);
     }
   });
+
+  it('records the existing partial writes when status-history insertion fails', async () => {
+    const original = await readSnapshot();
+    expect(original.status).toBe('PENDING_EVALUATION');
+    expect(original.grades).toBe(0);
+
+    let evaluationId: string | undefined;
+    await dbClient.query(`
+      CREATE OR REPLACE FUNCTION fail_scoring_history_insert()
+      RETURNS trigger AS $$
+      BEGIN
+        RAISE EXCEPTION 'synthetic scoring history persistence failure';
+      END;
+      $$ LANGUAGE plpgsql;
+    `);
+
+    try {
+      await dbClient.query(`
+        CREATE TRIGGER fail_scoring_history_insert
+        BEFORE INSERT ON internship_status_history
+        FOR EACH ROW EXECUTE FUNCTION fail_scoring_history_insert();
+      `);
+      await dbClient.query('UPDATE internships SET status = $2 WHERE id = $1', [internshipId, 'EVALUATION']);
+      const evaluation = await dbClient.query(
+        `INSERT INTO employer_evaluations
+           (internship_id, method, employer_name, entered_by, grades, comments, scanned_sicil_fisi_path)
+         VALUES ($1, 'DIGITAL', 'Isolated scoring failure fixture', NULL, $2::jsonb, NULL, NULL)
+         RETURNING id`,
+        [
+          internshipId,
+          JSON.stringify({
+            attendance: { letter: 'B', score: 4 },
+            effort: { letter: 'B', score: 4 },
+            timeliness: { letter: 'B', score: 4 },
+            conduct: { letter: 'B', score: 4 },
+            teamwork: { letter: 'B', score: 4 },
+            ethics: { letter: 'B', score: 4 },
+            self_improvement: { letter: 'B', score: 4 },
+          }),
+        ],
+      );
+      evaluationId = evaluation.rows[0].id;
+
+      const response = await enterScore(scoringAcademic);
+      expect(response.status, await response.clone().text()).toBe(500);
+      await expect(readSnapshot()).resolves.toEqual({
+        status: 'GRADED',
+        grades: original.grades + 1,
+        history: original.history,
+      });
+    } finally {
+      await dbClient.query('DROP TRIGGER IF EXISTS fail_scoring_history_insert ON internship_status_history');
+      await dbClient.query('DROP FUNCTION IF EXISTS fail_scoring_history_insert()');
+      await dbClient.query('DELETE FROM final_grades WHERE internship_id = $1', [internshipId]);
+      await dbClient.query(
+        `DELETE FROM internship_status_history
+         WHERE internship_id = $1 AND from_status = 'EVALUATION' AND to_status = 'GRADED' AND changed_by = $2`,
+        [internshipId, scoringAcademic.id],
+      );
+      if (evaluationId) await dbClient.query('DELETE FROM employer_evaluations WHERE id = $1', [evaluationId]);
+      await dbClient.query('UPDATE internships SET status = $2 WHERE id = $1', [internshipId, original.status]);
+    }
+  });
 });
