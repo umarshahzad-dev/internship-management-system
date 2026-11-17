@@ -58,6 +58,23 @@ describe('Report export integration', () => {
     expect(csv).not.toContain(',PENDING_EVALUATION,');
   });
 
+  it.skipIf(process.env.REPORT_EVALUATION_FIXTURE !== 'true')(
+    'exports only the exact EVALUATION status when that filter is requested',
+    async () => {
+      const response = await fetch(
+        `${BASE_URL}/api/v1/reports/export?type=internships&format=csv&status=EVALUATION`,
+        { headers: { Cookie: adminCookies } },
+      );
+
+      expect(response.status).toBe(200);
+      const csv = Buffer.from(await response.arrayBuffer()).toString('utf8');
+      expect(csv).toContain(',EVALUATION,');
+      expect(csv).not.toContain(',PENDING_EVALUATION,');
+      expect(csv).not.toContain(',ONGOING,');
+      expect(csv.trim().split(/\r?\n/u)).toHaveLength(2);
+    },
+  );
+
   it('serves the default all-data workbook download', async () => {
     const response = await fetch(`${BASE_URL}/api/v1/reports/export?type=all`, {
       headers: { Cookie: adminCookies },
