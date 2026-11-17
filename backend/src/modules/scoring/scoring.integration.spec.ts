@@ -150,4 +150,74 @@ describe('Academic scoring route over the isolated API', () => {
     expect(response.status).toBe(400);
     await expect(readSnapshot()).resolves.toEqual(before);
   });
+
+  it('persists the existing EVALUATION to GRADED scoring transition', async () => {
+    const original = await readSnapshot();
+    expect(original.status).toBe('PENDING_EVALUATION');
+    expect(original.grades).toBe(0);
+
+    let evaluationId: string | undefined;
+    try {
+      await dbClient.query('UPDATE internships SET status = $2 WHERE id = $1', [internshipId, 'EVALUATION']);
+      const evaluation = await dbClient.query(
+        `INSERT INTO employer_evaluations
+           (internship_id, method, employer_name, entered_by, grades, comments, scanned_sicil_fisi_path)
+         VALUES ($1, 'DIGITAL', 'Isolated scoring fixture', NULL, $2::jsonb, NULL, NULL)
+         RETURNING id`,
+        [
+          internshipId,
+          JSON.stringify({
+            attendance: { letter: 'B', score: 4 },
+            effort: { letter: 'B', score: 4 },
+            timeliness: { letter: 'B', score: 4 },
+            conduct: { letter: 'B', score: 4 },
+            teamwork: { letter: 'B', score: 4 },
+            ethics: { letter: 'B', score: 4 },
+            self_improvement: { letter: 'B', score: 4 },
+          }),
+        ],
+      );
+      evaluationId = evaluation.rows[0].id;
+
+      const response = await enterScore(scoringAcademic);
+      expect(response.status).toBe(201);
+      const body = await response.json();
+      expect(body).toMatchObject({ internshipId, employerScore: 80, letterGrade: expect.any(String) });
+
+      const [after, persistedGrade, transition] = await Promise.all([
+        readSnapshot(),
+        dbClient.query(
+          `SELECT employer_score, academic_score, final_score, letter_grade
+           FROM final_grades WHERE internship_id = $1`,
+          [internshipId],
+        ),
+        dbClient.query(
+          `SELECT from_status, to_status, changed_by
+           FROM internship_status_history
+           WHERE internship_id = $1 AND changed_by = $2
+           ORDER BY changed_at DESC LIMIT 1`,
+          [internshipId, scoringAcademic.id],
+        ),
+      ]);
+
+      expect(after).toEqual({ status: 'GRADED', grades: original.grades + 1, history: original.history + 1 });
+      expect(persistedGrade.rows).toHaveLength(1);
+      expect(Number(persistedGrade.rows[0].employer_score)).toBe(body.employerScore);
+      expect(Number(persistedGrade.rows[0].academic_score)).toBe(body.academicScore);
+      expect(Number(persistedGrade.rows[0].final_score)).toBe(body.finalScore);
+      expect(persistedGrade.rows[0].letter_grade).toBe(body.letterGrade);
+      expect(transition.rows).toEqual([
+        { from_status: 'EVALUATION', to_status: 'GRADED', changed_by: scoringAcademic.id },
+      ]);
+    } finally {
+      await dbClient.query('DELETE FROM final_grades WHERE internship_id = $1', [internshipId]);
+      await dbClient.query(
+        `DELETE FROM internship_status_history
+         WHERE internship_id = $1 AND from_status = 'EVALUATION' AND to_status = 'GRADED' AND changed_by = $2`,
+        [internshipId, scoringAcademic.id],
+      );
+      if (evaluationId) await dbClient.query('DELETE FROM employer_evaluations WHERE id = $1', [evaluationId]);
+      await dbClient.query('UPDATE internships SET status = $2 WHERE id = $1', [internshipId, original.status]);
+    }
+  });
 });
