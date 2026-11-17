@@ -17,6 +17,7 @@ describe('Student file routes over the isolated API', () => {
   let foreignDepartmentAcademic: LoginResult;
   let sameDepartmentAdministrative: LoginResult;
   let foreignDepartmentAdministrative: LoginResult;
+  let administrator: LoginResult;
   let studentInternshipIds: string[];
 
   async function login(email: string): Promise<LoginResult> {
@@ -54,12 +55,13 @@ describe('Student file routes over the isolated API', () => {
     await dbClient.connect();
 
     [student, sameDepartmentAcademic, foreignDepartmentAcademic,
-      sameDepartmentAdministrative, foreignDepartmentAdministrative] = await Promise.all([
+      sameDepartmentAdministrative, foreignDepartmentAdministrative, administrator] = await Promise.all([
       login('student.c1@example.com'),
       login('academic@example.com'),
       login('academic.ee@example.com'),
       login('admin_staff@example.com'),
       login('admin_staff.se@example.com'),
+      login('admin@example.com'),
     ]);
 
     expect(student.role).toBe('STUDENT');
@@ -67,6 +69,7 @@ describe('Student file routes over the isolated API', () => {
     expect(foreignDepartmentAcademic.role).toBe('ACADEMIC');
     expect(sameDepartmentAdministrative.role).toBe('ADMINISTRATIVE');
     expect(foreignDepartmentAdministrative.role).toBe('ADMINISTRATIVE');
+    expect(administrator.role).toBe('ADMIN');
     expect(sameDepartmentAcademic.departmentId).toBe(student.departmentId);
     expect(sameDepartmentAdministrative.departmentId).toBe(student.departmentId);
     expect(foreignDepartmentAcademic.departmentId).not.toBe(student.departmentId);
@@ -166,5 +169,15 @@ describe('Student file routes over the isolated API', () => {
 
     expect(academicResponse.status).toBe(403);
     expect(administrativeResponse.status).toBe(403);
+  });
+
+  it('allows the existing ADMIN department-scope bypass on both route aliases', async () => {
+    const [academicResponse, administrativeResponse] = await Promise.all([
+      get(`/api/v1/academic/students/${student.id}/file`, administrator),
+      get(`/api/v1/admin-staff/students/${student.id}/file`, administrator),
+    ]);
+
+    expect(academicResponse.status).toBe(200);
+    expect(administrativeResponse.status).toBe(200);
   });
 });
