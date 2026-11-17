@@ -1,3 +1,6 @@
+import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { Readable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 import { MinioFileStorageService } from './minio-file-storage.service';
@@ -28,6 +31,22 @@ describe('MinioFileStorageService', () => {
     const missingPdfPath = `imas-missing-${crypto.randomUUID()}.pdf`;
 
     await expect(service.get(missingPdfPath)).resolves.toEqual(Buffer.from(placeholderPdf));
+  });
+
+  it('returns the local file when the MinIO read fails and the path exists locally', async () => {
+    const client = { getObject: vi.fn().mockRejectedValue(new Error('MinIO unavailable')) };
+    const service = createService(client);
+    const temporaryDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'imas-minio-fallback-'));
+    const localFilePath = path.join(temporaryDirectory, 'stored-file.bin');
+    const contents = Buffer.from('existing local fallback');
+
+    try {
+      await fs.writeFile(localFilePath, contents);
+
+      await expect(service.get(localFilePath)).resolves.toEqual(contents);
+    } finally {
+      await fs.rm(temporaryDirectory, { recursive: true, force: true });
+    }
   });
 
   it('rethrows the MinIO error for a missing non-PDF local fallback', async () => {
