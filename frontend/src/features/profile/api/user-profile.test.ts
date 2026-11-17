@@ -3,6 +3,7 @@ import { api } from '../../../lib/api'
 import {
   fetchCurrentUserProfile,
   fetchProfileDepartments,
+  getCurrentUserPhotoUrl,
   updateUserProfile,
   uploadProfilePhoto,
 } from './user-profile'
@@ -45,5 +46,9 @@ describe('user profile API service', () => {
     expect(post).toHaveBeenCalledWith('/users/me/photo', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
+  })
+
+  it('builds the current-user photo URL with the supplied cache buster', () => {
+    expect(getCurrentUserPhotoUrl(123)).toBe('/api/v1/users/me/photo?t=123')
   })
 })

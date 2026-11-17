@@ -4,7 +4,7 @@ import { normalizeApiError } from '../../../lib/api'
 import { useToast } from '../../../components/ui'
 import { useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../../../lib/query-keys'
-import { uploadProfilePhoto } from '../api/user-profile'
+import { getCurrentUserPhotoUrl, uploadProfilePhoto } from '../api/user-profile'
 
 export interface ProfilePhotoUploadProps {
   currentPhotoPath?: string | null
@@ -94,7 +94,7 @@ export const ProfilePhotoUpload: React.FC<ProfilePhotoUploadProps> = ({
   }
 
   // If we have a local preview or a server-provided photo
-  const photoSrc = previewUrl || (currentPhotoPath ? `/api/v1/users/me/photo?t=${Date.now()}` : null)
+  const photoSrc = previewUrl || (currentPhotoPath ? getCurrentUserPhotoUrl(Date.now()) : null)
 
   return (
     <div className={`relative inline-block ${className}`}>

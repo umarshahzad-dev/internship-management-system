@@ -46,3 +46,7 @@ export function uploadProfilePhoto(formData: FormData) {
     headers: { 'Content-Type': 'multipart/form-data' },
   })
 }
+
+export function getCurrentUserPhotoUrl(cacheBuster: number): string {
+  return `/api/v1/users/me/photo?t=${cacheBuster}`
+}
