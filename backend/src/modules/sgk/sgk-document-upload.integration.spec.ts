@@ -166,5 +166,159 @@ describe('SGK document upload route integration', () => {
       await dbClient.query('DROP TRIGGER IF EXISTS fail_sgk_history_insert ON sgk_status_history');
       await dbClient.query('DROP FUNCTION IF EXISTS fail_sgk_history_insert()');
     }
+
+    const beforeActivation = await dbClient.query<{
+      internship_id: string;
+      status: string;
+      internship_status: string;
+      document_path: string;
+    }>(
+      `SELECT tracking.internship_id, tracking.status, tracking.document_path,
+              internship.status AS internship_status
+       FROM sgk_tracking tracking
+       JOIN internships internship ON internship.id = tracking.internship_id
+       WHERE tracking.id = $1`,
+      [trackingId],
+    );
+    expect(beforeActivation.rows[0]).toMatchObject({
+      status: 'SUBMITTED',
+      internship_status: 'APPROVED_PENDING_SGK',
+    });
+    const sgkHistoryBeforeActivation = await dbClient.query<{ count: string }>(
+      'SELECT count(*)::text AS count FROM sgk_status_history WHERE sgk_tracking_id = $1',
+      [trackingId],
+    );
+    const internshipHistoryBeforeActivation = await dbClient.query<{ count: string }>(
+      'SELECT count(*)::text AS count FROM internship_status_history WHERE internship_id = $1',
+      [beforeActivation.rows[0].internship_id],
+    );
+
+    await dbClient.query(`
+      CREATE OR REPLACE FUNCTION fail_sgk_internship_history_insert()
+      RETURNS trigger AS $$
+      BEGIN
+        RAISE EXCEPTION 'synthetic internship history persistence failure';
+      END;
+      $$ LANGUAGE plpgsql;
+    `);
+    try {
+      await dbClient.query(`
+        CREATE TRIGGER fail_sgk_internship_history_insert
+        BEFORE INSERT ON internship_status_history
+        FOR EACH ROW EXECUTE FUNCTION fail_sgk_internship_history_insert();
+      `);
+
+      const failedActivation = await fetch(`${BASE_URL}/api/v1/sgk/${trackingId}/status`, {
+        method: 'PATCH',
+        headers: {
+          Cookie: staffCookies,
+          'X-CSRF-Token': csrfToken,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ status: 'ACTIVE' }),
+      });
+      expect(failedActivation.status).toBe(500);
+
+      const stateAfterFailedActivation = await dbClient.query<{
+        status: string;
+        internship_status: string;
+      }>(
+        `SELECT tracking.status, internship.status AS internship_status
+         FROM sgk_tracking tracking
+         JOIN internships internship ON internship.id = tracking.internship_id
+         WHERE tracking.id = $1`,
+        [trackingId],
+      );
+      expect(stateAfterFailedActivation.rows[0]).toEqual({
+        status: 'SUBMITTED',
+        internship_status: 'APPROVED_PENDING_SGK',
+      });
+
+      const sgkHistoryAfterFailure = await dbClient.query<{ count: string }>(
+        'SELECT count(*)::text AS count FROM sgk_status_history WHERE sgk_tracking_id = $1',
+        [trackingId],
+      );
+      const internshipHistoryAfterFailure = await dbClient.query<{ count: string }>(
+        'SELECT count(*)::text AS count FROM internship_status_history WHERE internship_id = $1',
+        [beforeActivation.rows[0].internship_id],
+      );
+      expect(sgkHistoryAfterFailure.rows[0].count).toBe(
+        sgkHistoryBeforeActivation.rows[0].count,
+      );
+      expect(internshipHistoryAfterFailure.rows[0].count).toBe(
+        internshipHistoryBeforeActivation.rows[0].count,
+      );
+    } finally {
+      await dbClient.query(
+        'DROP TRIGGER IF EXISTS fail_sgk_internship_history_insert ON internship_status_history',
+      );
+      await dbClient.query('DROP FUNCTION IF EXISTS fail_sgk_internship_history_insert()');
+    }
+
+    const activated = await fetch(`${BASE_URL}/api/v1/sgk/${trackingId}/status`, {
+      method: 'PATCH',
+      headers: {
+        Cookie: staffCookies,
+        'X-CSRF-Token': csrfToken,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ status: 'ACTIVE' }),
+    });
+    expect(activated.status).toBe(200);
+    expect(await activated.json()).toMatchObject({
+      id: trackingId,
+      internshipId: beforeActivation.rows[0].internship_id,
+      status: 'ACTIVE',
+      documentPath: beforeActivation.rows[0].document_path,
+    });
+
+    const finalState = await dbClient.query<{
+      status: string;
+      internship_status: string;
+    }>(
+      `SELECT tracking.status, internship.status AS internship_status
+       FROM sgk_tracking tracking
+       JOIN internships internship ON internship.id = tracking.internship_id
+       WHERE tracking.id = $1`,
+      [trackingId],
+    );
+    expect(finalState.rows[0]).toEqual({
+      status: 'ACTIVE',
+      internship_status: 'ONGOING',
+    });
+
+    const activationHistories = await dbClient.query<{
+      from_status: string;
+      to_status: string;
+      changed_by: string;
+    }>(
+      `SELECT from_status, to_status, changed_by
+       FROM sgk_status_history
+       WHERE sgk_tracking_id = $1 AND to_status = 'ACTIVE'`,
+      [trackingId],
+    );
+    expect(activationHistories.rows).toEqual([
+      { from_status: 'SUBMITTED', to_status: 'ACTIVE', changed_by: expect.any(String) },
+    ]);
+
+    const internshipTransitions = await dbClient.query<{
+      from_status: string;
+      to_status: string;
+      reason: string;
+      changed_by: string;
+    }>(
+      `SELECT from_status, to_status, reason, changed_by
+       FROM internship_status_history
+       WHERE internship_id = $1 AND to_status = 'ONGOING'`,
+      [beforeActivation.rows[0].internship_id],
+    );
+    expect(internshipTransitions.rows).toEqual([
+      {
+        from_status: 'APPROVED_PENDING_SGK',
+        to_status: 'ONGOING',
+        reason: 'SGK kaydı tamamlandı',
+        changed_by: activationHistories.rows[0].changed_by,
+      },
+    ]);
   });
 });
