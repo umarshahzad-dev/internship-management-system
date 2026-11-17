@@ -1,6 +1,19 @@
 import { api } from '../../../lib/api'
 import type { StudentInternshipDetail } from '../types'
 
+export type StudentInternshipDocumentKind =
+  | 'basvuru-formu'
+  | 'zorunlu-staj-belgesi'
+  | 'staj-defteri'
+  | 'sicil-fisi'
+
+export function getStudentInternshipDocumentEndpoint(
+  id: string,
+  documentKind: StudentInternshipDocumentKind,
+): string {
+  return `/student/internships/${id}/documents/${documentKind}`
+}
+
 export async function fetchStudentInternshipDetail(id: string): Promise<StudentInternshipDetail> {
   const { data } = await api.get<StudentInternshipDetail>(`/student/internships/${id}`)
   return data

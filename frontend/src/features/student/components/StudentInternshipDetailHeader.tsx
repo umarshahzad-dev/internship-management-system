@@ -1,4 +1,5 @@
 import { FileDown } from 'lucide-react'
+import { getStudentInternshipDocumentEndpoint } from '../api/internship-detail'
 import type { StudentInternshipDetail } from '../types'
 
 interface InternshipDocumentAction {
@@ -43,7 +44,7 @@ export function StudentInternshipDetailHeader({
             type="button"
             id="download-basvuru-btn"
             onClick={() => onDownloadPdf(
-              `/student/internships/${internship.id}/documents/basvuru-formu`,
+              getStudentInternshipDocumentEndpoint(internship.id, 'basvuru-formu'),
               'basvuru-formu.pdf',
             )}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-200 text-xs font-bold text-navy hover:bg-gray-50 transition shadow-sm"
@@ -54,7 +55,7 @@ export function StudentInternshipDetailHeader({
           <button
             type="button"
             onClick={() => onPreviewDocument({
-              endpoint: `/student/internships/${internship.id}/documents/basvuru-formu`,
+              endpoint: getStudentInternshipDocumentEndpoint(internship.id, 'basvuru-formu'),
               filename: 'basvuru-formu.pdf',
             })}
             className="inline-flex items-center rounded-xl border border-navy/20 px-2 py-2 text-[11px] font-bold text-navy hover:bg-navy/5"
@@ -66,7 +67,7 @@ export function StudentInternshipDetailHeader({
             type="button"
             id="download-zorunlu-staj-btn"
             onClick={() => onDownloadPdf(
-              `/student/internships/${internship.id}/documents/zorunlu-staj-belgesi`,
+              getStudentInternshipDocumentEndpoint(internship.id, 'zorunlu-staj-belgesi'),
               'zorunlu-staj-belgesi.pdf',
             )}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-200 text-xs font-bold text-navy hover:bg-gray-50 transition shadow-sm"
@@ -77,7 +78,7 @@ export function StudentInternshipDetailHeader({
           <button
             type="button"
             onClick={() => onPreviewDocument({
-              endpoint: `/student/internships/${internship.id}/documents/zorunlu-staj-belgesi`,
+              endpoint: getStudentInternshipDocumentEndpoint(internship.id, 'zorunlu-staj-belgesi'),
               filename: 'zorunlu-staj-belgesi.pdf',
             })}
             className="inline-flex items-center rounded-xl border border-navy/20 px-2 py-2 text-[11px] font-bold text-navy hover:bg-navy/5"
@@ -91,7 +92,7 @@ export function StudentInternshipDetailHeader({
                 type="button"
                 id="download-staj-defteri-btn"
                 onClick={() => onDownloadPdf(
-                  `/student/internships/${internship.id}/documents/staj-defteri`,
+                  getStudentInternshipDocumentEndpoint(internship.id, 'staj-defteri'),
                   'staj-defteri.pdf',
                 )}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-xs font-bold text-emerald-900 hover:bg-emerald-100 transition shadow-sm"
@@ -102,7 +103,7 @@ export function StudentInternshipDetailHeader({
               <button
                 type="button"
                 onClick={() => onPreviewDocument({
-                  endpoint: `/student/internships/${internship.id}/documents/staj-defteri`,
+                  endpoint: getStudentInternshipDocumentEndpoint(internship.id, 'staj-defteri'),
                   filename: 'staj-defteri.pdf',
                 })}
                 className="inline-flex items-center rounded-xl border border-emerald-300 px-2 py-2 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100"
@@ -118,7 +119,7 @@ export function StudentInternshipDetailHeader({
                 type="button"
                 id="download-sicil-fisi-btn"
                 onClick={() => onDownloadPdf(
-                  `/student/internships/${internship.id}/documents/sicil-fisi`,
+                  getStudentInternshipDocumentEndpoint(internship.id, 'sicil-fisi'),
                   'sicil-fisi.pdf',
                 )}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-blue-300 bg-blue-50 text-xs font-bold text-blue-900 hover:bg-blue-100 transition shadow-sm"
@@ -129,7 +130,7 @@ export function StudentInternshipDetailHeader({
               <button
                 type="button"
                 onClick={() => onPreviewDocument({
-                  endpoint: `/student/internships/${internship.id}/documents/sicil-fisi`,
+                  endpoint: getStudentInternshipDocumentEndpoint(internship.id, 'sicil-fisi'),
                   filename: 'sicil-fisi.pdf',
                 })}
                 className="inline-flex items-center rounded-xl border border-blue-300 px-2 py-2 text-[11px] font-bold text-blue-900 hover:bg-blue-100"

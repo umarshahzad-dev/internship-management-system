@@ -3,12 +3,28 @@ import { api } from '../../../lib/api'
 import {
   fetchStudentInternshipDetail,
   fetchStudentInternshipDocument,
+  getStudentInternshipDocumentEndpoint,
   resendStudentEmployerLink,
   withdrawStudentInternship,
 } from './internship-detail'
 
 describe('student internship detail API', () => {
   afterEach(() => vi.restoreAllMocks())
+
+  it('builds the existing internship document routes', () => {
+    expect(getStudentInternshipDocumentEndpoint('internship-1', 'basvuru-formu')).toBe(
+      '/student/internships/internship-1/documents/basvuru-formu',
+    )
+    expect(getStudentInternshipDocumentEndpoint('internship-1', 'zorunlu-staj-belgesi')).toBe(
+      '/student/internships/internship-1/documents/zorunlu-staj-belgesi',
+    )
+    expect(getStudentInternshipDocumentEndpoint('internship-1', 'staj-defteri')).toBe(
+      '/student/internships/internship-1/documents/staj-defteri',
+    )
+    expect(getStudentInternshipDocumentEndpoint('internship-1', 'sicil-fisi')).toBe(
+      '/student/internships/internship-1/documents/sicil-fisi',
+    )
+  })
 
   it('fetches the current internship detail response', async () => {
     const detail = { id: 'internship-1', status: 'ONGOING' }
