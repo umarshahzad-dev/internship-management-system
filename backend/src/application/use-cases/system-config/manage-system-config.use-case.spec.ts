@@ -30,6 +30,36 @@ describe('ManageSystemConfigUseCase', () => {
     expect(repository.findAll).toHaveBeenCalledOnce();
   });
 
+  it('filters admin configurations with the existing Turkish-locale search behavior', async () => {
+    const rows = [
+      { key: 'İNŞAAT', value: 'Mühendislik Fakültesi', description: 'Bölüm ayarı', isPublic: true },
+      { key: 'BİLGİSAYAR', value: 'Yazılım', description: 'Diğer bölüm', isPublic: true },
+    ];
+    const { useCase } = createUseCase(rows);
+
+    await expect(
+      useCase.listAdminConfigs('ADMIN', { search: 'mühendİslİk' }),
+    ).resolves.toEqual([rows[0]]);
+  });
+
+  it.each([
+    ['key', 'asc', ['ALPHA', 'BETA', 'ZETA']],
+    ['value', 'desc', ['BETA', 'ZETA', 'ALPHA']],
+    ['description', 'asc', ['ALPHA', 'BETA', 'ZETA']],
+    ['unsupported', 'asc', ['ALPHA', 'BETA', 'ZETA']],
+  ])('sorts admin configurations by %s in %s order', async (sortBy, sortDir, expectedKeys) => {
+    const rows = [
+      { key: 'ZETA', value: 'last', description: 'Third', isPublic: false },
+      { key: 'BETA', value: 'middle', description: 'Second', isPublic: true },
+      { key: 'ALPHA', value: 'first', description: 'First', isPublic: true },
+    ];
+    const { useCase } = createUseCase(rows);
+
+    const result = await useCase.listAdminConfigs('ADMIN', { sortBy, sortDir });
+
+    expect(result.map((config) => config.key)).toEqual(expectedKeys);
+  });
+
   it('rejects non-admin updates before reading or writing configurations', async () => {
     const { useCase, repository, maintenanceCache } = createUseCase();
 

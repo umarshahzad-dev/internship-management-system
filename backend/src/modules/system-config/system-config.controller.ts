@@ -52,12 +52,10 @@ export class SystemConfigController {
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   async getAdminConfigs(@Req() req: AuthenticatedRequest, @Query('search') search?: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string, @Query('sortBy') sortBy?: string, @Query('sortDir') sortDir?: string) {
-    const configs = await this.manageUseCase.getAllConfigs(req.user!.role);
-    const filtered = configs.filter((config) => !search || `${config.key} ${config.value} ${config.description}`.toLocaleLowerCase('tr-TR').includes(search.toLocaleLowerCase('tr-TR')));
-    const sorted = [...filtered].sort((a, b) => {
-      const key = sortBy === 'value' ? 'value' : sortBy === 'description' ? 'description' : 'key';
-      const result = String(a[key]).localeCompare(String(b[key]), 'tr-TR');
-      return sortDir === 'desc' ? -result : result;
+    const sorted = await this.manageUseCase.listAdminConfigs(req.user!.role, {
+      search,
+      sortBy,
+      sortDir,
     });
     return paginate(sorted, page, pageSize);
   }

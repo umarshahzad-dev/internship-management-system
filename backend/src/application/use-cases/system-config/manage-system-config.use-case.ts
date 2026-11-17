@@ -6,6 +6,12 @@ import { DomainException } from '../../../common/exceptions/domain.exception';
 import { IMaintenanceModeCacheInvalidator } from '../../ports/maintenance-mode-cache-invalidator.port';
 import { validateSystemConfigValue } from '../../services/system-config-validation';
 
+export interface AdminSystemConfigListOptions {
+  search?: string;
+  sortBy?: string;
+  sortDir?: string;
+}
+
 export class ManageSystemConfigUseCase {
   // This cache is process-local; replace with Redis or another shared cache when scaling horizontally.
   private cache: { data: SystemConfigData[]; expiresAt: number } | null = null;
@@ -29,6 +35,31 @@ export class ManageSystemConfigUseCase {
       return this.cache.data;
     }
     return this.cache.data.filter((config) => config.isPublic);
+  }
+
+  async listAdminConfigs(
+    role: string,
+    options: AdminSystemConfigListOptions,
+  ): Promise<SystemConfigData[]> {
+    const configs = await this.getAllConfigs(role);
+    const filtered = configs.filter(
+      (config) =>
+        !options.search ||
+        `${config.key} ${config.value} ${config.description}`
+          .toLocaleLowerCase('tr-TR')
+          .includes(options.search.toLocaleLowerCase('tr-TR')),
+    );
+
+    return [...filtered].sort((a, b) => {
+      const key =
+        options.sortBy === 'value'
+          ? 'value'
+          : options.sortBy === 'description'
+            ? 'description'
+            : 'key';
+      const result = String(a[key]).localeCompare(String(b[key]), 'tr-TR');
+      return options.sortDir === 'desc' ? -result : result;
+    });
   }
 
   async updateConfig(key: string, value: string, role: string): Promise<void> {
