@@ -1,0 +1,153 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Client } from 'pg';
+
+const BASE_URL = process.env.API_BASE_URL || 'http://127.0.0.1:3000';
+
+interface LoginResult {
+  id: string;
+  role: string;
+  departmentId: string | null;
+  cookies: string;
+  csrfToken: string;
+}
+
+interface ScoringSnapshot {
+  status: string;
+  grades: number;
+  history: number;
+}
+
+describe('Academic scoring route over the isolated API', () => {
+  let dbClient: Client;
+  let scoringAcademic: LoginResult;
+  let foreignAcademic: LoginResult;
+  let student: LoginResult;
+  let internshipId: string;
+
+  async function login(email: string): Promise<LoginResult> {
+    const response = await fetch(`${BASE_URL}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: 'Test1234' }),
+    });
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    const cookies = response.headers.getSetCookie ? response.headers.getSetCookie() : [];
+
+    return {
+      id: body.user.id,
+      role: body.user.role,
+      departmentId: body.user.departmentId,
+      cookies: cookies.map((cookie) => cookie.split(';')[0]).join('; '),
+      csrfToken: body.csrfToken,
+    };
+  }
+
+  async function enterScore(caller: LoginResult, logQuality = 80, reportQuality = 80) {
+    return fetch(`${BASE_URL}/api/v1/internships/${internshipId}/academic-score`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: caller.cookies,
+        'x-csrf-token': caller.csrfToken,
+      },
+      body: JSON.stringify({ logQuality, reportQuality }),
+    });
+  }
+
+  async function readSnapshot(): Promise<ScoringSnapshot> {
+    const [internship, grades, history] = await Promise.all([
+      dbClient.query('SELECT status FROM internships WHERE id = $1', [internshipId]),
+      dbClient.query('SELECT COUNT(*)::int AS count FROM final_grades WHERE internship_id = $1', [internshipId]),
+      dbClient.query(
+        'SELECT COUNT(*)::int AS count FROM internship_status_history WHERE internship_id = $1',
+        [internshipId],
+      ),
+    ]);
+
+    expect(internship.rows).toHaveLength(1);
+    return {
+      status: internship.rows[0].status,
+      grades: grades.rows[0].count,
+      history: history.rows[0].count,
+    };
+  }
+
+  beforeAll(async () => {
+    dbClient = new Client({
+      host: process.env.DB_HOST || 'db',
+      port: Number(process.env.DB_PORT) || 5432,
+      user: process.env.DB_USER || 'imas',
+      password: process.env.DB_PASSWORD || 'secure_postgres_password',
+      database: process.env.DB_NAME || 'imas_test',
+    });
+    await dbClient.connect();
+
+    [scoringAcademic, foreignAcademic, student] = await Promise.all([
+      login('academic.se@example.com'),
+      login('academic@example.com'),
+      login('student.se2@example.com'),
+    ]);
+
+    expect(scoringAcademic.role).toBe('ACADEMIC');
+    expect(foreignAcademic.role).toBe('ACADEMIC');
+    expect(student.role).toBe('STUDENT');
+    expect(scoringAcademic.departmentId).toBe(student.departmentId);
+    expect(foreignAcademic.departmentId).not.toBe(student.departmentId);
+
+    const internship = await dbClient.query(
+      `SELECT id, status FROM internships
+       WHERE student_id = $1 AND department_id = $2
+       ORDER BY created_at LIMIT 1`,
+      [student.id, student.departmentId],
+    );
+    expect(internship.rows).toHaveLength(1);
+    expect(internship.rows[0].status).toBe('PENDING_EVALUATION');
+    internshipId = internship.rows[0].id;
+  });
+
+  afterAll(async () => {
+    if (dbClient) await dbClient.end();
+  });
+
+  it('rejects PENDING_EVALUATION at the existing EVALUATION-only gate without writes', async () => {
+    const before = await readSnapshot();
+    const response = await enterScore(scoringAcademic);
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({
+      error: {
+        code: 'INVALID_STATE_TRANSITION',
+        message: 'Only EVALUATION internships can be graded',
+      },
+    });
+    await expect(readSnapshot()).resolves.toEqual(before);
+  });
+
+  it('denies a foreign-department Academic before the state gate and preserves rows', async () => {
+    const before = await readSnapshot();
+    const response = await enterScore(foreignAcademic);
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: 'FORBIDDEN', message: 'Academic cannot score other departments' },
+    });
+    await expect(readSnapshot()).resolves.toEqual(before);
+  });
+
+  it('denies a Student role and preserves the scoring records', async () => {
+    const before = await readSnapshot();
+    const response = await enterScore(student);
+
+    expect(response.status).toBe(403);
+    await expect(readSnapshot()).resolves.toEqual(before);
+  });
+
+  it('rejects out-of-range scores at the request boundary without writes', async () => {
+    const before = await readSnapshot();
+    const response = await enterScore(scoringAcademic, 101, 80);
+
+    expect(response.status).toBe(400);
+    await expect(readSnapshot()).resolves.toEqual(before);
+  });
+});
