@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -16,7 +17,61 @@ const summary = {
 }
 
 describe('AdminDashboardPage', () => {
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    window.sessionStorage.clear()
+    vi.restoreAllMocks()
+  })
+
+  it('uses URL department scope before context and updates requests when the selection changes', async () => {
+    const user = userEvent.setup()
+    const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/departments') {
+        return {
+          data: [
+            { id: 'dep-url', name: 'URL Bölümü' },
+            { id: 'dep-context', name: 'Kayıtlı Bölüm' },
+            { id: 'dep-next', name: 'Yeni Bölüm' },
+          ],
+        } as never
+      }
+      if (url === '/admin/dashboard-summary') return { data: summary } as never
+      return { data: [] } as never
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard?departmentId=dep-url']}>
+        <QueryClientProvider client={client}>
+          <AdminDepartmentProvider initialDepartmentId="dep-context">
+            <AdminDashboardPage />
+          </AdminDepartmentProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    )
+
+    const scope = await screen.findByLabelText('Bölüm kapsamı:')
+    await screen.findByRole('option', { name: 'URL Bölümü' })
+    expect(scope).toHaveValue('dep-url')
+    await waitFor(() => {
+      expect(get).toHaveBeenCalledWith('/admin/dashboard-summary', {
+        params: { departmentId: 'dep-url' },
+      })
+    })
+
+    await user.selectOptions(scope, 'dep-next')
+    expect(scope).toHaveValue('dep-next')
+    await waitFor(() => {
+      expect(get).toHaveBeenCalledWith('/admin/dashboard-summary', {
+        params: { departmentId: 'dep-next' },
+      })
+    })
+
+    await user.selectOptions(scope, '')
+    expect(scope).toHaveValue('')
+    await waitFor(() => {
+      expect(get).toHaveBeenCalledWith('/admin/dashboard-summary', { params: undefined })
+    })
+  })
 
   it('renders eight clickable KPI cards from the dashboard summary', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url) => {
