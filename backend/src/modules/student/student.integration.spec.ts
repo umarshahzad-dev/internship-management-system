@@ -1171,7 +1171,7 @@ describe('Student Portal Integration Tests', () => {
     }
   });
 
-  it('submits a draft application after required documents are present', async () => {
+  it('submits draft and revision-requested applications after required documents are present', async () => {
     const original = await dbClient.query(
       `SELECT student_id, department_id, status, start_date::text AS start_date,
               end_date::text AS end_date, locked
@@ -1293,6 +1293,47 @@ describe('Student Portal Integration Tests', () => {
       expect(newOutbox).toHaveLength(academics.length);
       expect(newOutbox.map((row) => row.recipient_email).sort()).toEqual([...academics].sort());
       expect(newOutbox.every((row) => row.body.includes(draftInternshipId))).toBe(true);
+
+      const firstHistoryIds = newHistory.map((row) => row.id);
+      const firstOutboxIds = newOutbox.map((row) => row.id);
+      await dbClient.query(
+        `UPDATE internships SET status = 'REVISION_REQUESTED' WHERE id = $1`,
+        [draftInternshipId],
+      );
+
+      const revisionResponse = await fetch(
+        `${BASE_URL}/api/v1/student/internships/${draftInternshipId}/submit`,
+        {
+          method: 'POST',
+          headers: {
+            Cookie: foreignStudentCookies,
+            'x-csrf-token': foreignStudentCsrfToken,
+          },
+        },
+      );
+      expect(revisionResponse.status).toBe(201);
+      expect((await revisionResponse.json()).status).toBe('PENDING_COMMISSION');
+
+      const revisionHistory = (await dbClient.query(
+        `SELECT id, from_status, to_status, changed_by FROM internship_status_history
+         WHERE internship_id = $1 ORDER BY changed_at, id`,
+        [draftInternshipId],
+      )).rows.filter((row) => !priorHistoryIds.includes(row.id) && !firstHistoryIds.includes(row.id));
+      expect(revisionHistory).toHaveLength(1);
+      expect(revisionHistory[0]).toMatchObject({
+        from_status: 'REVISION_REQUESTED',
+        to_status: 'PENDING_COMMISSION',
+        changed_by: original.rows[0].student_id,
+      });
+
+      const revisionOutbox = (await dbClient.query(
+        `SELECT id, recipient_email, body FROM notification_outbox
+         WHERE recipient_email = ANY($1::text[]) AND subject = 'Yeni Staj Başvurusu İnceleme Bekliyor'
+         ORDER BY id`,
+        [academics],
+      )).rows.filter((row) => !priorOutboxIds.includes(row.id) && !firstOutboxIds.includes(row.id));
+      expect(revisionOutbox).toHaveLength(academics.length);
+      expect(revisionOutbox.every((row) => row.body.includes(draftInternshipId))).toBe(true);
     } finally {
       if (insertedDocumentIds.length) {
         await dbClient.query('DELETE FROM application_documents WHERE id = ANY($1::uuid[])', [insertedDocumentIds]);
