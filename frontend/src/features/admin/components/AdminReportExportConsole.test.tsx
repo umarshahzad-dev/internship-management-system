@@ -94,6 +94,14 @@ describe('AdminReportExportConsole', () => {
     },
   )
 
+  it('preserves the existing EVALUATION token in the report status filter', () => {
+    renderConsole({ exportType: 'internships' })
+
+    const evaluationOption = screen.getByRole('option', { name: 'Değerlendirme' })
+    expect(evaluationOption).toHaveValue('EVALUATION')
+    expect(screen.queryByRole('option', { name: 'PENDING_EVALUATION' })).not.toBeInTheDocument()
+  })
+
   it('keeps export button loading and callback behavior', () => {
     const { callbacks, rerender } = renderConsole()
     const exportButton = screen.getByRole('button', {
