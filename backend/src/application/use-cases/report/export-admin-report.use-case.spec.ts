@@ -27,6 +27,28 @@ const reportData: AdminReportData = {
       employerGrade: 'B',
       academicGrade: 'BB',
     },
+    {
+      studentNumber: 'S-3',
+      studentName: 'Cem Evaluation',
+      departmentName: 'Computer Engineering',
+      companyName: 'Evaluation Company',
+      startDate: '2026-08-01',
+      endDate: '2026-08-30',
+      status: 'EVALUATION',
+      employerGrade: 'A',
+      academicGrade: 'N/A',
+    },
+    {
+      studentNumber: 'S-4',
+      studentName: 'Deniz Pending Evaluation',
+      departmentName: 'Software Engineering',
+      companyName: 'Pending Company',
+      startDate: '2026-09-01',
+      endDate: '2026-09-30',
+      status: 'PENDING_EVALUATION',
+      employerGrade: 'B',
+      academicGrade: 'N/A',
+    },
   ],
   users: [
     { fullName: 'Ada Student', email: 'ada@example.test', role: 'STUDENT', departmentName: 'Computer Engineering', isActive: true },
@@ -97,5 +119,21 @@ describe('ExportAdminReportUseCase', () => {
       users: [reportData.users[0]],
       companies: reportData.companies,
     })
+  })
+
+  it('filters EVALUATION and PENDING_EVALUATION as distinct persisted status values', async () => {
+    const { service } = createService()
+    const result = await service.execute({
+      type: 'internships',
+      format: 'csv',
+      status: 'EVALUATION',
+    })
+
+    expect(result).toMatchObject({ format: 'csv' })
+    if (result.format !== 'csv') throw new Error('Expected CSV export')
+    expect(result.content).toContain('Cem Evaluation')
+    expect(result.content).toContain(',EVALUATION,')
+    expect(result.content).not.toContain('Deniz Pending Evaluation')
+    expect(result.content).not.toContain('PENDING_EVALUATION')
   })
 })
