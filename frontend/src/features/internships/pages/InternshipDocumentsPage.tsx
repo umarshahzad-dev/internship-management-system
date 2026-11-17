@@ -17,12 +17,15 @@ import {
   filterAndSortApplicationDocuments,
   buildDocumentChecklist,
 } from '../model/documents'
+import type { ApplicationDocument } from '../model/documents'
 import { InternshipDocumentsTablePanel } from '../components/InternshipDocumentsTablePanel'
 import { useInternshipDocumentQueries } from '../hooks/useInternshipDocumentQueries'
 import { useInternshipDocumentActions } from '../hooks/useInternshipDocumentActions'
 
 export type { ApplicationDocument, RequiredDocumentType } from '../model/documents'
 export { buildDocumentChecklist } from '../model/documents'
+
+const EMPTY_APPLICATION_DOCUMENTS: ApplicationDocument[] = []
 
 // oxlint-disable-next-line react(only-export-components)
 export function canReviewApplicationDocument(role: UserRole, status?: string) {
@@ -35,7 +38,7 @@ export function InternshipDocumentsPage({ role = 'STUDENT' }: { role?: UserRole 
   const { documents: query, documentTypes } = useInternshipDocumentQueries(id)
   const actions = useInternshipDocumentActions(id)
 
-  const rows = query.data ?? []
+  const rows = query.data ?? EMPTY_APPLICATION_DOCUMENTS
   const filteredRows = useMemo(
     () => filterAndSortApplicationDocuments(rows, table.search, table.sort),
     [rows, table.search, table.sort],

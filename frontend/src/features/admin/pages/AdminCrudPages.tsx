@@ -32,6 +32,8 @@ import {
 
 export { adminCrudConfigs } from '../crud-config'
 
+const EMPTY_ADMIN_CRUD_ROWS: AdminCrudRow[] = []
+
 export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
   const config = configs[domain]
   const [params] = useSearchParams()
@@ -70,7 +72,7 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
       }),
   })
 
-  const rows = query.data?.items ?? []
+  const rows = query.data?.items ?? EMPTY_ADMIN_CRUD_ROWS
   const totalPages = Math.max(1, Math.ceil((query.data?.total ?? 0) / table.pageSize))
   const cities = useMemo(
     () => [...new Set(rows.map((row) => String(row.city ?? '')).filter(Boolean))].sort(),
