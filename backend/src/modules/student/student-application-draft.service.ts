@@ -4,6 +4,7 @@ import { IStudentApplicationDraftRepository } from '../../application/ports/stud
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { WorkingDaysCalculator } from '../../application/services/working-days.calculator';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
+import { assertEndDateAfterStartDate } from '../../domain/policies/internship-date-range';
 import { CreateDraftInternshipDto, NewCompanyDto, UpdateDraftInternshipDto } from './dto/student.dto';
 import { ACTIVE_STATUSES } from './student-active-statuses';
 
@@ -44,12 +45,12 @@ export class StudentApplicationDraftService {
     if (dto.startDate && dto.endDate) {
       start = new Date(dto.startDate);
       end = new Date(dto.endDate);
-      this.assertEndDateAfterStartDate(start, end);
+      assertEndDateAfterStartDate(start, end);
       await this.validateWorkingDays(student.departmentId, start, end);
     } else {
       start = dto.startDate ? new Date(dto.startDate) : new Date();
       end = dto.endDate ? new Date(dto.endDate) : new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
-      this.assertEndDateAfterStartDate(start, end);
+      assertEndDateAfterStartDate(start, end);
     }
 
     const internship = this.applicationDraftRepository.createInternship({
@@ -112,7 +113,7 @@ export class StudentApplicationDraftService {
     if (dto.startDate || dto.endDate) {
       const start = new Date(dto.startDate || internship.startDate);
       const end = new Date(dto.endDate || internship.endDate);
-      this.assertEndDateAfterStartDate(start, end);
+      assertEndDateAfterStartDate(start, end);
 
       await this.validateWorkingDays(internship.departmentId, start, end);
 
@@ -183,16 +184,6 @@ export class StudentApplicationDraftService {
       await this.applicationDraftRepository.saveCompany(company);
     }
     return company;
-  }
-
-  private assertEndDateAfterStartDate(start: Date, end: Date): void {
-    if (start >= end) {
-      throw new DomainException(
-        'VALIDATION_ERROR',
-        'Bitiş tarihi başlangıç tarihinden sonra olmalıdır',
-        400,
-      );
-    }
   }
 
   private async validateWorkingDays(departmentId: string, start: Date, end: Date): Promise<void> {

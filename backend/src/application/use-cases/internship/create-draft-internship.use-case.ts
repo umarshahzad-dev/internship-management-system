@@ -4,6 +4,7 @@ import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { IDateProvider } from '../../ports/date-provider.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
+import { assertEndDateAfterStartDate } from '../../../domain/policies/internship-date-range';
 
 export interface CreateDraftInternshipInput {
   studentId: string;
@@ -44,13 +45,7 @@ export class CreateDraftInternshipUseCase {
       );
     }
 
-    if (new Date(input.startDate) >= new Date(input.endDate)) {
-      throw new DomainException(
-        'VALIDATION_ERROR',
-        'Bitiş tarihi başlangıç tarihinden sonra olmalıdır',
-        400,
-      );
-    }
+    assertEndDateAfterStartDate(new Date(input.startDate), new Date(input.endDate));
 
     const now = this.dateProvider.now();
     const internship = new Internship(

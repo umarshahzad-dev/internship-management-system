@@ -77,6 +77,7 @@ describe('CreateDraftInternshipUseCase', () => {
 
     await expect(useCase.execute({ ...input, endDate: input.startDate })).rejects.toMatchObject({
       code: 'VALIDATION_ERROR',
+      message: 'Bitiş tarihi başlangıç tarihinden sonra olmalıdır',
       statusCode: 400,
     });
 
