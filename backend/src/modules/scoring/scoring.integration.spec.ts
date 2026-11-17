@@ -55,6 +55,12 @@ describe('Academic scoring route over the isolated API', () => {
     });
   }
 
+  async function getGrade(caller: LoginResult, id: string) {
+    return fetch(`${BASE_URL}/api/v1/internships/${id}/grade`, {
+      headers: { Cookie: caller.cookies },
+    });
+  }
+
   async function readSnapshot(): Promise<ScoringSnapshot> {
     const [internship, grades, history] = await Promise.all([
       dbClient.query('SELECT status FROM internships WHERE id = $1', [internshipId]),
@@ -282,5 +288,47 @@ describe('Academic scoring route over the isolated API', () => {
       if (evaluationId) await dbClient.query('DELETE FROM employer_evaluations WHERE id = $1', [evaluationId]);
       await dbClient.query('UPDATE internships SET status = $2 WHERE id = $1', [internshipId, original.status]);
     }
+  });
+
+  it('returns persisted grades only to the owner and same-department Academic', async () => {
+    const completed = await dbClient.query(
+      `SELECT internship.id, student.email, grade.employer_score, grade.academic_score,
+              grade.final_score, grade.letter_grade, grade.calculated_at
+       FROM internships internship
+       JOIN users student ON student.id = internship.student_id
+       JOIN final_grades grade ON grade.internship_id = internship.id
+       WHERE internship.department_id = $1 AND internship.status = 'COMPLETED'
+       ORDER BY internship.created_at LIMIT 1`,
+      [scoringAcademic.departmentId],
+    );
+    expect(completed.rows).toHaveLength(1);
+
+    const owner = await login(completed.rows[0].email);
+    const admin = await login('admin@example.com');
+    expect(owner.role).toBe('STUDENT');
+    expect(admin.role).toBe('ADMIN');
+
+    const [ownerResponse, academicResponse, foreignResponse, otherStudentResponse, adminResponse] = await Promise.all([
+      getGrade(owner, completed.rows[0].id),
+      getGrade(scoringAcademic, completed.rows[0].id),
+      getGrade(foreignAcademic, completed.rows[0].id),
+      getGrade(student, completed.rows[0].id),
+      getGrade(admin, completed.rows[0].id),
+    ]);
+
+    expect(ownerResponse.status).toBe(200);
+    expect(await ownerResponse.json()).toMatchObject({
+      internshipId: completed.rows[0].id,
+      employerScore: Number(completed.rows[0].employer_score),
+      academicScore: Number(completed.rows[0].academic_score),
+      finalScore: Number(completed.rows[0].final_score),
+      letterGrade: completed.rows[0].letter_grade,
+      calculatedAt: new Date(completed.rows[0].calculated_at).toISOString(),
+    });
+    expect(academicResponse.status).toBe(200);
+    await academicResponse.body?.cancel();
+    expect(foreignResponse.status).toBe(403);
+    expect(otherStudentResponse.status).toBe(403);
+    expect(adminResponse.status).toBe(403);
   });
 });
