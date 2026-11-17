@@ -5,24 +5,10 @@ import { Internship } from '../../domain/entities/internship.entity';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { InternshipEntity } from '../database/entities/internship.entity';
 import { InternshipMapper } from '../mappers/internship.mapper';
-import { InternshipStatus } from '../../domain/enums/internship-status.enum';
+import { ACTIVE_INTERNSHIP_STATUSES } from '../../domain/policies/active-internship-statuses';
 
 @Injectable()
 export class InternshipRepository extends IInternshipRepository {
-  private readonly activeStatuses = [
-    InternshipStatus.DRAFT,
-    InternshipStatus.PENDING_COMMISSION,
-    InternshipStatus.APPROVED_PENDING_SGK,
-    InternshipStatus.ONGOING,
-    InternshipStatus.PENDING_EVALUATION,
-    InternshipStatus.REVISION_REQUESTED,
-    InternshipStatus.APPLIED,
-    InternshipStatus.REVISION,
-    InternshipStatus.APPROVED,
-    InternshipStatus.EVALUATION,
-    InternshipStatus.PENDING_EMPLOYER,
-  ];
-
   constructor(
     @InjectRepository(InternshipEntity)
     private readonly internshipRepository: Repository<InternshipEntity>,
@@ -72,7 +58,7 @@ export class InternshipRepository extends IInternshipRepository {
     const entities = await this.internshipRepository.find({
       where: {
         studentId,
-        status: In(this.activeStatuses),
+        status: In(ACTIVE_INTERNSHIP_STATUSES),
       },
     });
     return entities.map(InternshipMapper.toDomain);
