@@ -20,6 +20,33 @@ const createInternship = (status: InternshipStatus): Internship =>
   );
 
 describe('Internship current transition behavior', () => {
+  it.each([
+    ['PASS', InternshipStatus.COMPLETED],
+    ['FAIL', InternshipStatus.REJECTED],
+  ] as const)(
+    'characterizes finalizeEvaluation from DRAFT as currently implemented (%s)',
+    (result, expectedStatus) => {
+      const internship = createInternship(InternshipStatus.DRAFT);
+      const timestamp = new Date('2026-06-02T12:30:00.000Z');
+
+      internship.finalizeEvaluation(result, 'academic-id', timestamp);
+
+      expect(internship.status).toBe(expectedStatus);
+      expect(internship.academicFinalizedAt).toBe(timestamp);
+      expect(internship.academicFinalizedBy).toBe('academic-id');
+      expect(internship.isLocked()).toBe(true);
+    },
+  );
+
+  it('characterizes updateStatus allowing a direct DRAFT-to-EVALUATION update', () => {
+    const internship = createInternship(InternshipStatus.DRAFT);
+
+    internship.updateStatus(InternshipStatus.EVALUATION, new Date('2026-06-02T12:30:00.000Z'));
+
+    expect(internship.status).toBe(InternshipStatus.EVALUATION);
+    expect(internship.isLocked()).toBe(false);
+  });
+
   it.each([InternshipStatus.EVALUATION, InternshipStatus.PENDING_EVALUATION])(
     'allows grading from %s at the domain level',
     (status) => {
