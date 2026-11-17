@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'crypto';
+import { createHash } from 'crypto';
 import { EmployerToken } from '../../../domain/entities/employer-token.entity';
 import { EmployerTokenType } from '../../../domain/enums/employer-token-type.enum';
 import { IInternshipRepository } from '../../ports/internship.repository.port';

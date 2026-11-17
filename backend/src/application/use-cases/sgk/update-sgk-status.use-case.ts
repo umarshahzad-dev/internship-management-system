@@ -1,4 +1,3 @@
-import { SgkTracking } from '../../../domain/entities/sgk-tracking.entity';
 import { SgkStatus } from '../../../domain/enums/sgk-status.enum';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
 import { ISgkTrackingRepository } from '../../ports/sgk-tracking.repository.port';

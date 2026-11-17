@@ -1,9 +1,6 @@
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { UserRole } from '../../../domain/value-objects/role.vo';
-import {
-  STUDENT_FILE_READER,
-  StudentFileReaderPort,
-} from '../../ports/student-file-reader.port';
+import { StudentFileReaderPort } from '../../ports/student-file-reader.port';
 
 export class GetStudentFileUseCase {
   constructor(private readonly studentFileReader: StudentFileReaderPort) {}

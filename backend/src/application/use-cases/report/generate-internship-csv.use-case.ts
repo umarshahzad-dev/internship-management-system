@@ -1,7 +1,6 @@
 import {
   IReportRepository,
   InternshipReportFilter,
-  InternshipReportRow,
 } from '../../ports/report.repository.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 

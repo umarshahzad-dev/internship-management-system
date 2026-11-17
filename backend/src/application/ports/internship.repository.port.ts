@@ -1,5 +1,4 @@
 import { Internship } from '../../domain/entities/internship.entity';
-import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 
 export abstract class IInternshipRepository {
   abstract findById(id: string): Promise<Internship | null>;

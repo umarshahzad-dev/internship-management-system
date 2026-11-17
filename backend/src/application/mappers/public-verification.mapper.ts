@@ -1,7 +1,3 @@
-import { Internship } from '../../domain/entities/internship.entity';
-import { User } from '../../domain/entities/user.entity';
-import { Company } from '../../domain/entities/company.entity';
-import { Department } from '../../domain/entities/department.entity';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 
 export interface VerifySignatureResponse {

@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { InternshipModule } from '../internship/internship.module';
 import { CompanyModule } from '../company/company.module';

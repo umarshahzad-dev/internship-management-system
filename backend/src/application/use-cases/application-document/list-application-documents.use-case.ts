@@ -2,7 +2,6 @@ import { IApplicationDocumentRepository } from '../../ports/application-document
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { ApplicationDocumentStatus } from '../../../domain/enums/application-document-status.enum';
 import { DomainException } from '../../../common/exceptions/domain.exception';
-import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
 import { IDocumentTypeRepository } from '../../ports/document-type.repository.port';
 
 export interface ListApplicationDocumentsInput {
