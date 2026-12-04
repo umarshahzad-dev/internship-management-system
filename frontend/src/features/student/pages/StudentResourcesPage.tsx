@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { FileText, Download, FolderGit2 } from 'lucide-react'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import type { StudentResource } from '../types'
 import { fetchStudentResources } from '../api'
 import { useStudentResourceDownload } from '../hooks'

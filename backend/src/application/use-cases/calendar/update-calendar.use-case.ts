@@ -31,7 +31,7 @@ export class UpdateCalendarUseCase {
   async execute(input: UpdateCalendarInput): Promise<UpdateCalendarResult> {
     const existing = await this.calendarRepository.findById(input.calendarId);
     if (!existing) {
-      throw new DomainException('NOT_FOUND', 'Calendar not found', 404);
+      throw new DomainException('NOT_FOUND', 'Calendar not found');
     }
 
     const now = this.dateProvider.now();

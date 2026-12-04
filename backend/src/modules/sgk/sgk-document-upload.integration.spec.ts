@@ -64,7 +64,7 @@ describe('SGK document upload route integration', () => {
     await dbClient?.end();
   });
 
-  it('preserves upload/download results and current effects when SGK history persistence fails', async () => {
+  it('rolls back uploaded SGK state and compensates stored files when SGK history persistence fails', async () => {
     const returnedPaths: string[] = [];
     const documentContents = '%PDF-1.4\nSGK test document';
 
@@ -149,7 +149,7 @@ describe('SGK document upload route integration', () => {
         [trackingId],
       );
       expect(persistedAfterFailure.rows[0].status).toBe('SUBMITTED');
-      expect(persistedAfterFailure.rows[0].document_path).not.toBe(returnedPaths[1]);
+      expect(persistedAfterFailure.rows[0].document_path).toBe(returnedPaths[1]);
 
       const historyAfterFailure = await dbClient.query<{ count: string }>(
         'SELECT count(*)::text AS count FROM sgk_status_history WHERE sgk_tracking_id = $1',
@@ -161,7 +161,7 @@ describe('SGK document upload route integration', () => {
         headers: { Cookie: staffCookies },
       });
       expect(persistedFileResponse.status).toBe(200);
-      expect(Buffer.from(await persistedFileResponse.arrayBuffer())).toEqual(Buffer.from(failureContents));
+      expect(Buffer.from(await persistedFileResponse.arrayBuffer())).toEqual(Buffer.from(documentContents));
     } finally {
       await dbClient.query('DROP TRIGGER IF EXISTS fail_sgk_history_insert ON sgk_status_history');
       await dbClient.query('DROP FUNCTION IF EXISTS fail_sgk_history_insert()');

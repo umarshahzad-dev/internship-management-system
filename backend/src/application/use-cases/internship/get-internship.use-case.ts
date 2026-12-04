@@ -35,22 +35,22 @@ export class GetInternshipUseCase {
       input.internshipId,
     );
     if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     }
 
     if (input.currentUserRole === 'STUDENT') {
       if (internship.studentId !== input.currentUserId) {
-        throw new DomainException('FORBIDDEN', 'Insufficient permissions', 403);
+        throw new DomainException('FORBIDDEN', 'Insufficient permissions');
       }
     } else if (input.currentUserRole === 'ACADEMIC') {
       if (
         !input.currentUserDepartmentId ||
         internship.departmentId !== input.currentUserDepartmentId
       ) {
-        throw new DomainException('FORBIDDEN', 'Insufficient permissions', 403);
+        throw new DomainException('FORBIDDEN', 'Insufficient permissions');
       }
     } else {
-      throw new DomainException('FORBIDDEN', 'Insufficient permissions', 403);
+      throw new DomainException('FORBIDDEN', 'Insufficient permissions');
     }
 
     return {

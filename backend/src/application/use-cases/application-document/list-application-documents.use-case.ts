@@ -39,7 +39,7 @@ export class ListApplicationDocumentsUseCase {
       input.internshipId,
     );
     if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     }
 
     // Authorization
@@ -48,7 +48,6 @@ export class ListApplicationDocumentsUseCase {
         throw new DomainException(
           'FORBIDDEN',
           'Only owner can view documents',
-          403,
         );
       }
     } else if (input.currentUserRole === 'ACADEMIC') {
@@ -59,14 +58,12 @@ export class ListApplicationDocumentsUseCase {
         throw new DomainException(
           'FORBIDDEN',
           'User cannot view documents of other departments',
-          403,
         );
       }
     } else {
       throw new DomainException(
         'FORBIDDEN',
         'Insufficient permissions',
-        403,
       );
     }
 

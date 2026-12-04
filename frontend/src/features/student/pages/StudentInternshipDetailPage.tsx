@@ -5,7 +5,7 @@ import {
   AlertTriangle,
   ArrowLeft,
 } from 'lucide-react'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { DocumentPreviewModal } from '../../../components/ui'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
 import { PipelineTracker } from '../components/PipelineTracker'

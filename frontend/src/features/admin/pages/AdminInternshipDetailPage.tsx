@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { ErrorState, LoadingState, PageHeader, Panel } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { fetchAdminInternship } from '../api/internships'
 import { adminInternshipStatusLabels } from '../model/internship-status-labels'
 
@@ -40,7 +40,17 @@ export function AdminInternshipDetailPage() {
               ['Başlangıç', query.data.startDate],
               ['Bitiş', query.data.endDate],
               ['Durum', adminInternshipStatusLabels[query.data.status] ?? query.data.status],
-              ['Akademik not', query.data.employerGrade],
+              ['İşveren notu', query.data.employerGrade || 'N/A'],
+              [
+                'Akademik not',
+                query.data.finalScore !== null && query.data.finalScore !== undefined
+                  ? `${query.data.finalScore} (${query.data.letterGrade ?? '-'})`
+                  : query.data.officialOutcome === 'PASS'
+                    ? 'GEÇTİ'
+                    : query.data.officialOutcome === 'FAIL'
+                      ? 'KALDI'
+                      : 'N/A',
+              ],
             ].map(([label, value]) => (
               <div key={label} className="border-b border-gray-100 pb-2">
                 <p className="text-xs uppercase tracking-wide text-gray-500">{label}</p>

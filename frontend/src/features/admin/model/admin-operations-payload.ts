@@ -20,6 +20,9 @@ export function buildAdminUserUpdatePayload(form: FormValues): FormValues {
     isActive: form.isActive !== false,
     studentNumber: String(form.studentNumber ?? '').trim() || null,
     departmentId: form.departmentId ? String(form.departmentId) : null,
+    ...(form.tcKimlik !== undefined
+      ? { tcKimlik: String(form.tcKimlik).trim() || null }
+      : {}),
   }
 }
 

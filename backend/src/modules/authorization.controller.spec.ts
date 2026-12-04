@@ -1,6 +1,11 @@
 import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
+import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { ROLES_KEY } from './user/decorators/roles.decorator';
+import { AuthGuard } from './auth/guards/auth.guard';
+import { CsrfGuard } from './auth/guards/csrf.guard';
+import { RolesGuard } from './user/guards/roles.guard';
+import { StudentFileController } from './student-file/student-file.controller';
 import { UserRole } from '../domain/value-objects/role.vo';
 import { InternshipController } from './internship/internship.controller';
 import { InternshipQueryController } from './internship/internship-query.controller';
@@ -18,7 +23,7 @@ import { HolidayController } from './holiday/holiday.controller';
 import { AcademicController } from './academic/academic.controller';
 
 function rolesFor(controller: object, method: string): UserRole[] {
-  return Reflect.getMetadata(ROLES_KEY, (controller as Record<string, unknown>)[method]) ?? [];
+  return Reflect.getMetadata(ROLES_KEY, (controller as Record<string, object>)[method]) ?? [];
 }
 
 function classRolesFor(controller: object): UserRole[] {
@@ -122,5 +127,26 @@ describe('Priority 0/1 authorization contract', () => {
 
   it('keeps Student PDF endpoints restricted to UserRole.STUDENT', () => {
     expect(classRolesFor(StudentPdfController)).toEqual([UserRole.STUDENT]);
+  });
+
+  it('enforces RolesGuard and CsrfGuard on CompanyController.verify and StudentFileController routes', () => {
+    expect(Reflect.getMetadata(GUARDS_METADATA, CompanyController)).toEqual([AuthGuard, RolesGuard]);
+    expect(rolesFor(CompanyController.prototype, 'verify')).toEqual([UserRole.ADMIN]);
+    expect(Reflect.getMetadata(GUARDS_METADATA, CompanyController.prototype.verify)).toEqual([
+      RolesGuard,
+      CsrfGuard,
+    ]);
+    expect(Reflect.getMetadata(GUARDS_METADATA, StudentFileController)).toEqual([
+      AuthGuard,
+      RolesGuard,
+    ]);
+    expect(rolesFor(StudentFileController.prototype, 'getForAdministrative')).toEqual([
+      UserRole.ADMINISTRATIVE,
+      UserRole.ADMIN,
+    ]);
+    expect(rolesFor(StudentFileController.prototype, 'getForAcademic')).toEqual([
+      UserRole.ACADEMIC,
+      UserRole.ADMIN,
+    ]);
   });
 });

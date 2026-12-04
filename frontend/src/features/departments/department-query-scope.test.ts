@@ -5,6 +5,8 @@ import { invalidateDepartmentScopedQueries, isDepartmentScopedQueryKey } from '.
 
 describe('department query scope', () => {
   it.each([
+    'announcements',
+    'calendar',
     'departments',
     'internships',
     'daily-logs',
@@ -12,8 +14,16 @@ describe('department query scope', () => {
     'companies',
     'users',
     'sgk',
+    'system-configs',
+    'student-file',
   ])('recognizes %s query keys as department scoped', (domain) => {
     expect(isDepartmentScopedQueryKey([domain])).toBe(true)
+  })
+
+  it('recognizes department-scoped admin queries while keeping admin dashboard global (F13-011)', () => {
+    expect(isDepartmentScopedQueryKey(['admin', 'internships'])).toBe(true)
+    expect(isDepartmentScopedQueryKey(['admin', 'reports', 'summary'])).toBe(true)
+    expect(isDepartmentScopedQueryKey(['admin', 'dashboard'])).toBe(false)
   })
 
   it.each([

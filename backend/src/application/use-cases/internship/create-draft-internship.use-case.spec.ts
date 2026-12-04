@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Internship } from '../../../domain/entities/internship.entity';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
+import { IUnitOfWork, IUnitOfWorkContext } from '../../ports/unit-of-work.port';
 import { CreateDraftInternshipUseCase } from './create-draft-internship.use-case';
 
 const now = new Date('2026-08-01T10:00:00.000Z');
@@ -13,31 +14,43 @@ const input = {
 };
 
 function createUseCase(activeInternships: unknown[] = []) {
-  const internshipRepository = {
-    findActiveByStudent: vi.fn().mockResolvedValue(activeInternships),
-    create: vi.fn(async (internship: Internship) => internship),
+  const uowContext = {
+    users: {
+      lockById: vi.fn().mockResolvedValue(undefined),
+    },
+    internships: {
+      findActiveByStudent: vi.fn().mockResolvedValue(activeInternships),
+      create: vi.fn(async (internship: Internship) => internship),
+    },
+    holidays: {
+      findDatesByDepartment: vi.fn().mockResolvedValue([]),
+    },
+    departments: {
+      findRulesById: vi.fn().mockResolvedValue({ minInternshipDays: 20, maxInternshipDays: 60 }),
+    },
+  };
+  const unitOfWork: IUnitOfWork = {
+    runInTransaction: vi.fn(async (work) => work(uowContext as unknown as IUnitOfWorkContext)),
   };
   const dateProvider = { now: vi.fn().mockReturnValue(now) };
 
   return {
-    useCase: new CreateDraftInternshipUseCase(
-      internshipRepository as never,
-      dateProvider as never,
-    ),
-    internshipRepository,
+    useCase: new CreateDraftInternshipUseCase(unitOfWork, dateProvider as never),
+    uowContext,
     dateProvider,
   };
 }
 
 describe('CreateDraftInternshipUseCase', () => {
-  it('creates and returns a DRAFT internship using the current clock', async () => {
-    const { useCase, internshipRepository, dateProvider } = createUseCase();
+  it('locks student row, creates and returns a DRAFT internship using the current clock', async () => {
+    const { useCase, uowContext, dateProvider } = createUseCase();
 
     const result = await useCase.execute(input);
 
-    expect(internshipRepository.findActiveByStudent).toHaveBeenCalledWith(input.studentId);
+    expect(uowContext.users.lockById).toHaveBeenCalledWith(input.studentId);
+    expect(uowContext.internships.findActiveByStudent).toHaveBeenCalledWith(input.studentId);
     expect(dateProvider.now).toHaveBeenCalledOnce();
-    expect(internshipRepository.create).toHaveBeenCalledWith(expect.objectContaining({
+    expect(uowContext.internships.create).toHaveBeenCalledWith(expect.objectContaining({
       studentId: input.studentId,
       departmentId: input.departmentId,
       companyId: input.companyId,
@@ -61,27 +74,25 @@ describe('CreateDraftInternshipUseCase', () => {
   });
 
   it('rejects an existing active internship before checking dates or writing', async () => {
-    const { useCase, internshipRepository, dateProvider } = createUseCase([{}]);
+    const { useCase, uowContext, dateProvider } = createUseCase([{}]);
 
     await expect(useCase.execute(input)).rejects.toMatchObject({
       code: 'DUPLICATE_APPLICATION',
-      statusCode: 409,
     });
 
     expect(dateProvider.now).not.toHaveBeenCalled();
-    expect(internshipRepository.create).not.toHaveBeenCalled();
+    expect(uowContext.internships.create).not.toHaveBeenCalled();
   });
 
   it('rejects an end date that is not after the start date before clock lookup or writing', async () => {
-    const { useCase, internshipRepository, dateProvider } = createUseCase();
+    const { useCase, uowContext, dateProvider } = createUseCase();
 
     await expect(useCase.execute({ ...input, endDate: input.startDate })).rejects.toMatchObject({
       code: 'VALIDATION_ERROR',
       message: 'Bitiş tarihi başlangıç tarihinden sonra olmalıdır',
-      statusCode: 400,
     });
 
     expect(dateProvider.now).not.toHaveBeenCalled();
-    expect(internshipRepository.create).not.toHaveBeenCalled();
+    expect(uowContext.internships.create).not.toHaveBeenCalled();
   });
 });

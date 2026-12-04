@@ -6,6 +6,7 @@ export const ACTIVE_INTERNSHIP_STATUSES = [
   InternshipStatus.APPROVED_PENDING_SGK,
   InternshipStatus.ONGOING,
   InternshipStatus.PENDING_EVALUATION,
+  InternshipStatus.GRADED,
   InternshipStatus.REVISION_REQUESTED,
   InternshipStatus.APPLIED,
   InternshipStatus.REVISION,

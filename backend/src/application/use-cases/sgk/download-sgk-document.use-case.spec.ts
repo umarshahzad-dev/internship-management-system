@@ -57,7 +57,7 @@ describe('DownloadSgkDocumentUseCase', () => {
     const { useCase, internshipRepository, storage } = createUseCase({ tracking: null });
 
     await expect(useCase.execute('missing', 'department-1')).rejects.toMatchObject(
-      new DomainException('NOT_FOUND', 'SGK tracking not found', 404),
+      new DomainException('NOT_FOUND', 'SGK tracking not found'),
     );
     expect(internshipRepository.findById).not.toHaveBeenCalled();
     expect(storage.get).not.toHaveBeenCalled();
@@ -72,7 +72,7 @@ describe('DownloadSgkDocumentUseCase', () => {
     });
 
     await expect(useCase.execute('sgk-1', 'department-1')).rejects.toMatchObject(
-      new DomainException('NOT_FOUND', 'SGK document not found', 404),
+      new DomainException('NOT_FOUND', 'SGK document not found'),
     );
     expect(internshipRepository.findById).not.toHaveBeenCalled();
     expect(storage.get).not.toHaveBeenCalled();
@@ -85,7 +85,7 @@ describe('DownloadSgkDocumentUseCase', () => {
     const { useCase, storage } = createUseCase({ departmentId });
 
     await expect(useCase.execute('sgk-1', 'department-1')).rejects.toMatchObject(
-      new DomainException('FORBIDDEN', 'User cannot access SGK for other departments', 403),
+      new DomainException('FORBIDDEN', 'User cannot access SGK for other departments'),
     );
     expect(storage.get).not.toHaveBeenCalled();
   });

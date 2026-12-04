@@ -96,11 +96,30 @@ describe('ExportAdminReportUseCase', () => {
     expect(workbookGenerator.generate).not.toHaveBeenCalled()
   })
 
-  it('keeps the existing XLSX fallback for all-type CSV requests and filters rows', async () => {
+  it('rejects all-type CSV requests explicitly instead of falling back to XLSX', async () => {
+    const { service, reportRepository, workbookGenerator } = createService()
+    await expect(
+      service.execute({
+        type: 'all',
+        format: 'csv',
+        departmentId: 'department-1',
+        termId: 'term-1',
+        status: 'ONGOING',
+        userRole: 'STUDENT',
+      }),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+    })
+
+    expect(reportRepository.getAdminReportData).not.toHaveBeenCalled()
+    expect(workbookGenerator.generate).not.toHaveBeenCalled()
+  })
+
+  it('exports filtered multi-sheet XLSX workbooks for all-type XLSX requests', async () => {
     const { service, reportRepository, workbookGenerator } = createService()
     const result = await service.execute({
       type: 'all',
-      format: 'csv',
+      format: 'xlsx',
       departmentId: 'department-1',
       termId: 'term-1',
       status: 'ONGOING',

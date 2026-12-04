@@ -44,4 +44,5 @@ export abstract class IStudentDailyLogMaintenanceRepository {
   abstract save(log: StudentDailyLogRecord): Promise<StudentDailyLogRecord>;
   abstract findByIdWithInternship(id: string): Promise<StudentDailyLogWithInternship | null>;
   abstract deleteById(id: string): Promise<void>;
+  abstract isInLogbookRevision?(internshipId: string): Promise<boolean>;
 }

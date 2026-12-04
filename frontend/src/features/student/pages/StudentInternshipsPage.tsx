@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { PlusCircle, Briefcase } from 'lucide-react'
-import { DocumentTitle } from '../../../routes/pages'
-import type { StudentInternshipListItem, StudentDashboardData } from '../types'
-import { fetchStudentDashboard } from '../api/dashboard'
+import { DocumentTitle } from '../../../components/ui'
+import type { StudentInternshipListItem } from '../types'
 import { fetchStudentInternships, type StudentInternshipsResponse } from '../api/internships'
 import { StudentInternshipList } from '../components/StudentInternshipList'
+import { useStudentDashboard } from '../hooks'
 
 export function StudentInternshipsPage() {
   const navigate = useNavigate()
@@ -14,10 +14,7 @@ export function StudentInternshipsPage() {
   const limit = 10
 
   // Check active internship status to determine if "Yeni Staj Başlat" can be shown
-  const { data: dashboardData } = useQuery<StudentDashboardData>({
-    queryKey: ['student', 'dashboard'],
-    queryFn: fetchStudentDashboard,
-  })
+  const { data: dashboardData } = useStudentDashboard()
 
   const { data: listData, isLoading } = useQuery<StudentInternshipsResponse>({
     queryKey: ['student', 'internships', page],

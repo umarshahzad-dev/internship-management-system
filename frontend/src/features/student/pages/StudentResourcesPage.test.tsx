@@ -2,8 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ToastContext } from '../../../components/ui/toast-context'
 import { api } from '../../../lib/api'
 import { StudentResourcesPage } from './StudentResourcesPage'
+
+const mockToast = { addToast: vi.fn(), dismissToast: vi.fn() }
 
 const resource = {
   id: 'resource-1',
@@ -21,15 +24,20 @@ function renderPage() {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
-        <StudentResourcesPage />
-      </MemoryRouter>
+      <ToastContext.Provider value={mockToast}>
+        <MemoryRouter>
+          <StudentResourcesPage />
+        </MemoryRouter>
+      </ToastContext.Provider>
     </QueryClientProvider>,
   )
 }
 
 describe('StudentResourcesPage', () => {
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    mockToast.addToast.mockClear()
+  })
 
   it.each([
     ['sizeBytes', '2048', '2 KB'],
@@ -79,7 +87,7 @@ describe('StudentResourcesPage', () => {
     expect(revokeObjectUrl).toHaveBeenCalledWith('blob:student-resource')
   })
 
-  it('opens the existing API fallback URL when Blob download fails', async () => {
+  it('shows an error toast without opening a fallback tab when Blob download fails', async () => {
     const get = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/student/resources') return { data: [resource] } as never
       if (url === '/student/resources/resource-1/download') throw new Error('download unavailable')
@@ -95,6 +103,11 @@ describe('StudentResourcesPage', () => {
         responseType: 'blob',
       }),
     )
-    expect(open).toHaveBeenCalledWith('/api/v1/student/resources/resource-1/download', '_blank')
+    expect(mockToast.addToast).toHaveBeenCalledWith({
+      variant: 'error',
+      title: 'Kaynak indirilemedi',
+      message: 'download unavailable',
+    })
+    expect(open).not.toHaveBeenCalled()
   })
 })

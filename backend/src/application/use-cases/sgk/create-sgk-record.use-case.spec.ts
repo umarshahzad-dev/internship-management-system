@@ -82,7 +82,7 @@ describe('CreateSgkRecordUseCase', () => {
 
     await expect(useCase.execute({
       internshipId: 'missing', userId: 'admin-1', departmentId: 'department-1',
-    })).rejects.toMatchObject(new DomainException('NOT_FOUND', 'Internship not found', 404));
+    })).rejects.toMatchObject(new DomainException('NOT_FOUND', 'Internship not found'));
     expect(trackingRepository.findByInternship).not.toHaveBeenCalled();
     expect(trackingRepository.create).not.toHaveBeenCalled();
     expect(dateProvider.now).not.toHaveBeenCalled();
@@ -96,7 +96,7 @@ describe('CreateSgkRecordUseCase', () => {
     await expect(useCase.execute({
       internshipId: 'internship-1', userId: 'admin-1', departmentId: 'department-1',
     })).rejects.toMatchObject(new DomainException(
-      'FORBIDDEN', 'User cannot manage SGK for other departments', 403,
+      'FORBIDDEN', 'User cannot manage SGK for other departments',
     ));
     expect(trackingRepository.findByInternship).not.toHaveBeenCalled();
     expect(trackingRepository.create).not.toHaveBeenCalled();

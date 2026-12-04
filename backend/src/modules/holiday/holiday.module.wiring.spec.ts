@@ -14,12 +14,14 @@ import { HolidayEntity } from '../../infrastructure/database/entities/holiday.en
 import { HolidayRepository } from '../../infrastructure/repositories/holiday.repository'
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service'
 import { RolesGuard } from '../user/guards/roles.guard'
+import { PlatformModule } from '../../infrastructure/platform/platform.module'
 import { HolidayModule } from './holiday.module'
 
 describe('HolidayModule provider wiring', () => {
   it('resolves its repository adapter, date provider, and holiday use cases', async () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, HolidayModule) as Provider[]
     const testingModule = await Test.createTestingModule({
+      imports: [PlatformModule],
       providers: [
         ...providers.filter((provider) => provider !== RolesGuard),
         { provide: getRepositoryToken(HolidayEntity), useValue: {} },

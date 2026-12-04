@@ -62,7 +62,7 @@ describe('ListInternshipsUseCase', () => {
     await expect(useCase.execute({ role: 'ACADEMIC', userId: 'academic-1' }))
       .rejects.toThrow('Department ID is required for non-student list');
     await expect(useCase.execute({ role: 'ADMIN', userId: 'admin-1' }))
-      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'Insufficient permissions', 403));
+      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'Insufficient permissions'));
     expect(internshipRepository.findAllByDepartment).not.toHaveBeenCalled();
     expect(internshipRepository.findAllByStudent).not.toHaveBeenCalled();
   });

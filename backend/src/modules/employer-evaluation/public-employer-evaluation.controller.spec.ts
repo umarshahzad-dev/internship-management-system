@@ -45,7 +45,7 @@ describe('PublicEmployerEvaluationController daily-log attachment', () => {
     const { controller, downloadAttachment, response } = createController();
 
     await expect(controller.downloadAttachment('log-1', '', response as any)).rejects.toMatchObject({
-      code: 'VALIDATION_ERROR', statusCode: 400, message: 'Token is required',
+      code: 'VALIDATION_ERROR', message: 'Token is required',
     });
     expect(downloadAttachment.execute).not.toHaveBeenCalled();
     expect(response.set).not.toHaveBeenCalled();
@@ -55,10 +55,10 @@ describe('PublicEmployerEvaluationController daily-log attachment', () => {
   it('preserves not-found and storage errors from the application operation', async () => {
     const { controller, downloadAttachment, response } = createController();
     downloadAttachment.execute.mockRejectedValue(
-      new DomainException('NOT_FOUND', 'Ek dosya bulunamadı', 404),
+      new DomainException('NOT_FOUND', 'Ek dosya bulunamadı'),
     );
     await expect(controller.downloadAttachment('log-1', 'plain-token', response as any)).rejects.toMatchObject({
-      code: 'NOT_FOUND', statusCode: 404, message: 'Ek dosya bulunamadı',
+      code: 'NOT_FOUND', message: 'Ek dosya bulunamadı',
     });
 
     downloadAttachment.execute.mockRejectedValue(new Error('Storage unavailable'));

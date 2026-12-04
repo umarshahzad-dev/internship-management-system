@@ -13,6 +13,7 @@ import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
+import { safeDownloadMimeType } from '../../common/files/validate-upload';
 import { StudentAnnouncementsService } from './student-announcements.service';
 import { StudentCalendarService } from './student-calendar.service';
 import { StudentResourcesService } from './student-resources.service';
@@ -53,7 +54,8 @@ export class StudentCatalogController {
   ) {
     const { buffer, mimeType, filename } =
       await this.studentResourcesService.downloadResource(id, req.user!.id);
-    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Content-Type', safeDownloadMimeType(mimeType));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader(
       'Content-Disposition',
       `attachment; filename="${encodeURIComponent(filename)}"`,

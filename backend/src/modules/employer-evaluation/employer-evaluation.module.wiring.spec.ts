@@ -1,13 +1,22 @@
 import { MODULE_METADATA } from '@nestjs/common/constants'
 import type { Provider } from '@nestjs/common'
+import { getRepositoryToken } from '@nestjs/typeorm'
 import { Test } from '@nestjs/testing'
+import { DataSource } from 'typeorm'
 import { describe, expect, it } from 'vitest'
+import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity'
+import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity'
+import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity'
+import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity'
 import { ICompanyRepository } from '../../application/ports/company.repository.port'
 import { IDateProvider } from '../../application/ports/date-provider.port'
 import { IEmployerEvaluationRepository } from '../../application/ports/employer-evaluation.repository.port'
 import { IEmployerTokenRepository } from '../../application/ports/employer-token.repository.port'
 import { IFileStorage } from '../../application/ports/file-storage.port'
 import { IInternshipRepository } from '../../application/ports/internship.repository.port'
+import { IUnitOfWork } from '../../application/ports/unit-of-work.port'
+import { ConfigService } from '@nestjs/config'
+import { ITokenGenerator } from '../../application/ports/token-generator.port'
 import { IUserRepository } from '../../application/ports/user.repository.port'
 import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port'
 import { CreateManualEvaluationUseCase } from '../../application/use-cases/employer-evaluation/create-manual-evaluation.use-case'
@@ -17,7 +26,8 @@ import { DownloadEmployerEvaluationDailyLogAttachmentUseCase } from '../../appli
 import { GetEmployerEvaluationUseCase } from '../../application/use-cases/employer-evaluation/get-employer-evaluation.use-case'
 import { SubmitDigitalEvaluationUseCase } from '../../application/use-cases/employer-evaluation/submit-digital-evaluation.use-case'
 import { ValidateEmployerTokenUseCase } from '../../application/use-cases/employer-evaluation/validate-employer-token.use-case'
-import { MinioFileStorageService } from '../../infrastructure/services/minio-file-storage.service'
+import { PlatformModule } from '../../infrastructure/platform/platform.module'
+import { StorageModule } from '../../infrastructure/storage/storage.module'
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service'
 import { RolesGuard } from '../user/guards/roles.guard'
 import { EmployerEvaluationModule } from './employer-evaluation.module'
@@ -64,6 +74,10 @@ describe('EmployerEvaluationModule provider wiring', () => {
   })
 
   it('resolves its local adapters and use cases with imported ports stubbed', async () => {
+    const imports = Reflect.getMetadata(
+      MODULE_METADATA.IMPORTS,
+      EmployerEvaluationModule,
+    ) as unknown[]
     const providers = Reflect.getMetadata(
       MODULE_METADATA.PROVIDERS,
       EmployerEvaluationModule,
@@ -72,23 +86,31 @@ describe('EmployerEvaluationModule provider wiring', () => {
       (provider) => typeof provider === 'object' && 'provide' in provider && provider.provide === IFileStorage,
     )
     const testingModule = await Test.createTestingModule({
+      imports: [PlatformModule, StorageModule],
       providers: [
         ...providers.filter((provider) => provider !== RolesGuard),
         { provide: IEmployerTokenRepository, useValue: {} },
         { provide: IEmployerEvaluationRepository, useValue: {} },
         { provide: IDailyLogRepository, useValue: {} },
         { provide: IInternshipRepository, useValue: {} },
+        { provide: IUnitOfWork, useValue: {} },
+        { provide: ITokenGenerator, useValue: {} },
+        { provide: ConfigService, useValue: { get: () => undefined } },
         { provide: ICompanyRepository, useValue: {} },
         { provide: IUserRepository, useValue: {} },
+        { provide: DataSource, useValue: {} },
+        { provide: getRepositoryToken(InternshipEntity), useValue: {} },
+        { provide: getRepositoryToken(InternshipStatusHistoryEntity), useValue: {} },
+        { provide: getRepositoryToken(EmployerEvaluationEntity), useValue: {} },
+        { provide: getRepositoryToken(EmployerTokenEntity), useValue: {} },
       ],
     })
       .overrideProvider(IFileStorage)
       .useValue({})
       .compile()
 
-    expect(storageBinding && 'useClass' in storageBinding && storageBinding.useClass).toBe(
-      MinioFileStorageService,
-    )
+    expect(imports).toContain(StorageModule)
+    expect(storageBinding).toBeUndefined()
     expect(testingModule.get(IDateProvider)).toBeInstanceOf(SystemDateProvider)
     expect(testingModule.get(GenerateEvaluationLinkUseCase)).toBeInstanceOf(
       GenerateEvaluationLinkUseCase,

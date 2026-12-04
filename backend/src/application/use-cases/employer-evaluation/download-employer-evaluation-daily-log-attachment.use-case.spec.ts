@@ -60,7 +60,7 @@ describe('DownloadEmployerEvaluationDailyLogAttachmentUseCase', () => {
     dailyLogs.findById.mockResolvedValue(log);
 
     await expect(useCase.execute({ logId: 'log-1', plainToken: 'plain-token' })).rejects.toMatchObject({
-      code: 'NOT_FOUND', statusCode: 404, message: 'Ek dosya bulunamadı',
+      code: 'NOT_FOUND', message: 'Ek dosya bulunamadı',
     });
     expect(storage.get).not.toHaveBeenCalled();
   });

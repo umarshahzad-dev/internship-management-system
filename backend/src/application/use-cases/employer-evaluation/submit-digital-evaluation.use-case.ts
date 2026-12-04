@@ -1,16 +1,16 @@
 import { parseEvaluationGrades } from './evaluation-grades';
 import { randomUUID, createHash } from 'crypto';
-import {
-  EmployerEvaluation,
-} from '../../../domain/entities/employer-evaluation.entity';
+import { EmployerEvaluation } from '../../../domain/entities/employer-evaluation.entity';
 import { EmployerToken } from '../../../domain/entities/employer-token.entity';
 import { IEmployerTokenRepository } from '../../ports/employer-token.repository.port';
 import { IEmployerEvaluationRepository } from '../../ports/employer-evaluation.repository.port';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
+import { IDigitalEvaluationPersistence } from '../../ports/digital-evaluation-persistence.port';
 import { IDateProvider } from '../../ports/date-provider.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { EvaluationMethod } from '../../../domain/enums/evaluation-method.enum';
 import { EmployerTokenType } from '../../../domain/enums/employer-token-type.enum';
+import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
 
 export interface SubmitDigitalEvaluationInput {
   plainToken: string;
@@ -33,6 +33,7 @@ export class SubmitDigitalEvaluationUseCase {
     private readonly employerEvaluationRepository: IEmployerEvaluationRepository,
     private readonly internshipRepository: IInternshipRepository,
     private readonly dateProvider: IDateProvider,
+    private readonly digitalEvaluationPersistence?: IDigitalEvaluationPersistence,
   ) {}
 
   async execute(
@@ -44,45 +45,69 @@ export class SubmitDigitalEvaluationUseCase {
     const token = await this.employerTokenRepository.findByTokenHash(tokenHash);
 
     if (!token) {
-      throw new DomainException('NOT_FOUND', 'Invalid token', 404);
+      throw new DomainException('NOT_FOUND', 'Invalid token');
     }
     if (token.type !== EmployerTokenType.EVALUATION) {
       throw new DomainException(
         'FORBIDDEN',
         'Token cannot be used for employer evaluation',
-        403,
       );
     }
     if (token.isUsed) {
-      throw new DomainException('TOKEN_USED', 'Token already used', 404);
+      throw new DomainException('TOKEN_USED', 'Token already used');
     }
     if (token.isExpired(this.dateProvider.now())) {
-      throw new DomainException('TOKEN_EXPIRED', 'Token expired', 404);
+      throw new DomainException('TOKEN_EXPIRED', 'Token expired');
     }
 
     const internship = await this.internshipRepository.findById(
       token.internshipId,
     );
     if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
+    }
+    if (internship.status !== InternshipStatus.PENDING_EVALUATION) {
+      throw new DomainException(
+        'INVALID_STATE_TRANSITION',
+        'Employer evaluation can only be submitted while awaiting evaluation',
+      );
     }
 
-    // Check if evaluation already exists
     const existingEval =
       await this.employerEvaluationRepository.findByInternship(internship.id);
     if (existingEval) {
       throw new DomainException(
         'CONFLICT',
         'Evaluation already exists for this internship',
-        409,
       );
     }
 
     const grades = parseEvaluationGrades(input.grades);
     const now = this.dateProvider.now();
+    const evaluationId = randomUUID();
+
+    if (this.digitalEvaluationPersistence) {
+      const persisted =
+        await this.digitalEvaluationPersistence.submitDigitalEvaluation({
+          tokenHash,
+          internshipId: internship.id,
+          evaluationId,
+          employerName: input.employerName,
+          grades,
+          comments: input.comments ?? null,
+          now,
+        });
+      return {
+        id: persisted.id,
+        internshipId: persisted.internshipId,
+        method: persisted.method,
+        submittedAt: persisted.submittedAt.toISOString(),
+        employerLogsApprovedAt: now.toISOString(),
+      };
+    }
 
     const evaluation = new EmployerEvaluation(
-      randomUUID(),
+      evaluationId,
       internship.id,
       EvaluationMethod.DIGITAL,
       input.employerName,
@@ -94,12 +119,28 @@ export class SubmitDigitalEvaluationUseCase {
       now,
     );
 
-    const saved = await this.employerEvaluationRepository.create(evaluation);
+    internship.recordEmployerEvaluation(now, true);
 
-    internship.markEmployerLogsApproved(now);
+    let saved: EmployerEvaluation;
+    try {
+      saved = await this.employerEvaluationRepository.create(evaluation);
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        (error as { code?: string }).code === '23505'
+      ) {
+        throw new DomainException(
+          'CONFLICT',
+          'Evaluation already exists for this internship',
+        );
+      }
+      throw error;
+    }
+
     await this.internshipRepository.update(internship);
 
-    // Mark token used
     const usedToken = new EmployerToken(
       token.tokenHash,
       token.internshipId,

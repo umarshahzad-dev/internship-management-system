@@ -26,7 +26,7 @@ describe('DeleteHolidayUseCase', () => {
     const repository = { findById: vi.fn().mockResolvedValue(null), delete: vi.fn() };
 
     await expect(new DeleteHolidayUseCase(repository).execute('missing'))
-      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Holiday not found', 404));
+      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Holiday not found'));
 
     expect(repository.findById).toHaveBeenCalledWith('missing');
     expect(repository.delete).not.toHaveBeenCalled();

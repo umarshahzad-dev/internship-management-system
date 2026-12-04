@@ -22,6 +22,8 @@ function createUseCase(options: {
   internship?: Internship | null;
   evaluation?: { calculateEmployerScore: () => number } | null;
   failInternshipUpdate?: boolean;
+  gradeError?: unknown;
+  withScoringPersistence?: boolean;
 } = {}) {
   const currentInternship = options.internship === undefined ? makeInternship() : options.internship;
   const evaluation = options.evaluation === undefined
@@ -36,18 +38,41 @@ function createUseCase(options: {
   };
   const history = { create: vi.fn().mockImplementation(async (value) => value) };
   const evaluations = { findByInternship: vi.fn().mockResolvedValue(evaluation) };
-  const grades = { create: vi.fn().mockImplementation(async (value) => value) };
+  const grades = {
+    create: vi.fn().mockImplementation(async (value) => {
+      if (options.gradeError) throw options.gradeError;
+      return value;
+    }),
+  };
   const dates = { now: vi.fn().mockReturnValue(now) };
+  const scoringPersistence = options.withScoringPersistence
+    ? {
+        persistScore: vi.fn().mockImplementation(async (input) => ({
+          id: input.finalGradeId,
+          internshipId: input.internshipId,
+          employerScore: input.employerScore,
+          academicScore: input.academicScore,
+          finalScore: input.finalScore,
+          letterGrade: input.letterGrade,
+        })),
+      }
+    : undefined;
 
   return {
     useCase: new EnterAcademicScoreUseCase(
-      internships as never, history as never, evaluations as never, grades as never, dates,
+      internships as never,
+      history as never,
+      evaluations as never,
+      grades as never,
+      dates,
+      scoringPersistence as never,
     ),
     internships,
     history,
     evaluations,
     grades,
     dates,
+    scoringPersistence,
     currentInternship,
   };
 }
@@ -107,19 +132,21 @@ describe('EnterAcademicScoreUseCase', () => {
   it('preserves validation, department, and exact EVALUATION state gates before side effects', async () => {
     const invalidScore = createUseCase();
     await expect(invalidScore.useCase.execute({ ...validInput, logQuality: 101 }))
-      .rejects.toMatchObject(new DomainException('VALIDATION_ERROR', 'Log quality must be between 0 and 100', 400));
+      .rejects.toMatchObject(new DomainException('VALIDATION_ERROR', 'Log quality must be between 0 and 100'));
+    await expect(invalidScore.useCase.execute({ ...validInput, reportQuality: Number.NaN }))
+      .rejects.toMatchObject(new DomainException('VALIDATION_ERROR', 'Report quality must be between 0 and 100'));
     expect(invalidScore.internships.findById).not.toHaveBeenCalled();
 
     const wrongDepartment = createUseCase();
     await expect(wrongDepartment.useCase.execute({ ...validInput, academicDepartmentId: 'department-2' }))
-      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'Academic cannot score other departments', 403));
+      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'Academic cannot score other departments'));
     expect(wrongDepartment.evaluations.findByInternship).not.toHaveBeenCalled();
 
     const pendingEvaluation = createUseCase({
       internship: makeInternship(InternshipStatus.PENDING_EVALUATION),
     });
     await expect(pendingEvaluation.useCase.execute(validInput))
-      .rejects.toMatchObject(new DomainException('INVALID_STATE_TRANSITION', 'Only EVALUATION internships can be graded', 409));
+      .rejects.toMatchObject(new DomainException('INVALID_STATE_TRANSITION', 'Only EVALUATION internships can be graded'));
     expect(pendingEvaluation.evaluations.findByInternship).not.toHaveBeenCalled();
     expect(pendingEvaluation.grades.create).not.toHaveBeenCalled();
   });
@@ -128,7 +155,7 @@ describe('EnterAcademicScoreUseCase', () => {
     const context = createUseCase({ evaluation: null });
 
     await expect(context.useCase.execute(validInput))
-      .rejects.toMatchObject(new DomainException('EMPLOYER_EVALUATION_MISSING', 'Employer evaluation is required before academic scoring', 409));
+      .rejects.toMatchObject(new DomainException('EMPLOYER_EVALUATION_MISSING', 'Employer evaluation is required before academic scoring'));
     expect(context.grades.create).not.toHaveBeenCalled();
     expect(context.internships.update).not.toHaveBeenCalled();
     expect(context.history.create).not.toHaveBeenCalled();
@@ -144,5 +171,47 @@ describe('EnterAcademicScoreUseCase', () => {
     expect(context.history.create).not.toHaveBeenCalled();
     expect(context.grades.create.mock.invocationCallOrder[0])
       .toBeLessThan(context.internships.update.mock.invocationCallOrder[0]);
+  });
+
+  it('closes boundary gaps such as 89.5 -> BA (D3)', async () => {
+    const context = createUseCase({
+      evaluation: { calculateEmployerScore: vi.fn().mockReturnValue(89.5) },
+    });
+
+    await expect(
+      context.useCase.execute({ ...validInput, logQuality: 89.5, reportQuality: 89.5 }),
+    ).resolves.toMatchObject({
+      finalScore: 89.5,
+      letterGrade: 'BA',
+    });
+  });
+
+  it('maps PostgreSQL 23505 unique violations on grade creation to 409 CONFLICT', async () => {
+    const context = createUseCase({ gradeError: { code: '23505' } });
+
+    await expect(context.useCase.execute(validInput)).rejects.toMatchObject({
+      code: 'CONFLICT',
+    });
+  });
+
+  it('delegates transactional persistence to scoringPersistence when provided', async () => {
+    const context = createUseCase({ withScoringPersistence: true });
+
+    const result = await context.useCase.execute(validInput);
+
+    expect(context.scoringPersistence?.persistScore).toHaveBeenCalledWith(
+      expect.objectContaining({
+        internshipId: 'internship-1',
+        academicId: 'academic-1',
+        employerScore: 80,
+        academicScore: 74,
+        finalScore: 76.4,
+        letterGrade: 'BB',
+        now,
+      }),
+    );
+    expect(context.grades.create).not.toHaveBeenCalled();
+    expect(context.internships.update).not.toHaveBeenCalled();
+    expect(result.letterGrade).toBe('BB');
   });
 });

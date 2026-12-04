@@ -1,19 +1,15 @@
-import { createHash } from 'crypto';
-import { EmployerToken } from '../../../domain/entities/employer-token.entity';
-import { EmployerTokenType } from '../../../domain/enums/employer-token-type.enum';
-import { IInternshipRepository } from '../../ports/internship.repository.port';
-import { IEmployerTokenRepository } from '../../ports/employer-token.repository.port';
-import { ICompanyRepository } from '../../ports/company.repository.port';
-import { ITokenGenerator } from '../../ports/token-generator.port';
-import { IEmailSender } from '../../ports/email-sender.port';
-import { IConfigProvider } from '../../ports/config-provider.port';
-import { IDateProvider } from '../../ports/date-provider.port';
+import { randomUUID } from 'crypto';
 import { DomainException } from '../../../common/exceptions/domain.exception';
-
-import { IDocumentTypeRepository } from '../../ports/document-type.repository.port';
-import { IApplicationDocumentRepository } from '../../ports/application-document.repository.port';
-import { DocumentSource } from '../../../domain/enums/document-source.enum';
+import { escapeHtml } from '../../../common/utils/html-escape';
+import { InternshipStatusHistory } from '../../../domain/entities/internship-status-history.entity';
+import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
+import { assertInternshipTransition } from '../../../domain/policies/internship-transitions';
+import { getApplicableRequiredDocumentTypes } from '../../../domain/policies/required-documents.policy';
+import { UserRole } from '../../../domain/value-objects/role.vo';
 import { IApplicationLogger } from '../../ports/application-logger.port';
+import { IDateProvider } from '../../ports/date-provider.port';
+import { IUnitOfWork } from '../../ports/unit-of-work.port';
+import { WorkingDaysCalculator } from '../../services/working-days.calculator';
 
 export interface SubmitInternshipInput {
   internshipId: string;
@@ -22,109 +18,107 @@ export interface SubmitInternshipInput {
 
 export class SubmitInternshipUseCase {
   constructor(
-    private readonly internshipRepository: IInternshipRepository,
-    private readonly employerTokenRepository: IEmployerTokenRepository,
-    private readonly companyRepository: ICompanyRepository,
-    private readonly documentTypeRepository: IDocumentTypeRepository,
-    private readonly applicationDocumentRepository: IApplicationDocumentRepository,
-    private readonly tokenGenerator: ITokenGenerator,
-    private readonly emailSender: IEmailSender,
-    private readonly config: IConfigProvider,
+    private readonly unitOfWork: IUnitOfWork,
     private readonly dateProvider: IDateProvider,
     private readonly logger: IApplicationLogger,
+    private readonly workingDaysCalc: WorkingDaysCalculator = new WorkingDaysCalculator(),
   ) {}
 
   async execute(input: SubmitInternshipInput): Promise<void> {
-    const internship = await this.internshipRepository.findById(
-      input.internshipId,
-    );
-    if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
-    }
-    if (internship.studentId !== input.currentUserId) {
-      throw new DomainException('FORBIDDEN', 'Access denied', 403);
-    }
+    await this.unitOfWork.runInTransaction(async (uow) => {
+      const internship = await uow.internships.findByIdForUpdate(
+        input.internshipId,
+      );
+      if (!internship) {
+        throw new DomainException('NOT_FOUND', 'Internship not found');
+      }
+      if (internship.studentId !== input.currentUserId) {
+        throw new DomainException('FORBIDDEN', 'Access denied');
+      }
 
-    // Enforce required EXTERNAL_UPLOAD document types for the department
-    const requiredDocTypes = (
-      await this.documentTypeRepository.findByDepartment(internship.departmentId)
-    ).filter((dt) => dt.source === DocumentSource.EXTERNAL_UPLOAD && dt.isRequired);
+      assertInternshipTransition(
+        internship.status,
+        InternshipStatus.PENDING_COMMISSION,
+        'Yalnızca taslak veya revizyon aşamasındaki stajlar teslim edilebilir',
+      );
 
-    if (requiredDocTypes.length > 0) {
-      const uploadedDocs =
-        await this.applicationDocumentRepository.findLatestByInternship(
-          internship.id,
+      const allDocTypes = await uow.documentTypes.findByDepartment(
+        internship.departmentId,
+      );
+      const requiredDocTypes = getApplicableRequiredDocumentTypes(
+        allDocTypes,
+        internship.isPaidInternship,
+      );
+
+      if (requiredDocTypes.length > 0) {
+        const uploadedTypeIds = new Set(
+          await uow.applicationDocuments.findUploadedDocumentTypeIds(
+            internship.id,
+            requiredDocTypes.map((doc) => doc.id),
+          ),
         );
-      const uploadedTypeIds = new Set(uploadedDocs.map((d) => d.documentTypeId));
-      for (const reqDoc of requiredDocTypes) {
-        if (!uploadedTypeIds.has(reqDoc.id)) {
-          throw new DomainException(
-            'VALIDATION_ERROR',
-            `Zorunlu belge eksik: ${reqDoc.name}`,
-            400,
-          );
+        for (const reqDoc of requiredDocTypes) {
+          if (!uploadedTypeIds.has(reqDoc.id)) {
+            throw new DomainException(
+              'VALIDATION_ERROR',
+              `Zorunlu belge eksik: ${reqDoc.name}`,
+            );
+          }
         }
       }
-    }
 
-    // 1. Advance state using domain method
-    internship.submitToEmployer();
-    await this.internshipRepository.update(internship);
-
-    // 2. Generate employer token (72 hour expiry)
-    const now = this.dateProvider.now();
-    const plainToken = this.tokenGenerator.generateRandomToken(32);
-    const tokenHash = createHash('sha256').update(plainToken).digest('hex');
-    const expiresAt = new Date(now.getTime() + 72 * 60 * 60 * 1000); // 72 hours
-
-    const token = new EmployerToken(
-      tokenHash,
-      internship.id,
-      EmployerTokenType.APPLICATION_APPROVAL,
-      expiresAt,
-      false,
-      null,
-      now,
-    );
-    await this.employerTokenRepository.create(token);
-
-    // Log the plain token for development testing
-    this.logger.log(SubmitInternshipUseCase.name, 'Employer approval token: ' + plainToken);
-
-    // 3. Send email to employer (company contact email)
-    const company = await this.companyRepository.findById(internship.companyId);
-    if (!company) {
-      throw new DomainException('NOT_FOUND', 'Company not found', 404);
-    }
-
-    const frontendUrls = await this.config.get<string>(
-      'FRONTEND_URLS',
-      'http://localhost:5173',
-    );
-    const frontendUrl = frontendUrls.split(',')[0].trim();
-    const approvalLink = `${frontendUrl}/employer/approve/${plainToken}`;
-    const recipientEmail = company.contactEmail;
-
-    if (!recipientEmail) {
-      this.logger.warn(
-        SubmitInternshipUseCase.name,
-        `Company ${company.name} has no contact email. Approval link: ${approvalLink}`,
+      const [holidayDates, departmentRules] = await Promise.all([
+        uow.holidays.findDatesByDepartment(internship.departmentId),
+        uow.departments.findRulesById(internship.departmentId),
+      ]);
+      const daysResult = this.workingDaysCalc.calculate(
+        new Date(internship.startDate),
+        new Date(internship.endDate),
+        holidayDates,
       );
-      return;
-    }
-
-    try {
-      await this.emailSender.send({
-        to: recipientEmail,
-        subject: 'Staj Başvurusu Onayı Gerekiyor',
-        html: `<p>Öğrencinin staj başvurusu onayınızı bekliyor. SGK/IBAN bilgilerinizi girmek ve onaylamak için tıklayın: <a href="${approvalLink}">${approvalLink}</a></p>`,
-      });
-    } catch (error) {
-      this.logger.error(
-        SubmitInternshipUseCase.name,
-        `Failed to send employer approval email to ${recipientEmail}`,
-        error instanceof Error ? error.stack : error,
+      this.workingDaysCalc.validateWorkingDays(
+        daysResult.workingDaysCount,
+        departmentRules?.minInternshipDays ?? 20,
+        departmentRules?.maxInternshipDays ?? 60,
       );
-    }
+
+      const now = this.dateProvider.now();
+      const previousStatus = internship.status;
+      internship.submitToCommission(now);
+
+      await uow.internships.update(internship);
+      await uow.statusHistory.create(
+        new InternshipStatusHistory(
+          randomUUID(),
+          internship.id,
+          previousStatus,
+          InternshipStatus.PENDING_COMMISSION,
+          'Öğrenci başvuruyu komisyon incelemesine sundu.',
+          input.currentUserId,
+          now,
+        ),
+      );
+
+      const academics = await uow.users.findActiveContactsByDepartmentAndRole(
+        internship.departmentId,
+        UserRole.ACADEMIC,
+      );
+      if (academics.length === 0) {
+        this.logger.warn(
+          SubmitInternshipUseCase.name,
+          'No active academic found for department; skipping commission notification',
+          { departmentId: internship.departmentId, internshipId: internship.id },
+        );
+        return;
+      }
+
+      for (const academic of academics) {
+        await uow.outbox.enqueue({
+          recipientEmail: academic.email,
+          subject: 'Yeni Staj Başvurusu İnceleme Bekliyor',
+          body: `Öğrencinin staj başvurusu (${escapeHtml(internship.id)}) komisyon onayına sunuldu.`,
+        });
+      }
+    });
   }
 }

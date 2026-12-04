@@ -14,4 +14,8 @@ export class ManualEvaluationDto {
   @IsOptional()
   @IsString()
   scannedPdfBase64?: string;
+
+  @IsOptional()
+  @IsString()
+  overrideReason?: string;
 }

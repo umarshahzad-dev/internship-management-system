@@ -30,10 +30,12 @@ import { AdminModule } from './modules/admin/admin.module';
 import { AcademicModule } from './modules/academic/academic.module';
 import { StudentModule } from './modules/student/student.module';
 import { StudentFileModule } from './modules/student-file/student-file.module';
+import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { MaintenanceModeMiddleware } from './common/middleware/maintenance-mode.middleware';
-import { SessionEntity } from './infrastructure/database/entities/session.entity';
-import { UserEntity } from './infrastructure/database/entities/user.entity';
-import { SystemConfigEntity } from './infrastructure/database/entities/system-config.entity';
+import { PlatformModule } from './infrastructure/platform/platform.module';
+import { StorageModule } from './infrastructure/storage/storage.module';
+import { DATABASE_MIGRATIONS } from './infrastructure/database/migrations';
+import { AuthGuard } from './modules/auth/guards/auth.guard';
 
 @Module({
   imports: [
@@ -46,17 +48,26 @@ import { SystemConfigEntity } from './infrastructure/database/entities/system-co
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        type: 'postgres',
-        host: configService.get('DB_HOST', 'localhost'),
-        port: configService.get<number>('DB_PORT', 5432),
-        username: configService.get('DB_USER', 'postgres'),
-        password: configService.get('DB_PASSWORD', 'postgres'),
-        database: configService.get('DB_NAME', 'imas'),
-        autoLoadEntities: true,
-        synchronize: configService.get('NODE_ENV') !== 'production',
-      }),
+      useFactory: (configService: ConfigService) => {
+        const isProd = configService.get('NODE_ENV') === 'production';
+        return {
+          type: 'postgres',
+          host: configService.get('DB_HOST', 'localhost'),
+          port: configService.get<number>('DB_PORT', 5432),
+          username: configService.get('DB_USER', 'postgres'),
+          password: isProd
+            ? configService.get<string>('DB_PASSWORD')
+            : configService.get('DB_PASSWORD', 'postgres'),
+          database: configService.get('DB_NAME', 'imas'),
+          autoLoadEntities: true,
+          synchronize: !isProd,
+          migrations: DATABASE_MIGRATIONS,
+          migrationsRun: configService.get('RUN_MIGRATIONS') === 'true',
+        };
+      },
     }),
+    PlatformModule,
+    StorageModule,
     AuthModule,
     DepartmentModule,
     UserModule,
@@ -80,18 +91,19 @@ import { SystemConfigEntity } from './infrastructure/database/entities/system-co
     AcademicModule,
     StudentModule,
     StudentFileModule,
-    TypeOrmModule.forFeature([SessionEntity, UserEntity, SystemConfigEntity]),
   ],
   controllers: [AppController],
   providers: [
     AppService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useExisting: AuthGuard },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
+    CorrelationIdMiddleware,
     MaintenanceModeMiddleware,
   ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(MaintenanceModeMiddleware).forRoutes('*');
+    consumer.apply(CorrelationIdMiddleware, MaintenanceModeMiddleware).forRoutes('*');
   }
 }

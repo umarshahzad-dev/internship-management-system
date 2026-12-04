@@ -11,7 +11,6 @@ import { AcademicCalendarRepository } from '../../infrastructure/repositories/ac
 import { AcademicCalendarEntity } from '../../infrastructure/database/entities/academic-calendar.entity';
 import { IAcademicCalendarRepository } from '../../application/ports/academic-calendar.repository.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
-import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
 import { RolesGuard } from '../user/guards/roles.guard';
 
 @Module({
@@ -22,7 +21,6 @@ import { RolesGuard } from '../user/guards/roles.guard';
       provide: IAcademicCalendarRepository,
       useClass: AcademicCalendarRepository,
     },
-    { provide: IDateProvider, useClass: SystemDateProvider },
     {
       provide: ListCalendarsUseCase,
       useFactory: (repository: IAcademicCalendarRepository) =>

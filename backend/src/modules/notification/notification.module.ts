@@ -5,8 +5,7 @@ import { OutboxEmailSenderService } from '../../infrastructure/services/outbox-e
 import { SmtpMailerService } from '../../infrastructure/services/smtp-mailer.service';
 import { OutboxProcessorCron } from '../../infrastructure/workers/outbox-processor.cron';
 import { IEmailSender } from '../../application/ports/email-sender.port';
-import { IConfigProvider } from '../../application/ports/config-provider.port';
-import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service';
+import { IEmailTransport } from '../../application/ports/email-transport.port';
 import { NotificationController } from './notification.controller';
 import { NotificationService } from '../../application/services/notification.service';
 import { AuthModule } from '../auth/auth.module';
@@ -33,10 +32,9 @@ import { TypeOrmNotificationInboxRepository } from '../../infrastructure/reposit
       useClass: OutboxEmailSenderService,
     },
     {
-      provide: IConfigProvider,
-      useClass: EnvConfigProvider,
+      provide: IEmailTransport,
+      useClass: SmtpMailerService,
     },
-    SmtpMailerService,
     OutboxProcessorCron,
   ],
   exports: [IEmailSender, NotificationService],

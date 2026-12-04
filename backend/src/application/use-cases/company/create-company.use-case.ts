@@ -40,7 +40,7 @@ export class CreateCompanyUseCase {
   async execute(input: CreateCompanyInput): Promise<CreateCompanyResult> {
     // Validate VKN
     if (!VknValidator.isValid(input.taxNumber)) {
-      throw new DomainException('VALIDATION_ERROR', 'Invalid tax number', 400);
+      throw new DomainException('VALIDATION_ERROR', 'Invalid tax number');
     }
 
     const existing = await this.companyRepository.findByTaxNumber(
@@ -50,7 +50,6 @@ export class CreateCompanyUseCase {
       throw new DomainException(
         'CONFLICT',
         'Company with this tax number already exists',
-        409,
       );
     }
 

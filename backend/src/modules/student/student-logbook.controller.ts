@@ -13,6 +13,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { pdfOrImageUploadOptions } from '../../common/files/upload-options';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
@@ -45,7 +46,7 @@ export class StudentLogbookController {
 
   @Post('internships/:id/daily-logs')
   @UseGuards(CsrfGuard)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', pdfOrImageUploadOptions))
   async createDailyLog(
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -57,7 +58,7 @@ export class StudentLogbookController {
 
   @Patch('daily-logs/:id')
   @UseGuards(CsrfGuard)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', pdfOrImageUploadOptions))
   async updateDailyLog(
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) id: string,

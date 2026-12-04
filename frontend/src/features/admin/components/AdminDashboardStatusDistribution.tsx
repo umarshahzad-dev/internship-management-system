@@ -12,8 +12,8 @@ type StatusTone = 'success' | 'danger' | 'warning' | 'info'
 
 function getStatusTone(status: string): StatusTone {
   if (['GRADED', 'COMPLETED'].includes(status)) return 'success'
-  if (status === 'APPROVED_PENDING_SGK' || status === 'REJECTED') return 'danger'
-  if (['PENDING_EMPLOYER', 'PENDING_COMMISSION', 'REVISION'].includes(status)) {
+  if (status === 'APPROVED_PENDING_SGK' || status === 'REJECTED' || status === 'WITHDRAWN') return 'danger'
+  if (['PENDING_EMPLOYER', 'PENDING_COMMISSION', 'PENDING_EVALUATION', 'REVISION', 'REVISION_REQUESTED'].includes(status)) {
     return 'warning'
   }
 
@@ -43,7 +43,7 @@ export function AdminDashboardStatusDistribution({
     <Panel
       title="Durum Dağılımı"
       description="Sistemdeki tüm süreçlerin anlık aşamaları."
-      actions={<Badge variant="info">10 AŞAMA</Badge>}
+      actions={<Badge variant="info">{items.length} AŞAMA</Badge>}
     >
       <div className="space-y-3">
         {items.map((item, index) => {

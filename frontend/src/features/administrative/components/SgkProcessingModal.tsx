@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, FileUpload, Modal, useToast } from '../../../components/ui'
-import { updateSgkStatus, uploadSgkDocument } from '../../sgk'
+import { normalizeApiError } from '../../../lib/api'
+import { completeSgkProcessing } from '../../sgk'
 
 export interface SgkItemContext {
   id: string
@@ -54,15 +55,7 @@ export function SgkProcessingModal({ open, row, onClose, onSuccess }: SgkProcess
     setServerError('')
 
     try {
-      // 1. If file provided, upload it first
-      if (file) {
-        const formData = new FormData()
-        formData.append('file', file)
-        await uploadSgkDocument(row.id, formData)
-      }
-
-      // 2. Patch status to ACTIVE (atomically transitions internship to ONGOING)
-      await updateSgkStatus(row.id, 'ACTIVE')
+      await completeSgkProcessing(row.id, file)
 
       addToast({ variant: 'success', title: 'SGK kaydı başarıyla tamamlandı' })
       setFile(null)
@@ -71,8 +64,7 @@ export function SgkProcessingModal({ open, row, onClose, onSuccess }: SgkProcess
       await onSuccess()
       onClose()
     } catch (err: unknown) {
-      const msg = (err as { message?: string })?.message || 'İşlem tamamlanırken bir hata oluştu.'
-      setServerError(msg)
+      setServerError(normalizeApiError(err).message)
     } finally {
       setSubmitting(false)
     }

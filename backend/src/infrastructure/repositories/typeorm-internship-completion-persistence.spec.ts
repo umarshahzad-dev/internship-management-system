@@ -4,6 +4,7 @@ import { Internship } from '../../domain/entities/internship.entity';
 import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { InternshipCompletionPersistenceInput } from '../../application/ports/internship-completion-persistence.port';
+import { DailyLogEntity } from '../database/entities/daily-log.entity';
 import { EmployerTokenEntity } from '../database/entities/employer-token.entity';
 import { InternshipEntity } from '../database/entities/internship.entity';
 import { InternshipStatusHistoryEntity } from '../database/entities/internship-status-history.entity';
@@ -105,10 +106,19 @@ describe('TypeOrmInternshipCompletionPersistence', () => {
           consumedAt: input.now,
         },
       ],
+      [
+        DailyLogEntity,
+        { internshipId: 'internship-1' },
+        {
+          revisionFlagged: false,
+          revisionRequested: false,
+        },
+      ],
     ]);
     expect(events).toEqual([
       'invalidate-tokens',
       EmployerTokenEntity.name,
+      'invalidate-tokens',
       InternshipEntity.name,
       InternshipStatusHistoryEntity.name,
       NotificationOutboxEntity.name,
@@ -173,6 +183,7 @@ describe('TypeOrmInternshipCompletionPersistence', () => {
     expect(events).toEqual([
       'invalidate-tokens',
       EmployerTokenEntity.name,
+      'invalidate-tokens',
       InternshipEntity.name,
       InternshipStatusHistoryEntity.name,
     ]);
@@ -212,6 +223,30 @@ describe('TypeOrmInternshipCompletionPersistence', () => {
     await expect(persistence.persistTransaction(createInput())).rejects.toBe(
       writeError,
     );
+    expect(manager.save).not.toHaveBeenCalled();
+  });
+
+  it('rejects duplicate concurrent logbook completion inside FOR UPDATE TX', async () => {
+    const manager = {
+      findOne: vi.fn().mockResolvedValue({
+        id: 'internship-1',
+        status: InternshipStatus.PENDING_EVALUATION,
+      }),
+      update: vi.fn(),
+      create: vi.fn(),
+      save: vi.fn(),
+    };
+    const dataSource = {
+      transaction: vi.fn().mockImplementation(async (work) => work(manager)),
+    };
+    const persistence = new TypeOrmInternshipCompletionPersistence(
+      dataSource as any,
+    );
+
+    await expect(persistence.persistTransaction(createInput())).rejects.toMatchObject({
+      code: 'INVALID_STATE_TRANSITION',
+    });
+    expect(manager.update).not.toHaveBeenCalled();
     expect(manager.save).not.toHaveBeenCalled();
   });
 });

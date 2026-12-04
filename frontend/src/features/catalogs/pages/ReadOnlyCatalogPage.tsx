@@ -10,7 +10,7 @@ import {
   Select,
   Table,
 } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { useTableUrlState } from '../../shared'
 import { fetchReadOnlyCatalog } from '../api/catalogs'
 import { buildReadOnlyCatalogView } from '../model/read-only-catalog-view'

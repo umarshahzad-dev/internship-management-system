@@ -181,7 +181,7 @@ describe('StudentInternshipDetailPage actions', () => {
     expect(revokeObjectUrl).toHaveBeenCalledWith('blob:student-document')
   })
 
-  it('opens the existing API URL in a new tab when PDF retrieval fails', async () => {
+  it('shows an error toast without opening a new tab when PDF retrieval fails', async () => {
     const { get } = renderDetailPage('PENDING_COMMISSION')
     await screen.findByText('State Check Company')
     get.mockRejectedValue(new Error('download failed'))
@@ -190,10 +190,12 @@ describe('StudentInternshipDetailPage actions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Başvuru Formu' }))
 
     await waitFor(() =>
-      expect(open).toHaveBeenCalledWith(
-        '/api/v1/student/internships/internship-state-check/documents/basvuru-formu',
-        '_blank',
-      ),
+      expect(toast.addToast).toHaveBeenCalledWith({
+        variant: 'error',
+        title: 'Belge indirilemedi',
+        message: 'download failed',
+      }),
     )
+    expect(open).not.toHaveBeenCalled()
   })
 })

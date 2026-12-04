@@ -1,9 +1,10 @@
-import {
-  downloadRequiredInternshipDocument,
-  getRequiredInternshipDocumentFallbackUrl,
-} from '../api'
+import { useToast } from '../../../components/ui'
+import { normalizeApiError } from '../../../lib/api'
+import { downloadRequiredInternshipDocument } from '../api'
 
 export function useStudentRequiredDocumentDownload() {
+  const { addToast } = useToast()
+
   return async () => {
     try {
       const data = await downloadRequiredInternshipDocument()
@@ -17,8 +18,12 @@ export function useStudentRequiredDocumentDownload() {
       link.click()
       link.remove()
       window.URL.revokeObjectURL(url)
-    } catch {
-      window.open(getRequiredInternshipDocumentFallbackUrl(), '_blank')
+    } catch (err: unknown) {
+      addToast({
+        variant: 'error',
+        title: 'Belge indirilemedi',
+        message: normalizeApiError(err).message,
+      })
     }
   }
 }

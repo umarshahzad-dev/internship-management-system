@@ -12,7 +12,7 @@ import {
   Panel,
   Select,
 } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { useDepartments } from '../../departments'
 import { useTableUrlState } from '../../shared'
 import type { SystemConfig } from '../api/system-configs'

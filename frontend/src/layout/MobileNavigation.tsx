@@ -14,7 +14,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import type { UserRole } from '../features/auth'
-import { getVisibleNavigationItems, type NavigationIcon } from '../routes/route-permissions'
+import { getVisibleNavigationItems, type NavigationIcon } from '../lib/route-permissions'
 import ktunLogo from '../assets/ktun-icon.png'
 
 const icons: Record<NavigationIcon, ReactNode> = {
@@ -66,11 +66,12 @@ export function MobileNavigation({
         <div
           className="fixed inset-0 z-50 lg:hidden"
           role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setOpen(false)
-          }}
         >
-          <div className="absolute inset-0 bg-black/50" />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-black/50"
+            onClick={() => setOpen(false)}
+          />
           <aside
             role="dialog"
             aria-modal="true"

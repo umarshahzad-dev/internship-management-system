@@ -1,33 +1,28 @@
 import { Injectable } from '@nestjs/common';
-
+import { IDateProvider } from '../../application/ports/date-provider.port';
 import { IStudentApplicationDraftRepository } from '../../application/ports/student-application-draft-repository.port';
+import { CreateDraftInternshipUseCase } from '../../application/use-cases/internship/create-draft-internship.use-case';
+import { UpdateDraftInternshipUseCase } from '../../application/use-cases/internship/update-draft-internship.use-case';
 import { DomainException } from '../../common/exceptions/domain.exception';
-import { WorkingDaysCalculator } from '../../application/services/working-days.calculator';
-import { InternshipStatus } from '../../domain/enums/internship-status.enum';
-import { assertEndDateAfterStartDate } from '../../domain/policies/internship-date-range';
-import { CreateDraftInternshipDto, NewCompanyDto, UpdateDraftInternshipDto } from './dto/student.dto';
-import { ACTIVE_STATUSES } from './student-active-statuses';
+import {
+  CreateDraftInternshipDto,
+  NewCompanyDto,
+  UpdateDraftInternshipDto,
+} from './dto/student.dto';
 
 @Injectable()
 export class StudentApplicationDraftService {
   constructor(
     private readonly applicationDraftRepository: IStudentApplicationDraftRepository,
-    private readonly workingDaysCalc: WorkingDaysCalculator,
+    private readonly createDraftInternshipUseCase: CreateDraftInternshipUseCase,
+    private readonly updateDraftInternshipUseCase: UpdateDraftInternshipUseCase,
+    private readonly dateProvider: IDateProvider,
   ) {}
 
   async createDraft(studentId: string, dto: CreateDraftInternshipDto): Promise<string> {
-    const existingActive = await this.applicationDraftRepository.findActiveInternship(studentId, ACTIVE_STATUSES);
-    if (existingActive) {
-      throw new DomainException(
-        'CONFLICT',
-        'Zaten aktif bir staj başvurunuz bulunmaktadır. Aynı anda birden fazla aktif başvuru yapılamaz.',
-        409,
-      );
-    }
-
     const student = await this.applicationDraftRepository.findStudent(studentId);
     if (!student || !student.departmentId) {
-      throw new DomainException('VALIDATION_ERROR', 'Öğrencinin bölüm kaydı bulunamadı', 400);
+      throw new DomainException('VALIDATION_ERROR', 'Öğrencinin bölüm kaydı bulunamadı');
     }
 
     let companyId = dto.companyId;
@@ -37,33 +32,26 @@ export class StudentApplicationDraftService {
     }
 
     if (!companyId) {
-      throw new DomainException('VALIDATION_ERROR', 'Kurum bilgisi gereklidir', 400);
+      throw new DomainException('VALIDATION_ERROR', 'Kurum bilgisi gereklidir');
     }
 
-    let start: Date;
-    let end: Date;
-    if (dto.startDate && dto.endDate) {
-      start = new Date(dto.startDate);
-      end = new Date(dto.endDate);
-      assertEndDateAfterStartDate(start, end);
-      await this.validateWorkingDays(student.departmentId, start, end);
-    } else {
-      start = dto.startDate ? new Date(dto.startDate) : new Date();
-      end = dto.endDate ? new Date(dto.endDate) : new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
-      assertEndDateAfterStartDate(start, end);
-    }
+    const now = this.dateProvider.now();
+    const hasExplicitRange = Boolean(dto.startDate && dto.endDate);
+    const startDate = dto.startDate ? new Date(dto.startDate) : now;
+    const endDate = dto.endDate
+      ? new Date(dto.endDate)
+      : new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000);
 
-    const internship = this.applicationDraftRepository.createInternship({
-      departmentId: student.departmentId,
+    const saved = await this.createDraftInternshipUseCase.execute({
       studentId,
+      departmentId: student.departmentId,
       companyId,
-      status: InternshipStatus.DRAFT,
-      startDate: start,
-      endDate: end,
-      isRemote: dto.isRemote || false,
+      startDate,
+      endDate,
+      isRemote: dto.isRemote ?? false,
       isPaidInternship: dto.isPaidInternship !== undefined ? dto.isPaidInternship : true,
-      scope: dto.scope || [],
-      scopeOtherNote: dto.scopeOtherNote || null,
+      scope: dto.scope ?? [],
+      scopeOtherNote: dto.scopeOtherNote ?? null,
       supervisor: dto.supervisor
         ? {
             fullName: dto.supervisor.fullName || '',
@@ -72,10 +60,9 @@ export class StudentApplicationDraftService {
             email: dto.supervisor.email || '',
           }
         : null,
-      locked: false,
+      validateWorkingDays: hasExplicitRange,
     });
 
-    const saved = await this.applicationDraftRepository.saveInternship(internship);
     return saved.id;
   }
 
@@ -84,88 +71,40 @@ export class StudentApplicationDraftService {
     studentId: string,
     dto: UpdateDraftInternshipDto,
   ): Promise<string> {
-    const internship = await this.applicationDraftRepository.findInternship(internshipId);
-    if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Staj kaydı bulunamadı', 404);
-    }
-    if (internship.studentId !== studentId) {
-      throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
-    }
-
-    if (
-      internship.status !== InternshipStatus.DRAFT &&
-      internship.status !== InternshipStatus.REVISION_REQUESTED
-    ) {
-      throw new DomainException(
-        'INVALID_STATE',
-        'Yalnızca taslak veya revizyon istenen başvurular düzenlenebilir',
-        409,
-      );
-    }
-
+    let companyId = dto.companyId;
     if (dto.newCompany) {
       const company = await this.findOrCreateCompany(studentId, dto.newCompany);
-      internship.companyId = company.id;
-    } else if (dto.companyId) {
-      internship.companyId = dto.companyId;
+      companyId = company.id;
     }
 
-    if (dto.startDate || dto.endDate) {
-      const start = new Date(dto.startDate || internship.startDate);
-      const end = new Date(dto.endDate || internship.endDate);
-      assertEndDateAfterStartDate(start, end);
+    const saved = await this.updateDraftInternshipUseCase.execute({
+      internshipId,
+      currentUserId: studentId,
+      companyId,
+      startDate: dto.startDate ? new Date(dto.startDate) : undefined,
+      endDate: dto.endDate ? new Date(dto.endDate) : undefined,
+      supervisor: dto.supervisor
+        ? {
+            fullName: dto.supervisor.fullName,
+            branch: dto.supervisor.branch,
+            title: dto.supervisor.title,
+            email: dto.supervisor.email,
+          }
+        : undefined,
+      scope: dto.scope,
+      scopeOtherNote: dto.scopeOtherNote,
+      isRemote: dto.isRemote,
+      isPaidInternship: dto.isPaidInternship,
+      validateWorkingDays: Boolean(dto.startDate || dto.endDate),
+    });
 
-      await this.validateWorkingDays(internship.departmentId, start, end);
-
-      const outsideLogs = await this.applicationDraftRepository.countDailyLogsOutsideDateRange(
-        internshipId,
-        start,
-        end,
-      );
-
-      if (outsideLogs > 0) {
-        throw new DomainException(
-          'VALIDATION_ERROR',
-          `${outsideLogs} adet günlük kayıt yeni tarih aralığının dışında kalmaktadır. Tarihleri değiştirmeden önce bu kayıtları düzenleyiniz veya komisyonla iletişime geçiniz.`,
-          400,
-        );
-      }
-
-      internship.startDate = start;
-      internship.endDate = end;
-    }
-
-    if (dto.supervisor) {
-      internship.supervisor = {
-        fullName: dto.supervisor.fullName,
-        branch: dto.supervisor.branch,
-        title: dto.supervisor.title,
-        email: dto.supervisor.email,
-      };
-    }
-
-    if (dto.scope) {
-      internship.scope = dto.scope;
-    }
-    if (dto.scopeOtherNote !== undefined) {
-      internship.scopeOtherNote = dto.scopeOtherNote;
-    }
-    if (dto.isRemote !== undefined) {
-      internship.isRemote = dto.isRemote;
-    }
-    if (dto.isPaidInternship !== undefined) {
-      internship.isPaidInternship = dto.isPaidInternship;
-    }
-
-    if (internship.status === InternshipStatus.REVISION_REQUESTED) {
-      internship.status = InternshipStatus.DRAFT;
-    }
-
-    await this.applicationDraftRepository.saveInternship(internship);
-    return internship.id;
+    return saved.id;
   }
 
-  private async findOrCreateCompany(studentId: string, input: NewCompanyDto): Promise<{ id: string }> {
+  private async findOrCreateCompany(
+    studentId: string,
+    input: NewCompanyDto,
+  ): Promise<{ id: string }> {
     let company = await this.applicationDraftRepository.findCompanyByTaxNumber(input.taxNumber);
     if (!company) {
       company = this.applicationDraftRepository.createCompany({
@@ -184,15 +123,5 @@ export class StudentApplicationDraftService {
       await this.applicationDraftRepository.saveCompany(company);
     }
     return company;
-  }
-
-  private async validateWorkingDays(departmentId: string, start: Date, end: Date): Promise<void> {
-    const holidays = await this.applicationDraftRepository.findHolidays(departmentId);
-    const holidayDates = holidays.map((holiday) => holiday.holidayDate);
-    const daysResult = this.workingDaysCalc.calculate(start, end, holidayDates);
-    const department = await this.applicationDraftRepository.findDepartmentRules(departmentId);
-    const minDays = department?.minInternshipDays ?? 20;
-    const maxDays = department?.maxInternshipDays ?? 60;
-    this.workingDaysCalc.validateWorkingDays(daysResult.workingDaysCount, minDays, maxDays);
   }
 }

@@ -1,4 +1,4 @@
-export { AuthProvider, useAuth } from './auth-context'
+export { AuthProvider, useAuth, useOptionalAuth } from './auth-context'
 export type { AuthContextValue, AuthProviderProps } from './auth-context'
 export {
   changePassword,

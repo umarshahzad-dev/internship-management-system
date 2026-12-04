@@ -13,10 +13,10 @@ export class AcademicApplicationQueryService {
     const internship = await this.applicationQueryRepository.findInternshipWithDetails(id);
 
     if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     }
     if (internship.departmentId !== departmentId) {
-      throw new DomainException('FORBIDDEN', 'Access denied to other department records', 403);
+      throw new DomainException('FORBIDDEN', 'Access denied to other department records');
     }
 
     const [documents, statusHistory] = await Promise.all([

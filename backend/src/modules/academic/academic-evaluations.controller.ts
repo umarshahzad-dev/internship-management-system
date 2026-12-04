@@ -1,28 +1,29 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
+import { AcademicOverviewQueryUseCase } from '../../application/use-cases/academic/academic-overview-query.use-case';
+import { ReviewInternshipEvaluationUseCase } from '../../application/use-cases/internship/review-internship-evaluation.use-case';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
-import { AcademicService } from './academic.service';
 import { AcademicEvaluationQueryService } from './academic-evaluation-query.service';
-import { AcademicEvaluationReviewService } from './academic-evaluation-review.service';
 import { AcademicEmployerLinkService } from './academic-employer-link.service';
 import { AcademicManualEvaluationService } from './academic-manual-evaluation.service';
 import { FinalizeEvaluationDto } from './dto/finalize-evaluation.dto';
 import { ManualEvaluationDto } from './dto/manual-evaluation.dto';
 import { RequestRevisionDto } from './dto/request-revision.dto';
 import { getAcademicDepartmentId } from './academic-request-context';
+import { safeDownloadMimeType } from '../../common/files/validate-upload';
 
 @Controller('academic')
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(UserRole.ACADEMIC)
 export class AcademicEvaluationsController {
   constructor(
-    private readonly academicService: AcademicService,
+    private readonly overviewQueryUseCase: AcademicOverviewQueryUseCase,
     private readonly evaluationQueryService: AcademicEvaluationQueryService,
-    private readonly evaluationReviewService: AcademicEvaluationReviewService,
+    private readonly evaluationReviewUseCase: ReviewInternshipEvaluationUseCase,
     private readonly employerLinkService: AcademicEmployerLinkService,
     private readonly manualEvaluationService: AcademicManualEvaluationService,
   ) {}
@@ -35,7 +36,7 @@ export class AcademicEvaluationsController {
     @Query('limit') limit?: string,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    return this.academicService.listEvaluations(departmentId, {
+    return this.overviewQueryUseCase.listEvaluations(departmentId, {
       status,
       page: page ? parseInt(page, 10) : 1,
       limit: limit ? parseInt(limit, 10) : 20,
@@ -59,7 +60,7 @@ export class AcademicEvaluationsController {
     @Body() dto: FinalizeEvaluationDto,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    await this.evaluationReviewService.finalizeEvaluation(
+    await this.evaluationReviewUseCase.finalizeEvaluation(
       id,
       departmentId,
       req.user!.id,
@@ -76,7 +77,7 @@ export class AcademicEvaluationsController {
     @Body() dto: RequestRevisionDto,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    await this.evaluationReviewService.requestRevisionEvaluation(
+    await this.evaluationReviewUseCase.requestRevisionEvaluation(
       id,
       departmentId,
       req.user!.id,
@@ -118,14 +119,13 @@ export class AcademicEvaluationsController {
     @Res() res: Response,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    const { buffer, filename } = await this.evaluationQueryService.getSicilFisiScan(
-      id,
-      departmentId,
-    );
+    const { buffer, filename, mimeType } =
+      await this.evaluationQueryService.getSicilFisiScan(id, departmentId);
     res.set({
-      'Content-Type': 'application/pdf',
+      'Content-Type': safeDownloadMimeType(mimeType),
       'Content-Disposition': `inline; filename="${filename}"`,
       'Content-Length': buffer.length,
+      'X-Content-Type-Options': 'nosniff',
     });
     res.end(buffer);
   }

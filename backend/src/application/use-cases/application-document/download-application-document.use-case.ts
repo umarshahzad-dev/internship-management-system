@@ -31,30 +31,38 @@ export class DownloadApplicationDocumentUseCase {
   ): Promise<DownloadApplicationDocumentResult> {
     const internship = await this.internshipRepository.findById(input.internshipId);
     if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     }
 
-    if (input.userRole === UserRole.ACADEMIC || input.userRole === UserRole.ADMINISTRATIVE) {
+    if (input.userRole === UserRole.ADMIN) {
+      // System admins may access application documents across departments.
+    } else if (
+      input.userRole === UserRole.ACADEMIC ||
+      input.userRole === UserRole.ADMINISTRATIVE
+    ) {
       if (!input.userDepartmentId || input.userDepartmentId !== internship.departmentId) {
         throw new DomainException(
           'FORBIDDEN',
           'Access denied to other department records',
-          403,
         );
       }
     } else if (input.userRole === UserRole.STUDENT) {
-      if (input.userId && input.userId !== internship.studentId) {
+      if (!input.userId || input.userId !== internship.studentId) {
         throw new DomainException(
           'FORBIDDEN',
           'Bu staj kaydına erişim izniniz yok',
-          403,
         );
       }
+    } else {
+      throw new DomainException(
+        'FORBIDDEN',
+        'Bu belgeye erişim izniniz yok',
+      );
     }
 
     const document = await this.applicationDocumentRepository.findById(input.documentId);
     if (!document || document.internshipId !== input.internshipId) {
-      throw new DomainException('NOT_FOUND', 'Document not found', 404);
+      throw new DomainException('NOT_FOUND', 'Document not found');
     }
 
     const buffer = await this.fileStorage.get(document.filePath);

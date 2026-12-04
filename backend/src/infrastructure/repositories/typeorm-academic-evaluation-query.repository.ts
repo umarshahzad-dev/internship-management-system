@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { IAcademicEvaluationQueryRepository } from '../../application/ports/academic-evaluation-query-repository.port';
 import { ApplicationDocumentEntity } from '../database/entities/application-document.entity';
 import { DailyLogEntity } from '../database/entities/daily-log.entity';
@@ -39,7 +39,7 @@ export class TypeOrmAcademicEvaluationQueryRepository implements IAcademicEvalua
   }
 
   findEvaluation(internshipId: string) {
-    return this.evaluations.findOne({ where: { internshipId } });
+    return this.evaluations.findOne({ where: { internshipId, supersededAt: IsNull() } });
   }
 
   findDocuments(internshipId: string) {

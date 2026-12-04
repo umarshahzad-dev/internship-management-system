@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Building2, Search, ChevronLeft, ChevronRight } from 'lucide-react'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import type { StudentCompany } from '../types'
 import { fetchStudentCompanies, type StudentCompaniesResponse } from '../api/companies'
 import { StudentCompanyDetailModal } from '../components/StudentCompanyDetailModal'

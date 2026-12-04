@@ -11,7 +11,7 @@ export class AcademicProfileService {
   async getProfile(userId: string) {
     const user = await this.userRepository.findByIdWithDepartment(userId);
     if (!user) {
-      throw new DomainException('NOT_FOUND', 'Kullanıcı bulunamadı', 404);
+      throw new DomainException('NOT_FOUND', 'Kullanıcı bulunamadı');
     }
     return {
       id: user.id,
@@ -32,7 +32,7 @@ export class AcademicProfileService {
   async updateProfile(userId: string, dto: { phone?: string; address?: string }) {
     const user = await this.userRepository.findById(userId);
     if (!user) {
-      throw new DomainException('NOT_FOUND', 'Kullanıcı bulunamadı', 404);
+      throw new DomainException('NOT_FOUND', 'Kullanıcı bulunamadı');
     }
     if (dto.phone !== undefined) {
       const trimmed = dto.phone ? dto.phone.trim() : '';
@@ -40,7 +40,6 @@ export class AcademicProfileService {
         throw new DomainException(
           'VALIDATION_ERROR',
           'Telefon numarası yalnızca rakam, boşluk, +, - ve parantez içerebilir.',
-          400,
         );
       }
       user.phone = trimmed || null;

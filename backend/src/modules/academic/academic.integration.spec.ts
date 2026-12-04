@@ -21,7 +21,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
   let academicResourceId = '';
   const ownedDocumentTypeName = `IMAS-IT-OWNER-CHECK-${Date.now()}`;
   const academicResourceTitle = `IMAS-ACADEMIC-RESOURCE-${Date.now()}`;
-  const academicResourceContents = 'IMAS isolated resource fixture';
+  const academicResourceContents = '%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n';
 
   it('1. Login as academic@example.com (Computer Dept Academic)', async () => {
     const res = await fetch(`${BASE_URL}/api/v1/auth/login`, {
@@ -173,7 +173,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
     const form = new FormData();
     form.set('title', academicResourceTitle);
     form.set('description', 'Disposable integration fixture');
-    form.set('file', new Blob([academicResourceContents], { type: 'text/plain' }), 'guide.txt');
+    form.set('file', new Blob([academicResourceContents], { type: 'application/pdf' }), 'guide.pdf');
 
     const res = await fetch(`${BASE_URL}/api/v1/academic/resources`, {
       method: 'POST',
@@ -190,7 +190,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
       departmentId: academicDeptId,
       title: academicResourceTitle,
       description: 'Disposable integration fixture',
-      mimeType: 'text/plain',
+      mimeType: 'application/pdf',
     });
     academicResourceId = body.id;
     expect(academicResourceId).toBeTruthy();
@@ -222,9 +222,9 @@ describe('Academic Integration Tests (Full Flow)', () => {
     );
 
     expect(res.status).toBe(200);
-    expect(res.headers.get('content-type')).toContain('text/plain');
+    expect(res.headers.get('content-type')).toContain('application/pdf');
     expect(res.headers.get('content-disposition')).toContain(
-      `${encodeURIComponent(academicResourceTitle)}.txt`,
+      `${encodeURIComponent(academicResourceTitle)}.pdf`,
     );
     expect(Buffer.from(await res.arrayBuffer()).toString()).toBe(academicResourceContents);
   });
@@ -443,8 +443,13 @@ describe('Academic Integration Tests (Full Flow)', () => {
   });
 
   it('5. POST manual-evaluation -> creates row + stores PDF', async () => {
-    // If we have an internship to evaluate
-    if (computerInternshipId) {
+    const evalsRes = await fetch(`${BASE_URL}/api/v1/academic/evaluations?status=PENDING_EVALUATION&page=1&limit=20`, {
+      headers: { Cookie: academicCookies },
+    });
+    expect(evalsRes.status).toBe(200);
+    const evalsBody = await evalsRes.json();
+    const pendingEval = evalsBody.items.find((item: any) => item.employerEvaluationStatus === 'PENDING') ?? evalsBody.items[0];
+    if (pendingEval) {
       const dto = {
         employerName: 'Ahmet Mühendis',
         grades: {
@@ -459,7 +464,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
         scannedPdfBase64: Buffer.from('%PDF-1.4 test scanned evaluation').toString('base64'),
       };
 
-      const res = await fetch(`${BASE_URL}/api/v1/academic/evaluations/${computerInternshipId}/manual-evaluation`, {
+      const res = await fetch(`${BASE_URL}/api/v1/academic/evaluations/${pendingEval.internshipId}/manual-evaluation`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -476,8 +481,14 @@ describe('Academic Integration Tests (Full Flow)', () => {
   });
 
   it('6. POST resend-employer-link -> generates new token and invalidates old', async () => {
-    if (computerInternshipId) {
-      const res = await fetch(`${BASE_URL}/api/v1/academic/evaluations/${computerInternshipId}/resend-employer-link`, {
+    const evalsRes = await fetch(`${BASE_URL}/api/v1/academic/evaluations?status=PENDING_EVALUATION&page=1&limit=20`, {
+      headers: { Cookie: academicCookies },
+    });
+    expect(evalsRes.status).toBe(200);
+    const evalsBody = await evalsRes.json();
+    const target = evalsBody.items.find((item: any) => item.employerEvaluationStatus === 'PENDING');
+    if (target) {
+      const res = await fetch(`${BASE_URL}/api/v1/academic/evaluations/${target.internshipId}/resend-employer-link`, {
         method: 'POST',
         headers: {
           Cookie: academicCookies,
@@ -522,8 +533,11 @@ describe('Academic Integration Tests (Full Flow)', () => {
     });
     expect(applicationsResponse.status).toBe(200);
     const applications = await applicationsResponse.json();
-    const completed = applications.items.find((item: any) => item.status === 'COMPLETED');
-    expect(completed).toBeTruthy();
+    const target = applications.items.find(
+      (item: any) => item.status === 'PENDING_EVALUATION' || item.status === 'EVALUATION',
+    ) ?? applications.items.find((item: any) => item.status === 'COMPLETED');
+    expect(target).toBeTruthy();
+    const originalStatus = target.status;
 
     const reason = 'Rollback check for failed evaluation revision notification.';
     const { Client } = await import('pg');
@@ -536,11 +550,12 @@ describe('Academic Integration Tests (Full Flow)', () => {
     });
     await client.connect();
     try {
+      await client.query(`UPDATE internships SET status = 'EVALUATION' WHERE id = $1`, [target.id]);
       const baselineLogs = await client.query(
         `SELECT COUNT(*)::int AS total,
                 COUNT(*) FILTER (WHERE revision_requested)::int AS requested
          FROM daily_logs WHERE internship_id = $1`,
-        [completed.id],
+        [target.id],
       );
       expect(baselineLogs.rows[0].total).toBeGreaterThan(0);
 
@@ -562,7 +577,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
       `);
 
       const revisionResponse = await fetch(
-        `${BASE_URL}/api/v1/academic/evaluations/${completed.id}/request-revision`,
+        `${BASE_URL}/api/v1/academic/evaluations/${target.id}/request-revision`,
         {
           method: 'POST',
           headers: {
@@ -575,12 +590,12 @@ describe('Academic Integration Tests (Full Flow)', () => {
       );
       expect(revisionResponse.status).toBe(500);
 
-      const persistedInternship = await client.query('SELECT status FROM internships WHERE id = $1', [completed.id]);
-      expect(persistedInternship.rows[0].status).toBe('COMPLETED');
+      const persistedInternship = await client.query('SELECT status FROM internships WHERE id = $1', [target.id]);
+      expect(persistedInternship.rows[0].status).toBe('EVALUATION');
 
       const history = await client.query(
         'SELECT COUNT(*)::int AS count FROM internship_status_history WHERE internship_id = $1 AND reason = $2',
-        [completed.id, reason],
+        [target.id, reason],
       );
       expect(history.rows[0].count).toBe(0);
 
@@ -588,17 +603,18 @@ describe('Academic Integration Tests (Full Flow)', () => {
         `SELECT COUNT(*)::int AS total,
                 COUNT(*) FILTER (WHERE revision_requested)::int AS requested
          FROM daily_logs WHERE internship_id = $1`,
-        [completed.id],
+        [target.id],
       );
       expect(persistedLogs.rows[0]).toEqual(baselineLogs.rows[0]);
     } finally {
       await client.query('DROP TRIGGER IF EXISTS fail_evaluation_revision_outbox_insert ON notification_outbox');
       await client.query('DROP FUNCTION IF EXISTS fail_evaluation_revision_outbox_insert()');
+      await client.query('UPDATE internships SET status = $2 WHERE id = $1', [target.id, originalStatus]);
       await client.end();
     }
   });
 
-  it('8. Existing completed internships accept an evaluation revision request', async () => {
+  it('8. Completed internships reject evaluation revision requests with 409 (IMAS-021)', async () => {
     const applicationsResponse = await fetch(`${BASE_URL}/api/v1/academic/applications?status=ALL`, {
       headers: { Cookie: academicCookies },
     });
@@ -622,14 +638,13 @@ describe('Academic Integration Tests (Full Flow)', () => {
       },
     );
 
-    expect(revisionResponse.status).toBe(201);
-    await expect(revisionResponse.json()).resolves.toMatchObject({ success: true });
+    expect(revisionResponse.status).toBe(409);
 
     const updatedResponse = await fetch(`${BASE_URL}/api/v1/academic/applications/${completed.id}`, {
       headers: { Cookie: academicCookies },
     });
     expect(updatedResponse.status).toBe(200);
-    await expect(updatedResponse.json()).resolves.toMatchObject({ status: 'REVISION_REQUESTED' });
+    await expect(updatedResponse.json()).resolves.toMatchObject({ status: 'COMPLETED' });
 
     const { Client } = await import('pg');
     const client = new Client({
@@ -642,35 +657,12 @@ describe('Academic Integration Tests (Full Flow)', () => {
     await client.connect();
     try {
       const history = await client.query(
-        `SELECT from_status, to_status, reason, changed_by
+        `SELECT COUNT(*)::int AS count
          FROM internship_status_history
-         WHERE internship_id = $1 AND reason = $2
-         ORDER BY changed_at DESC LIMIT 1`,
+         WHERE internship_id = $1 AND reason = $2`,
         [completed.id, reason],
       );
-      expect(history.rows[0]).toMatchObject({
-        from_status: 'COMPLETED',
-        to_status: 'REVISION_REQUESTED',
-        reason,
-      });
-      expect(history.rows[0].changed_by).toBeTruthy();
-
-      const logs = await client.query(
-        `SELECT COUNT(*)::int AS total,
-                COUNT(*) FILTER (WHERE revision_requested)::int AS requested
-         FROM daily_logs WHERE internship_id = $1`,
-        [completed.id],
-      );
-      expect(logs.rows[0].total).toBeGreaterThan(0);
-      expect(logs.rows[0].requested).toBe(logs.rows[0].total);
-
-      const notification = await client.query(
-        `SELECT COUNT(*)::int AS count
-         FROM notification_outbox
-         WHERE subject = $1 AND body LIKE $2`,
-        ['Staj Günlükleri İçin Düzeltme Talebi', `%${reason}%`],
-      );
-      expect(notification.rows[0].count).toBeGreaterThan(0);
+      expect(history.rows[0].count).toBe(0);
     } finally {
       await client.end();
     }
@@ -852,7 +844,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
       );
       expect(history.rows).toHaveLength(1);
       expect(history.rows[0]).toMatchObject({
-        from_status: 'PENDING_EVALUATION',
+        from_status: 'EVALUATION',
         to_status: 'COMPLETED',
         changed_by: academicId,
       });
@@ -950,10 +942,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
         'SELECT method, employer_name FROM employer_evaluations WHERE internship_id = $1',
         [internshipId],
       );
-      expect(partialEvaluation.rows).toMatchObject([{
-        method: 'DIGITAL',
-        employer_name: 'Seeded Industrial Internship Supervisor',
-      }]);
+      expect(partialEvaluation.rows).toEqual([]);
       const internshipAfterFailure = await client.query(
         'SELECT status, employer_logs_approved_at FROM internships WHERE id = $1',
         [internshipId],
@@ -972,11 +961,6 @@ describe('Academic Integration Tests (Full Flow)', () => {
       await client.query('DROP FUNCTION fail_employer_evaluation_internship_update()');
       internshipUpdateTriggerInstalled = false;
 
-      const employerRetry = await submitEmployerEvaluation();
-      expect(employerRetry.status, await employerRetry.clone().text()).toBe(409);
-
-      // Remove only the synthetic partial row so this disposable fixture can reach the later token write.
-      await client.query('DELETE FROM employer_evaluations WHERE internship_id = $1', [internshipId]);
       const employerTokenHash = createHash('sha256').update(employerToken).digest('hex');
       await client.query(`
         CREATE OR REPLACE FUNCTION fail_employer_evaluation_token_update() RETURNS trigger AS $$
@@ -999,17 +983,15 @@ describe('Academic Integration Tests (Full Flow)', () => {
         'SELECT method, employer_name FROM employer_evaluations WHERE internship_id = $1',
         [internshipId],
       );
-      expect(tokenFailureEvaluation.rows).toHaveLength(1);
-      expect(tokenFailureEvaluation.rows[0]).toMatchObject({
-        method: 'DIGITAL',
-        employer_name: 'Seeded Industrial Internship Supervisor',
-      });
+      expect(tokenFailureEvaluation.rows).toEqual([]);
       const internshipAfterTokenFailure = await client.query(
         'SELECT status, employer_logs_approved_at FROM internships WHERE id = $1',
         [internshipId],
       );
-      expect(internshipAfterTokenFailure.rows[0].status).toBe('PENDING_EVALUATION');
-      expect(internshipAfterTokenFailure.rows[0].employer_logs_approved_at).toBeTruthy();
+      expect(internshipAfterTokenFailure.rows[0]).toMatchObject({
+        status: 'PENDING_EVALUATION',
+        employer_logs_approved_at: null,
+      });
       const tokenAfterTokenFailure = await client.query(
         `SELECT is_used FROM employer_tokens WHERE internship_id = $1 AND "tokenType" = 'EVALUATION'`,
         [internshipId],
@@ -1021,7 +1003,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
       tokenUpdateTriggerInstalled = false;
 
       const retryAfterTokenFailure = await submitEmployerEvaluation();
-      expect(retryAfterTokenFailure.status, await retryAfterTokenFailure.clone().text()).toBe(409);
+      expect(retryAfterTokenFailure.status, await retryAfterTokenFailure.clone().text()).toBe(201);
 
       const loginResponse = await fetch(`${BASE_URL}/api/v1/auth/login`, {
         method: 'POST',
@@ -1074,7 +1056,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
         [internshipId],
       );
       expect(rolledBackInternship.rows[0]).toMatchObject({
-        status: 'PENDING_EVALUATION',
+        status: 'EVALUATION',
         academic_finalized_at: null,
         academic_finalized_by: null,
       });
@@ -1126,7 +1108,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
       );
       expect(history.rows).toHaveLength(1);
       expect(history.rows[0]).toMatchObject({
-        from_status: 'PENDING_EVALUATION',
+        from_status: 'EVALUATION',
         to_status: 'REJECTED',
         changed_by: academicId,
       });
@@ -1143,7 +1125,7 @@ describe('Academic Integration Tests (Full Flow)', () => {
          WHERE internship_id = $1 AND "tokenType" = 'EVALUATION'`,
         [internshipId],
       );
-      expect(tokenState.rows[0].is_used).toBe(false);
+      expect(tokenState.rows[0].is_used).toBe(true);
 
       const applicationResponse = await fetch(
         `${BASE_URL}/api/v1/academic/applications/${internshipId}`,

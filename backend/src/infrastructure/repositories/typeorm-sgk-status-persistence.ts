@@ -1,11 +1,13 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { randomUUID } from 'crypto';
+import { DomainException } from '../../common/exceptions/domain.exception';
 import { Internship } from '../../domain/entities/internship.entity';
 import { InternshipStatusHistory } from '../../domain/entities/internship-status-history.entity';
 import { SgkTracking } from '../../domain/entities/sgk-tracking.entity';
 import { SgkStatusHistory } from '../../domain/entities/sgk-status-history.entity';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
+import { SgkStatus } from '../../domain/enums/sgk-status.enum';
 import { PersistSgkStatusChangeInput, ISgkStatusPersistence } from '../../application/ports/sgk-status-persistence.port';
 import { ISgkTrackingRepository } from '../../application/ports/sgk-tracking.repository.port';
 import { ISgkStatusHistoryRepository } from '../../application/ports/sgk-status-history.repository.port';
@@ -33,6 +35,28 @@ export class TypeOrmSgkStatusPersistence implements ISgkStatusPersistence {
 
     if (this.dataSource) {
       await this.dataSource.transaction(async (manager) => {
+        const lockedTracking =
+          typeof manager.findOne === 'function'
+            ? await manager.findOne(SgkTrackingEntity, {
+                where: { id: tracking.id },
+                lock: { mode: 'pessimistic_write' },
+              })
+            : null;
+        const currentSgkStatus = lockedTracking?.status ?? tracking.status;
+        const allowed =
+          (currentSgkStatus === SgkStatus.PENDING &&
+            newStatus === SgkStatus.SUBMITTED) ||
+          (currentSgkStatus === SgkStatus.SUBMITTED &&
+            newStatus === SgkStatus.ACTIVE) ||
+          (currentSgkStatus === SgkStatus.PENDING &&
+            newStatus === SgkStatus.ACTIVE);
+        if (!allowed) {
+          throw new DomainException(
+            'INVALID_STATE_TRANSITION',
+            `Cannot transition from ${currentSgkStatus} to ${newStatus}`,
+          );
+        }
+
         await manager.update(
           SgkTrackingEntity,
           { id: tracking.id },
@@ -42,7 +66,7 @@ export class TypeOrmSgkStatusPersistence implements ISgkStatusPersistence {
         const sgkHistory = manager.create(SgkStatusHistoryEntity, {
           id: randomUUID(),
           sgkTrackingId: tracking.id,
-          fromStatus: tracking.status,
+          fromStatus: currentSgkStatus,
           toStatus: newStatus,
           changedBy: userId,
           changedAt,
@@ -50,22 +74,27 @@ export class TypeOrmSgkStatusPersistence implements ISgkStatusPersistence {
         await manager.save(SgkStatusHistoryEntity, sgkHistory);
 
         if (shouldTransitionInternship) {
-          await manager.update(
+          const updateResult = await manager.update(
             InternshipEntity,
-            { id: internship.id },
+            { id: internship.id, status: InternshipStatus.APPROVED_PENDING_SGK },
             { status: InternshipStatus.ONGOING, updatedAt: changedAt },
           );
 
-          const internshipHistory = manager.create(InternshipStatusHistoryEntity, {
-            id: randomUUID(),
-            internshipId: internship.id,
-            fromStatus: InternshipStatus.APPROVED_PENDING_SGK,
-            toStatus: InternshipStatus.ONGOING,
-            reason: 'SGK kaydı tamamlandı',
-            changedBy: userId,
-            changedAt,
-          });
-          await manager.save(InternshipStatusHistoryEntity, internshipHistory);
+          if (
+            updateResult?.affected === undefined ||
+            updateResult.affected > 0
+          ) {
+            const internshipHistory = manager.create(InternshipStatusHistoryEntity, {
+              id: randomUUID(),
+              internshipId: internship.id,
+              fromStatus: InternshipStatus.APPROVED_PENDING_SGK,
+              toStatus: InternshipStatus.ONGOING,
+              reason: 'SGK kaydı tamamlandı',
+              changedBy: userId,
+              changedAt,
+            });
+            await manager.save(InternshipStatusHistoryEntity, internshipHistory);
+          }
         }
       });
       return;
@@ -92,26 +121,10 @@ export class TypeOrmSgkStatusPersistence implements ISgkStatusPersistence {
     await this.historyRepository.create(history);
 
     if (shouldTransitionInternship) {
-      const updatedInternship = new Internship(
-        internship.id,
-        internship.departmentId,
-        internship.studentId,
-        internship.companyId,
-        InternshipStatus.ONGOING,
-        internship.startDate,
-        internship.endDate,
-        internship.gradingData,
-        internship.locked,
-        internship.approvedAt,
-        internship.approvedBy,
-        internship.createdAt,
-        changedAt,
-        internship.employerApprovalIp,
-        internship.employerApprovalTimestamp,
-        internship.commissionApprovalUserId,
-        internship.commissionApprovalTimestamp,
-        internship.employerLogsApprovedAt,
-      );
+      const updatedInternship = Internship.update(internship, {
+        status: InternshipStatus.ONGOING,
+        updatedAt: changedAt,
+      });
       await this.internshipRepository.update(updatedInternship);
 
       if (this.internshipHistoryRepository) {

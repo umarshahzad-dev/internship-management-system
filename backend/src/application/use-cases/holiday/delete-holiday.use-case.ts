@@ -7,7 +7,7 @@ export class DeleteHolidayUseCase {
   async execute(holidayId: string): Promise<void> {
     const existing = await this.holidayRepository.findById(holidayId);
     if (!existing) {
-      throw new DomainException('NOT_FOUND', 'Holiday not found', 404);
+      throw new DomainException('NOT_FOUND', 'Holiday not found');
     }
     await this.holidayRepository.delete(holidayId);
   }

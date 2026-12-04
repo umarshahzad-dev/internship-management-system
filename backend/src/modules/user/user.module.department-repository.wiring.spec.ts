@@ -52,7 +52,7 @@ describe('UserModule department repository wiring', () => {
     Module({
       providers: [
         getBinding(UserModule, IDepartmentRepository),
-        UpdateUserUseCase,
+        getBinding(UserModule, UpdateUserUseCase),
         { provide: IUserRepository, useValue: {} },
         { provide: IDateProvider, useValue: {} },
         {

@@ -115,7 +115,6 @@ describe('StudentProfileService', () => {
 
     await expect(service.getProfile('missing-student')).rejects.toMatchObject({
       code: 'NOT_FOUND',
-      statusCode: 404,
       message: 'Kullanıcı bulunamadı',
     });
   });

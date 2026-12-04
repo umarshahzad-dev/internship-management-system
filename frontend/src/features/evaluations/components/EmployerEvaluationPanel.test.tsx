@@ -108,4 +108,36 @@ describe('EmployerEvaluationPanel', () => {
     )
     expect(onEvaluationSubmitted).toHaveBeenCalledOnce()
   })
+
+  it('encodes large >256 KB PDF scans without overflowing the call stack', async () => {
+    mocks.submitManualEmployerEvaluation.mockResolvedValue(undefined)
+    render(<EmployerEvaluationPanel internshipId="internship-1" />)
+
+    fireEvent.change(screen.getByLabelText('İşveren adı'), {
+      target: { value: 'Ada Employer' },
+    })
+    for (const [, label] of employerEvaluationCriteria) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: 'A' } })
+    }
+
+    const largeBytes = new Uint8Array(300 * 1024).fill(65)
+    const scannedFile = new File([largeBytes], 'large-sicil.pdf', { type: 'application/pdf' })
+    vi.spyOn(scannedFile, 'arrayBuffer').mockResolvedValue(largeBytes.buffer)
+    fireEvent.change(screen.getByLabelText('Taranmış sicil fişi (isteğe bağlı)'), {
+      target: { files: [scannedFile] },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Manuel değerlendirmeyi kaydet' }))
+
+    await waitFor(() =>
+      expect(mocks.submitManualEmployerEvaluation).toHaveBeenCalledWith(
+        'internship-1',
+        expect.objectContaining({
+          scannedPdfBase64: expect.stringMatching(/^QUFBQUFB/),
+        }),
+      ),
+    )
+    const submittedPayload = mocks.submitManualEmployerEvaluation.mock.calls[0][1]
+    expect(submittedPayload.scannedPdfBase64).toHaveLength((300 * 1024 * 4) / 3)
+  })
 })

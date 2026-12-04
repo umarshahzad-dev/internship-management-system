@@ -13,12 +13,14 @@ import { useStudentLogbookActions } from '../hooks/useStudentLogbookActions'
 interface MasterDetailLogbookProps {
   internshipId: string
   status: string
+  isLogbookRevision?: boolean
   onSubmitted?: () => void
 }
 
 export function MasterDetailLogbook({
   internshipId,
   status,
+  isLogbookRevision = false,
   onSubmitted,
 }: MasterDetailLogbookProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -80,12 +82,12 @@ export function MasterDetailLogbook({
   }
 
   const isOngoing = status === 'ONGOING'
-  const isRevision = status === 'REVISION_REQUESTED'
-  const isReadOnly = !isOngoing && !isRevision
+  const isRevision = status === 'REVISION_REQUESTED' || (isOngoing && isLogbookRevision)
+  const isReadOnly = !isOngoing && status !== 'REVISION_REQUESTED'
 
-  // In revision state: student can only edit revision-flagged days!
+  // In revision state (including D4 ONGOING logbook revision): student can only edit revision-flagged days.
   const isCurrentDayEditable =
-    !isReadOnly && (isOngoing || (isRevision && currentDay?.isRevisionFlagged))
+    !isReadOnly && (isRevision ? Boolean(currentDay?.isRevisionFlagged) : isOngoing)
 
   const totalDays = days.length
   const filledDaysCount = days.filter((d) => d.isFilled).length

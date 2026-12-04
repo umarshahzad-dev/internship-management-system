@@ -41,7 +41,7 @@ describe('UpdateHolidayUseCase', () => {
     const dates = { now: vi.fn() };
 
     await expect(new UpdateHolidayUseCase(repository, dates).execute({ holidayId: 'missing' }))
-      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Holiday not found', 404));
+      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Holiday not found'));
     expect(dates.now).not.toHaveBeenCalled();
     expect(repository.update).not.toHaveBeenCalled();
   });

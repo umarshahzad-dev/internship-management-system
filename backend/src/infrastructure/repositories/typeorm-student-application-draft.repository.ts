@@ -1,7 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Repository } from 'typeorm';
-import { IStudentApplicationDraftRepository, NewStudentApplicationDraftCompany, StudentApplicationDraftInternshipRecord } from '../../application/ports/student-application-draft-repository.port';
+import { DataSource, In, IsNull, Repository } from 'typeorm';
+import {
+  IStudentApplicationDraftRepository,
+  NewStudentApplicationDraftCompany,
+  StudentApplicationDraftInternshipRecord,
+} from '../../application/ports/student-application-draft-repository.port';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { CompanyEntity } from '../database/entities/company.entity';
 import { DailyLogEntity } from '../database/entities/daily-log.entity';
@@ -11,7 +15,7 @@ import { InternshipEntity } from '../database/entities/internship.entity';
 import { UserEntity } from '../database/entities/user.entity';
 
 @Injectable()
-export class TypeOrmStudentApplicationDraftRepository implements IStudentApplicationDraftRepository {
+export class TypeOrmStudentApplicationDraftRepository extends IStudentApplicationDraftRepository {
   constructor(
     @InjectRepository(InternshipEntity) private readonly internships: Repository<InternshipEntity>,
     @InjectRepository(UserEntity) private readonly users: Repository<UserEntity>,
@@ -19,7 +23,10 @@ export class TypeOrmStudentApplicationDraftRepository implements IStudentApplica
     @InjectRepository(HolidayEntity) private readonly holidays: Repository<HolidayEntity>,
     @InjectRepository(DailyLogEntity) private readonly dailyLogs: Repository<DailyLogEntity>,
     @InjectRepository(DepartmentEntity) private readonly departments: Repository<DepartmentEntity>,
-  ) {}
+    @Optional() private readonly dataSource?: DataSource,
+  ) {
+    super();
+  }
 
   findActiveInternship(studentId: string, statuses: readonly InternshipStatus[]) {
     return this.internships.findOne({ where: { studentId, status: In([...statuses]) } });
@@ -68,6 +75,61 @@ export class TypeOrmStudentApplicationDraftRepository implements IStudentApplica
   }
 
   saveInternship(internship: StudentApplicationDraftInternshipRecord) {
-    return this.internships.save(internship as InternshipEntity) as Promise<StudentApplicationDraftInternshipRecord>;
+    return this.internships.save(
+      internship as InternshipEntity,
+    ) as Promise<StudentApplicationDraftInternshipRecord>;
+  }
+
+  override async runLockedDraftCreation(
+    studentId: string,
+    activeStatuses: readonly InternshipStatus[],
+    work: (
+      checkActive: () => Promise<boolean>,
+      persistDraft: (data: Omit<StudentApplicationDraftInternshipRecord, 'id'>) => Promise<string>,
+    ) => Promise<string>,
+  ): Promise<string> {
+    if (!this.dataSource || typeof this.dataSource.transaction !== 'function') {
+      return work(
+        async () => Boolean(await this.findActiveInternship(studentId, activeStatuses)),
+        async (data) => {
+          const internship = this.createInternship(data);
+          const saved = await this.saveInternship(internship);
+          return saved.id;
+        },
+      );
+    }
+
+    return this.dataSource.transaction(async (manager) => {
+      if (typeof manager.findOne === 'function') {
+        await manager.findOne(UserEntity, {
+          where: { id: studentId },
+          lock: { mode: 'pessimistic_write' },
+        });
+      }
+      return work(
+        async () => {
+          if (typeof manager.findOne !== 'function') {
+            return Boolean(await this.findActiveInternship(studentId, activeStatuses));
+          }
+          const existing = await manager.findOne(InternshipEntity, {
+            where: { studentId, status: In([...activeStatuses]) },
+          });
+          return Boolean(existing);
+        },
+        async (data) => {
+          if (typeof manager.create !== 'function' || typeof manager.save !== 'function') {
+            const internship = this.createInternship(data);
+            const saved = await this.saveInternship(internship);
+            return saved.id;
+          }
+          const entity = manager.create(InternshipEntity, {
+            ...data,
+            scope: data.scope ?? [],
+          });
+          const saved = await manager.save(InternshipEntity, entity);
+          return saved.id;
+        },
+      );
+    });
   }
 }

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import type { UpcomingCalendar } from '../types'
 import { fetchStudentCalendar } from '../api/dashboard'
 import { StudentCalendarOverview } from '../components/StudentCalendarOverview'

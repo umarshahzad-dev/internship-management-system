@@ -5,10 +5,7 @@ import { GenerateInternshipCsvUseCase } from '../../application/use-cases/report
 import { GetInternshipSummaryUseCase } from '../../application/use-cases/report/get-internship-summary.use-case';
 import { ExportAdminReportUseCase } from '../../application/use-cases/report/export-admin-report.use-case';
 import { IReportRepository } from '../../application/ports/report.repository.port';
-import {
-  REPORT_WORKBOOK_GENERATOR,
-  type ReportWorkbookGeneratorPort,
-} from '../../application/ports/report-workbook-generator.port';
+import { IReportWorkbookGenerator } from '../../application/ports/report-workbook-generator.port';
 import { ReportRepository } from '../../infrastructure/repositories/report.repository';
 import { ExcelJsReportWorkbookGenerator } from '../../infrastructure/services/exceljs-report-workbook-generator';
 import { RolesGuard } from '../user/guards/roles.guard';
@@ -30,14 +27,14 @@ import { ReportController } from './report.controller';
       inject: [IReportRepository],
     },
     {
-      provide: REPORT_WORKBOOK_GENERATOR,
+      provide: IReportWorkbookGenerator,
       useClass: ExcelJsReportWorkbookGenerator,
     },
     {
       provide: ExportAdminReportUseCase,
-      useFactory: (repository: IReportRepository, workbookGenerator: ReportWorkbookGeneratorPort) =>
+      useFactory: (repository: IReportRepository, workbookGenerator: IReportWorkbookGenerator) =>
         new ExportAdminReportUseCase(repository, workbookGenerator),
-      inject: [IReportRepository, REPORT_WORKBOOK_GENERATOR],
+      inject: [IReportRepository, IReportWorkbookGenerator],
     },
     RolesGuard,
   ],

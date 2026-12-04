@@ -1,5 +1,44 @@
 import { InternshipStatus } from '../enums/internship-status.enum';
-import { DomainException } from '../../common/exceptions/domain.exception';
+import { DomainException } from '../exceptions/domain.exception';
+import {
+  assertInternshipTransition,
+  isTerminalInternshipStatus,
+} from '../policies/internship-transitions';
+import { hasDateArrived } from '../policies/internship-date-range';
+
+export type GradingDataValue =
+  | string
+  | number
+  | boolean
+  | null
+  | object;
+
+export type GradingData = Record<string, GradingDataValue>;
+
+export interface InternshipUpdate {
+  companyId?: string;
+  status?: InternshipStatus;
+  startDate?: Date;
+  endDate?: Date;
+  gradingData?: GradingData;
+  locked?: boolean;
+  approvedAt?: Date | null;
+  approvedBy?: string | null;
+  updatedAt?: Date;
+  employerApprovalIp?: string | null;
+  employerApprovalTimestamp?: Date | null;
+  commissionApprovalUserId?: string | null;
+  commissionApprovalTimestamp?: Date | null;
+  employerLogsApprovedAt?: Date | null;
+  academicFinalizedAt?: Date | null;
+  academicFinalizedBy?: string | null;
+  isRemote?: boolean;
+  scope?: string[] | null;
+  scopeOtherNote?: string | null;
+  supervisor?: { fullName: string; branch: string; title: string; email: string } | null;
+  academicNote?: string | null;
+  isPaidInternship?: boolean;
+}
 
 export class Internship {
   private readonly _id: string;
@@ -9,7 +48,7 @@ export class Internship {
   private _status: InternshipStatus;
   private readonly _startDate: Date;
   private readonly _endDate: Date;
-  private readonly _gradingData: Record<string, unknown>;
+  private readonly _gradingData: GradingData;
   private _locked: boolean;
   private _approvedAt: Date | null;
   private _approvedBy: string | null;
@@ -21,13 +60,14 @@ export class Internship {
   private _academicFinalizedAt: Date | null;
   private _academicFinalizedBy: string | null;
   private readonly _createdAt: Date;
-  private readonly _updatedAt: Date;
+  private _updatedAt: Date;
 
   private _isRemote: boolean;
   private _scope: string[] | null;
   private _scopeOtherNote: string | null;
   private _supervisor: { fullName: string; branch: string; title: string; email: string } | null;
   private _academicNote: string | null;
+  private _isPaidInternship: boolean;
 
   constructor(
     id: string,
@@ -37,7 +77,7 @@ export class Internship {
     status: InternshipStatus,
     startDate: Date,
     endDate: Date,
-    gradingData: Record<string, unknown>,
+    gradingData: GradingData,
     locked: boolean,
     approvedAt: Date | null,
     approvedBy: string | null,
@@ -55,17 +95,19 @@ export class Internship {
     scopeOtherNote: string | null = null,
     supervisor: { fullName: string; branch: string; title: string; email: string } | null = null,
     academicNote: string | null = null,
+    isPaidInternship = true,
   ) {
-    if (!id) throw new Error('Internship id is required');
-    if (!departmentId) throw new Error('Department id is required');
-    if (!studentId) throw new Error('Student id is required');
-    if (!companyId) throw new Error('Company id is required');
-    if (!status) throw new Error('Internship status is required');
+    if (!id) throw new DomainException('VALIDATION_ERROR', 'Internship id is required');
+    if (!departmentId) throw new DomainException('VALIDATION_ERROR', 'Department id is required');
+    if (!studentId) throw new DomainException('VALIDATION_ERROR', 'Student id is required');
+    if (!companyId) throw new DomainException('VALIDATION_ERROR', 'Company id is required');
+    if (!status) throw new DomainException('VALIDATION_ERROR', 'Internship status is required');
     if (!startDate || !endDate)
-      throw new Error('Start and end dates are required');
+      throw new DomainException('VALIDATION_ERROR', 'Start and end dates are required');
     if (startDate >= endDate)
-      throw new Error('End date must be after start date');
-    if (!createdAt || !updatedAt) throw new Error('Timestamps are required');
+      throw new DomainException('VALIDATION_ERROR', 'End date must be after start date');
+    if (!createdAt || !updatedAt)
+      throw new DomainException('VALIDATION_ERROR', 'Timestamps are required');
 
     this._id = id;
     this._departmentId = departmentId;
@@ -90,6 +132,7 @@ export class Internship {
     this._scopeOtherNote = scopeOtherNote;
     this._supervisor = supervisor;
     this._academicNote = academicNote;
+    this._isPaidInternship = isPaidInternship;
     this._createdAt = createdAt;
     this._updatedAt = updatedAt;
   }
@@ -115,7 +158,7 @@ export class Internship {
   get endDate(): Date {
     return this._endDate;
   }
-  get gradingData(): Record<string, unknown> {
+  get gradingData(): GradingData {
     return this._gradingData;
   }
   get locked(): boolean {
@@ -163,6 +206,9 @@ export class Internship {
   get academicNote(): string | null {
     return this._academicNote;
   }
+  get isPaidInternship(): boolean {
+    return this._isPaidInternship;
+  }
   get createdAt(): Date {
     return this._createdAt;
   }
@@ -174,123 +220,202 @@ export class Internship {
     result: 'PASS' | 'FAIL',
     academicId: string,
     timestamp: Date,
+    note?: string | null,
   ): void {
-    if (result === 'PASS') {
-      this._status = InternshipStatus.COMPLETED;
-    } else {
-      this._status = InternshipStatus.REJECTED;
-    }
+    const nextStatus =
+      result === 'PASS' ? InternshipStatus.COMPLETED : InternshipStatus.REJECTED;
+    assertInternshipTransition(
+      this._status,
+      nextStatus,
+      'Only EVALUATION or GRADED internships can be finalized',
+    );
+    this._status = nextStatus;
     this._academicFinalizedAt = timestamp;
     this._academicFinalizedBy = academicId;
+    if (note !== undefined) {
+      this._academicNote = note;
+    }
     this._locked = true;
   }
 
-  submitToEmployer(): void {
-    if (
-      this._status !== InternshipStatus.DRAFT &&
-      this._status !== InternshipStatus.REVISION_REQUESTED
-    ) {
-      throw new DomainException(
-        'INVALID_STATE_TRANSITION',
-        'Only DRAFT or REVISION_REQUESTED internships can be submitted to employer',
-        409,
-      );
+  submitToCommission(timestamp?: Date): void {
+    assertInternshipTransition(
+      this._status,
+      InternshipStatus.PENDING_COMMISSION,
+      'Only DRAFT or REVISION_REQUESTED internships can be submitted to commission',
+    );
+    this._status = InternshipStatus.PENDING_COMMISSION;
+    if (timestamp) {
+      this._updatedAt = timestamp;
     }
-    this._status = InternshipStatus.PENDING_EMPLOYER;
   }
 
   employerApprove(ipAddress: string, timestamp: Date): void {
-    if (this._status !== InternshipStatus.PENDING_EMPLOYER) {
-      throw new DomainException(
-        'INVALID_STATE_TRANSITION',
-        'Internship must be in PENDING_EMPLOYER state',
-        409,
-      );
-    }
+    assertInternshipTransition(
+      this._status,
+      InternshipStatus.PENDING_COMMISSION,
+      'Internship must be in PENDING_EMPLOYER state',
+    );
     this._employerApprovalIp = ipAddress;
     this._employerApprovalTimestamp = timestamp;
     this._status = InternshipStatus.PENDING_COMMISSION;
+    this._updatedAt = timestamp;
   }
 
   commissionApprove(userId: string, timestamp: Date): void {
-    if (this._status !== InternshipStatus.PENDING_COMMISSION) {
-      throw new DomainException(
-        'INVALID_STATE_TRANSITION',
-        'Internship must be in PENDING_COMMISSION state',
-        409,
-      );
-    }
+    assertInternshipTransition(
+      this._status,
+      InternshipStatus.APPROVED_PENDING_SGK,
+      'Internship must be in PENDING_COMMISSION state',
+    );
     this._commissionApprovalUserId = userId;
     this._commissionApprovalTimestamp = timestamp;
     this._approvedBy = userId;
     this._approvedAt = timestamp;
     this._status = InternshipStatus.APPROVED_PENDING_SGK;
+    this._updatedAt = timestamp;
+  }
+
+  commissionReject(reason: string, timestamp?: Date): void {
+    assertInternshipTransition(
+      this._status,
+      InternshipStatus.REJECTED,
+      'Only PENDING_COMMISSION applications can be rejected',
+    );
+    this._status = InternshipStatus.REJECTED;
+    this._locked = true;
+    this._approvedAt = null;
+    this._approvedBy = null;
+    this._academicNote = reason.trim();
+    if (timestamp) {
+      this._updatedAt = timestamp;
+    }
+  }
+
+  requestApplicationRevision(reason: string, timestamp?: Date): void {
+    assertInternshipTransition(
+      this._status,
+      InternshipStatus.REVISION_REQUESTED,
+      'Only PENDING_COMMISSION applications can request revision',
+    );
+    this._status = InternshipStatus.REVISION_REQUESTED;
+    this._locked = false;
+    this._approvedAt = null;
+    this._approvedBy = null;
+    this._academicNote = reason.trim();
+    if (timestamp) {
+      this._updatedAt = timestamp;
+    }
+  }
+
+  withdraw(timestamp?: Date): void {
+    assertInternshipTransition(
+      this._status,
+      InternshipStatus.WITHDRAWN,
+      'Only DRAFT, PENDING_EMPLOYER, PENDING_COMMISSION, or REVISION_REQUESTED internships can be withdrawn',
+    );
+    this._status = InternshipStatus.WITHDRAWN;
+    this._locked = true;
+    this._approvedAt = null;
+    this._approvedBy = null;
+    if (timestamp) {
+      this._updatedAt = timestamp;
+    }
+  }
+
+  startOngoing(now: Date): void {
+    assertInternshipTransition(
+      this._status,
+      InternshipStatus.ONGOING,
+      'Only APPROVED_PENDING_SGK internships can transition to ONGOING',
+    );
+    if (!hasDateArrived(this._startDate, now)) {
+      throw new DomainException(
+        'INVALID_STATE_TRANSITION',
+        'Current date is before internship start date',
+      );
+    }
+    this._status = InternshipStatus.ONGOING;
+    this._updatedAt = now;
   }
 
   completeOngoing(now: Date): void {
-    if (this._status !== InternshipStatus.ONGOING) {
-      throw new DomainException(
-        'INVALID_STATE_TRANSITION',
-        'Only ONGOING internships can be completed',
-        409,
-      );
-    }
-    // Set hours to 0 to compare purely by date, ignoring time of day
-    const today = new Date(now);
-    today.setUTCHours(0, 0, 0, 0);
-    const end = new Date(this._endDate);
-    end.setUTCHours(0, 0, 0, 0);
-
-    if (today < end) {
+    assertInternshipTransition(
+      this._status,
+      InternshipStatus.PENDING_EVALUATION,
+      'Only ONGOING internships can be completed',
+    );
+    if (!hasDateArrived(this._endDate, now)) {
       throw new DomainException(
         'INVALID_STATE_TRANSITION',
         'Cannot complete internship before its end date',
-        409,
       );
     }
     this._status = InternshipStatus.PENDING_EVALUATION;
   }
 
-  markAsGraded(now: Date): void {
+  recordEmployerEvaluation(timestamp: Date, markLogsApproved = true): void {
+    if (this._status === InternshipStatus.EVALUATION) {
+      if (markLogsApproved) {
+        this._employerLogsApprovedAt = timestamp;
+      }
+      this._updatedAt = timestamp;
+      return;
+    }
+    assertInternshipTransition(
+      this._status,
+      InternshipStatus.EVALUATION,
+      'Employer evaluation can only be recorded in PENDING_EVALUATION or EVALUATION state',
+    );
+    this._status = InternshipStatus.EVALUATION;
+    if (markLogsApproved) {
+      this._employerLogsApprovedAt = timestamp;
+    }
+    this._updatedAt = timestamp;
+  }
+
+  requestLogbookRevision(reason: string): void {
     if (
-      this._status !== InternshipStatus.EVALUATION &&
-      this._status !== InternshipStatus.PENDING_EVALUATION
+      this._status !== InternshipStatus.PENDING_EVALUATION &&
+      this._status !== InternshipStatus.EVALUATION
     ) {
       throw new DomainException(
         'INVALID_STATE_TRANSITION',
-        'Only EVALUATION internships can be graded',
-        409,
+        'Logbook revision can only be requested during evaluation',
       );
     }
+    assertInternshipTransition(
+      this._status,
+      InternshipStatus.ONGOING,
+      'Logbook revision can only be requested during evaluation',
+    );
+    this._status = InternshipStatus.ONGOING;
+    this._locked = false;
+    this._employerLogsApprovedAt = null;
+    this._academicNote = reason.trim();
+  }
+
+  markAsGraded(_now: Date): void {
+    assertInternshipTransition(
+      this._status,
+      InternshipStatus.GRADED,
+      'Only EVALUATION internships can be graded',
+    );
     this._status = InternshipStatus.GRADED;
     this._locked = true;
   }
 
-  finalize(now: Date): void {
-    if (this._status !== InternshipStatus.GRADED) {
-      throw new DomainException(
-        'INVALID_STATE_TRANSITION',
-        'Only GRADED internships can be finalized to COMPLETED',
-        409,
-      );
-    }
+  finalize(now: Date, academicId?: string): void {
+    assertInternshipTransition(
+      this._status,
+      InternshipStatus.COMPLETED,
+      'Only GRADED internships can be finalized to COMPLETED',
+    );
     this._status = InternshipStatus.COMPLETED;
-  }
-
-  updateStatus(newStatus: InternshipStatus, now: Date): void {
-    this._status = newStatus;
-    if (newStatus === InternshipStatus.APPROVED) {
-      this._approvedAt = now;
-    }
-    if (
-      [
-        InternshipStatus.APPROVED,
-        InternshipStatus.COMPLETED,
-        InternshipStatus.REJECTED,
-        InternshipStatus.WITHDRAWN,
-      ].includes(newStatus)
-    ) {
-      this._locked = true;
+    this._locked = true;
+    this._academicFinalizedAt = now;
+    if (academicId) {
+      this._academicFinalizedBy = academicId;
     }
   }
 
@@ -304,6 +429,64 @@ export class Internship {
 
   markEmployerLogsApproved(now: Date): void {
     this._employerLogsApprovedAt = now;
+  }
+
+  static update(existing: Internship, changes: InternshipUpdate): Internship {
+    const nextStatus =
+      changes.status !== undefined ? changes.status : existing.status;
+    if (changes.status !== undefined && changes.status !== existing.status) {
+      assertInternshipTransition(existing.status, changes.status);
+    }
+    const nextLocked =
+      changes.locked !== undefined ? changes.locked : existing.locked;
+    if (isTerminalInternshipStatus(nextStatus) && changes.locked === false) {
+      throw new DomainException(
+        'INVALID_STATE_TRANSITION',
+        'Terminal internships cannot be unlocked',
+      );
+    }
+    return new Internship(
+      existing.id,
+      existing.departmentId,
+      existing.studentId,
+      changes.companyId !== undefined ? changes.companyId : existing.companyId,
+      nextStatus,
+      changes.startDate !== undefined ? changes.startDate : existing.startDate,
+      changes.endDate !== undefined ? changes.endDate : existing.endDate,
+      changes.gradingData !== undefined ? changes.gradingData : existing.gradingData,
+      nextLocked,
+      changes.approvedAt !== undefined ? changes.approvedAt : (existing.approvedAt ?? null),
+      changes.approvedBy !== undefined ? changes.approvedBy : (existing.approvedBy ?? null),
+      existing.createdAt,
+      changes.updatedAt !== undefined ? changes.updatedAt : existing.updatedAt,
+      changes.employerApprovalIp !== undefined
+        ? changes.employerApprovalIp
+        : (existing.employerApprovalIp ?? null),
+      changes.employerApprovalTimestamp !== undefined
+        ? changes.employerApprovalTimestamp
+        : (existing.employerApprovalTimestamp ?? null),
+      changes.commissionApprovalUserId !== undefined
+        ? changes.commissionApprovalUserId
+        : (existing.commissionApprovalUserId ?? null),
+      changes.commissionApprovalTimestamp !== undefined
+        ? changes.commissionApprovalTimestamp
+        : (existing.commissionApprovalTimestamp ?? null),
+      changes.employerLogsApprovedAt !== undefined
+        ? changes.employerLogsApprovedAt
+        : (existing.employerLogsApprovedAt ?? null),
+      changes.academicFinalizedAt !== undefined
+        ? changes.academicFinalizedAt
+        : (existing.academicFinalizedAt ?? null),
+      changes.academicFinalizedBy !== undefined
+        ? changes.academicFinalizedBy
+        : (existing.academicFinalizedBy ?? null),
+      changes.isRemote !== undefined ? changes.isRemote : (existing.isRemote ?? false),
+      changes.scope !== undefined ? changes.scope : (existing.scope ?? null),
+      changes.scopeOtherNote !== undefined ? changes.scopeOtherNote : (existing.scopeOtherNote ?? null),
+      changes.supervisor !== undefined ? changes.supervisor : (existing.supervisor ?? null),
+      changes.academicNote !== undefined ? changes.academicNote : (existing.academicNote ?? null),
+      changes.isPaidInternship !== undefined ? changes.isPaidInternship : (existing.isPaidInternship ?? true),
+    );
   }
 
   isLocked(): boolean {

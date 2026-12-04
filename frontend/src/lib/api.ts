@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { csrfStore } from './csrf-store'
-import { getDepartmentScope } from './department-scope'
+import { getDepartmentScope, setDepartmentScope } from './department-scope'
+import { queryClient } from './query-client'
 
 const mutationMethods = new Set(['post', 'patch', 'put', 'delete'])
 const apiBaseUrl = import.meta.env.VITE_API_URL || '/api/v1'
@@ -62,11 +63,18 @@ export function normalizeApiError(error: unknown): NormalizedApiError {
 export const api = axios.create({
   baseURL: apiBaseUrl,
   withCredentials: true,
+  timeout: 30_000,
 })
 
 export const publicApi = axios.create({
   baseURL: import.meta.env.VITE_PUBLIC_API_URL || getPublicApiBaseUrl(apiBaseUrl),
+  timeout: 30_000,
 })
+
+publicApi.interceptors.response.use(
+  (response) => response,
+  (error) => Promise.reject(normalizeApiError(error)),
+)
 
 api.interceptors.request.use((config) => {
   const departmentId = getDepartmentScope()
@@ -88,6 +96,8 @@ api.interceptors.response.use(
     }
     if (error.response?.status === 401 && !isLoginRequest && !isSessionProbe && window.location.pathname !== '/login') {
       csrfStore.clear()
+      setDepartmentScope(null)
+      queryClient.clear()
       window.location.assign('/login')
     }
     return Promise.reject(normalizeApiError(error))

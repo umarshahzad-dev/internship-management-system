@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import type { AcademicCompanyItem } from '../api/companies'
 import {
   PageHeader,

@@ -59,7 +59,7 @@ describe('UpdateCalendarUseCase', () => {
 
     await expect(new UpdateCalendarUseCase(calendarRepository, dateProvider).execute({
       calendarId: 'missing',
-    })).rejects.toMatchObject(new DomainException('NOT_FOUND', 'Calendar not found', 404));
+    })).rejects.toMatchObject(new DomainException('NOT_FOUND', 'Calendar not found'));
 
     expect(dateProvider.now).not.toHaveBeenCalled();
     expect(calendarRepository.update).not.toHaveBeenCalled();

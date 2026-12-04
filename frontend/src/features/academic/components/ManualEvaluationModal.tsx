@@ -5,10 +5,13 @@ import { CRITERIA_LABELS, GRADE_OPTIONS } from '../model/evaluation-grades'
 interface ManualEvaluationModalProps {
   open: boolean
   employerName: string
+  hasExistingEvaluation?: boolean
+  overrideReason?: string
   grades: Record<string, string>
   fileName: string
   isPending: boolean
   onEmployerNameChange: (name: string) => void
+  onOverrideReasonChange?: (reason: string) => void
   onGradeChange: (criterion: string, grade: string) => void
   onFileUpload: ChangeEventHandler<HTMLInputElement>
   onClose: () => void
@@ -18,10 +21,13 @@ interface ManualEvaluationModalProps {
 export function ManualEvaluationModal({
   open,
   employerName,
+  hasExistingEvaluation = false,
+  overrideReason = '',
   grades,
   fileName,
   isPending,
   onEmployerNameChange,
+  onOverrideReasonChange,
   onGradeChange,
   onFileUpload,
   onClose,
@@ -44,6 +50,15 @@ export function ManualEvaluationModal({
           onChange={(event) => onEmployerNameChange(event.target.value)}
           placeholder="Örn: Mehmet Özkan (Başmühendis)"
         />
+
+        {hasExistingEvaluation && (
+          <Input
+            label="Mevcut Değerlendirmeyi Geçersiz Kılma Gerekçesi *"
+            value={overrideReason}
+            onChange={(event) => onOverrideReasonChange?.(event.target.value)}
+            placeholder="En az 10 karakter gerekçe giriniz"
+          />
+        )}
 
         <div className="rounded-lg border p-4 bg-gray-50/50 space-y-3">
           <h4 className="text-xs font-bold text-navy uppercase">Kriter Notları</h4>

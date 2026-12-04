@@ -13,6 +13,8 @@ export interface UserProfileResponse {
   address?: string | null
 }
 
+export type ProfileRecord = UserProfileResponse
+
 export interface ProfileDepartmentOption {
   id: string
   name: string

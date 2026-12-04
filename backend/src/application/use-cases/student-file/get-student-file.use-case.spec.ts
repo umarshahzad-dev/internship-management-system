@@ -50,9 +50,42 @@ describe('GetStudentFileUseCase', () => {
     const useCase = new GetStudentFileUseCase(reader);
 
     await expect(useCase.execute('student-1', UserRole.ADMINISTRATIVE, 'department-2'))
-      .rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+      .rejects.toMatchObject({ code: 'FORBIDDEN' });
 
     expect(reader.findInternships).not.toHaveBeenCalled();
+  });
+
+  it('allows a student to view their own student file', async () => {
+    const reader = createReader();
+    const useCase = new GetStudentFileUseCase(reader);
+
+    const result = await useCase.execute('student-1', UserRole.STUDENT, 'department-1', 'student-1');
+
+    expect(result.student.id).toBe('student-1');
+    expect(reader.findInternships).toHaveBeenCalledWith('student-1');
+  });
+
+  it('rejects a student accessing another student file even in the same department', async () => {
+    const reader = createReader();
+    const useCase = new GetStudentFileUseCase(reader);
+
+    await expect(useCase.execute('student-1', UserRole.STUDENT, 'department-1', 'student-2'))
+      .rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(useCase.execute('student-1', UserRole.STUDENT, 'department-1'))
+      .rejects.toMatchObject({ code: 'FORBIDDEN' });
+
+    expect(reader.findInternships).not.toHaveBeenCalled();
+  });
+
+  it('allows admin access across departments and denies unknown roles', async () => {
+    const reader = createReader();
+    const useCase = new GetStudentFileUseCase(reader);
+
+    const result = await useCase.execute('student-1', UserRole.ADMIN, null, 'admin-1');
+    expect(result.student.id).toBe('student-1');
+
+    await expect(useCase.execute('student-1', 'EMPLOYER' as UserRole, 'department-1', 'employer-1'))
+      .rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 
   it('preserves the document, status, SGK, evaluation and grade response fields', async () => {

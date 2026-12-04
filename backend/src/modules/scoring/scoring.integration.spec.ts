@@ -227,7 +227,7 @@ describe('Academic scoring route over the isolated API', () => {
     }
   });
 
-  it('records the existing partial writes when status-history insertion fails', async () => {
+  it('rolls back final_grades and status updates atomically when status-history insertion fails', async () => {
     const original = await readSnapshot();
     expect(original.status).toBe('PENDING_EVALUATION');
     expect(original.grades).toBe(0);
@@ -272,8 +272,8 @@ describe('Academic scoring route over the isolated API', () => {
       const response = await enterScore(scoringAcademic);
       expect(response.status, await response.clone().text()).toBe(500);
       await expect(readSnapshot()).resolves.toEqual({
-        status: 'GRADED',
-        grades: original.grades + 1,
+        status: 'EVALUATION',
+        grades: original.grades,
         history: original.history,
       });
     } finally {

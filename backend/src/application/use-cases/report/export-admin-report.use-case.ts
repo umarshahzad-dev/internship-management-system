@@ -1,6 +1,10 @@
+import { DomainException } from '../../../common/exceptions/domain.exception';
 import type { IReportRepository } from '../../ports/report.repository.port';
-import type { ReportWorkbookGeneratorPort } from '../../ports/report-workbook-generator.port';
+import { IReportWorkbookGenerator } from '../../ports/report-workbook-generator.port';
 import { renderReportCsv } from './render-admin-report-csv';
+
+const SUPPORTED_EXPORT_TYPES = new Set(['all', 'internships', 'users', 'companies']);
+const SUPPORTED_EXPORT_FORMATS = new Set(['csv', 'xlsx']);
 
 export type ReportExportFile =
   | {
@@ -19,7 +23,7 @@ export type ReportExportFile =
 export class ExportAdminReportUseCase {
   constructor(
     private readonly reportRepository: IReportRepository,
-    private readonly workbookGenerator: ReportWorkbookGeneratorPort,
+    private readonly workbookGenerator: IReportWorkbookGenerator,
   ) {}
 
   async execute(options: {
@@ -30,7 +34,31 @@ export class ExportAdminReportUseCase {
     status?: string;
     userRole?: string;
   }): Promise<ReportExportFile> {
-    const { type, format, departmentId, termId, status, userRole } = options;
+    const type = options.type.trim().toLowerCase();
+    const format = options.format.trim().toLowerCase();
+    const { departmentId, termId, status, userRole } = options;
+
+    if (!SUPPORTED_EXPORT_TYPES.has(type)) {
+      throw new DomainException(
+        'VALIDATION_ERROR',
+        `Unsupported report type "${options.type}". Allowed types: all, internships, users, companies.`,
+      );
+    }
+
+    if (!SUPPORTED_EXPORT_FORMATS.has(format)) {
+      throw new DomainException(
+        'VALIDATION_ERROR',
+        `Unsupported export format "${options.format}". Allowed formats: csv, xlsx.`,
+      );
+    }
+
+    if (format === 'csv' && type === 'all') {
+      throw new DomainException(
+        'VALIDATION_ERROR',
+        'Combined multi-entity reports ("all") cannot be exported as CSV; use format=xlsx or select a single report type.',
+      );
+    }
+
     const data = await this.reportRepository.getAdminReportData(departmentId, termId);
     let filteredInternships = data.internships;
     if (status) {
@@ -43,7 +71,7 @@ export class ExportAdminReportUseCase {
 
     const timestamp = new Date().toISOString().slice(0, 10);
 
-    if (format === 'csv' && type !== 'all') {
+    if (format === 'csv') {
       return {
         format: 'csv',
         contentType: 'text/csv; charset=utf-8',

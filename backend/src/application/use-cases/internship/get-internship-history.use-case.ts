@@ -31,25 +31,25 @@ export class GetInternshipHistoryUseCase {
       input.internshipId,
     );
     if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     }
     if (
       input.currentUserRole === 'STUDENT' &&
       internship.studentId !== input.currentUserId
     ) {
-      throw new DomainException('FORBIDDEN', 'Access denied', 403);
+      throw new DomainException('FORBIDDEN', 'Access denied');
     }
     if (
       input.currentUserRole === 'ACADEMIC' &&
       internship.departmentId !== input.currentUserDepartmentId
     ) {
-      throw new DomainException('FORBIDDEN', 'Access denied', 403);
+      throw new DomainException('FORBIDDEN', 'Access denied');
     }
     if (
       input.currentUserRole !== 'STUDENT' &&
       input.currentUserRole !== 'ACADEMIC'
     ) {
-      throw new DomainException('FORBIDDEN', 'Access denied', 403);
+      throw new DomainException('FORBIDDEN', 'Access denied');
     }
 
     const history = await this.historyRepository.findByInternship(

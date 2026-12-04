@@ -37,7 +37,7 @@ export function InternshipDetailHeader({
             Başvuru formu
           </Link>
           {['STUDENT', 'ACADEMIC'].includes(role) &&
-          ['EVALUATION', 'GRADED', 'COMPLETED'].includes(status) ? (
+          ['PENDING_EVALUATION', 'EVALUATION', 'GRADED', 'COMPLETED'].includes(status) ? (
             <Link
               className="rounded-md border border-navy px-3 py-2 text-sm font-semibold text-navy hover:bg-gray-50"
               to={`/internships/${internshipId}/staj-defteri`}

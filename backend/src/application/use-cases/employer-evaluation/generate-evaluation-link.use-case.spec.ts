@@ -10,11 +10,12 @@ function createUseCase(options: {
   departmentId?: string;
   status?: InternshipStatus;
   activeToken?: unknown;
+  activeEvaluation?: unknown;
 } = {}) {
   const internship = {
     id: 'internship-1',
     departmentId: options.departmentId ?? 'department-1',
-    status: options.status ?? InternshipStatus.APPROVED,
+    status: options.status ?? InternshipStatus.PENDING_EVALUATION,
   };
   const internshipRepository = {
     findById: vi.fn().mockResolvedValue(internship),
@@ -25,13 +26,17 @@ function createUseCase(options: {
     update: vi.fn().mockImplementation(async (token) => token),
   };
   const dateProvider = { now: vi.fn().mockReturnValue(now) };
+  const employerEvaluationRepository = {
+    findByInternship: vi.fn().mockResolvedValue(options.activeEvaluation ?? null),
+  };
   const useCase = new GenerateEvaluationLinkUseCase(
     employerTokenRepository as never,
     internshipRepository as never,
     dateProvider as never,
+    employerEvaluationRepository as never,
   );
 
-  return { useCase, internshipRepository, employerTokenRepository, dateProvider };
+  return { useCase, internshipRepository, employerTokenRepository, employerEvaluationRepository, dateProvider };
 }
 
 describe('GenerateEvaluationLinkUseCase', () => {
@@ -88,29 +93,42 @@ describe('GenerateEvaluationLinkUseCase', () => {
       internshipId: 'internship-1',
       academicId: 'academic-1',
       academicDepartmentId: 'department-1',
-    })).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+    })).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
     expect(employerTokenRepository.findActiveByInternship).not.toHaveBeenCalled();
     expect(employerTokenRepository.update).not.toHaveBeenCalled();
     expect(employerTokenRepository.create).not.toHaveBeenCalled();
   });
 
-  it('rejects statuses outside the existing evaluation-link gate before token access', async () => {
-    const { useCase, employerTokenRepository } = createUseCase({
-      status: InternshipStatus.PENDING_EVALUATION,
-    });
+  it('rejects statuses outside PENDING_EVALUATION and rejects when an active evaluation exists', async () => {
+    for (const status of [
+      InternshipStatus.APPROVED_PENDING_SGK,
+      InternshipStatus.ONGOING,
+      InternshipStatus.EVALUATION,
+    ]) {
+      const { useCase, employerTokenRepository } = createUseCase({ status });
+      await expect(useCase.execute({
+        internshipId: 'internship-1',
+        academicId: 'academic-1',
+        academicDepartmentId: 'department-1',
+      })).rejects.toMatchObject({
+        code: 'INVALID_STATE_TRANSITION',
+      });
+      expect(employerTokenRepository.findActiveByInternship).not.toHaveBeenCalled();
+      expect(employerTokenRepository.update).not.toHaveBeenCalled();
+      expect(employerTokenRepository.create).not.toHaveBeenCalled();
+    }
 
-    await expect(useCase.execute({
+    const withActiveEval = createUseCase({
+      status: InternshipStatus.PENDING_EVALUATION,
+      activeEvaluation: { id: 'eval-1' },
+    });
+    await expect(withActiveEval.useCase.execute({
       internshipId: 'internship-1',
       academicId: 'academic-1',
       academicDepartmentId: 'department-1',
     })).rejects.toMatchObject({
       code: 'INVALID_STATE_TRANSITION',
-      statusCode: 409,
     });
-
-    expect(employerTokenRepository.findActiveByInternship).not.toHaveBeenCalled();
-    expect(employerTokenRepository.update).not.toHaveBeenCalled();
-    expect(employerTokenRepository.create).not.toHaveBeenCalled();
   });
 });

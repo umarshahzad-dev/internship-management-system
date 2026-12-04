@@ -36,6 +36,6 @@ describe('GetNextTermUseCase', () => {
     const dateProvider = { now: vi.fn().mockReturnValue(now) };
 
     await expect(new GetNextTermUseCase(calendarRepository, dateProvider).execute())
-      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'No future term found', 404));
+      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'No future term found'));
   });
 });

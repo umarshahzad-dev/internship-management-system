@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { normalizeApiError } from '../../../lib/api'
 import { downloadApplicationDocument } from '../api'
 import { downloadBlob } from '../../../lib/download-blob'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import {
   PageHeader,
   Panel,

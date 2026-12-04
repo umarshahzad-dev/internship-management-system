@@ -11,13 +11,12 @@ export function getAcademicDepartmentId(req: AuthenticatedRequest): string {
       throw new DomainException(
         'VALIDATION_ERROR',
         'X-Department-Id header is required for admin',
-        400,
       );
     }
     return dept as string;
   }
   if (!req.user?.departmentId) {
-    throw new DomainException('FORBIDDEN', 'User has no department', 403);
+    throw new DomainException('FORBIDDEN', 'User has no department');
   }
   return req.user.departmentId;
 }

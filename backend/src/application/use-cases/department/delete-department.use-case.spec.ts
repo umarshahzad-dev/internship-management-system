@@ -39,7 +39,6 @@ describe('DeleteDepartmentUseCase', () => {
 
     await expect(useCase.execute('department-1')).rejects.toMatchObject({
       code: 'NOT_FOUND',
-      statusCode: 404,
       message: 'Bölüm bulunamadı.',
     });
     expect(repository.countUsers).not.toHaveBeenCalled();
@@ -54,7 +53,6 @@ describe('DeleteDepartmentUseCase', () => {
 
     await expect(useCase.execute('department-1')).rejects.toMatchObject({
       code: 'CONFLICT',
-      statusCode: 409,
       message: 'Bu bölüme kayıtlı 2 kullanıcı bulunmaktadır. Bölüm silinemez.',
     });
     expect(repository.countInternships).not.toHaveBeenCalled();
@@ -68,7 +66,6 @@ describe('DeleteDepartmentUseCase', () => {
 
     await expect(useCase.execute('department-1')).rejects.toMatchObject({
       code: 'CONFLICT',
-      statusCode: 409,
       message: 'Bu bölüme ait 3 staj kaydı bulunmaktadır. Bölüm silinemez.',
     });
     expect(repository.delete).not.toHaveBeenCalled();

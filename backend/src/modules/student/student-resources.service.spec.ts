@@ -58,13 +58,13 @@ describe('StudentResourcesService', () => {
   it('requires a department and a department-owned resource before reading storage', async () => {
     const withoutDepartment = createService({ student: { departmentId: null } });
     await expect(withoutDepartment.service.downloadResource('resource-1', 'student-1'))
-      .rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+      .rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(withoutDepartment.resourceRepo.findByIdAndDepartment).not.toHaveBeenCalled();
     expect(withoutDepartment.fileStorage.get).not.toHaveBeenCalled();
 
     const missingResource = createService();
     await expect(missingResource.service.downloadResource('resource-1', 'student-1'))
-      .rejects.toMatchObject({ code: 'NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect(missingResource.resourceRepo.findByIdAndDepartment)
       .toHaveBeenCalledWith('resource-1', 'department-1');
     expect(missingResource.fileStorage.get).not.toHaveBeenCalled();

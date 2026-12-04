@@ -13,7 +13,6 @@ import { IDepartmentRepository } from '../../application/ports/department.reposi
 import { IDepartmentDeletionRepository } from '../../application/ports/department-deletion.repository.port';
 import { TypeOrmDepartmentDeletionRepository } from '../../infrastructure/repositories/typeorm-department-deletion.repository';
 import { IDateProvider } from '../../application/ports/date-provider.port';
-import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
 import { AuthModule } from '../auth/auth.module';
 import { RolesGuard } from '../user/guards/roles.guard';
 
@@ -26,7 +25,6 @@ import { RolesGuard } from '../user/guards/roles.guard';
       provide: IDepartmentDeletionRepository,
       useClass: TypeOrmDepartmentDeletionRepository,
     },
-    { provide: IDateProvider, useClass: SystemDateProvider },
     {
       provide: ListDepartmentsUseCase,
       useFactory: (repository: IDepartmentRepository) => new ListDepartmentsUseCase(repository),

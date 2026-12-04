@@ -1,13 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 
-import type { AcademicArchiveWorkbookGeneratorPort } from '../../application/ports/academic-archive-workbook-generator.port';
+import { IAcademicArchiveWorkbookGenerator } from '../../application/ports/academic-archive-workbook-generator.port';
 import type { AcademicArchiveListItem } from '../../application/ports/academic.repository.port';
 
 @Injectable()
-export class ExcelJsAcademicArchiveWorkbookGenerator
-  implements AcademicArchiveWorkbookGeneratorPort
-{
+export class ExcelJsAcademicArchiveWorkbookGenerator extends IAcademicArchiveWorkbookGenerator {
   async generate(items: AcademicArchiveListItem[]): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Staj Arşivi');

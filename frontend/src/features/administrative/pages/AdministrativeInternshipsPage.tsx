@@ -10,7 +10,7 @@ import {
   Pagination,
   Select,
 } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { AdministrativeInternshipDetailModal } from '../components/AdministrativeInternshipDetailModal'
 import { AdministrativeInternshipsTable } from '../components/AdministrativeInternshipsTable'
 import { filterAdministrativeInternshipArchive } from '../model/internship-archive-filter'
@@ -24,9 +24,13 @@ const statusOptions = [
   { value: '', label: 'Tüm Durumlar' },
   { value: 'APPROVED_PENDING_SGK', label: 'SGK Giriş Onayı Bekleyen' },
   { value: 'ONGOING', label: 'Aktif Devam Eden Staj' },
-  { value: 'EVALUATION', label: 'Staj Defteri Değerlendirme' },
+  { value: 'PENDING_EVALUATION', label: 'İşveren Değerlendirmesi Bekleyen' },
+  { value: 'EVALUATION', label: 'Akademik Değerlendirme' },
+  { value: 'REVISION_REQUESTED', label: 'Düzeltme Talep Edilen' },
   { value: 'GRADED', label: 'Notlandırıldı' },
   { value: 'COMPLETED', label: 'Tamamlandı / Arşivlendi' },
+  { value: 'REJECTED', label: 'Reddedildi / Başarısız' },
+  { value: 'WITHDRAWN', label: 'Geri Çekildi' },
 ]
 
 const termOptions = [

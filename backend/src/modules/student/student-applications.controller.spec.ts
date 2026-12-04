@@ -7,19 +7,20 @@ import {
   PATH_METADATA,
 } from '@nestjs/common/constants';
 import { describe, expect, it, vi } from 'vitest';
-import { ROLES_KEY } from '../user/decorators/roles.decorator';
+import type { SubmitInternshipUseCase } from '../../application/use-cases/internship/submit-internship.use-case';
+import type { WithdrawInternshipUseCase } from '../../application/use-cases/internship/withdraw-internship.use-case';
+import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { AuthGuard } from '../auth/guards/auth.guard';
-import { CsrfGuard } from '../auth/guards/csrf.guard';
-import { RolesGuard } from '../user/guards/roles.guard';
-import { StudentApplicationsController } from './student-applications.controller';
 import type { AuthenticatedRequest } from '../auth/guards/auth.guard';
+import { CsrfGuard } from '../auth/guards/csrf.guard';
+import { ROLES_KEY } from '../user/decorators/roles.decorator';
+import { RolesGuard } from '../user/guards/roles.guard';
+import type { CreateDraftInternshipDto, UpdateDraftInternshipDto } from './dto/student.dto';
 import type { StudentApplicationDocumentService } from './student-application-document.service';
 import type { StudentApplicationDraftService } from './student-application-draft.service';
+import { StudentApplicationsController } from './student-applications.controller';
 import type { StudentInternshipQueryService } from './student-internship-query.service';
-import type { StudentInternshipSubmissionService } from './student-internship-submission.service';
-import type { StudentInternshipWithdrawalService } from './student-internship-withdrawal.service';
-import type { CreateDraftInternshipDto, UpdateDraftInternshipDto } from './dto/student.dto';
 
 describe('Student application route contract', () => {
   it('records the current route paths, methods, roles, guards, and upload interceptor', () => {
@@ -52,7 +53,7 @@ describe('Student application route contract', () => {
     )).toHaveLength(1);
   });
 
-  it('keeps the current operation order and response projections through focused services', async () => {
+  it('keeps the current operation order and response projections through unified workflow use cases', async () => {
     const order: string[] = [];
     const detail = { id: 'internship-1', status: 'DRAFT' };
     const draftService = {
@@ -71,20 +72,20 @@ describe('Student application route contract', () => {
         return detail;
       }),
     } as unknown as StudentInternshipQueryService;
-    const submissionService = {
-      submitInternship: vi.fn(async () => {
+    const submitUseCase = {
+      execute: vi.fn(async () => {
         order.push('submit');
       }),
-    } as unknown as StudentInternshipSubmissionService;
-    const withdrawalService = {
-      withdrawInternship: vi.fn().mockResolvedValue({ success: true, status: 'CANCELLED' }),
-    } as unknown as StudentInternshipWithdrawalService;
+    } as unknown as SubmitInternshipUseCase;
+    const withdrawUseCase = {
+      execute: vi.fn().mockResolvedValue(undefined),
+    } as unknown as WithdrawInternshipUseCase;
     const controller = new StudentApplicationsController(
       {} as StudentApplicationDocumentService,
       draftService,
       queryService,
-      submissionService,
-      withdrawalService,
+      submitUseCase,
+      withdrawUseCase,
     );
     const request = { user: { id: 'student-1' } } as AuthenticatedRequest;
 
@@ -102,12 +103,15 @@ describe('Student application route contract', () => {
     order.length = 0;
     await expect(controller.submitInternship(request, 'internship-1')).resolves.toBe(detail);
     expect(order).toEqual(['submit', 'load-detail']);
-    expect(submissionService.submitInternship).toHaveBeenCalledWith('internship-1', 'student-1');
+    expect(submitUseCase.execute).toHaveBeenCalledWith({
+      internshipId: 'internship-1',
+      currentUserId: 'student-1',
+    });
 
     await expect(controller.withdrawInternship(request, 'internship-1')).resolves.toEqual({
       success: true,
-      status: 'CANCELLED',
+      status: InternshipStatus.WITHDRAWN,
     });
-    expect(withdrawalService.withdrawInternship).toHaveBeenCalledWith('internship-1', 'student-1');
+    expect(withdrawUseCase.execute).toHaveBeenCalledWith('internship-1', 'student-1');
   });
 });

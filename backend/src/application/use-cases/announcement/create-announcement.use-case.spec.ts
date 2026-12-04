@@ -15,7 +15,7 @@ describe('CreateAnnouncementUseCase', () => {
     const dates = { now: vi.fn() };
 
     expect(() => new CreateAnnouncementUseCase(repo, dates).execute(input, UserRole.ACADEMIC, null))
-      .toThrowError(new DomainException('FORBIDDEN', 'Academics must belong to a department', 403));
+      .toThrowError(new DomainException('FORBIDDEN', 'Academics must belong to a department'));
     expect(dates.now).not.toHaveBeenCalled();
     expect(repo.create).not.toHaveBeenCalled();
   });

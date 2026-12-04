@@ -8,7 +8,7 @@ import {
   Select,
 } from '../../../components/ui'
 import { downloadBlob } from '../../../lib/download-blob'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import {
   fetchGeneratedPdf,
   fetchPdfStudentOptions,

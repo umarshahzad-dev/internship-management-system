@@ -1,6 +1,7 @@
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { describe, expect, it } from 'vitest';
 import { IFinalGradeRepository } from '../../application/ports/final-grade.repository.port';
+import { IAcademicScoringPersistence } from '../../application/ports/academic-scoring-persistence.port';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port';
 import { IEmployerEvaluationRepository } from '../../application/ports/employer-evaluation.repository.port';
@@ -24,8 +25,9 @@ describe('ScoringModule application wiring', () => {
       IEmployerEvaluationRepository,
       IFinalGradeRepository,
       IDateProvider,
+      IAcademicScoringPersistence,
     ]);
-    expect(binding?.useFactory?.({}, {}, {}, {}, {})).toBeInstanceOf(EnterAcademicScoreUseCase);
+    expect(binding?.useFactory?.({}, {}, {}, {}, {}, {})).toBeInstanceOf(EnterAcademicScoreUseCase);
   });
 
   it('constructs final-grade queries from their existing repository ports', () => {

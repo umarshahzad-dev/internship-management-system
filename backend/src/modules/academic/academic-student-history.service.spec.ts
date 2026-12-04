@@ -20,7 +20,6 @@ describe('AcademicStudentHistoryService', () => {
 
     await expect(service.getStudentHistory('student-1', 'department-1')).rejects.toMatchObject({
       code: 'NOT_FOUND',
-      statusCode: 404,
       message: 'Öğrenci bulunamadı veya bölümünüze ait değil',
     });
 

@@ -26,7 +26,7 @@ export class UpdateHolidayUseCase {
   async execute(input: UpdateHolidayInput): Promise<UpdateHolidayResult> {
     const existing = await this.holidayRepository.findById(input.holidayId);
     if (!existing) {
-      throw new DomainException('NOT_FOUND', 'Holiday not found', 404);
+      throw new DomainException('NOT_FOUND', 'Holiday not found');
     }
 
     const now = this.dateProvider.now();

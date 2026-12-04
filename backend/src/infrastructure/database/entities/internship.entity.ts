@@ -13,6 +13,7 @@ import { UserEntity } from './user.entity';
 import { CompanyEntity } from './company.entity';
 import { AcademicCalendarEntity } from './academic-calendar.entity';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
+import type { GradingData } from '../../../domain/entities/internship.entity';
 
 @Entity('internships')
 @Index('idx_internships_status', ['status'])
@@ -21,6 +22,7 @@ import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
 @Index('idx_internships_company_id', ['companyId'])
 @Index('idx_internships_created_at', ['createdAt'])
 @Index('idx_internships_student_created', ['studentId', 'createdAt'])
+@Index('idx_internships_department_created_id', ['departmentId', 'createdAt', 'id'])
 export class InternshipEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -92,11 +94,11 @@ export class InternshipEntity {
     email: string;
   } | null;
 
-  @Column({ name: 'supervisor_email', length: 255, nullable: true })
+  @Column({ name: 'supervisor_email', type: 'varchar', length: 255, nullable: true })
   supervisorEmail: string | null;
 
   @Column({ name: 'grading_data', type: 'jsonb', default: {} })
-  gradingData: Record<string, unknown>;
+  gradingData: GradingData;
 
   @Column({ default: false })
   locked: boolean;
@@ -107,7 +109,7 @@ export class InternshipEntity {
   @Column({ name: 'approved_by', type: 'uuid', nullable: true })
   approvedBy: string | null;
 
-  @Column({ name: 'employer_approval_ip', length: 45, nullable: true })
+  @Column({ name: 'employer_approval_ip', type: 'varchar', length: 45, nullable: true })
   employerApprovalIp: string | null;
 
   @Column({

@@ -1,3 +1,4 @@
+import { IsNull } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
 import { TypeOrmAcademicEvaluationReviewQueryRepository } from './typeorm-academic-evaluation-review-query.repository';
 
@@ -24,6 +25,8 @@ describe('TypeOrmAcademicEvaluationReviewQueryRepository', () => {
     evaluations.findOne.mockResolvedValue(evaluation);
 
     await expect(repository.findEvaluation('internship-1')).resolves.toBe(evaluation);
-    expect(evaluations.findOne).toHaveBeenCalledWith({ where: { internshipId: 'internship-1' } });
+    expect(evaluations.findOne).toHaveBeenCalledWith({
+      where: { internshipId: 'internship-1', supersededAt: IsNull() },
+    });
   });
 });

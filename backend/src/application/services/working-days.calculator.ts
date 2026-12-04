@@ -28,7 +28,6 @@ export class WorkingDaysCalculator {
       throw new DomainException(
         'VALIDATION_ERROR',
         'Başlangıç tarihi bitiş tarihinden sonra olamaz',
-        400,
       );
     }
 
@@ -76,14 +75,12 @@ export class WorkingDaysCalculator {
       throw new DomainException(
         'VALIDATION_ERROR',
         `Staj süresi en az ${minRequired} iş günü olmalıdır. Hesaplanan iş günü: ${workingDaysCount}.`,
-        400,
       );
     }
     if (maxRequired && workingDaysCount > maxRequired) {
       throw new DomainException(
         'VALIDATION_ERROR',
         `Staj süresi en fazla ${maxRequired} iş günü olmalıdır. Hesaplanan iş günü: ${workingDaysCount}.`,
-        400,
       );
     }
   }

@@ -1,20 +1,11 @@
 import type { AdminReportData } from '../../ports/report.repository.port';
+import { escapeCsvCell } from '../../../common/utils/csv-escape';
 
 export function renderReportCsv(
   type: string,
   data: AdminReportData,
 ): string {
-  const escape = (value: string | null | undefined) => {
-    const stringValue = String(value ?? 'N/A');
-    if (
-      stringValue.includes(',') ||
-      stringValue.includes('"') ||
-      stringValue.includes('\n')
-    ) {
-      return '"' + stringValue.replace(/"/g, '""') + '"';
-    }
-    return stringValue;
-  };
+  const escape = (value: string | null | undefined) => escapeCsvCell(value, 'N/A');
 
   let csvContent = '';
   if (type === 'internships') {

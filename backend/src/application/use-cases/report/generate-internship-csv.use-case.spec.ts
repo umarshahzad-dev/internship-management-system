@@ -57,9 +57,29 @@ describe('GenerateInternshipCsvUseCase', () => {
 
     await expect(useCase.execute('ACADEMIC', {})).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      statusCode: 403,
       message: 'Only administrators can generate reports',
     });
     expect(reportRepository.getInternshipData).not.toHaveBeenCalled();
+  });
+
+  it('neutralizes formula injection payloads in internship CSV cells', async () => {
+    const reportRepository = {
+      getInternshipData: vi.fn().mockResolvedValue([{
+        studentNumber: '=1+1',
+        studentName: '+cmd|"/C calc"!A0',
+        departmentName: '@SUM(1+1)',
+        companyName: '-evil',
+        startDate: '\t=2+2',
+        endDate: '\r=3+3',
+        status: 'COMPLETED',
+        employerGrade: '-15',
+      }]),
+    };
+    const useCase = new GenerateInternshipCsvUseCase(reportRepository as never);
+
+    const csv = await useCase.execute('ADMIN', {});
+    expect(csv).toBe(
+      '\uFEFFÖğrenci No,Ad Soyad,Bölüm,Şirket,Başlangıç,Bitiş,Durum,İşveren Puanı\n\'=1+1,"\'+cmd|""/C calc""!A0",\'@SUM(1+1),\'-evil,\'\t=2+2,"\'\r=3+3",COMPLETED,-15',
+    );
   });
 });

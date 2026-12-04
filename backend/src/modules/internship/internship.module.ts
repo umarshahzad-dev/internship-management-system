@@ -48,31 +48,32 @@ import { EmployerApproveApplicationUseCase } from '../../application/use-cases/i
 import { CompleteInternshipUseCase } from '../../application/use-cases/internship/complete-internship.use-case';
 import { IInternshipCompletionPersistence } from '../../application/ports/internship-completion-persistence.port';
 import { TypeOrmInternshipCompletionPersistence } from '../../infrastructure/repositories/typeorm-internship-completion-persistence';
+import { IInternshipFinalizationPersistence } from '../../application/ports/internship-finalization-persistence.port';
+import { TypeOrmInternshipFinalizationPersistence } from '../../infrastructure/repositories/typeorm-internship-finalization-persistence';
+import { IUnitOfWork } from '../../application/ports/unit-of-work.port';
+import { TypeOrmUnitOfWork } from '../../infrastructure/repositories/typeorm-unit-of-work';
 import { FinalizeInternshipUseCase } from '../../application/use-cases/internship/finalize-internship.use-case';
 import { VerifyInternshipSignatureUseCase } from '../../application/use-cases/internship/verify-internship-signature.use-case';
 import { GenerateApplicationFormUseCase } from '../../application/use-cases/internship/generate-application-form.use-case';
 import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/generate-zorunlu-staj-belgesi.use-case';
 import { GenerateSicilFisiUseCase } from '../../application/use-cases/internship/generate-sicil-fisi.use-case';
 import { VerifyZorunluStajBelgesiUseCase } from '../../application/use-cases/internship/verify-zorunlu-staj-belgesi.use-case';
-import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
-import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service';
-import { TypstCompilerService } from '../../infrastructure/services/typst-compiler.service';
 import { RolesGuard } from '../user/guards/roles.guard';
 
 import { IFileStorage } from '../../application/ports/file-storage.port';
-import { MinioFileStorageService } from '../../infrastructure/services/minio-file-storage.service';
+import { StorageModule } from '../../infrastructure/storage/storage.module';
 import { DownloadApplicationDocumentUseCase } from '../../application/use-cases/application-document/download-application-document.use-case';
 import { ListApplicationDocumentsUseCase } from '../../application/use-cases/application-document/list-application-documents.use-case';
 import { AcceptApplicationDocumentUseCase } from '../../application/use-cases/application-document/accept-application-document.use-case';
 import { RejectApplicationDocumentUseCase } from '../../application/use-cases/application-document/reject-application-document.use-case';
 import { UploadApplicationDocumentUseCase } from '../../application/use-cases/application-document/upload-application-document.use-case';
+import { DeleteApplicationDocumentUseCase } from '../../application/use-cases/application-document/delete-application-document.use-case';
 import { DepartmentModule } from '../department/department.module';
 import { QrCodeService } from '../../infrastructure/services/qr-code.service';
 import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port';
 import { ILocalFileReader } from '../../application/ports/local-file-reader.port';
 import { NodeLocalFileReader } from '../../infrastructure/services/node-local-file-reader.service';
 import { IApplicationLogger } from '../../application/ports/application-logger.port';
-import { NestApplicationLogger } from '../../infrastructure/services/nest-application-logger.service';
 
 @Module({
   imports: [
@@ -80,6 +81,7 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
     CompanyModule,
     DocumentTypeModule,
     DepartmentModule,
+    StorageModule,
     TypeOrmModule.forFeature([
       InternshipEntity,
       InternshipStatusHistoryEntity,
@@ -108,15 +110,18 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
       provide: IEmployerEvaluationRepository,
       useClass: EmployerEvaluationRepository,
     },
-    { provide: IConfigProvider, useClass: EnvConfigProvider },
-    { provide: IDateProvider, useClass: SystemDateProvider },
-    { provide: IApplicationLogger, useClass: NestApplicationLogger },
     {
       provide: IInternshipCompletionPersistence,
       useClass: TypeOrmInternshipCompletionPersistence,
     },
-    { provide: IFileStorage, useClass: MinioFileStorageService },
-    { provide: IPdfCompiler, useClass: TypstCompilerService },
+    {
+      provide: IInternshipFinalizationPersistence,
+      useClass: TypeOrmInternshipFinalizationPersistence,
+    },
+    {
+      provide: IUnitOfWork,
+      useClass: TypeOrmUnitOfWork,
+    },
     {
       provide: ListApplicationDocumentsUseCase,
       useFactory: (
@@ -171,10 +176,19 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
       inject: [IApplicationDocumentRepository, IInternshipRepository, IFileStorage],
     },
     {
+      provide: DeleteApplicationDocumentUseCase,
+      useFactory: (
+        documents: IApplicationDocumentRepository,
+        internships: IInternshipRepository,
+        storage: IFileStorage,
+      ) => new DeleteApplicationDocumentUseCase(documents, internships, storage),
+      inject: [IApplicationDocumentRepository, IInternshipRepository, IFileStorage],
+    },
+    {
       provide: CreateDraftInternshipUseCase,
-      useFactory: (internships: IInternshipRepository, dates: IDateProvider) =>
-        new CreateDraftInternshipUseCase(internships, dates),
-      inject: [IInternshipRepository, IDateProvider],
+      useFactory: (unitOfWork: IUnitOfWork, dates: IDateProvider) =>
+        new CreateDraftInternshipUseCase(unitOfWork, dates),
+      inject: [IUnitOfWork, IDateProvider],
     },
     {
       provide: ListInternshipsUseCase,
@@ -192,86 +206,45 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
     },
     {
       provide: UpdateDraftInternshipUseCase,
-      useFactory: (internships: IInternshipRepository, dates: IDateProvider) =>
-        new UpdateDraftInternshipUseCase(internships, dates),
-      inject: [IInternshipRepository, IDateProvider],
+      useFactory: (
+        internships: IInternshipRepository,
+        dates: IDateProvider,
+        unitOfWork: IUnitOfWork,
+      ) => new UpdateDraftInternshipUseCase(internships, dates, unitOfWork),
+      inject: [IInternshipRepository, IDateProvider, IUnitOfWork],
     },
     {
       provide: SubmitInternshipUseCase,
       useFactory: (
-        internships: IInternshipRepository,
-        tokens: IEmployerTokenRepository,
-        companies: ICompanyRepository,
-        documentTypes: IDocumentTypeRepository,
-        documents: IApplicationDocumentRepository,
-        tokenGenerator: ITokenGenerator,
-        emailSender: IEmailSender,
-        config: IConfigProvider,
+        unitOfWork: IUnitOfWork,
         dates: IDateProvider,
         logger: IApplicationLogger,
-      ) => new SubmitInternshipUseCase(
-        internships, tokens, companies, documentTypes, documents, tokenGenerator, emailSender, config, dates, logger,
-      ),
-      inject: [
-        IInternshipRepository,
-        IEmployerTokenRepository,
-        ICompanyRepository,
-        IDocumentTypeRepository,
-        IApplicationDocumentRepository,
-        ITokenGenerator,
-        IEmailSender,
-        IConfigProvider,
-        IDateProvider,
-        IApplicationLogger,
-      ],
+      ) => new SubmitInternshipUseCase(unitOfWork, dates, logger),
+      inject: [IUnitOfWork, IDateProvider, IApplicationLogger],
     },
     {
       provide: WithdrawInternshipUseCase,
-      useFactory: (
-        internships: IInternshipRepository,
-        history: IInternshipStatusHistoryRepository,
-        dates: IDateProvider,
-      ) => new WithdrawInternshipUseCase(internships, history, dates),
-      inject: [IInternshipRepository, IInternshipStatusHistoryRepository, IDateProvider],
+      useFactory: (unitOfWork: IUnitOfWork, dates: IDateProvider) =>
+        new WithdrawInternshipUseCase(unitOfWork, dates),
+      inject: [IUnitOfWork, IDateProvider],
     },
     {
       provide: ApproveInternshipUseCase,
-      useFactory: (
-        internships: IInternshipRepository,
-        history: IInternshipStatusHistoryRepository,
-        documents: IApplicationDocumentRepository,
-        documentTypes: IDocumentTypeRepository,
-        sgkTracking: ISgkTrackingRepository,
-        dates: IDateProvider,
-      ) => new ApproveInternshipUseCase(
-        internships, history, documents, documentTypes, sgkTracking, dates,
-      ),
-      inject: [
-        IInternshipRepository,
-        IInternshipStatusHistoryRepository,
-        IApplicationDocumentRepository,
-        IDocumentTypeRepository,
-        ISgkTrackingRepository,
-        IDateProvider,
-      ],
+      useFactory: (unitOfWork: IUnitOfWork, dates: IDateProvider) =>
+        new ApproveInternshipUseCase(unitOfWork, dates),
+      inject: [IUnitOfWork, IDateProvider],
     },
     {
       provide: RejectInternshipUseCase,
-      useFactory: (
-        internships: IInternshipRepository,
-        history: IInternshipStatusHistoryRepository,
-        dates: IDateProvider,
-      ) => new RejectInternshipUseCase(internships, history, dates),
-      inject: [IInternshipRepository, IInternshipStatusHistoryRepository, IDateProvider],
+      useFactory: (unitOfWork: IUnitOfWork, dates: IDateProvider) =>
+        new RejectInternshipUseCase(unitOfWork, dates),
+      inject: [IUnitOfWork, IDateProvider],
     },
     {
       provide: RequestRevisionInternshipUseCase,
-      useFactory: (
-        internships: IInternshipRepository,
-        history: IInternshipStatusHistoryRepository,
-        dates: IDateProvider,
-      ) => new RequestRevisionInternshipUseCase(internships, history, dates),
-      inject: [IInternshipRepository, IInternshipStatusHistoryRepository, IDateProvider],
+      useFactory: (unitOfWork: IUnitOfWork, dates: IDateProvider) =>
+        new RequestRevisionInternshipUseCase(unitOfWork, dates),
+      inject: [IUnitOfWork, IDateProvider],
     },
     {
       provide: GetInternshipHistoryUseCase,
@@ -283,13 +256,9 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
     },
     {
       provide: EmployerApproveApplicationUseCase,
-      useFactory: (
-        tokens: IEmployerTokenRepository,
-        internships: IInternshipRepository,
-        companies: ICompanyRepository,
-        dates: IDateProvider,
-      ) => new EmployerApproveApplicationUseCase(tokens, internships, companies, dates),
-      inject: [IEmployerTokenRepository, IInternshipRepository, ICompanyRepository, IDateProvider],
+      useFactory: (unitOfWork: IUnitOfWork, dates: IDateProvider) =>
+        new EmployerApproveApplicationUseCase(unitOfWork, dates),
+      inject: [IUnitOfWork, IDateProvider],
     },
     {
       provide: CompleteInternshipUseCase,
@@ -326,8 +295,20 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
         internships: IInternshipRepository,
         history: IInternshipStatusHistoryRepository,
         dates: IDateProvider,
-      ) => new FinalizeInternshipUseCase(internships, history, dates),
-      inject: [IInternshipRepository, IInternshipStatusHistoryRepository, IDateProvider],
+        finalizationPersistence: IInternshipFinalizationPersistence,
+      ) =>
+        new FinalizeInternshipUseCase(
+          internships,
+          history,
+          dates,
+          finalizationPersistence,
+        ),
+      inject: [
+        IInternshipRepository,
+        IInternshipStatusHistoryRepository,
+        IDateProvider,
+        IInternshipFinalizationPersistence,
+      ],
     },
     {
       provide: VerifyInternshipSignatureUseCase,
@@ -415,11 +396,21 @@ import { NestApplicationLogger } from '../../infrastructure/services/nest-applic
     IInternshipRepository,
     IInternshipStatusHistoryRepository,
     IInternshipCompletionPersistence,
+    IUnitOfWork,
     IApplicationDocumentRepository,
     IEmployerTokenRepository,
     CompanyModule,
     ISgkTrackingRepository,
     IEmployerEvaluationRepository,
+    CreateDraftInternshipUseCase,
+    UpdateDraftInternshipUseCase,
+    UploadApplicationDocumentUseCase,
+    DeleteApplicationDocumentUseCase,
+    SubmitInternshipUseCase,
+    WithdrawInternshipUseCase,
+    ApproveInternshipUseCase,
+    RejectInternshipUseCase,
+    RequestRevisionInternshipUseCase,
   ],
 })
-export class InternshipModule {}
+export class InternshipModule { }

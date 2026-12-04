@@ -32,8 +32,11 @@ export async function confirmPasswordReset(token: string, newPassword: string): 
 
 export async function login(credentials: LoginRequest): Promise<UserProfile> {
   const { data } = await api.post<LoginResponse>('/auth/login', credentials)
-  if (data.csrfToken) csrfStore.setToken(data.csrfToken)
-  const csrfResponse = await api.get<CsrfResponse>('/auth/csrf')
-  csrfStore.setToken(csrfResponse.data.csrfToken)
+  if (data.csrfToken) {
+    csrfStore.setToken(data.csrfToken)
+  } else {
+    const csrfResponse = await api.get<CsrfResponse>('/auth/csrf')
+    csrfStore.setToken(csrfResponse.data.csrfToken)
+  }
   return data.user
 }

@@ -282,4 +282,26 @@ describe('AdminCrudPage form', () => {
     await waitFor(() => expect(get).toHaveBeenCalledWith('/companies/template-csv', { responseType: 'blob' }))
     await waitFor(() => expect(downloadMocks.downloadBlob).toHaveBeenCalledWith(template, 'firma_sablonu.csv'))
   })
+
+  it('populates city and industry filter dropdowns from server facets beyond the current page', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        items: [{ id: 'company-1', name: 'Konya Soft', taxNumber: '123', city: 'Konya', industry: 'Software' }],
+        total: 35,
+        page: 1,
+        pageSize: 20,
+        facets: {
+          cities: ['Ankara', 'İstanbul', 'Konya'],
+          industries: ['Defense', 'Energy', 'Software'],
+        },
+      },
+    } as never)
+
+    renderAdminCrudPage('companies')
+
+    expect(await screen.findByRole('option', { name: 'İstanbul' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Ankara' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Defense' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Energy' })).toBeInTheDocument()
+  })
 })

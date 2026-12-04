@@ -9,7 +9,7 @@ import {
   LoadingState,
   Panel,
 } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { fetchStudentFile } from '../api/student-file'
 import type { StudentFileDocument } from '../api/student-file'
 import { StudentFileInternshipCard } from '../components/StudentFileInternshipCard'

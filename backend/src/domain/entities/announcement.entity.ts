@@ -1,3 +1,4 @@
+import { DomainException } from '../exceptions/domain.exception';
 import { UserRole } from '../value-objects/role.vo';
 
 export class Announcement {
@@ -12,7 +13,9 @@ export class Announcement {
     private readonly _createdAt: Date,
     private readonly _updatedAt: Date,
   ) {
-    if (!_id || !_title.trim() || !_content.trim() || !_targetRoles.length) throw new Error('Announcement fields are required');
+    if (!_id || !_title.trim() || !_content.trim() || !_targetRoles.length) {
+      throw new DomainException('VALIDATION_ERROR', 'Announcement fields are required');
+    }
   }
   get id() { return this._id; }
   get title() { return this._title; }

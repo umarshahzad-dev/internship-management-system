@@ -1,3 +1,5 @@
+import { api } from '../../../lib/api'
+
 export interface EmployerEvaluationLinkResponse {
   link?: string
   token?: string
@@ -13,22 +15,15 @@ export interface ManualEmployerEvaluationPayload {
 export async function requestEmployerEvaluationLink(
   internshipId: string,
 ): Promise<EmployerEvaluationLinkResponse> {
-  const response = await fetch(
-    `/api/v1/academic/evaluations/${internshipId}/resend-employer-link`,
-    { method: 'POST' },
+  const { data } = await api.post<EmployerEvaluationLinkResponse>(
+    `/academic/evaluations/${internshipId}/resend-employer-link`,
   )
-  if (!response.ok) throw new Error('Bağlantı oluşturulamadı')
-  return response.json()
+  return data
 }
 
 export async function submitManualEmployerEvaluation(
   internshipId: string,
   payload: ManualEmployerEvaluationPayload,
 ): Promise<void> {
-  const response = await fetch(`/api/v1/academic/evaluations/${internshipId}/manual-evaluation`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
-  if (!response.ok) throw new Error('Değerlendirme kaydedilemedi')
+  await api.post(`/academic/evaluations/${internshipId}/manual-evaluation`, payload)
 }

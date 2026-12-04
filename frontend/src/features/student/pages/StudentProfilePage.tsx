@@ -12,8 +12,8 @@ import { fetchStudentProfile, updateStudentProfile } from '../api/profile'
 export const StudentProfilePage: React.FC = () => {
   const { addToast } = useToast()
   const [saving, setSaving] = useState(false)
-  const [phone, setPhone] = useState('')
-  const [address, setAddress] = useState('')
+  const [phoneDraft, setPhoneDraft] = useState<string | null>(null)
+  const [addressDraft, setAddressDraft] = useState<string | null>(null)
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
 
   // Password Modal
@@ -28,26 +28,24 @@ export const StudentProfilePage: React.FC = () => {
     refetch,
   } = useQuery<StudentProfileData>({
     queryKey: ['student', 'profile'],
-    queryFn: async () => {
-      const data = await fetchStudentProfile()
-      setPhone(data.phone || '')
-      setAddress(data.address || '')
-      return data
-    },
+    queryFn: fetchStudentProfile,
   })
+
+  const phone = phoneDraft ?? profile?.phone ?? ''
+  const address = addressDraft ?? profile?.address ?? ''
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
     setSaving(true)
     setToast(null)
     try {
-      const data = await updateStudentProfile({
+      await updateStudentProfile({
         phone: phone.trim() || null,
         address: address.trim() || null,
       })
       await refetch()
-      setPhone(data.phone || '')
-      setAddress(data.address || '')
+      setPhoneDraft(null)
+      setAddressDraft(null)
       setToast({ type: 'success', message: 'Profil bilgileriniz başarıyla güncellendi.' })
       addToast({ variant: 'success', title: 'Başarılı', message: 'Profil bilgileriniz başarıyla güncellendi.' })
     } catch (err) {
@@ -154,8 +152,8 @@ export const StudentProfilePage: React.FC = () => {
         phone={phone}
         address={address}
         saving={saving}
-        onPhoneChange={setPhone}
-        onAddressChange={setAddress}
+        onPhoneChange={setPhoneDraft}
+        onAddressChange={setAddressDraft}
         onSubmit={handleSave}
       />
 

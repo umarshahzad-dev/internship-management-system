@@ -46,7 +46,7 @@ export class StudentCompanyDirectoryService {
 
   async getCompanyDetail(companyId: string) {
     const company = await this.companyRepository.findById(companyId);
-    if (!company) throw new DomainException('NOT_FOUND', 'Firma bulunamadı', 404);
+    if (!company) throw new DomainException('NOT_FOUND', 'Firma bulunamadı');
     return {
       id: company.id,
       name: company.name,

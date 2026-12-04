@@ -119,7 +119,6 @@ describe('StudentCompanyDirectoryService', () => {
 
     await expect(service.getCompanyDetail('missing-company')).rejects.toMatchObject({
       code: 'NOT_FOUND',
-      statusCode: 404,
       message: 'Firma bulunamadı',
     });
   });

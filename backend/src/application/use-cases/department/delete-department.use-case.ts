@@ -10,7 +10,7 @@ export class DeleteDepartmentUseCase {
     const departmentExists =
       await this.departmentDeletionRepository.departmentExists(id);
     if (!departmentExists) {
-      throw new DomainException('NOT_FOUND', 'Bölüm bulunamadı.', 404);
+      throw new DomainException('NOT_FOUND', 'Bölüm bulunamadı.');
     }
 
     const userCount = await this.departmentDeletionRepository.countUsers(id);
@@ -18,7 +18,6 @@ export class DeleteDepartmentUseCase {
       throw new DomainException(
         'CONFLICT',
         `Bu bölüme kayıtlı ${userCount} kullanıcı bulunmaktadır. Bölüm silinemez.`,
-        409,
       );
     }
 
@@ -28,7 +27,6 @@ export class DeleteDepartmentUseCase {
       throw new DomainException(
         'CONFLICT',
         `Bu bölüme ait ${internshipCount} staj kaydı bulunmaktadır. Bölüm silinemez.`,
-        409,
       );
     }
 

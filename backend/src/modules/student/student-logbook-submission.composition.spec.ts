@@ -5,7 +5,7 @@ import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { StudentLogbookSubmissionService } from './student-logbook-submission.service';
 
 describe('Student logbook submission composition', () => {
-  it('records the current conflict when a complete revision-requested logbook reaches domain completion', async () => {
+  it('rejects REVISION_REQUESTED on logbook submission and allows ONGOING logbook submission', async () => {
     const internshipId = 'internship-revision-1';
     const studentId = 'student-1';
     const workingDay = new Date('2026-03-02T00:00:00.000Z');
@@ -59,8 +59,7 @@ describe('Student logbook submission composition', () => {
     );
 
     await expect(service.submitLogbook(internshipId, studentId)).rejects.toMatchObject({
-      code: 'INVALID_STATE_TRANSITION',
-      statusCode: 409,
+      code: 'INVALID_STATE',
     });
 
     expect(domainInternship.status).toBe(InternshipStatus.REVISION_REQUESTED);

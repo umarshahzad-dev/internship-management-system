@@ -1,4 +1,5 @@
 export { useInternships, useInternship, useDailyLogs, useCreateDailyLog, useUpdateDailyLog } from '../../internships'
+export { useStudentDashboard } from './useStudentDashboard'
 export { useStudentInternshipDetailActions } from './useStudentInternshipDetailActions'
 export { useStudentResourceDownload } from './useStudentResourceDownload'
 export { useStudentRequiredDocumentDownload } from './useStudentRequiredDocumentDownload'

@@ -19,9 +19,9 @@ export class StudentInternshipQueryService {
 
   async getCompanyNameForInternship(internshipId: string, studentId: string): Promise<string | undefined> {
     const internship = await this.queryRepository.findForCompanyName(internshipId);
-    if (!internship) throw new DomainException('NOT_FOUND', 'Staj bulunamadı', 404);
+    if (!internship) throw new DomainException('NOT_FOUND', 'Staj bulunamadı');
     if (internship.studentId !== studentId) {
-      throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
+      throw new DomainException('FORBIDDEN', 'Erişim reddedildi');
     }
     return internship.company?.name;
   }
@@ -47,13 +47,26 @@ export class StudentInternshipQueryService {
     const internship = await this.queryRepository.findDetail(internshipId);
 
     if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Staj kaydı bulunamadı', 404);
+      throw new DomainException('NOT_FOUND', 'Staj kaydı bulunamadı');
     }
     if (internship.studentId !== studentId) {
-      throw new DomainException('FORBIDDEN', 'Bu staj kaydına erişim izniniz yok', 403);
+      throw new DomainException('FORBIDDEN', 'Bu staj kaydına erişim izniniz yok');
     }
 
-    const holidays = await this.queryRepository.findHolidays(internship.departmentId);
+    const [holidays, documents, statusHistory, evaluation, latestToken, sgkStatus] =
+      await Promise.all([
+        this.queryRepository.findHolidays(internship.departmentId),
+        this.queryRepository.findDocuments(internshipId),
+        this.queryRepository.findStatusHistory(internshipId),
+        this.queryRepository.findEvaluation(internshipId),
+        this.queryRepository.findLatestEvaluationToken(
+          internshipId,
+          EmployerTokenType.EVALUATION,
+        ),
+        this.queryRepository.findSgkStatus
+          ? this.queryRepository.findSgkStatus(internshipId)
+          : Promise.resolve(null),
+      ]);
     const holidayDates = holidays.map((h) => h.holidayDate);
 
     let workingDaysCount = 0;
@@ -72,27 +85,13 @@ export class StudentInternshipQueryService {
       }
     }
 
-    const documents = await this.queryRepository.findDocuments(internshipId);
-
-    const statusHistory = await this.queryRepository.findStatusHistory(internshipId);
-
-    const evaluation = await this.queryRepository.findEvaluation(internshipId);
-
-    const latestToken = await this.queryRepository.findLatestEvaluationToken(
-      internshipId,
-      EmployerTokenType.EVALUATION,
-    );
-
     const now = this.dateProvider.now();
     let employerEvaluationStatus: 'PENDING' | 'SUBMITTED' | 'EXPIRED' | null = null;
-    if (latestToken) {
-      if (latestToken.isUsed || evaluation) {
-        employerEvaluationStatus = 'SUBMITTED';
-      } else if (new Date(latestToken.expiresAt) < now) {
-        employerEvaluationStatus = 'EXPIRED';
-      } else {
-        employerEvaluationStatus = 'PENDING';
-      }
+    if (evaluation) {
+      employerEvaluationStatus = 'SUBMITTED';
+    } else if (latestToken && !latestToken.isUsed) {
+      employerEvaluationStatus =
+        new Date(latestToken.expiresAt) < now ? 'EXPIRED' : 'PENDING';
     }
 
     return mapStudentInternshipDetail(
@@ -104,6 +103,7 @@ export class StudentInternshipQueryService {
       evaluation,
       employerEvaluationStatus,
       latestToken,
+      sgkStatus,
     );
   }
 }

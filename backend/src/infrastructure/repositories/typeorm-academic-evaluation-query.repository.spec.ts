@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { IsNull } from 'typeorm';
 import { TypeOrmAcademicEvaluationQueryRepository } from './typeorm-academic-evaluation-query.repository';
 
 function createAdapter() {
@@ -49,13 +50,15 @@ describe('TypeOrmAcademicEvaluationQueryRepository', () => {
     });
   });
 
-  it('loads the evaluation by internship id', async () => {
+  it('loads the active non-superseded evaluation by internship id', async () => {
     const { repository, evaluations } = createAdapter();
     const row = { internshipId: 'internship-1' };
     evaluations.findOne.mockResolvedValue(row);
 
     await expect(repository.findEvaluation('internship-1')).resolves.toBe(row);
-    expect(evaluations.findOne).toHaveBeenCalledWith({ where: { internshipId: 'internship-1' } });
+    expect(evaluations.findOne).toHaveBeenCalledWith({
+      where: { internshipId: 'internship-1', supersededAt: IsNull() },
+    });
   });
 
   it('loads internship documents with their document types', async () => {

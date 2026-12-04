@@ -9,18 +9,21 @@ import { DomainException } from '../../../common/exceptions/domain.exception';
 import { ApplicationDocument } from '../../../domain/entities/application-document.entity';
 import { ApplicationDocumentStatus } from '../../../domain/enums/application-document-status.enum';
 import { DocumentSource } from '../../../domain/enums/document-source.enum';
-import { assertMimeType } from '../../../common/files/validate-upload';
+import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
+import { assertExtensionMatchesMimeType, assertMimeType } from '../../../common/files/validate-upload';
+import { UploadedFileInput } from '../../types/uploaded-file.input';
 
 export interface UploadApplicationDocumentInput {
   userId: string;
   internshipId: string;
   documentTypeId: string;
-  file: Express.Multer.File;
+  file: UploadedFileInput;
 }
 
 export interface UploadApplicationDocumentResult {
   id: string;
   filePath: string;
+  originalFilename: string;
   status: ApplicationDocumentStatus;
   versionNumber: number;
 }
@@ -41,13 +44,22 @@ export class UploadApplicationDocumentUseCase {
       input.internshipId,
     );
     if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     }
     if (internship.studentId !== input.userId) {
       throw new DomainException(
         'FORBIDDEN',
         'You do not own this internship record',
-        403,
+      );
+    }
+    if (
+      (internship.status !== InternshipStatus.DRAFT &&
+        internship.status !== InternshipStatus.REVISION_REQUESTED) ||
+      internship.locked
+    ) {
+      throw new DomainException(
+        'INVALID_STATE_TRANSITION',
+        'Application documents can only be uploaded in DRAFT or REVISION_REQUESTED status',
       );
     }
 
@@ -55,14 +67,17 @@ export class UploadApplicationDocumentUseCase {
       input.documentTypeId,
     );
     if (!documentType) {
-      throw new DomainException('NOT_FOUND', 'Document type not found', 404);
+      throw new DomainException('NOT_FOUND', 'Document type not found');
     }
     if (documentType.source === DocumentSource.SYSTEM_GENERATED) {
       throw new DomainException(
         'FORBIDDEN',
         'System generated documents cannot be manually uploaded',
-        403,
       );
+    }
+
+    if (!input.file) {
+      throw new DomainException('VALIDATION_ERROR', 'Dosya yüklenmesi zorunludur');
     }
 
     const ext = path.extname(input.file.originalname).slice(1).toLowerCase();
@@ -71,9 +86,10 @@ export class UploadApplicationDocumentUseCase {
       throw new DomainException(
         'FILE_TYPE_NOT_ALLOWED',
         'Only PDF, JPG, and PNG are allowed',
-        415,
       );
     }
+
+    assertExtensionMatchesMimeType(input.file.originalname, input.file.mimetype);
 
     const now = this.dateProvider.now();
     const filename = `${randomUUID()}.${ext}`;
@@ -108,6 +124,7 @@ export class UploadApplicationDocumentUseCase {
       return {
         id: saved.id,
         filePath: saved.filePath,
+        originalFilename: saved.originalFilename,
         status: saved.status,
         versionNumber: saved.versionNumber,
       };
@@ -129,6 +146,7 @@ export class UploadApplicationDocumentUseCase {
       return {
         id: saved.id,
         filePath: saved.filePath,
+        originalFilename: saved.originalFilename,
         status: saved.status,
         versionNumber: saved.versionNumber,
       };

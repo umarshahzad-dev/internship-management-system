@@ -3,6 +3,7 @@ import { DomainException } from '../../../common/exceptions/domain.exception';
 import { DocumentType } from '../../../domain/entities/document-type.entity';
 import { DocumentSource } from '../../../domain/enums/document-source.enum';
 import { UploadTemplateUseCase } from './upload-template.use-case';
+import { UploadedFileInput } from '../../types/uploaded-file.input';
 
 const existingDocumentType = () => new DocumentType(
   'type-1', 'department-1', 'Transcript', 'Description', true,
@@ -10,15 +11,15 @@ const existingDocumentType = () => new DocumentType(
   new Date('2026-01-01T00:00:00.000Z'), new Date('2026-02-01T00:00:00.000Z'), 7,
 );
 
-const pdfFile = (overrides: Partial<Express.Multer.File> = {}) => ({
+const pdfFile = (overrides: Partial<UploadedFileInput> = {}) => ({
   fieldname: 'file',
   originalname: 'template.PDF',
   encoding: '7bit',
   mimetype: 'application/pdf',
-  buffer: Buffer.from('pdf-bytes'),
+  buffer: Buffer.from('%PDF-1.4\npdf-bytes'),
   size: 9,
   ...overrides,
-}) as Express.Multer.File;
+}) as UploadedFileInput;
 
 describe('UploadTemplateUseCase', () => {
   it('validates type and upload, stores the file, then updates and returns its path', async () => {
@@ -41,11 +42,11 @@ describe('UploadTemplateUseCase', () => {
       repository as never,
       fileStorage as never,
       dateProvider,
-    ).execute('type-1', pdfFile());
+    ).execute('type-1', pdfFile(), 'department-1');
 
     expect(result.templatePath).toMatch(/^stored\/templates\/[0-9a-f-]{36}\.pdf$/i);
     expect(fileStorage.save).toHaveBeenCalledWith(
-      Buffer.from('pdf-bytes'),
+      Buffer.from('%PDF-1.4\npdf-bytes'),
       'templates',
       expect.stringMatching(/^[0-9a-f-]{36}\.pdf$/i),
     );
@@ -62,7 +63,7 @@ describe('UploadTemplateUseCase', () => {
       templatePath: result.templatePath,
       createdAt: existing.createdAt,
       updatedAt: now,
-      displayOrder: 0,
+      displayOrder: 7,
     });
     expect(order).toEqual(['find', 'save', 'now', 'update']);
   });
@@ -75,8 +76,8 @@ describe('UploadTemplateUseCase', () => {
       repository as never,
       fileStorage as never,
       { now: vi.fn() },
-    ).execute('missing', pdfFile())).rejects.toMatchObject(
-      new DomainException('NOT_FOUND', 'Document type not found', 404),
+    ).execute('missing', pdfFile(), 'department-1')).rejects.toMatchObject(
+      new DomainException('NOT_FOUND', 'Document type not found'),
     );
     expect(fileStorage.save).not.toHaveBeenCalled();
     expect(repository.update).not.toHaveBeenCalled();
@@ -90,8 +91,8 @@ describe('UploadTemplateUseCase', () => {
       repository as never,
       fileStorage as never,
       { now: vi.fn() },
-    ).execute('type-1', pdfFile({ mimetype: 'text/plain' }))).rejects.toMatchObject(
-      new DomainException('FILE_TYPE_NOT_ALLOWED', 'Unsupported file type', 400),
+    ).execute('type-1', pdfFile({ mimetype: 'text/plain' }), 'department-1')).rejects.toMatchObject(
+      new DomainException('FILE_TYPE_NOT_ALLOWED', 'Unsupported file type'),
     );
     expect(fileStorage.save).not.toHaveBeenCalled();
   });
@@ -104,8 +105,8 @@ describe('UploadTemplateUseCase', () => {
       repository as never,
       fileStorage as never,
       { now: vi.fn() },
-    ).execute('type-1', pdfFile({ originalname: 'template.docx' }))).rejects.toMatchObject(
-      new DomainException('FILE_TYPE_NOT_ALLOWED', 'File type .docx is not allowed', 415),
+    ).execute('type-1', pdfFile({ originalname: 'template.docx' }), 'department-1')).rejects.toMatchObject(
+      new DomainException('FILE_TYPE_NOT_ALLOWED', 'File type .docx is not allowed'),
     );
     expect(fileStorage.save).not.toHaveBeenCalled();
   });
@@ -122,8 +123,23 @@ describe('UploadTemplateUseCase', () => {
       repository as never,
       fileStorage as never,
       { now: () => new Date('2026-11-12T10:30:00.000Z') },
-    ).execute('type-1', pdfFile())).rejects.toBe(updateError);
+    ).execute('type-1', pdfFile(), 'department-1')).rejects.toBe(updateError);
     expect(fileStorage.save).toHaveBeenCalledOnce();
     expect(repository.update).toHaveBeenCalledOnce();
+  });
+
+  it('rejects cross-department template upload before validating file or touching storage', async () => {
+    const repository = { findById: vi.fn().mockResolvedValue(existingDocumentType()), update: vi.fn() };
+    const fileStorage = { save: vi.fn() };
+
+    await expect(new UploadTemplateUseCase(
+      repository as never,
+      fileStorage as never,
+      { now: vi.fn() },
+    ).execute('type-1', pdfFile(), 'department-2')).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    expect(fileStorage.save).not.toHaveBeenCalled();
+    expect(repository.update).not.toHaveBeenCalled();
   });
 });

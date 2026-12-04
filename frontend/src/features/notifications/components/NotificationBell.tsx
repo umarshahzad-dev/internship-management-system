@@ -23,7 +23,9 @@ export function NotificationBell() {
     queryKey: ['notifications', user?.id],
     queryFn: fetchNotifications,
     enabled: Boolean(user),
-    refetchInterval: 30_000,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
   })
 
   const markReadMutation = useMutation({

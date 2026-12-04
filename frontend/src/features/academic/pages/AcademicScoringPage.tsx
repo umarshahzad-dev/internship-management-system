@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { Button, ErrorState, Input, LoadingState, PageHeader, Panel } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { useEmployerEvaluation, useInternship } from '../../internships'
 import { fetchInternshipGrade } from '../api/scoring'
 import { useAcademicScoringActions } from '../hooks/useAcademicScoringActions'

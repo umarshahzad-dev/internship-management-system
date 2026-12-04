@@ -26,7 +26,6 @@ describe('GenerateAdminReportUseCase', () => {
 
     await expect(useCase.execute('ACADEMIC')).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      statusCode: 403,
       message: 'Only administrators can generate reports',
     });
     expect(reports.getAdminReportData).not.toHaveBeenCalled();

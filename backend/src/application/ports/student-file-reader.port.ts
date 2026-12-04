@@ -2,8 +2,6 @@ import { EvaluationMethod } from '../../domain/enums/evaluation-method.enum';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { SgkStatus } from '../../domain/enums/sgk-status.enum';
 
-export const STUDENT_FILE_READER = Symbol('STUDENT_FILE_READER');
-
 export interface StudentFileStudent {
   id: string;
   firstName: string;
@@ -61,8 +59,10 @@ export interface StudentFileInternshipDetails {
   finalGrade: StudentFileFinalGrade | null;
 }
 
-export interface StudentFileReaderPort {
-  findStudent(studentId: string): Promise<StudentFileStudent | null>;
-  findInternships(studentId: string): Promise<StudentFileInternship[]>;
-  findInternshipDetails(internshipId: string): Promise<StudentFileInternshipDetails>;
+export abstract class IStudentFileReader {
+  abstract findStudent(studentId: string): Promise<StudentFileStudent | null>;
+  abstract findInternships(studentId: string): Promise<StudentFileInternship[]>;
+  abstract findInternshipDetails(internshipId: string): Promise<StudentFileInternshipDetails>;
 }
+
+export type StudentFileReaderPort = IStudentFileReader;

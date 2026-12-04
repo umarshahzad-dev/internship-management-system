@@ -6,4 +6,6 @@ export abstract class IDailyLogRepository {
   abstract create(log: DailyLog): Promise<DailyLog>;
   abstract update(log: DailyLog): Promise<DailyLog>;
   abstract delete(id: string): Promise<void>;
+  isInLogbookRevision?(internshipId: string): Promise<boolean>;
+  isRevisionFlagged?(logId: string): Promise<boolean>;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Internship } from '../../../domain/entities/internship.entity';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
+import { IUnitOfWork, IUnitOfWorkContext } from '../../ports/unit-of-work.port';
 import { RequestRevisionInternshipUseCase } from './request-revision-internship.use-case';
 
 const now = new Date('2026-08-01T10:00:00.000Z');
@@ -36,74 +37,97 @@ function createInternship(status: InternshipStatus) {
 }
 
 function createUseCase(internship: Internship) {
-  const internshipRepository = {
-    findById: vi.fn().mockResolvedValue(internship),
-    update: vi.fn(),
+  const uowContext = {
+    internships: {
+      findByIdForUpdate: vi.fn().mockResolvedValue(internship),
+      update: vi.fn(),
+    },
+    statusHistory: { create: vi.fn() },
+    users: {
+      findContactById: vi.fn().mockResolvedValue({
+        id: 'student-1',
+        email: 'student@example.test',
+        firstName: 'Student',
+        lastName: 'One',
+      }),
+    },
+    outbox: { enqueue: vi.fn().mockResolvedValue(undefined) },
   };
-  const historyRepository = { create: vi.fn() };
+  const unitOfWork: IUnitOfWork = {
+    runInTransaction: vi.fn(async (work) => work(uowContext as unknown as IUnitOfWorkContext)),
+  };
   const dateProvider = { now: vi.fn().mockReturnValue(now) };
-  const useCase = new RequestRevisionInternshipUseCase(
-    internshipRepository as never,
-    historyRepository as never,
-    dateProvider as never,
-  );
+  const useCase = new RequestRevisionInternshipUseCase(unitOfWork, dateProvider as never);
 
-  return { useCase, internshipRepository, historyRepository, dateProvider };
+  return { useCase, uowContext, dateProvider };
 }
 
 describe('RequestRevisionInternshipUseCase', () => {
-  it.each([
-    InternshipStatus.APPLIED,
-    InternshipStatus.PENDING_COMMISSION,
-  ])('moves %s applications to REVISION and records the request', async (status) => {
-    const internship = createInternship(status);
-    const { useCase, internshipRepository, historyRepository } = createUseCase(internship);
+  it('moves PENDING_COMMISSION applications to REVISION_REQUESTED, records academicNote/history, and enqueues escaped notification', async () => {
+    const internship = createInternship(InternshipStatus.PENDING_COMMISSION);
+    const { useCase, uowContext } = createUseCase(internship);
 
     await useCase.execute({
       internshipId: internship.id,
       academicId: 'academic-1',
-      reason: 'Please clarify the daily activities.',
+      academicDepartmentId: 'department-1',
+      reason: 'Please clarify <b>the daily activities</b>.',
     });
 
-    expect(internshipRepository.update).toHaveBeenCalledWith(expect.objectContaining({
+    expect(uowContext.internships.update).toHaveBeenCalledWith(expect.objectContaining({
       id: internship.id,
-      status: InternshipStatus.REVISION,
+      status: InternshipStatus.REVISION_REQUESTED,
       locked: false,
-      employerApprovalIp: '192.0.2.10',
-      employerApprovalTimestamp: now,
-      commissionApprovalUserId: 'academic-previous',
-      commissionApprovalTimestamp: now,
-      employerLogsApprovedAt: now,
-      academicFinalizedAt: null,
-      academicFinalizedBy: null,
-      isRemote: false,
-      scope: null,
-      scopeOtherNote: null,
-      supervisor: null,
-      academicNote: null,
+      approvedAt: null,
+      approvedBy: null,
+      academicNote: 'Please clarify <b>the daily activities</b>.',
     }));
-    expect(historyRepository.create).toHaveBeenCalledWith(expect.objectContaining({
+    expect(uowContext.statusHistory.create).toHaveBeenCalledWith(expect.objectContaining({
       internshipId: internship.id,
-      fromStatus: status,
-      toStatus: InternshipStatus.REVISION,
-      reason: 'Please clarify the daily activities.',
+      fromStatus: InternshipStatus.PENDING_COMMISSION,
+      toStatus: InternshipStatus.REVISION_REQUESTED,
+      reason: 'Please clarify <b>the daily activities</b>.',
       changedBy: 'academic-1',
       changedAt: now,
     }));
+    expect(uowContext.outbox.enqueue).toHaveBeenCalledWith(expect.objectContaining({
+      recipientEmail: 'student@example.test',
+      body: expect.stringContaining('&lt;b&gt;the daily activities&lt;/b&gt;'),
+    }));
   });
 
-  it('rejects a state outside the existing revision sources before persistence', async () => {
-    const internship = createInternship(InternshipStatus.ONGOING);
-    const { useCase, internshipRepository, historyRepository, dateProvider } = createUseCase(internship);
+  it.each([InternshipStatus.ONGOING, InternshipStatus.APPLIED])(
+    'rejects %s outside canonical PENDING_COMMISSION before persistence',
+    async (status) => {
+      const internship = createInternship(status);
+      const { useCase, uowContext, dateProvider } = createUseCase(internship);
+
+      await expect(useCase.execute({
+        internshipId: internship.id,
+        academicId: 'academic-1',
+        academicDepartmentId: 'department-1',
+        reason: 'Please clarify the daily activities.',
+      })).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
+
+      expect(dateProvider.now).not.toHaveBeenCalled();
+      expect(uowContext.internships.update).not.toHaveBeenCalled();
+      expect(uowContext.statusHistory.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects cross-department academic revision request before mutating state', async () => {
+    const internship = createInternship(InternshipStatus.PENDING_COMMISSION);
+    const { useCase, uowContext, dateProvider } = createUseCase(internship);
 
     await expect(useCase.execute({
       internshipId: internship.id,
-      academicId: 'academic-1',
-      reason: 'Please clarify the daily activities.',
-    })).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION', statusCode: 409 });
+      academicId: 'academic-2',
+      academicDepartmentId: 'department-2',
+      reason: 'Cross-department attempt',
+    })).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
     expect(dateProvider.now).not.toHaveBeenCalled();
-    expect(internshipRepository.update).not.toHaveBeenCalled();
-    expect(historyRepository.create).not.toHaveBeenCalled();
+    expect(uowContext.internships.update).not.toHaveBeenCalled();
+    expect(uowContext.statusHistory.create).not.toHaveBeenCalled();
   });
 });

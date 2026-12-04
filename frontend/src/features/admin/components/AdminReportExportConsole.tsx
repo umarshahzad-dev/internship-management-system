@@ -200,10 +200,13 @@ export function AdminReportExportConsole({
             <option value="PENDING_COMMISSION">Komisyon Onayı Bekliyor</option>
             <option value="APPROVED_PENDING_SGK">SGK Bekliyor</option>
             <option value="ONGOING">Devam Ediyor</option>
+            <option value="PENDING_EVALUATION">İşveren Değerlendirmesi Bekliyor</option>
             <option value="EVALUATION">Değerlendirme</option>
+            <option value="GRADED">Notlandırıldı</option>
             <option value="COMPLETED">Tamamlandı</option>
             <option value="REVISION_REQUESTED">Revizyon İstendi</option>
             <option value="REJECTED">Reddedildi</option>
+            <option value="WITHDRAWN">Geri Çekildi</option>
           </select>
         </div>
 

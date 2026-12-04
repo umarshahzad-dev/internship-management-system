@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Camera, Loader2, User } from 'lucide-react'
 import { normalizeApiError } from '../../../lib/api'
 import { useToast } from '../../../components/ui'
@@ -24,8 +24,15 @@ export const ProfilePhotoUpload: React.FC<ProfilePhotoUploadProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [photoVersion, setPhotoVersion] = useState<number>(() => Date.now())
   const { addToast } = useToast()
   const queryClient = useQueryClient()
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
+    }
+  }, [previewUrl])
 
   const sizeClasses = {
     sm: 'w-16 h-16 text-lg',
@@ -73,9 +80,10 @@ export const ProfilePhotoUpload: React.FC<ProfilePhotoUploadProps> = ({
         title: 'Başarılı',
         message: 'Profil fotoğrafınız başarıyla güncellendi.',
       })
+      setPhotoVersion(Date.now())
       await queryClient.invalidateQueries({ queryKey: queryKeys.auth.me })
-      await queryClient.invalidateQueries({ queryKey: ['student-profile'] })
-      await queryClient.invalidateQueries({ queryKey: ['academic-profile'] })
+      await queryClient.invalidateQueries({ queryKey: ['student', 'profile'] })
+      await queryClient.invalidateQueries({ queryKey: ['academic', 'profile'] })
       if (onUploadSuccess && res.data?.profilePhotoPath) {
         onUploadSuccess(res.data.profilePhotoPath)
       }
@@ -94,7 +102,7 @@ export const ProfilePhotoUpload: React.FC<ProfilePhotoUploadProps> = ({
   }
 
   // If we have a local preview or a server-provided photo
-  const photoSrc = previewUrl || (currentPhotoPath ? getCurrentUserPhotoUrl(Date.now()) : null)
+  const photoSrc = previewUrl || (currentPhotoPath ? getCurrentUserPhotoUrl(photoVersion) : null)
 
   return (
     <div className={`relative inline-block ${className}`}>

@@ -29,6 +29,15 @@ export class InternshipQueryController {
         ? req.user!.departmentId
         : getInternshipDepartmentId(req);
 
+    if (this.listInternshipsUseCase.executePaginated) {
+      return this.listInternshipsUseCase.executePaginated({
+        role,
+        userId,
+        departmentId,
+        page,
+        pageSize,
+      });
+    }
     return paginate(await this.listInternshipsUseCase.execute({ role, userId, departmentId }), page, pageSize);
   }
 

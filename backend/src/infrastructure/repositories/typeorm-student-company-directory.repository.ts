@@ -38,7 +38,7 @@ export class TypeOrmStudentCompanyDirectoryRepository implements IStudentCompany
       builder.andWhere('c.isVerified = :verified', { verified: query.isVerified });
     }
 
-    builder.orderBy('c.isVerified', 'DESC').addOrderBy('c.name', 'ASC');
+    builder.orderBy('c.isVerified', 'DESC').addOrderBy('c.name', 'ASC').addOrderBy('c.id', 'ASC');
     builder.skip(query.skip).take(query.take);
 
     const [items, total] = await builder.getManyAndCount();

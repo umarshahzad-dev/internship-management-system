@@ -29,7 +29,7 @@ describe('VerifyZorunluStajBelgesiUseCase', () => {
     await expect(context.useCase.execute('student-1')).resolves.toEqual({
       studentId: 'student-1',
       studentName: 'A*** N** Y*****',
-      studentNumber: '20260001',
+      studentNumber: '2026**01',
       department: 'Bilgisayar Mühendisliği',
       departmentId: 'department-1',
       university: 'Konya Teknik Üniversitesi',
@@ -60,7 +60,7 @@ describe('VerifyZorunluStajBelgesiUseCase', () => {
     const context = createUseCase(found as never);
 
     await expect(context.useCase.execute('student-1'))
-      .rejects.toMatchObject(new DomainException('NOT_FOUND', message, 404));
+      .rejects.toMatchObject(new DomainException('NOT_FOUND', message));
     expect(context.departments.findById).not.toHaveBeenCalled();
   });
 });

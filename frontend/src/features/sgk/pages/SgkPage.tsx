@@ -13,24 +13,34 @@ import {
   Table,
 } from '../../../components/ui'
 import { queryKeys } from '../../../lib/query-keys'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { useTableUrlState } from '../../shared'
-import { fetchSgkRows } from '../api/sgk'
+import { fetchSgkPage } from '../api/sgk'
 import { getSgkStatusOptions, resolveSgkRowStatus } from '../model/status'
 import { useSgkActions } from '../hooks/useSgkActions'
 
 export function SgkPage() {
-  const query = useQuery({ queryKey: queryKeys.sgk.all, queryFn: fetchSgkRows })
+  const table = useTableUrlState()
+  const query = useQuery({
+    queryKey: [
+      ...queryKeys.sgk.all,
+      {
+        page: table.page,
+        pageSize: table.pageSize,
+        search: table.search.trim() || undefined,
+      },
+    ],
+    queryFn: () =>
+      fetchSgkPage({
+        page: table.page,
+        pageSize: table.pageSize,
+        search: table.search.trim() || undefined,
+      }),
+  })
   const actions = useSgkActions(query.refetch)
 
-  const table = useTableUrlState()
-  const rows = (query.data ?? []).filter((row) =>
-    Object.values(row).some((value) =>
-      String(value ?? '').toLowerCase().includes(table.search.toLowerCase()),
-    ),
-  )
-  const totalPages = Math.max(1, Math.ceil(rows.length / table.pageSize))
-  const pageRows = rows.slice((table.page - 1) * table.pageSize, table.page * table.pageSize)
+  const pageRows = query.data?.items ?? []
+  const totalPages = Math.max(1, Math.ceil((query.data?.total ?? 0) / table.pageSize))
 
   const columns = [
     {
@@ -127,7 +137,7 @@ export function SgkPage() {
               message="Kayıtlar yüklenirken bir sorun oluştu."
               onRetry={() => void query.refetch()}
             />
-          ) : rows.length === 0 ? (
+          ) : pageRows.length === 0 ? (
             <EmptyState
               title={table.search ? 'Sonuç bulunamadı' : 'SGK kaydı bulunamadı'}
               message={

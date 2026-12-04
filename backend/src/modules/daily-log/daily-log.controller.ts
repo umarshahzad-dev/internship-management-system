@@ -88,9 +88,15 @@ export class DailyLogController {
   @UseGuards(RolesGuard)
   async downloadAttachment(
     @Param('id', new ParseUUIDPipe()) logId: string,
+    @Req() req: AuthenticatedRequest,
     @Res() res: Response,
   ) {
-    const attachment = await this.downloadDailyLogAttachmentUseCase.execute(logId);
+    const attachment = await this.downloadDailyLogAttachmentUseCase.execute({
+      logId,
+      currentUserId: req.user!.id,
+      currentUserRole: req.user!.role,
+      currentUserDepartmentId: req.user!.departmentId,
+    });
     res.set(buildDailyLogAttachmentHeaders(
       attachment.storageKey,
       attachment.logDate,

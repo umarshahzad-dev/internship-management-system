@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { normalizeApiError } from '../../../lib/api'
 import { fetchPublicInternshipVerification } from '../api/verification'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { LoadingState, ErrorState } from '../../../components/ui'
 import ktunLogo from '../../../assets/ktun-icon.png'
 

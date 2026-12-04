@@ -2,11 +2,10 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Download } from 'lucide-react'
 import { Button, DataToolbar, DocumentPreviewModal, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Select } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { AdministrativeSgkQueueTable, type SgkQueueItem } from '../components/AdministrativeSgkQueueTable'
 import { SgkProcessingModal } from '../components/SgkProcessingModal'
-import { matchesAdministrativeSgkSearch } from '../model/administrative-sgk-search'
-import { useAdministrativeSgkQueue, useAdministrativeSgkQueueActions } from '../hooks'
+import { useAdministrativeSgkQueueActions, useAdministrativeSgkQueuePage } from '../hooks'
 
 const statusOptions = [
   { value: '', label: 'Tümü' },
@@ -19,7 +18,7 @@ export function AdministrativeSgkQueuePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [search, setSearch] = useState(() => searchParams.get('q') || '')
   const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || 'PENDING')
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useState(() => Math.max(1, Number(searchParams.get('page')) || 1))
   const pageSize = 15
   const [previewRow, setPreviewRow] = useState<SgkQueueItem | null>(null)
   const {
@@ -33,19 +32,15 @@ export function AdministrativeSgkQueuePage() {
     refreshQueue,
   } = useAdministrativeSgkQueueActions()
 
-  const query = useAdministrativeSgkQueue<SgkQueueItem>()
-
-  const allRows = query.data ?? []
-
-  // Filter by search (studentName or studentNumber) and status
-  const filteredRows = allRows.filter((row) => {
-    const matchesSearch = matchesAdministrativeSgkSearch(row, search)
-    const matchesStatus = !statusFilter || row.status === statusFilter
-    return matchesSearch && matchesStatus
+  const query = useAdministrativeSgkQueuePage<SgkQueueItem>({
+    page,
+    pageSize,
+    search: search.trim() || undefined,
+    status: statusFilter || undefined,
   })
 
-  const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize))
-  const paginatedRows = filteredRows.slice((page - 1) * pageSize, page * pageSize)
+  const rows = query.data?.items ?? []
+  const totalPages = Math.max(1, Math.ceil((query.data?.total ?? 0) / pageSize))
 
   return (
     <>
@@ -59,7 +54,7 @@ export function AdministrativeSgkQueuePage() {
           <Button
             variant="secondary"
             loading={downloading}
-            disabled={downloading || filteredRows.length === 0}
+            disabled={downloading || rows.length === 0}
             onClick={() => void downloadExcel()}
           >
             <Download className="h-4 w-4" aria-hidden="true" />
@@ -109,7 +104,7 @@ export function AdministrativeSgkQueuePage() {
             message="SGK kuyruğu yüklenirken bir sorun oluştu."
             onRetry={() => void query.refetch()}
           />
-        ) : filteredRows.length === 0 ? (
+        ) : rows.length === 0 ? (
           <EmptyState
             title="Kayıt bulunamadı"
             message={search || statusFilter ? 'Arama ölçütlerinize uygun SGK kaydı bulunamadı.' : 'Henüz işlem görecek SGK kaydı yok.'}
@@ -118,7 +113,7 @@ export function AdministrativeSgkQueuePage() {
           <>
             <div className="mt-4 overflow-x-auto">
               <AdministrativeSgkQueueTable
-                rows={paginatedRows}
+                rows={rows}
                 onComplete={openCompletionModal}
                 onPreview={setPreviewRow}
                 onDownloadDocument={(row) =>
@@ -130,7 +125,12 @@ export function AdministrativeSgkQueuePage() {
               className="mt-4 justify-end"
               page={page}
               totalPages={totalPages}
-              onPageChange={setPage}
+              onPageChange={(nextPage) => {
+                setPage(nextPage)
+                const next = new URLSearchParams(searchParams)
+                next.set('page', String(nextPage))
+                setSearchParams(next)
+              }}
             />
           </>
         )}

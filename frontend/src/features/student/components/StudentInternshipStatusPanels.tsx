@@ -26,14 +26,42 @@ export function StudentInternshipStatusPanels({
 }: StudentInternshipStatusPanelsProps) {
   const isPendingCommission = internship.status === 'PENDING_COMMISSION'
   const isRevision = internship.status === 'REVISION_REQUESTED'
+  const isApprovedPendingSgk = internship.status === 'APPROVED_PENDING_SGK'
   const isOngoing = internship.status === 'ONGOING'
-  const isPendingEvaluation =
-    internship.status === 'PENDING_EVALUATION' || internship.status === 'EVALUATION'
+  const isLogbookRevision = isOngoing && Boolean(internship.isLogbookRevision)
+  const isPendingEvaluation = internship.status === 'PENDING_EVALUATION'
+  const isEvaluation = internship.status === 'EVALUATION'
+  const isInEvaluation = isPendingEvaluation || isEvaluation
   const isCompleted = internship.status === 'COMPLETED'
+  const isWithdrawn = internship.status === 'WITHDRAWN'
   const isRejected = internship.status === 'REJECTED'
 
   return (
     <>
+      {isApprovedPendingSgk && (
+        <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200 shadow-sm space-y-2">
+          <h3 className="text-sm font-bold text-amber-950">
+            {internship.sgkStatus === 'ACTIVE'
+              ? 'SGK Girişiniz Tamamlandı — Başlangıç Tarihi Bekleniyor'
+              : 'Komisyon Onayladı — SGK İşlemi Bekleniyor'}
+          </h3>
+          <p className="text-xs text-amber-800">
+            {internship.sgkStatus === 'ACTIVE'
+              ? 'SGK kaydınız aktiftir. Stajınız başlangıç tarihinde otomatik olarak aktif (ONGOING) aşamasına geçecektir.'
+              : 'Komisyon onayınız tamamlanmıştır. İdari birim SGK giriş işlemlerini tamamladıktan sonra staj başlangıç tarihinde günlüğünüz açılacaktır.'}
+          </p>
+        </div>
+      )}
+
+      {isWithdrawn && (
+        <div className="p-5 rounded-2xl bg-gray-50 border border-gray-200 shadow-sm">
+          <h3 className="text-sm font-bold text-gray-800">Başvuru Geri Çekildi</h3>
+          <p className="text-xs text-gray-600 mt-0.5">
+            Bu staj başvurusu geri çekilmiştir. İsterseniz yeni bir başvuru oluşturabilirsiniz.
+          </p>
+        </div>
+      )}
+
       {isPendingCommission && (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-2xl bg-white border border-gray-200 shadow-sm">
           <div>
@@ -86,11 +114,33 @@ export function StudentInternshipStatusPanels({
         </div>
       )}
 
-      {(isOngoing || isPendingEvaluation || isCompleted) && (
+      {(isOngoing || isInEvaluation || isCompleted) && (
         <div className="space-y-4">
+          {isLogbookRevision && (
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 shadow-sm space-y-2">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="text-sm font-bold text-amber-950">
+                    Staj Defteri İçin Düzeltme İstendi
+                  </h4>
+                  <p className="text-xs text-amber-800 mt-0.5">
+                    Yalnızca revizyon için işaretlenen günlük kayıtlarınızı güncelleyip defteri tekrar gönderebilirsiniz.
+                  </p>
+                </div>
+              </div>
+              {(internship.logbookRevisionReason || internship.academicNote) && (
+                <div className="p-3 rounded-xl bg-white border border-amber-200 text-xs text-amber-900">
+                  <span className="font-bold">Düzeltme Gerekçesi:</span>{' '}
+                  {internship.logbookRevisionReason || internship.academicNote}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-navy">Staj Günlüğü & Defteri</h2>
-            {isPendingEvaluation && (
+            {isInEvaluation && (
               <span className="text-xs font-semibold text-amber-800 px-3 py-1 rounded-full bg-amber-100">
                 Defter Kilitli — İşveren Değerlendirmesi Bekleniyor
               </span>
@@ -100,12 +150,13 @@ export function StudentInternshipStatusPanels({
           <MasterDetailLogbook
             internshipId={internship.id}
             status={internship.status}
+            isLogbookRevision={isLogbookRevision}
             onSubmitted={onLogbookSubmitted}
           />
         </div>
       )}
 
-      {isPendingEvaluation && (
+      {isInEvaluation && (
         <div className="p-6 rounded-2xl bg-white border border-gray-200 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
             <div>
@@ -150,18 +201,20 @@ export function StudentInternshipStatusPanels({
               )}
             </div>
 
-            <button
-              type="button"
-              id="resend-employer-link-btn"
-              disabled={isResendingEmployerLink}
-              onClick={onResendEmployerLink}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-navy/30 bg-white text-navy font-bold text-xs hover:bg-navy/5 transition shadow-sm shrink-0"
-            >
-              <RotateCw
-                className={`h-3.5 w-3.5 ${isResendingEmployerLink ? 'animate-spin' : ''}`}
-              />
-              Değerlendirme Linkini Yeniden Gönder
-            </button>
+            {isPendingEvaluation && (
+              <button
+                type="button"
+                id="resend-employer-link-btn"
+                disabled={isResendingEmployerLink}
+                onClick={onResendEmployerLink}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-navy/30 bg-white text-navy font-bold text-xs hover:bg-navy/5 transition shadow-sm shrink-0"
+              >
+                <RotateCw
+                  className={`h-3.5 w-3.5 ${isResendingEmployerLink ? 'animate-spin' : ''}`}
+                />
+                Değerlendirme Linkini Yeniden Gönder
+              </button>
+            )}
           </div>
         </div>
       )}

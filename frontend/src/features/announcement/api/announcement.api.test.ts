@@ -16,7 +16,7 @@ describe('administrative announcement API', () => {
     expect(get).toHaveBeenCalledWith('/announcements/admin')
   })
 
-  it('loads and normalizes existing announcement response fields', async () => {
+  it('loads and normalizes plain announcement DTO fields cleanly', async () => {
     const items = [
       {
         id: 'announcement-1',
@@ -27,11 +27,10 @@ describe('administrative announcement API', () => {
         isActive: false,
       },
       {
-        _id: 'announcement-2',
-        _title: 'Legacy title',
-        _content: 'Legacy content',
-        _departmentId: null,
-        _createdAt: '2025-01-01',
+        id: 'announcement-2',
+        title: 'University notice',
+        content: 'General body',
+        createdAt: '2025-01-01',
       },
     ]
     const get = vi.spyOn(api, 'get').mockResolvedValue({ data: { items } } as never)
@@ -47,8 +46,8 @@ describe('administrative announcement API', () => {
       },
       {
         id: 'announcement-2',
-        title: 'Legacy title',
-        content: 'Legacy content',
+        title: 'University notice',
+        content: 'General body',
         departmentId: null,
         createdAt: '2025-01-01',
         isActive: true,

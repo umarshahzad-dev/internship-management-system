@@ -3,17 +3,18 @@ import { DomainException } from '../../../common/exceptions/domain.exception';
 import { SgkTracking } from '../../../domain/entities/sgk-tracking.entity';
 import { SgkStatus } from '../../../domain/enums/sgk-status.enum';
 import { UploadSgkDocumentUseCase } from './upload-sgk-document.use-case';
+import { UploadedFileInput } from '../../types/uploaded-file.input';
 
 const makeTracking = (status = SgkStatus.PENDING) => new SgkTracking(
   'sgk-1', 'internship-1', status, 'documents/old.pdf',
   new Date('2026-01-01T00:00:00.000Z'), new Date('2026-01-02T00:00:00.000Z'),
 );
 
-const makeFile = (overrides: Partial<Express.Multer.File> = {}) => ({
+const makeFile = (overrides: Partial<UploadedFileInput> = {}) => ({
   fieldname: 'file', originalname: 'document.PDF', encoding: '7bit',
-  mimetype: 'application/pdf', buffer: Buffer.from('pdf-data'), size: 8,
+  mimetype: 'application/pdf', buffer: Buffer.from('%PDF-1.4\npdf-data'), size: 17,
   ...overrides,
-}) as Express.Multer.File;
+}) as UploadedFileInput;
 
 const setup = (options: {
   tracking?: SgkTracking | null;
@@ -81,7 +82,7 @@ describe('UploadSgkDocumentUseCase', () => {
       documentPath: 'stored/sgk-documents/new.pdf',
     });
     expect(fixture.fileStorage.save).toHaveBeenCalledWith(
-      Buffer.from('pdf-data'),
+      Buffer.from('%PDF-1.4\npdf-data'),
       'sgk-documents',
       expect.stringMatching(/^[0-9a-f-]{36}\.pdf$/i),
     );
@@ -99,14 +100,14 @@ describe('UploadSgkDocumentUseCase', () => {
   it('preserves tracking and internship not-found behavior without file writes', async () => {
     const missingTracking = setup({ tracking: null });
     await expect(missingTracking.useCase.execute(input())).rejects.toMatchObject(
-      new DomainException('NOT_FOUND', 'SGK tracking not found', 404),
+      new DomainException('NOT_FOUND', 'SGK tracking not found'),
     );
     expect(missingTracking.internshipRepository.findById).not.toHaveBeenCalled();
     expect(missingTracking.fileStorage.save).not.toHaveBeenCalled();
 
     const missingInternship = setup({ internship: null });
     await expect(missingInternship.useCase.execute(input())).rejects.toMatchObject(
-      new DomainException('NOT_FOUND', 'Internship not found', 404),
+      new DomainException('NOT_FOUND', 'Internship not found'),
     );
     expect(missingInternship.fileStorage.save).not.toHaveBeenCalled();
   });
@@ -115,7 +116,7 @@ describe('UploadSgkDocumentUseCase', () => {
     const fixture = setup({ internship: { id: 'internship-1', departmentId: 'department-2' } });
 
     await expect(fixture.useCase.execute(input())).rejects.toMatchObject(new DomainException(
-      'FORBIDDEN', 'User cannot manage SGK for other departments', 403,
+      'FORBIDDEN', 'User cannot manage SGK for other departments',
     ));
     expect(fixture.fileStorage.save).not.toHaveBeenCalled();
     expect(fixture.sgkRepository.update).not.toHaveBeenCalled();
@@ -124,28 +125,31 @@ describe('UploadSgkDocumentUseCase', () => {
   it('preserves PDF MIME and extension validation and their error statuses', async () => {
     const invalidMime = setup();
     await expect(invalidMime.useCase.execute(input(makeFile({ mimetype: 'image/jpeg' }))))
-      .rejects.toMatchObject(new DomainException('FILE_TYPE_NOT_ALLOWED', 'Unsupported file type', 400));
+      .rejects.toMatchObject(new DomainException('FILE_TYPE_NOT_ALLOWED', 'Unsupported file type'));
     expect(invalidMime.fileStorage.save).not.toHaveBeenCalled();
 
     const invalidExtension = setup();
     await expect(invalidExtension.useCase.execute(input(makeFile({ originalname: 'document.docx' }))))
       .rejects.toMatchObject(new DomainException(
-        'FILE_TYPE_NOT_ALLOWED', 'File type .docx is not allowed', 415,
+        'FILE_TYPE_NOT_ALLOWED', 'File type .docx is not allowed',
       ));
     expect(invalidExtension.fileStorage.save).not.toHaveBeenCalled();
   });
 
-  it('preserves the current PDF-MIME rule accepting jpg filenames', async () => {
-    const fixture = setup();
-    const file = makeFile({ originalname: 'document.jpg', mimetype: 'application/pdf' });
-
-    await fixture.useCase.execute(input(file));
-
-    expect(fixture.fileStorage.save).toHaveBeenCalledWith(
-      file.buffer,
-      'sgk-documents',
-      expect.stringMatching(/^[0-9a-f-]{36}\.jpg$/i),
+  it('rejects non-PDF extensions and spoofed magic bytes before touching storage', async () => {
+    const jpgExt = setup();
+    const jpgFile = makeFile({ originalname: 'document.jpg', mimetype: 'application/pdf' });
+    await expect(jpgExt.useCase.execute(input(jpgFile))).rejects.toMatchObject(
+      new DomainException('FILE_TYPE_NOT_ALLOWED', 'File type .jpg is not allowed'),
     );
+    expect(jpgExt.fileStorage.save).not.toHaveBeenCalled();
+
+    const spoofed = setup();
+    const fakePdf = makeFile({ buffer: Buffer.from('<html>evil</html>') });
+    await expect(spoofed.useCase.execute(input(fakePdf))).rejects.toMatchObject({
+      code: 'FILE_TYPE_NOT_ALLOWED',
+    });
+    expect(spoofed.fileStorage.save).not.toHaveBeenCalled();
   });
 
   it('preserves the current lack of a source-status gate', async () => {

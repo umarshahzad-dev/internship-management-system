@@ -1,7 +1,11 @@
-import { downloadStudentResource, getStudentResourceDownloadFallbackUrl } from '../api'
+import { useToast } from '../../../components/ui'
+import { normalizeApiError } from '../../../lib/api'
+import { downloadStudentResource } from '../api'
 import type { StudentResource } from '../types'
 
 export function useStudentResourceDownload() {
+  const { addToast } = useToast()
+
   const handleDownload = async (resource: StudentResource) => {
     try {
       const data = await downloadStudentResource(resource.id)
@@ -13,8 +17,12 @@ export function useStudentResourceDownload() {
       link.click()
       link.remove()
       window.URL.revokeObjectURL(url)
-    } catch {
-      window.open(getStudentResourceDownloadFallbackUrl(resource.id), '_blank')
+    } catch (err: unknown) {
+      addToast({
+        variant: 'error',
+        title: 'Kaynak indirilemedi',
+        message: normalizeApiError(err).message,
+      })
     }
   }
 

@@ -1,18 +1,30 @@
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { UserRole } from '../../../domain/value-objects/role.vo';
-import { StudentFileReaderPort } from '../../ports/student-file-reader.port';
+import { IStudentFileReader } from '../../ports/student-file-reader.port';
 
 export class GetStudentFileUseCase {
-  constructor(private readonly studentFileReader: StudentFileReaderPort) {}
+  constructor(private readonly studentFileReader: IStudentFileReader) {}
 
-  async execute(studentId: string, role: UserRole, callerDepartmentId: string | null) {
+  async execute(
+    studentId: string,
+    role: UserRole,
+    callerDepartmentId: string | null,
+    callerUserId?: string,
+  ) {
     const student = await this.studentFileReader.findStudent(studentId);
-    if (!student) throw new DomainException('NOT_FOUND', 'Öğrenci bulunamadı', 404);
-    if (role === UserRole.ADMINISTRATIVE && (!callerDepartmentId || callerDepartmentId !== student.departmentId)) {
-      throw new DomainException('FORBIDDEN', 'Bu öğrencinin dosyasına erişim izniniz yok', 403);
-    }
-    if (role === UserRole.ACADEMIC && (!callerDepartmentId || callerDepartmentId !== student.departmentId)) {
-      throw new DomainException('FORBIDDEN', 'Bu öğrencinin dosyasına erişim izniniz yok', 403);
+    if (!student) throw new DomainException('NOT_FOUND', 'Öğrenci bulunamadı');
+    if (role === UserRole.ADMIN) {
+      // System admins may inspect student files across departments.
+    } else if (role === UserRole.ADMINISTRATIVE || role === UserRole.ACADEMIC) {
+      if (!callerDepartmentId || callerDepartmentId !== student.departmentId) {
+        throw new DomainException('FORBIDDEN', 'Bu öğrencinin dosyasına erişim izniniz yok');
+      }
+    } else if (role === UserRole.STUDENT) {
+      if (!callerUserId || callerUserId !== studentId) {
+        throw new DomainException('FORBIDDEN', 'Bu öğrencinin dosyasına erişim izniniz yok');
+      }
+    } else {
+      throw new DomainException('FORBIDDEN', 'Bu öğrencinin dosyasına erişim izniniz yok');
     }
 
     const internships = await this.studentFileReader.findInternships(studentId);

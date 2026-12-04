@@ -23,7 +23,6 @@ export class CalculateWorkingDaysUseCase {
       throw new DomainException(
         'VALIDATION_ERROR',
         'End date cannot be before start date',
-        400,
       );
     }
 

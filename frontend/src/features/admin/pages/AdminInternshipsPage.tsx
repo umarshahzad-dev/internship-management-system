@@ -12,7 +12,7 @@ import {
   Select,
   Table,
 } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { useAdminInternshipList } from '../hooks'
 import { adminInternshipStatusLabels } from '../model/internship-status-labels'
 

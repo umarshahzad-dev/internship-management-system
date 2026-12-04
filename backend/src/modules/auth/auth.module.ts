@@ -25,8 +25,6 @@ import { UserSecurityStateRepository } from '../../infrastructure/repositories/u
 import { Argon2PasswordHasherService } from '../../infrastructure/services/argon2-password-hasher.service';
 import { CryptoTokenGeneratorService } from '../../infrastructure/services/crypto-token-generator.service';
 import { JwtServiceAdapter } from '../../infrastructure/services/jwt.service';
-import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
-import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service';
 
 // Entities
 import { UserEntity } from '../../infrastructure/database/entities/user.entity';
@@ -82,8 +80,6 @@ import { TypeOrmDepartmentNameReader } from '../../infrastructure/repositories/t
     { provide: IPasswordHasher, useClass: Argon2PasswordHasherService },
     { provide: ITokenGenerator, useClass: CryptoTokenGeneratorService },
     { provide: IJwtService, useClass: JwtServiceAdapter },
-    { provide: IDateProvider, useClass: SystemDateProvider },
-    { provide: IConfigProvider, useClass: EnvConfigProvider },
     { provide: IDepartmentNameReader, useClass: TypeOrmDepartmentNameReader },
     {
       provide: LoginUseCase,
@@ -219,9 +215,27 @@ import { TypeOrmDepartmentNameReader } from '../../infrastructure/repositories/t
     },
     {
       provide: ChangePasswordUseCase,
-      useFactory: (users: IUserRepository, passwordHasher: IPasswordHasher) =>
-        new ChangePasswordUseCase(users, passwordHasher),
-      inject: [IUserRepository, IPasswordHasher],
+      useFactory: (
+        users: IUserRepository,
+        passwordHasher: IPasswordHasher,
+        sessions: ISessionRepository,
+        refreshTokens: IRefreshTokenRepository,
+        dates: IDateProvider,
+      ) =>
+        new ChangePasswordUseCase(
+          users,
+          passwordHasher,
+          sessions,
+          refreshTokens,
+          dates,
+        ),
+      inject: [
+        IUserRepository,
+        IPasswordHasher,
+        ISessionRepository,
+        IRefreshTokenRepository,
+        IDateProvider,
+      ],
     },
     AuthGuard,
     CsrfGuard,
@@ -237,8 +251,6 @@ import { TypeOrmDepartmentNameReader } from '../../infrastructure/repositories/t
     IPasswordHasher,
     ITokenGenerator,
     IJwtService,
-    IDateProvider,
-    IConfigProvider,
   ],
 })
 export class AuthModule {}

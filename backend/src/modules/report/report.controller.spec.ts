@@ -6,7 +6,7 @@ import { ExcelJsReportWorkbookGenerator } from '../../infrastructure/services/ex
 import { UserRole } from '../../domain/value-objects/role.vo';
 
 describe('ReportController export', () => {
-  function createController(data: any) {
+  function createController(data: unknown) {
     const reportRepo = { getAdminReportData: vi.fn().mockResolvedValue(data) };
     const reportExportService = new ExportAdminReportUseCase(
       reportRepo as never,
@@ -74,76 +74,28 @@ describe('ReportController export', () => {
     }
   });
 
-  it('preserves the CSV-all fallback to a three-sheet XLSX download', async () => {
-    const currentDate = new Date().toISOString().slice(0, 10);
-    const { controller } = createController({
-        internships: [
-          {
-            studentName: 'Ada Lovelace',
-            studentNumber: 'S-1',
-            departmentName: 'Mathematics',
-            companyName: 'Analytical Engines',
-            startDate: '2026-03-01',
-            endDate: '2026-03-30',
-            status: 'COMPLETED',
-            academicGrade: 'A',
-          },
-        ],
-        users: [{ fullName: 'Grace Hopper', email: 'grace@example.test', role: 'STUDENT', departmentName: 'CS', isActive: true }],
-        companies: [{ name: 'Compiler Co', taxNumber: 'T1', sgkNumber: 'SGK1', industry: 'Software', city: 'Konya' }],
-      });
+  it('rejects type=all with format=csv instead of silently returning XLSX', async () => {
+    const { controller, reportRepo } = createController({
+      internships: [],
+      users: [],
+      companies: [],
+    });
     const response = { setHeader: vi.fn(), send: vi.fn(), end: vi.fn() };
 
-    await controller.exportReport(
-      { user: { role: UserRole.ADMIN } } as never,
-      response as never,
-      'all',
-      'csv',
-    );
+    await expect(
+      controller.exportReport(
+        { user: { role: UserRole.ADMIN } } as never,
+        response as never,
+        'all',
+        'csv',
+      ),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+    });
 
-    expect(response.setHeader).toHaveBeenNthCalledWith(
-      1,
-      'Content-Type',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    );
-    expect(response.setHeader).toHaveBeenNthCalledWith(
-      2,
-      'Content-Disposition',
-      `attachment; filename="KTUN_IMAS_Rapor_all_${currentDate}.xlsx"`,
-    );
-    const buffer = response.end.mock.calls[0][0] as Buffer;
-    expect(Buffer.isBuffer(buffer)).toBe(true);
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(buffer);
-    expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Stajlar', 'Kullanıcılar', 'Firmalar']);
-    expect(workbook.getWorksheet('Stajlar')!.getRow(2).values).toEqual([
-      undefined,
-      'Ada Lovelace',
-      'S-1',
-      'Mathematics',
-      'Analytical Engines',
-      '2026-03-01',
-      '2026-03-30',
-      'COMPLETED',
-      'A',
-    ]);
-    expect(workbook.getWorksheet('Kullanıcılar')!.getRow(2).values).toEqual([
-      undefined,
-      'Grace Hopper',
-      'grace@example.test',
-      'STUDENT',
-      'CS',
-      'Evet',
-    ]);
-    expect(workbook.getWorksheet('Firmalar')!.getRow(2).values).toEqual([
-      undefined,
-      'Compiler Co',
-      'T1',
-      'SGK1',
-      'Software',
-      'Konya',
-    ]);
+    expect(reportRepo.getAdminReportData).not.toHaveBeenCalled();
     expect(response.send).not.toHaveBeenCalled();
+    expect(response.end).not.toHaveBeenCalled();
   });
 
   it('preserves XLSX sheet selection, report filters, and unfiltered company rows', async () => {
@@ -253,30 +205,59 @@ describe('ReportController export', () => {
     }
   });
 
-  it('preserves an empty CSV body for an unsupported report type', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-05-06T12:00:00.000Z'));
-    try {
-      const { controller } = createController({ internships: [], users: [], companies: [] });
-      const response = { setHeader: vi.fn(), send: vi.fn(), end: vi.fn() };
+  it('rejects unsupported report types and unsupported export formats explicitly', async () => {
+    const { controller, reportRepo } = createController({ internships: [], users: [], companies: [] });
+    const response = { setHeader: vi.fn(), send: vi.fn(), end: vi.fn() };
 
-      await controller.exportReport(
+    await expect(
+      controller.exportReport(
         { user: { role: UserRole.ADMIN } } as never,
         response as never,
         'unsupported',
         'csv',
-      );
+      ),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
 
-      expect(response.setHeader).toHaveBeenNthCalledWith(1, 'Content-Type', 'text/csv; charset=utf-8');
-      expect(response.setHeader).toHaveBeenNthCalledWith(
-        2,
-        'Content-Disposition',
-        'attachment; filename="rapor_unsupported_2026-05-06.csv"',
-      );
-      expect(response.send).toHaveBeenCalledWith('');
-      expect(response.end).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
+    await expect(
+      controller.exportReport(
+        { user: { role: UserRole.ADMIN } } as never,
+        response as never,
+        'internships',
+        'pdf',
+      ),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+
+    expect(reportRepo.getAdminReportData).not.toHaveBeenCalled();
+    expect(response.send).not.toHaveBeenCalled();
+    expect(response.end).not.toHaveBeenCalled();
+  });
+
+  it('escapes formula injection payloads in exported CSV responses', async () => {
+    const { controller } = createController({
+      internships: [{
+        studentName: '=CMD()',
+        studentNumber: '+2+2',
+        departmentName: 'CS',
+        companyName: '-cmd',
+        startDate: '2026-03-01',
+        endDate: '2026-03-30',
+        status: 'COMPLETED',
+        academicGrade: '@SUM(A1)',
+      }],
+      users: [],
+      companies: [],
+    });
+    const response = { setHeader: vi.fn(), send: vi.fn(), end: vi.fn() };
+
+    await controller.exportReport(
+      { user: { role: UserRole.ADMIN } } as never,
+      response as never,
+      'internships',
+      'csv',
+    );
+
+    expect(response.send).toHaveBeenCalledWith(
+      '\uFEFFÖğrenci Adı,Öğrenci No,Bölüm,Firma Adı,Başlangıç,Bitiş,Durum,Akademik Not\n\'=CMD(),\'+2+2,CS,\'-cmd,2026-03-01,2026-03-30,COMPLETED,\'@SUM(A1)',
+    );
   });
 });

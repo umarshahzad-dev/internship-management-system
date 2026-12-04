@@ -4,6 +4,7 @@ import { IStudentEmployerLinkPersistence, StudentEmployerLinkRenewal } from '../
 import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
 import { EmployerTokenEntity } from '../database/entities/employer-token.entity';
 import { NotificationOutboxEntity, OutboxStatus } from '../database/entities/notification-outbox.entity';
+import { escapeHtml } from '../../common/utils/html-escape';
 
 @Injectable()
 export class TypeOrmStudentEmployerLinkPersistence implements IStudentEmployerLinkPersistence {
@@ -33,7 +34,7 @@ export class TypeOrmStudentEmployerLinkPersistence implements IStudentEmployerLi
         const outbox = manager.create(NotificationOutboxEntity, {
           recipientEmail: renewal.recipientEmail,
           subject: 'Öğrenci Staj Değerlendirme Anketi (Yenilenen Bağlantı)',
-          body: `<p>Öğrencinin staj değerlendirme bağlantısı yenilendi. Anketi doldurmak için tıklayın: <a href="${renewal.evaluationLink}">${renewal.evaluationLink}</a></p>`,
+          body: `<p>Öğrencinin staj değerlendirme bağlantısı yenilendi. Anketi doldurmak için tıklayın: <a href="${escapeHtml(renewal.evaluationLink)}">${escapeHtml(renewal.evaluationLink)}</a></p>`,
           status: OutboxStatus.PENDING,
           retryCount: 0,
           lastError: null,

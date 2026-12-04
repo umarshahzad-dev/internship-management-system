@@ -30,7 +30,18 @@ export class FinalGradeRepository extends IFinalGradeRepository {
 
   async update(grade: FinalGrade): Promise<FinalGrade> {
     const entity = FinalGradeMapper.toPersistence(grade);
-    await this.finalGradeRepository.update({ id: grade.id }, entity);
+    await this.finalGradeRepository.update(
+      { id: grade.id },
+      {
+        internshipId: entity.internshipId,
+        employerScore: entity.employerScore,
+        academicScore: entity.academicScore,
+        finalScore: entity.finalScore,
+        letterGrade: entity.letterGrade,
+        calculatedAt: entity.calculatedAt,
+        updatedAt: entity.updatedAt,
+      },
+    );
     const updated = await this.finalGradeRepository.findOne({
       where: { id: grade.id },
     });

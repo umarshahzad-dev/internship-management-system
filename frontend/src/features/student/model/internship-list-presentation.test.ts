@@ -23,6 +23,11 @@ describe('getInternshipListStatusPresentation', () => {
     })
     expect(getInternshipListStatusPresentation('REVISION_REQUESTED').badgeClassName)
       .toBe('bg-amber-100 text-amber-800')
+    expect(getInternshipListStatusPresentation('WITHDRAWN')).toEqual({
+      badgeClassName: 'bg-gray-100 text-gray-600',
+      resultLabel: 'Geri Çekildi',
+      resultClassName: 'font-medium text-gray-500',
+    })
     expect(getInternshipListStatusPresentation('UNKNOWN').badgeClassName)
       .toBe('bg-gray-100 text-gray-700')
     expect(getInternshipListStatusPresentation('UNKNOWN').resultLabel).toBe('Devam Ediyor')

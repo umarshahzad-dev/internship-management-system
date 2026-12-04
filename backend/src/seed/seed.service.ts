@@ -130,6 +130,10 @@ export class SeedService implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    if (process.env.NODE_ENV === 'production') {
+      this.logger.warn('Seed skipped: disabled in production environment');
+      return;
+    }
     if (process.env.SEED !== 'true') {
       this.logger.warn('Seed skipped: requires SEED=true');
       return;
@@ -663,7 +667,7 @@ export class SeedService implements OnApplicationBootstrap {
         deptKey: 'elektrik',
         academicEmail: 'academic.ee@example.com',
         company: companies.eksen,
-        status: InternshipStatus.CANCELLED,
+        status: InternshipStatus.WITHDRAWN,
         startDate: this.date('2026-08-15'),
         endDate: this.date('2026-09-10'),
         logsCount: 0,
@@ -853,6 +857,13 @@ export class SeedService implements OnApplicationBootstrap {
       email: internship.supervisorEmail,
     };
     internship.academicNote = academicNote || null;
+    internship.locked = [
+      InternshipStatus.COMPLETED,
+      InternshipStatus.REJECTED,
+      InternshipStatus.WITHDRAWN,
+      InternshipStatus.CANCELLED,
+      InternshipStatus.GRADED,
+    ].includes(status);
 
     // Keep seeded historical timelines internally consistent for public verification.
     // The internship creation timestamp represents the student's declaration.

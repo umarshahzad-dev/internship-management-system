@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { AcademicResourceUploadForm } from '../components/AcademicResourceUploadForm'
 import { AcademicResourceList } from '../components/AcademicResourceList'
 import { fetchResources } from '../api'

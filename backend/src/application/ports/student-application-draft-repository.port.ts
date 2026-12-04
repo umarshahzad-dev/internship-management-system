@@ -33,7 +33,7 @@ export interface StudentApplicationDraftInternshipRecord {
   endDate: Date | string;
   isRemote: boolean;
   isPaidInternship: boolean;
-  scope: string[];
+  scope: string[] | null;
   scopeOtherNote: string | null;
   supervisor: { fullName: string; branch: string; title: string; email: string } | null;
   locked: boolean;
@@ -68,5 +68,15 @@ export abstract class IStudentApplicationDraftRepository {
   abstract createInternship(
     data: Omit<StudentApplicationDraftInternshipRecord, 'id'>,
   ): StudentApplicationDraftInternshipRecord;
-  abstract saveInternship(internship: StudentApplicationDraftInternshipRecord): Promise<StudentApplicationDraftInternshipRecord>;
+  abstract saveInternship(
+    internship: StudentApplicationDraftInternshipRecord,
+  ): Promise<StudentApplicationDraftInternshipRecord>;
+  runLockedDraftCreation?(
+    studentId: string,
+    activeStatuses: readonly InternshipStatus[],
+    work: (
+      checkActive: () => Promise<boolean>,
+      persistDraft: (data: Omit<StudentApplicationDraftInternshipRecord, 'id'>) => Promise<string>,
+    ) => Promise<string>,
+  ): Promise<string>;
 }

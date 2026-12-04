@@ -63,7 +63,6 @@ describe('UpdateAnnouncementUseCase', () => {
     )).rejects.toMatchObject(new DomainException(
       'FORBIDDEN',
       'You may only edit your department announcements',
-      403,
     ));
 
     expect(dates.now).not.toHaveBeenCalled();
@@ -75,7 +74,7 @@ describe('UpdateAnnouncementUseCase', () => {
     const dates = { now: vi.fn() };
 
     await expect(new UpdateAnnouncementUseCase(repo, dates).execute('missing', {}))
-      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Announcement not found', 404));
+      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Announcement not found'));
 
     expect(dates.now).not.toHaveBeenCalled();
     expect(repo.update).not.toHaveBeenCalled();

@@ -22,14 +22,17 @@ const queueItem: EvaluationListItem = {
   submittedAt: null,
 }
 
-function evaluationDetail(evaluation: EvaluationDetail['evaluation']): EvaluationDetail {
+function evaluationDetail(
+  evaluation: EvaluationDetail['evaluation'],
+  status = evaluation ? 'EVALUATION' : 'PENDING_EVALUATION',
+): EvaluationDetail {
   return {
     internship: {
       id: 'internship-1',
       startDate: '2026-05-01',
       endDate: '2026-06-01',
       totalDays: 20,
-      status: 'COMPLETED',
+      status,
     },
     student: { name: 'Ada Student', number: '2026001', department: 'Software Engineering' },
     company: { name: 'Example Company', supervisorName: 'Supervisor' },
@@ -215,6 +218,7 @@ describe('AcademicEvaluationsPage', () => {
     renderPage()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Değerlendir' }))
+    await screen.findByText('İşveren henüz dijital değerlendirme bağlantısını onaylamadı.')
     fireEvent.click(screen.getByRole('button', { name: 'Düzeltme İste' }))
     fireEvent.change(screen.getByLabelText('Düzeltme Gerekçesi *'), {
       target: { value: 'kısa' },
@@ -363,5 +367,34 @@ describe('AcademicEvaluationsPage', () => {
         }),
       )
     })
+  })
+
+  it('disables revision on COMPLETED and requires overrideReason when overriding an active evaluation (D8 & IMAS-021)', async () => {
+    mockEvaluationReads(
+      evaluationDetail(
+        {
+          method: 'DIGITAL',
+          employerName: 'Existing Supervisor',
+          grades: {},
+          submittedAt: null,
+        },
+        'COMPLETED',
+      ),
+    )
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Değerlendir' }))
+    expect(await screen.findByText('Existing Supervisor')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Düzeltme İste' })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Elden Sicil Fişi Yükle' }))
+    fireEvent.change(screen.getByLabelText('Değerlendiren İş Yeri Yetkilisi / Amir Adı *'), {
+      target: { value: 'Ayşe Yılmaz' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet ve Sisteme Aktar' }))
+
+    expect(mockToast.addToast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'Eksik Gerekçe', variant: 'error' }),
+    )
   })
 })

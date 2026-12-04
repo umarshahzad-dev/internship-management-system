@@ -8,6 +8,7 @@ import { IEmailSender } from '../../ports/email-sender.port';
 import { IDateProvider } from '../../ports/date-provider.port';
 import { IConfigProvider } from '../../ports/config-provider.port';
 import { IApplicationLogger } from '../../ports/application-logger.port';
+import { escapeHtml } from '../../../common/utils/html-escape';
 
 export interface PasswordResetRequestInput {
   email: string;
@@ -60,7 +61,7 @@ export class PasswordResetRequestUseCase {
       await this.emailSender.send({
         to: user.email.toValue(),
         subject: 'Password Reset Request',
-        html: `<p>Click <a href="${resetLink}">here</a> to reset your password.</p>`,
+        html: `<p>Click <a href="${escapeHtml(resetLink)}">here</a> to reset your password.</p>`,
       });
     } catch (error) {
       // Log the failure; do not reveal whether the email exists.

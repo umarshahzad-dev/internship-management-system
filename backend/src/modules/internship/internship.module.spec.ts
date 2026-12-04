@@ -29,12 +29,14 @@ import { IConfigProvider } from '../../application/ports/config-provider.port';
 import { IEmailSender } from '../../application/ports/email-sender.port';
 import { IApplicationLogger } from '../../application/ports/application-logger.port';
 import { IInternshipCompletionPersistence } from '../../application/ports/internship-completion-persistence.port';
+import { IInternshipFinalizationPersistence } from '../../application/ports/internship-finalization-persistence.port';
 import { FinalizeInternshipUseCase } from '../../application/use-cases/internship/finalize-internship.use-case';
 import { CreateDraftInternshipUseCase } from '../../application/use-cases/internship/create-draft-internship.use-case';
 import { UpdateDraftInternshipUseCase } from '../../application/use-cases/internship/update-draft-internship.use-case';
 import { WithdrawInternshipUseCase } from '../../application/use-cases/internship/withdraw-internship.use-case';
 import { ApproveInternshipUseCase } from '../../application/use-cases/internship/approve-internship.use-case';
 import { ISgkTrackingRepository } from '../../application/ports/sgk-tracking.repository.port';
+import { IUnitOfWork } from '../../application/ports/unit-of-work.port';
 import { RejectInternshipUseCase } from '../../application/use-cases/internship/reject-internship.use-case';
 import { RequestRevisionInternshipUseCase } from '../../application/use-cases/internship/request-revision-internship.use-case';
 import { SubmitInternshipUseCase } from '../../application/use-cases/internship/submit-internship.use-case';
@@ -253,11 +255,12 @@ describe('InternshipModule application wiring', () => {
       IInternshipRepository,
       IInternshipStatusHistoryRepository,
       IDateProvider,
+      IInternshipFinalizationPersistence,
     ]);
-    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(FinalizeInternshipUseCase);
+    expect(binding?.useFactory?.({}, {}, {}, {})).toBeInstanceOf(FinalizeInternshipUseCase);
   });
 
-  it('constructs draft creation from its existing repository and clock ports', () => {
+  it('constructs draft creation from its unit of work and clock ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
       provide?: unknown;
       inject?: unknown[];
@@ -265,11 +268,11 @@ describe('InternshipModule application wiring', () => {
     }>;
     const binding = providers.find((provider) => provider.provide === CreateDraftInternshipUseCase);
 
-    expect(binding?.inject).toEqual([IInternshipRepository, IDateProvider]);
+    expect(binding?.inject).toEqual([IUnitOfWork, IDateProvider]);
     expect(binding?.useFactory?.({}, {})).toBeInstanceOf(CreateDraftInternshipUseCase);
   });
 
-  it('constructs draft updates from their existing repository and clock ports', () => {
+  it('constructs draft updates from their repository, clock, and unit of work ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
       provide?: unknown;
       inject?: unknown[];
@@ -277,11 +280,11 @@ describe('InternshipModule application wiring', () => {
     }>;
     const binding = providers.find((provider) => provider.provide === UpdateDraftInternshipUseCase);
 
-    expect(binding?.inject).toEqual([IInternshipRepository, IDateProvider]);
-    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(UpdateDraftInternshipUseCase);
+    expect(binding?.inject).toEqual([IInternshipRepository, IDateProvider, IUnitOfWork]);
+    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(UpdateDraftInternshipUseCase);
   });
 
-  it('constructs withdrawal from its existing repository and clock ports', () => {
+  it('constructs withdrawal from its unit of work and clock ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
       provide?: unknown;
       inject?: unknown[];
@@ -289,15 +292,11 @@ describe('InternshipModule application wiring', () => {
     }>;
     const binding = providers.find((provider) => provider.provide === WithdrawInternshipUseCase);
 
-    expect(binding?.inject).toEqual([
-      IInternshipRepository,
-      IInternshipStatusHistoryRepository,
-      IDateProvider,
-    ]);
-    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(WithdrawInternshipUseCase);
+    expect(binding?.inject).toEqual([IUnitOfWork, IDateProvider]);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(WithdrawInternshipUseCase);
   });
 
-  it('constructs academic approval from its existing workflow ports', () => {
+  it('constructs academic approval from its unit of work and clock ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
       provide?: unknown;
       inject?: unknown[];
@@ -305,18 +304,11 @@ describe('InternshipModule application wiring', () => {
     }>;
     const binding = providers.find((provider) => provider.provide === ApproveInternshipUseCase);
 
-    expect(binding?.inject).toEqual([
-      IInternshipRepository,
-      IInternshipStatusHistoryRepository,
-      IApplicationDocumentRepository,
-      IDocumentTypeRepository,
-      ISgkTrackingRepository,
-      IDateProvider,
-    ]);
-    expect(binding?.useFactory?.({}, {}, {}, {}, {}, {})).toBeInstanceOf(ApproveInternshipUseCase);
+    expect(binding?.inject).toEqual([IUnitOfWork, IDateProvider]);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(ApproveInternshipUseCase);
   });
 
-  it('constructs rejection from its existing repository and clock ports', () => {
+  it('constructs rejection from its unit of work and clock ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
       provide?: unknown;
       inject?: unknown[];
@@ -324,15 +316,11 @@ describe('InternshipModule application wiring', () => {
     }>;
     const binding = providers.find((provider) => provider.provide === RejectInternshipUseCase);
 
-    expect(binding?.inject).toEqual([
-      IInternshipRepository,
-      IInternshipStatusHistoryRepository,
-      IDateProvider,
-    ]);
-    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(RejectInternshipUseCase);
+    expect(binding?.inject).toEqual([IUnitOfWork, IDateProvider]);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(RejectInternshipUseCase);
   });
 
-  it('constructs revision requests from their existing repository and clock ports', () => {
+  it('constructs revision requests from their unit of work and clock ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
       provide?: unknown;
       inject?: unknown[];
@@ -340,15 +328,11 @@ describe('InternshipModule application wiring', () => {
     }>;
     const binding = providers.find((provider) => provider.provide === RequestRevisionInternshipUseCase);
 
-    expect(binding?.inject).toEqual([
-      IInternshipRepository,
-      IInternshipStatusHistoryRepository,
-      IDateProvider,
-    ]);
-    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(RequestRevisionInternshipUseCase);
+    expect(binding?.inject).toEqual([IUnitOfWork, IDateProvider]);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(RequestRevisionInternshipUseCase);
   });
 
-  it('constructs submission from its existing workflow and logging ports', () => {
+  it('constructs submission from its unit of work, clock, and logging ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
       provide?: unknown;
       inject?: unknown[];
@@ -356,22 +340,11 @@ describe('InternshipModule application wiring', () => {
     }>;
     const binding = providers.find((provider) => provider.provide === SubmitInternshipUseCase);
 
-    expect(binding?.inject).toEqual([
-      IInternshipRepository,
-      IEmployerTokenRepository,
-      ICompanyRepository,
-      IDocumentTypeRepository,
-      IApplicationDocumentRepository,
-      ITokenGenerator,
-      IEmailSender,
-      IConfigProvider,
-      IDateProvider,
-      IApplicationLogger,
-    ]);
-    expect(binding?.useFactory?.({}, {}, {}, {}, {}, {}, {}, {}, {}, {})).toBeInstanceOf(SubmitInternshipUseCase);
+    expect(binding?.inject).toEqual([IUnitOfWork, IDateProvider, IApplicationLogger]);
+    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(SubmitInternshipUseCase);
   });
 
-  it('constructs employer approval from its existing repository and clock ports', () => {
+  it('constructs employer approval from its unit of work and clock ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, InternshipModule) as Array<{
       provide?: unknown;
       inject?: unknown[];
@@ -379,13 +352,8 @@ describe('InternshipModule application wiring', () => {
     }>;
     const binding = providers.find((provider) => provider.provide === EmployerApproveApplicationUseCase);
 
-    expect(binding?.inject).toEqual([
-      IEmployerTokenRepository,
-      IInternshipRepository,
-      ICompanyRepository,
-      IDateProvider,
-    ]);
-    expect(binding?.useFactory?.({}, {}, {}, {})).toBeInstanceOf(EmployerApproveApplicationUseCase);
+    expect(binding?.inject).toEqual([IUnitOfWork, IDateProvider]);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(EmployerApproveApplicationUseCase);
   });
 
   it('constructs application-form generation from existing PDF and file ports', () => {

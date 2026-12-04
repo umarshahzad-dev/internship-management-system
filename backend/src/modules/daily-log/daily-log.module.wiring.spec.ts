@@ -23,7 +23,8 @@ import { DownloadDailyLogAttachmentUseCase } from '../../application/use-cases/d
 import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log.entity'
 import { DailyLogRepository } from '../../infrastructure/repositories/daily-log.repository'
 import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service'
-import { MinioFileStorageService } from '../../infrastructure/services/minio-file-storage.service'
+import { PlatformModule } from '../../infrastructure/platform/platform.module'
+import { StorageModule } from '../../infrastructure/storage/storage.module'
 import { QrCodeService } from '../../infrastructure/services/qr-code.service'
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service'
 import { TypstCompilerService } from '../../infrastructure/services/typst-compiler.service'
@@ -41,11 +42,13 @@ describe('DailyLogModule provider wiring', () => {
   })
 
   it('resolves PDF-related ports and all daily-log use cases', async () => {
+    const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, DailyLogModule) as unknown[]
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, DailyLogModule) as Provider[]
     const storageBinding = providers.find(
       (provider) => typeof provider === 'object' && 'provide' in provider && provider.provide === IFileStorage,
     )
     const testingModule = await Test.createTestingModule({
+      imports: [PlatformModule, StorageModule],
       providers: [
         ...providers.filter((provider) => provider !== RolesGuard),
         { provide: getRepositoryToken(DailyLogEntity), useValue: {} },
@@ -61,9 +64,8 @@ describe('DailyLogModule provider wiring', () => {
       .useValue({})
       .compile()
 
-    expect(storageBinding && 'useClass' in storageBinding && storageBinding.useClass).toBe(
-      MinioFileStorageService,
-    )
+    expect(imports).toContain(StorageModule)
+    expect(storageBinding).toBeUndefined()
     expect(testingModule.get(IDailyLogRepository)).toBeInstanceOf(DailyLogRepository)
     expect(testingModule.get(IPdfCompiler)).toBeInstanceOf(TypstCompilerService)
     expect(testingModule.get(IQrCodeGenerator)).toBeInstanceOf(QrCodeService)

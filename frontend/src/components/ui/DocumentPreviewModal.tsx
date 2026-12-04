@@ -4,7 +4,7 @@ import { Modal } from './Modal'
 import { Spinner } from './Spinner'
 import { normalizeApiError } from '../../lib/api'
 import { downloadBlob } from '../../lib/download-blob'
-import { fetchDocumentPreviewBlob } from '../../features/shared'
+import { fetchDocumentPreviewBlob } from '../../lib/api/document-preview'
 
 export interface DocumentPreviewModalProps {
   open: boolean

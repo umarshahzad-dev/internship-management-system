@@ -29,6 +29,7 @@ export class InternshipMapper {
       entity.scopeOtherNote ?? null,
       entity.supervisor ?? null,
       entity.academicNote ?? null,
+      entity.isPaidInternship !== false,
     );
   }
 
@@ -42,6 +43,7 @@ export class InternshipMapper {
     entity.startDate = domain.startDate;
     entity.endDate = domain.endDate;
     entity.isRemote = domain.isRemote;
+    entity.isPaidInternship = domain.isPaidInternship;
     entity.scope = domain.scope;
     entity.scopeOtherNote = domain.scopeOtherNote;
     entity.supervisor = domain.supervisor;

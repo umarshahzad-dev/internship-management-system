@@ -4,7 +4,7 @@ import { Button, ErrorState, Input, PageHeader, Panel, useToast } from '../../co
 import { normalizeApiError } from '../../lib/api'
 import { useAuth } from './auth-context'
 import { changePassword } from './auth.service'
-import { DocumentTitle } from '../../routes/pages'
+import { DocumentTitle } from '../../components/ui'
 
 export function ChangePasswordPage() {
   const { user, setSessionUser } = useAuth()

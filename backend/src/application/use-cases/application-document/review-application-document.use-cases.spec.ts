@@ -70,25 +70,25 @@ describe('application-document review use cases', () => {
   it('requires a pending document and a matching academic department', async () => {
     const wrongDepartment = createUseCases({ departmentId: 'department-2' });
     await expect(wrongDepartment.accept.execute(input))
-      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'Academic cannot review documents of other departments', 403));
+      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'Academic cannot review documents of other departments'));
     expect(wrongDepartment.applicationDocuments.update).not.toHaveBeenCalled();
 
     const alreadyAccepted = createUseCases({ document: makeDocument(ApplicationDocumentStatus.ACCEPTED) });
     await expect(alreadyAccepted.reject.execute({ ...input, reason: 'reason' }))
-      .rejects.toMatchObject(new DomainException('INVALID_STATE_TRANSITION', 'Only pending documents can be rejected', 409));
+      .rejects.toMatchObject(new DomainException('INVALID_STATE_TRANSITION', 'Only pending documents can be rejected'));
     expect(alreadyAccepted.applicationDocuments.update).not.toHaveBeenCalled();
   });
 
   it('preserves missing document and missing internship errors', async () => {
     const missingDocument = createUseCases({ document: null });
     await expect(missingDocument.accept.execute(input))
-      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Application document not found', 404));
+      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Application document not found'));
     expect(missingDocument.internships.findById).not.toHaveBeenCalled();
 
     const missingInternship = createUseCases();
     missingInternship.internships.findById.mockResolvedValue(null);
     await expect(missingInternship.reject.execute({ ...input, reason: 'reason' }))
-      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Internship not found', 404));
+      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Internship not found'));
     expect(missingInternship.applicationDocuments.update).not.toHaveBeenCalled();
   });
 
@@ -96,7 +96,7 @@ describe('application-document review use cases', () => {
     const context = createUseCases();
 
     await expect(context.reject.execute({ ...input, reason: '  ' }))
-      .rejects.toMatchObject(new DomainException('VALIDATION_ERROR', 'Rejection reason is required', 400));
+      .rejects.toMatchObject(new DomainException('VALIDATION_ERROR', 'Rejection reason is required'));
     expect(context.dates.now).not.toHaveBeenCalled();
     expect(context.applicationDocuments.update).not.toHaveBeenCalled();
   });

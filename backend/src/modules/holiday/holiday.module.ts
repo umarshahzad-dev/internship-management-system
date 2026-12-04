@@ -11,7 +11,6 @@ import { HolidayRepository } from '../../infrastructure/repositories/holiday.rep
 import { HolidayEntity } from '../../infrastructure/database/entities/holiday.entity';
 import { IHolidayRepository } from '../../application/ports/holiday.repository.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
-import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
 import { RolesGuard } from '../user/guards/roles.guard';
 
 @Module({
@@ -19,7 +18,6 @@ import { RolesGuard } from '../user/guards/roles.guard';
   controllers: [HolidayController],
   providers: [
     { provide: IHolidayRepository, useClass: HolidayRepository },
-    { provide: IDateProvider, useClass: SystemDateProvider },
     {
       provide: ListHolidaysUseCase,
       useFactory: (repository: IHolidayRepository) => new ListHolidaysUseCase(repository),

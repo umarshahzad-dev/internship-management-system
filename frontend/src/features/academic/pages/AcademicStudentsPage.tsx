@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import {
   PageHeader,
   Panel,
@@ -89,14 +89,16 @@ export function AcademicStudentsPage() {
                 options={[
                   { value: '', label: 'Tüm Durumlar' },
                   { value: 'DRAFT', label: 'Taslak' },
-                  { value: 'SUBMITTED', label: 'Başvuru Yapıldı' },
-                  { value: 'APPROVED_PENDING_SGK', label: 'Komisyon Onayladı' },
-                  { value: 'SGK_ENTRY_COMPLETED', label: 'SGK Girişi Yapıldı' },
+                  { value: 'PENDING_COMMISSION', label: 'Komisyon Onayı Bekliyor' },
+                  { value: 'REVISION_REQUESTED', label: 'Revizyon Bekliyor' },
+                  { value: 'APPROVED_PENDING_SGK', label: 'Komisyon Onayladı (SGK Bekliyor)' },
                   { value: 'ONGOING', label: 'Staj Devam Ediyor' },
                   { value: 'PENDING_EVALUATION', label: 'Değerlendirme Bekliyor' },
+                  { value: 'EVALUATION', label: 'Akademik Değerlendirme' },
+                  { value: 'GRADED', label: 'Notlandırıldı' },
                   { value: 'COMPLETED', label: 'Tamamlandı' },
                   { value: 'REJECTED', label: 'Reddedildi' },
-                  { value: 'CANCELLED', label: 'İptal Edildi' },
+                  { value: 'WITHDRAWN', label: 'Geri Çekildi' },
                 ]}
               />
             </div>

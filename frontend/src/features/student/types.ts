@@ -104,6 +104,9 @@ export interface StudentInternshipDetail {
   hasInvalidDates?: boolean
   academicNote: string | null
   academicFinalizedAt: string | null
+  isLogbookRevision?: boolean
+  logbookRevisionReason?: string | null
+  sgkStatus?: string | null
   company: {
     id: string
     name: string

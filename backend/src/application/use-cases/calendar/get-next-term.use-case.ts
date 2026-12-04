@@ -12,7 +12,7 @@ export class GetNextTermUseCase {
   async execute() {
     const nextTerm = await this.calendarRepository.findNextTerm(this.dateProvider.now());
     if (!nextTerm) {
-      throw new DomainException('NOT_FOUND', 'No future term found', 404);
+      throw new DomainException('NOT_FOUND', 'No future term found');
     }
     return mapCalendarResult(nextTerm);
   }

@@ -3,7 +3,7 @@ import type { Provider } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it } from 'vitest';
 import { GetStudentFileUseCase } from '../../application/use-cases/student-file/get-student-file.use-case';
-import { STUDENT_FILE_READER } from '../../application/ports/student-file-reader.port';
+import { IStudentFileReader } from '../../application/ports/student-file-reader.port';
 import { StudentFileModule } from './student-file.module';
 
 describe('StudentFileModule application wiring', () => {
@@ -21,11 +21,11 @@ describe('StudentFileModule application wiring', () => {
     );
 
     expect(binding).toBeDefined();
-    expect(binding).toHaveProperty('inject', [STUDENT_FILE_READER]);
+    expect(binding).toHaveProperty('inject', [IStudentFileReader]);
 
     const testingModule = await Test.createTestingModule({
       providers: [
-        { provide: STUDENT_FILE_READER, useValue: {} },
+        { provide: IStudentFileReader, useValue: {} },
         binding as Provider,
       ],
     }).compile();

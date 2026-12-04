@@ -17,12 +17,14 @@ import { DepartmentRepository } from '../../infrastructure/repositories/departme
 import { TypeOrmDepartmentDeletionRepository } from '../../infrastructure/repositories/typeorm-department-deletion.repository'
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service'
 import { RolesGuard } from '../user/guards/roles.guard'
+import { PlatformModule } from '../../infrastructure/platform/platform.module'
 import { DepartmentModule } from './department.module'
 
 describe('DepartmentModule provider wiring', () => {
   it('resolves department adapters, date provider, and application use cases', async () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, DepartmentModule) as Provider[]
     const testingModule = await Test.createTestingModule({
+      imports: [PlatformModule],
       providers: [
         ...providers.filter((provider) => provider !== RolesGuard),
         { provide: getRepositoryToken(DepartmentEntity), useValue: {} },

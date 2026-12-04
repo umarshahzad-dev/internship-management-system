@@ -18,22 +18,34 @@ describe('LocalFileStorageService', () => {
     await fs.rm(baseDir, { recursive: true, force: true });
   });
 
-  it('saves, reads, and deletes a file under the configured base directory', async () => {
+  it('saves, reads, and deletes a file using canonical relative keys and stays compatible with prefixed paths', async () => {
     const contents = Buffer.from('characterized local file');
 
-    const savedPath = await service.save(contents, 'documents', 'sample.pdf');
+    const savedKey = await service.save(contents, 'documents', 'sample.pdf');
+    const physicalPath = path.join(baseDir, 'documents', 'sample.pdf');
 
-    expect(savedPath).toBe(path.join(baseDir, 'documents', 'sample.pdf'));
-    await expect(service.get(savedPath)).resolves.toEqual(contents);
+    expect(savedKey).toBe('documents/sample.pdf');
+    await expect(service.get(savedKey)).resolves.toEqual(contents);
+    await expect(service.get(physicalPath)).resolves.toEqual(contents);
 
-    await service.delete(savedPath);
-    await expect(fs.access(savedPath)).rejects.toThrow();
+    await service.delete(savedKey);
+    await expect(fs.access(physicalPath)).rejects.toThrow();
   });
 
-  it('rejects reads outside the configured base directory', async () => {
+  it('rejects reads outside the configured base directory and relative traversal on save', async () => {
     const outsidePath = path.join(path.dirname(baseDir), 'outside.pdf');
 
     await expect(service.get(outsidePath)).rejects.toThrow('FILE_ACCESS_DENIED');
+    await expect(service.save(Buffer.from('x'), '../escape', 'pwn.pdf')).rejects.toThrow('FILE_ACCESS_DENIED');
+  });
+
+  it('resolves relative storage keys and maps ENOENT reads to 404 DomainException', async () => {
+    await service.save(Buffer.from('relative-ok'), 'documents', 'rel.pdf');
+    await expect(service.get('documents/rel.pdf')).resolves.toEqual(Buffer.from('relative-ok'));
+
+    await expect(service.get('documents/missing.pdf')).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
   });
 
   it('keeps delete best-effort when the file does not exist', async () => {

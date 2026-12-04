@@ -79,7 +79,7 @@ describe('Student file routes over the isolated API', () => {
       `SELECT id FROM internships WHERE student_id = $1 ORDER BY start_date DESC`,
       [student.id],
     );
-    studentInternshipIds = internships.rows.map((row: { id: string }) => row.id);
+    studentInternshipIds = internships.rows.map((row) => row.id as string);
     expect(studentInternshipIds.length).toBeGreaterThan(0);
   });
 

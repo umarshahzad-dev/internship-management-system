@@ -1,6 +1,6 @@
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { describe, expect, it } from 'vitest';
-import { ADMIN_REPORT_WORKBOOK_GENERATOR } from '../../application/ports/admin-report-workbook-generator.port';
+import { IAdminReportWorkbookGenerator } from '../../application/ports/admin-report-workbook-generator.port';
 import { IReportRepository } from '../../application/ports/report.repository.port';
 import { GenerateAdminReportUseCase } from '../../application/use-cases/admin/generate-admin-report.use-case';
 import { GetAdminDashboardSummaryUseCase } from '../../application/use-cases/admin/get-admin-dashboard-summary.use-case';
@@ -35,14 +35,14 @@ describe('AdminModule application wiring', () => {
   });
 
   it('binds the workbook port to the ExcelJS adapter', () => {
-    expect(getProvider(ADMIN_REPORT_WORKBOOK_GENERATOR)?.useClass)
+    expect(getProvider(IAdminReportWorkbookGenerator)?.useClass)
       .toBe(ExcelJsAdminReportWorkbookGenerator);
   });
 
   it('constructs report generation with the repository and workbook ports', () => {
     const binding = getProvider(GenerateAdminReportUseCase);
 
-    expect(binding?.inject).toEqual([IReportRepository, ADMIN_REPORT_WORKBOOK_GENERATOR]);
+    expect(binding?.inject).toEqual([IReportRepository, IAdminReportWorkbookGenerator]);
     expect(binding?.useFactory?.({}, {})).toBeInstanceOf(GenerateAdminReportUseCase);
   });
 

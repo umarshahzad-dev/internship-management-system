@@ -1,15 +1,28 @@
 import { describe, expect, it, vi } from 'vitest';
-import { StudentService } from './student.service';
+import { DeleteApplicationDocumentUseCase } from '../../application/use-cases/application-document/delete-application-document.use-case';
+import { UploadApplicationDocumentUseCase } from '../../application/use-cases/application-document/upload-application-document.use-case';
+import { CreateDailyLogUseCase } from '../../application/use-cases/daily-log/create-daily-log.use-case';
+import { DeleteDailyLogUseCase } from '../../application/use-cases/daily-log/delete-daily-log.use-case';
+import { UpdateDailyLogUseCase } from '../../application/use-cases/daily-log/update-daily-log.use-case';
+import { ResendEmployerEvaluationLinkUseCase } from '../../application/use-cases/employer-evaluation/resend-employer-evaluation-link.use-case';
+import { CreateDraftInternshipUseCase } from '../../application/use-cases/internship/create-draft-internship.use-case';
+import { SubmitInternshipUseCase } from '../../application/use-cases/internship/submit-internship.use-case';
+import { UpdateDraftInternshipUseCase } from '../../application/use-cases/internship/update-draft-internship.use-case';
+import { WithdrawInternshipUseCase } from '../../application/use-cases/internship/withdraw-internship.use-case';
+import { TypeOrmUnitOfWork } from '../../infrastructure/repositories/typeorm-unit-of-work';
+import { ApplicationDocument } from '../../domain/entities/application-document.entity';
+import { DailyLog } from '../../domain/entities/daily-log.entity';
+import { Internship } from '../../domain/entities/internship.entity';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { StudentDashboardService } from './student-dashboard.service';
 import { TypeOrmStudentDashboardQueryRepository } from '../../infrastructure/repositories/typeorm-student-dashboard-query.repository';
-import { TypeOrmStudentApplicationDocumentRepository } from '../../infrastructure/repositories/typeorm-student-application-document.repository';
-import { TypeOrmStudentInternshipWithdrawalRepository } from '../../infrastructure/repositories/typeorm-student-internship-withdrawal.repository';
 import { TypeOrmStudentLogbookSubmissionRepository } from '../../infrastructure/repositories/typeorm-student-logbook-submission.repository';
 import { TypeOrmStudentApplicationDraftRepository } from '../../infrastructure/repositories/typeorm-student-application-draft.repository';
-import { TypeOrmStudentInternshipSubmissionQueryRepository } from '../../infrastructure/repositories/typeorm-student-internship-submission-query.repository';
 import { StudentInternshipQueryService } from './student-internship-query.service';
 import { StudentLogbookQueryService } from './student-logbook-query.service';
+import { CompanyEntity } from '../../infrastructure/database/entities/company.entity';
+import { DepartmentEntity } from '../../infrastructure/database/entities/department.entity';
+import { HolidayEntity } from '../../infrastructure/database/entities/holiday.entity';
 import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity';
 import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
 import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity';
@@ -17,14 +30,10 @@ import { ApplicationDocumentEntity } from '../../infrastructure/database/entitie
 import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
 import { UserEntity } from '../../infrastructure/database/entities/user.entity';
 import { NotificationOutboxEntity } from '../../infrastructure/database/entities/notification-outbox.entity';
-import { StudentInternshipWithdrawalService } from './student-internship-withdrawal.service';
 import { StudentDailyLogMaintenanceService } from './student-daily-log-maintenance.service';
-import { StudentInternshipSubmissionService } from './student-internship-submission.service';
 import { StudentApplicationDocumentService } from './student-application-document.service';
 import { StudentApplicationDraftService } from './student-application-draft.service';
 import { StudentEmployerLinkService } from './student-employer-link.service';
-import { TypeOrmStudentEmployerLinkPersistence } from '../../infrastructure/repositories/typeorm-student-employer-link-persistence';
-import { TypeOrmStudentInternshipSubmissionPersistence } from '../../infrastructure/repositories/typeorm-student-internship-submission-persistence';
 import { StudentLogbookSubmissionService } from './student-logbook-submission.service';
 import { StudentPdfService } from './student-pdf.service';
 import { DocumentSource } from '../../domain/enums/document-source.enum';
@@ -32,7 +41,7 @@ import { ApplicationDocumentStatus } from '../../domain/enums/application-docume
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
 
-describe('StudentService dashboard', () => {
+describe('Student Focused Services & Unified Workflow UseCases', () => {
   const studentId = 'student-1';
   const departmentId = 'department-1';
   const now = new Date('2026-11-11T10:00:00.000Z');
@@ -104,14 +113,120 @@ describe('StudentService dashboard', () => {
     const configProvider = {
       get: vi.fn().mockResolvedValue('https://portal.example.test,https://other.example.test'),
     };
-    const transactionManager = {
-      save: vi.fn().mockImplementation(async (_entityType, entity) => entity),
-      create: vi.fn().mockImplementation((entityType, data) => ({ ...data, __entityType: entityType })),
-      find: vi.fn().mockResolvedValue([]),
-      update: vi.fn().mockResolvedValue({ affected: 1 }),
-    };
     const departmentRepo = {
       findOne: vi.fn().mockResolvedValue({ minInternshipDays: 20, maxInternshipDays: 60 }),
+    };
+    const transactionManager = {
+      save: vi.fn().mockImplementation(async (entityType, entity) => {
+        const target = entity ?? entityType;
+        if (entityType === InternshipEntity) {
+          return internshipRepo.save(target);
+        }
+        return target;
+      }),
+      create: vi.fn().mockImplementation((entityType, data) => {
+        if (entityType === InternshipEntity) {
+          return internshipRepo.create(data);
+        }
+        return { ...data, __entityType: entityType };
+      }),
+      count: vi.fn().mockImplementation(async (entityType, opts) => {
+        if (entityType === EmployerTokenEntity) {
+          const createdAt = opts?.where?.createdAt;
+          return employerLinkQueryRepository.countTokensCreatedAfter(
+            opts?.where?.internshipId,
+            createdAt?.value ?? createdAt,
+          );
+        }
+        return 0;
+      }),
+      findOne: vi.fn().mockImplementation(async (entityType, opts) => {
+        if (entityType === InternshipEntity) {
+          const found = await employerLinkQueryRepository.findInternshipWithContactDetails(
+            opts?.where?.id,
+          );
+          return found
+            ? {
+                departmentId,
+                companyId: 'company-1',
+                startDate: '2026-03-02T00:00:00.000Z',
+                endDate: '2026-04-03T00:00:00.000Z',
+                gradingData: {},
+                locked: false,
+                approvedAt: null,
+                approvedBy: null,
+                isPaidInternship: true,
+                createdAt: now,
+                updatedAt: now,
+                ...found,
+              }
+            : null;
+        }
+        if (entityType === CompanyEntity) {
+          const current = internshipRepo.findOne.mock.results[internshipRepo.findOne.mock.results.length - 1]?.value;
+          const resolved = await current;
+          return resolved?.company ?? null;
+        }
+        if (entityType === DepartmentEntity) {
+          return departmentRepo.findOne(opts);
+        }
+        return null;
+      }),
+      find: vi.fn().mockImplementation(async (entityType, opts) => {
+        if (entityType === InternshipEntity) {
+          const existing = await internshipRepo.findOne(opts);
+          if (!existing) return [];
+          return [
+            {
+              departmentId,
+              studentId,
+              companyId: 'company-1',
+              status: InternshipStatus.DRAFT,
+              startDate: '2026-03-02T00:00:00.000Z',
+              endDate: '2026-04-03T00:00:00.000Z',
+              gradingData: {},
+              locked: false,
+              approvedAt: null,
+              approvedBy: null,
+              createdAt: now,
+              updatedAt: now,
+              ...existing,
+            },
+          ];
+        }
+        if (entityType === DocumentTypeEntity) {
+          const rows = await documentTypeRepo.find(opts);
+          return rows.map((row: any) => ({
+            departmentId,
+            description: null,
+            templatePath: null,
+            isRequired: row.isRequired ?? true,
+            source: row.source ?? DocumentSource.EXTERNAL_UPLOAD,
+            createdAt: now,
+            updatedAt: now,
+            ...row,
+          }));
+        }
+        if (entityType === HolidayEntity) {
+          return holidayRepo.find(opts);
+        }
+        return [];
+      }),
+      update: vi.fn().mockImplementation(async (entityType, _criteria, patch) => {
+        if (entityType === InternshipEntity) {
+          const current = internshipRepo.findOne.mock.results[internshipRepo.findOne.mock.results.length - 1]?.value;
+          const resolved = await current;
+          if (resolved && patch) {
+            Object.assign(resolved, patch);
+          }
+        }
+        return { affected: 1 };
+      }),
+      createQueryBuilder: vi.fn().mockImplementation(() => ({
+        where: vi.fn().mockReturnThis(),
+        andWhere: vi.fn().mockReturnThis(),
+        getMany: () => documentRepo.find(),
+      })),
     };
     const dataSource = {
       transaction: vi.fn().mockImplementation(async (callback) => callback(transactionManager)),
@@ -188,46 +303,263 @@ describe('StudentService dashboard', () => {
       logbookQueryRepository as any,
       workingDaysCalc as any,
     );
-    const withdrawalService = new StudentInternshipWithdrawalService(
-      new TypeOrmStudentInternshipWithdrawalRepository(dataSource as any, internshipRepo as any),
+    const unitOfWork = new TypeOrmUnitOfWork(dataSource as any);
+    const submitInternshipUseCase = new SubmitInternshipUseCase(
+      unitOfWork,
+      dateProvider as any,
+      { log: vi.fn(), warn: vi.fn(), error: vi.fn() } as any,
+    );
+    const withdrawInternshipUseCase = new WithdrawInternshipUseCase(
+      unitOfWork,
       dateProvider as any,
     );
+    const toDomainInternship = (row: any): Internship =>
+      new Internship(
+        row.id ?? 'internship-1',
+        row.departmentId ?? departmentId,
+        row.studentId ?? studentId,
+        row.companyId ?? 'company-1',
+        row.status ?? InternshipStatus.DRAFT,
+        new Date(row.startDate ?? '2026-03-01T00:00:00.000Z'),
+        new Date(row.endDate ?? '2026-04-01T00:00:00.000Z'),
+        row.gradingData ?? {},
+        row.locked ?? false,
+        row.approvedAt ?? null,
+        row.approvedBy ?? null,
+        row.createdAt ?? now,
+        row.updatedAt ?? now,
+        row.employerApprovalIp ?? null,
+        row.employerApprovalTimestamp ?? null,
+        row.commissionApprovalUserId ?? null,
+        row.commissionApprovalTimestamp ?? null,
+        row.employerLogsApprovedAt ?? null,
+        row.academicFinalizedAt ?? null,
+        row.academicFinalizedBy ?? null,
+        row.isRemote ?? false,
+        row.scope ?? null,
+        row.scopeOtherNote ?? null,
+        row.supervisor ?? null,
+        row.academicNote ?? null,
+        row.isPaidInternship !== false,
+      );
+
+    let lastLoadedLogInternship: any = null;
+    const domainInternshipRepo = {
+      findById: vi.fn(async (id: string) => {
+        const found = await internshipRepo.findOne({ where: { id } });
+        if (found) return toDomainInternship(found);
+        if (lastLoadedLogInternship) {
+          const fallback = lastLoadedLogInternship;
+          lastLoadedLogInternship = null;
+          return toDomainInternship({ id, ...fallback });
+        }
+        return null;
+      }),
+      update: vi.fn(async (updated: Internship) => {
+        const current = internshipRepo.findOne.mock.results[internshipRepo.findOne.mock.results.length - 1]?.value;
+        const resolved = await current;
+        if (resolved) {
+          resolved.status = updated.status;
+          resolved.scope = updated.scope;
+          resolved.scopeOtherNote = updated.scopeOtherNote;
+          resolved.companyId = updated.companyId;
+          resolved.startDate = updated.startDate;
+          resolved.endDate = updated.endDate;
+          await internshipRepo.save(resolved);
+        }
+        return updated;
+      }),
+    };
+
     const dailyLogMaintenanceRepository = {
-      findInternship: (id: string) => internshipRepo.findOne({ where: { id } }),
-      findByInternshipAndDate: (id: string, logDate: Date) => dailyLogRepo.findOne({
-        where: { internshipId: id, logDate },
+      isInLogbookRevision: vi.fn().mockResolvedValue(false),
+    };
+    const domainDailyLogRepo = {
+      findById: vi.fn(async (id: string) => {
+        const row = await dailyLogRepo.findOne({ where: { id }, relations: { internship: true } });
+        if (!row) return null;
+        if (row.internship) lastLoadedLogInternship = row.internship;
+        return new DailyLog(
+          row.id,
+          row.internshipId ?? 'internship-1',
+          new Date(row.logDate ?? '2026-03-04T00:00:00.000Z'),
+          row.content ?? 'Content',
+          row.createdAt ?? now,
+          row.updatedAt ?? now,
+          Boolean(row.revisionRequested),
+          row.department ?? null,
+          row.attachmentStorageKey ?? null,
+          Boolean(row.revisionFlagged),
+          row.revisionNote ?? null,
+        );
       }),
-      create: (log: Record<string, unknown>) => dailyLogRepo.create(log),
-      save: (log: Record<string, unknown>) => dailyLogRepo.save(log),
-      findByIdWithInternship: (id: string) => dailyLogRepo.findOne({
-        where: { id }, relations: { internship: true },
+      create: vi.fn(async (log: DailyLog) => {
+        const existing = await dailyLogRepo.findOne({
+          where: { internshipId: log.internshipId, logDate: log.logDate },
+        });
+        if (existing) {
+          throw { code: '23505' };
+        }
+        const created = dailyLogRepo.create({
+          internshipId: log.internshipId,
+          logDate: log.logDate,
+          department: log.department,
+          content: log.content,
+          attachmentStorageKey: log.attachmentStorageKey,
+          revisionFlagged: log.revisionFlagged,
+          revisionRequested: log.revisionRequested,
+        });
+        const saved = await dailyLogRepo.save(created);
+        return new DailyLog(
+          saved.id,
+          saved.internshipId,
+          new Date(saved.logDate),
+          saved.content,
+          log.createdAt,
+          log.updatedAt,
+          Boolean(saved.revisionRequested),
+          saved.department ?? null,
+          saved.attachmentStorageKey ?? null,
+          Boolean(saved.revisionFlagged),
+          null,
+        );
       }),
-      deleteById: (id: string) => dailyLogRepo.delete({ id }),
+      update: vi.fn(async (log: DailyLog) => {
+        const current = dailyLogRepo.findOne.mock.results[dailyLogRepo.findOne.mock.results.length - 1]?.value;
+        const resolved = await current;
+        if (resolved) {
+          resolved.content = log.content;
+          resolved.department = log.department;
+          resolved.attachmentStorageKey = log.attachmentStorageKey;
+          resolved.revisionFlagged = log.revisionFlagged;
+          resolved.revisionRequested = log.revisionRequested;
+          await dailyLogRepo.save(resolved);
+        }
+        return log;
+      }),
+      delete: vi.fn(async (id: string) => {
+        await dailyLogRepo.delete({ id });
+      }),
+      isInLogbookRevision: (id: string) => dailyLogMaintenanceRepository.isInLogbookRevision(id),
     };
     const dailyLogMaintenanceService = new StudentDailyLogMaintenanceService(
-      dailyLogMaintenanceRepository as any,
-      fileStorage as any,
-    );
-    const internshipSubmissionService = new StudentInternshipSubmissionService(
-      new TypeOrmStudentInternshipSubmissionQueryRepository(
-        internshipRepo as any,
-        documentTypeRepo as any,
-        documentRepo as any,
-        holidayRepo as any,
-        departmentRepo as any,
+      new CreateDailyLogUseCase(
+        domainDailyLogRepo as any,
+        domainInternshipRepo as any,
+        dateProvider as any,
+        fileStorage as any,
       ),
-      workingDaysCalc as any,
-      new TypeOrmStudentInternshipSubmissionPersistence(dataSource as any),
-      dateProvider as any,
+      new UpdateDailyLogUseCase(
+        domainDailyLogRepo as any,
+        domainInternshipRepo as any,
+        dateProvider as any,
+        fileStorage as any,
+      ),
+      new DeleteDailyLogUseCase(
+        domainDailyLogRepo as any,
+        domainInternshipRepo as any,
+        fileStorage as any,
+      ),
     );
+    const domainAppDocRepo = {
+      findById: vi.fn(async (id: string) => {
+        const row = await documentRepo.findOne({ where: { id } });
+        if (!row) return null;
+        return new ApplicationDocument(
+          row.id,
+          row.internshipId ?? 'internship-24',
+          row.documentTypeId ?? 'doc-type-1',
+          row.filePath,
+          row.originalFilename ?? 'doc.pdf',
+          row.status ?? ApplicationDocumentStatus.PENDING,
+          row.rejectionReason ?? null,
+          row.versionNumber ?? 1,
+          row.uploadedAt ?? now,
+          row.updatedAt ?? now,
+        );
+      }),
+      findLatestByInternshipAndType: vi.fn(async (iId: string, docTypeId: string) => {
+        const row = await documentRepo.findOne({
+          where: { internshipId: iId, documentTypeId: docTypeId },
+          order: { versionNumber: 'DESC' },
+        });
+        if (!row) return null;
+        return new ApplicationDocument(
+          row.id ?? 'document-1',
+          row.internshipId ?? iId,
+          row.documentTypeId ?? docTypeId,
+          row.filePath ?? 'old.pdf',
+          row.originalFilename ?? 'old.pdf',
+          row.status ?? ApplicationDocumentStatus.PENDING,
+          row.rejectionReason ?? null,
+          row.versionNumber ?? 1,
+          row.uploadedAt ?? now,
+          row.updatedAt ?? now,
+        );
+      }),
+      create: vi.fn(async (doc: ApplicationDocument) => {
+        const created = documentRepo.create({
+          internshipId: doc.internshipId,
+          documentTypeId: doc.documentTypeId,
+          filePath: doc.filePath,
+          originalFilename: doc.originalFilename,
+          status: doc.status,
+          rejectionReason: doc.rejectionReason,
+          versionNumber: doc.versionNumber,
+          uploadedAt: doc.uploadedAt,
+        });
+        const saved = await documentRepo.save(created);
+        return new ApplicationDocument(
+          saved.id,
+          doc.internshipId,
+          doc.documentTypeId,
+          doc.filePath,
+          doc.originalFilename,
+          doc.status,
+          doc.rejectionReason,
+          doc.versionNumber,
+          doc.uploadedAt,
+          doc.updatedAt,
+        );
+      }),
+      update: vi.fn(async (doc: ApplicationDocument) => {
+        const created = documentRepo.create({
+          internshipId: doc.internshipId,
+          documentTypeId: doc.documentTypeId,
+          filePath: doc.filePath,
+          originalFilename: doc.originalFilename,
+          status: doc.status,
+          rejectionReason: doc.rejectionReason,
+          versionNumber: doc.versionNumber,
+          uploadedAt: doc.uploadedAt,
+        });
+        await documentRepo.save(created);
+        return doc;
+      }),
+      delete: vi.fn(async (id: string) => {
+        await documentRepo.delete({ id });
+      }),
+    };
+    const domainDocTypeRepo = {
+      findById: vi.fn(async (id: string) => {
+        const row = await documentTypeRepo.findOne({ where: { id } });
+        if (!row) return null;
+        return { source: DocumentSource.EXTERNAL_UPLOAD, ...row };
+      }),
+    };
     const applicationDocumentService = new StudentApplicationDocumentService(
-      new TypeOrmStudentApplicationDocumentRepository(
-        internshipRepo as any,
-        documentTypeRepo as any,
-        documentRepo as any,
+      new UploadApplicationDocumentUseCase(
+        domainAppDocRepo as any,
+        domainInternshipRepo as any,
+        domainDocTypeRepo as any,
+        fileStorage as any,
+        dateProvider as any,
       ),
-      fileStorage as any,
-      dateProvider as any,
+      new DeleteApplicationDocumentUseCase(
+        domainAppDocRepo as any,
+        domainInternshipRepo as any,
+        fileStorage as any,
+      ),
     );
     const applicationDraftService = new StudentApplicationDraftService(
       new TypeOrmStudentApplicationDraftRepository(
@@ -238,14 +570,23 @@ describe('StudentService dashboard', () => {
         dailyLogRepo as any,
         departmentRepo as any,
       ),
-      workingDaysCalc as any,
+      new CreateDraftInternshipUseCase(unitOfWork, dateProvider as any, workingDaysCalc as any),
+      new UpdateDraftInternshipUseCase(
+        domainInternshipRepo as any,
+        dateProvider as any,
+        unitOfWork,
+        workingDaysCalc as any,
+      ),
+      dateProvider as any,
     );
     const employerLinkService = new StudentEmployerLinkService(
-      employerLinkQueryRepository as any,
-      tokenGenerator as any,
-      dateProvider as any,
-      configProvider as any,
-      new TypeOrmStudentEmployerLinkPersistence(dataSource as any),
+      new ResendEmployerEvaluationLinkUseCase(
+        unitOfWork,
+        tokenGenerator as any,
+        configProvider as any,
+        dateProvider as any,
+        { log: vi.fn(), warn: vi.fn(), error: vi.fn() } as any,
+      ),
     );
 
     const logbookSubmissionService = new StudentLogbookSubmissionService(
@@ -257,6 +598,7 @@ describe('StudentService dashboard', () => {
       workingDaysCalc as any,
       completeInternshipUseCase as any,
       generateStajDefteriUseCase as any,
+      { log: vi.fn(), warn: vi.fn(), error: vi.fn() } as any,
     );
     const studentPdfService = new StudentPdfService(
       generateApplicationFormUseCase as any,
@@ -264,25 +606,56 @@ describe('StudentService dashboard', () => {
       generateSicilFisiUseCase as any,
       generateZorunluStajBelgesiUseCase as any,
     );
-    const service = new StudentService(
-      studentPdfService,
-      {} as any,
-      {} as any,
-      {} as any,
-      {} as any,
-      {} as any,
-      {} as any,
-      dashboardService,
-      internshipQueryService,
-      logbookQueryService,
-      withdrawalService,
-      dailyLogMaintenanceService,
-      internshipSubmissionService,
-      applicationDocumentService,
-      applicationDraftService,
-      employerLinkService,
-      logbookSubmissionService,
-    );
+    const service = {
+      getDashboard: (id: string) => dashboardService.getDashboard(id),
+      listInternships: (id: string, page = 1, limit = 20) =>
+        internshipQueryService.listInternships(id, page, limit),
+      getInternshipDetail: (id: string, sId: string) =>
+        internshipQueryService.getInternshipDetail(id, sId),
+      createDraft: async (sId: string, dto: any) => {
+        const id = await applicationDraftService.createDraft(sId, dto);
+        return service.getInternshipDetail(id, sId);
+      },
+      updateDraft: async (id: string, sId: string, dto: any) => {
+        const updatedId = await applicationDraftService.updateDraft(id, sId, dto);
+        return service.getInternshipDetail(updatedId, sId);
+      },
+      uploadDocument: (id: string, sId: string, docTypeId: string, file: any) =>
+        applicationDocumentService.uploadDocument(id, sId, docTypeId, file),
+      deleteDocument: (id: string, sId: string, docId: string) =>
+        applicationDocumentService.deleteDocument(id, sId, docId),
+      submitInternship: async (id: string, sId: string) => {
+        await submitInternshipUseCase.execute({ internshipId: id, currentUserId: sId });
+        return service.getInternshipDetail(id, sId);
+      },
+      withdrawInternship: async (id: string, sId: string) => {
+        await withdrawInternshipUseCase.execute(id, sId);
+        return { success: true, status: InternshipStatus.WITHDRAWN };
+      },
+      getDailyLogs: (id: string, sId: string) => logbookQueryService.getDailyLogs(id, sId),
+      createDailyLog: (id: string, sId: string, dto: any, file?: any) =>
+        dailyLogMaintenanceService.createDailyLog(id, sId, dto, file),
+      updateDailyLog: (id: string, sId: string, dto: any, file?: any) =>
+        dailyLogMaintenanceService.updateDailyLog(id, sId, dto, file),
+      deleteDailyLog: (id: string, sId: string) =>
+        dailyLogMaintenanceService.deleteDailyLog(id, sId),
+      submitLogbook: (id: string, sId: string) =>
+        logbookSubmissionService.submitLogbook(id, sId),
+      resendEmployerLink: (id: string, sId: string) =>
+        employerLinkService.resendEmployerLink(id, sId),
+      getBasvuruFormuPdf: (id: string, sId: string) =>
+        studentPdfService.generateApplicationForm(id, sId),
+      getStajDefteriPdf: (id: string, sId: string) =>
+        studentPdfService.generateLogbook(id, sId),
+      getSicilFisiPdf: (id: string, sId: string) =>
+        studentPdfService.generateSicilFisi(id, sId),
+      getZorunluStajBelgesiPdf: async (id: string, sId: string) => {
+        const companyName = await internshipQueryService.getCompanyNameForInternship(id, sId);
+        return studentPdfService.generateMandatoryLetter(sId, companyName);
+      },
+      getPreApplicationZorunluStajBelgesiPdf: (sId: string) =>
+        studentPdfService.generatePreApplicationMandatoryLetter(sId),
+    };
     return {
       service,
       userRepo,
@@ -300,6 +673,7 @@ describe('StudentService dashboard', () => {
       documentTypeRepo,
       holidayRepo,
       dailyLogRepo,
+      dailyLogMaintenanceRepository,
       fileStorage,
       evaluationRepo,
       historyRepo,
@@ -313,7 +687,6 @@ describe('StudentService dashboard', () => {
       dashboardService,
       internshipQueryService,
       logbookQueryService,
-      withdrawalService,
       dailyLogMaintenanceService,
     };
   }
@@ -324,7 +697,6 @@ describe('StudentService dashboard', () => {
 
     await expect(service.getDashboard(studentId)).rejects.toMatchObject({
       code: 'NOT_FOUND',
-      statusCode: 404,
       message: 'Öğrenci bulunamadı',
     });
     expect(internshipRepo.findOne).not.toHaveBeenCalled();
@@ -510,7 +882,6 @@ describe('StudentService dashboard', () => {
 
     await expect(service.getInternshipDetail('internship-3', studentId)).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      statusCode: 403,
       message: 'Bu staj kaydına erişim izniniz yok',
     });
     expect(holidayRepo.find).not.toHaveBeenCalled();
@@ -522,7 +893,6 @@ describe('StudentService dashboard', () => {
 
     await expect(service.getInternshipDetail('missing-internship', studentId)).rejects.toMatchObject({
       code: 'NOT_FOUND',
-      statusCode: 404,
       message: 'Staj kaydı bulunamadı',
     });
     expect(holidayRepo.find).not.toHaveBeenCalled();
@@ -675,13 +1045,34 @@ describe('StudentService dashboard', () => {
     });
   });
 
+  it('does not treat a revoked isUsed token without active evaluation as SUBMITTED', async () => {
+    const { service, internshipRepo, evaluationRepo, tokenRepo } = createService();
+    const expiresAt = new Date('2026-10-01T00:00:00.000Z');
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-6b',
+      studentId,
+      status: InternshipStatus.ONGOING,
+      startDate: '2026-03-01T00:00:00.000Z',
+      endDate: '2026-03-20T00:00:00.000Z',
+      company: {},
+    });
+    evaluationRepo.findOne.mockResolvedValue(null);
+    tokenRepo.findOne.mockResolvedValue({ isUsed: true, expiresAt });
+
+    const detail = await service.getInternshipDetail('internship-6b', studentId);
+
+    expect(detail).toMatchObject({
+      employerEvaluationStatus: null,
+      employerTokenExpiresAt: expiresAt.toISOString(),
+    });
+  });
+
   it('checks logbook internship ownership before reading holidays or logs', async () => {
     const { service, internshipRepo, holidayRepo, dailyLogRepo } = createService();
     internshipRepo.findOne.mockResolvedValue({ id: 'internship-7', studentId: 'other-student' });
 
     await expect(service.getDailyLogs('internship-7', studentId)).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      statusCode: 403,
       message: 'Erişim reddedildi',
     });
     expect(holidayRepo.find).not.toHaveBeenCalled();
@@ -766,23 +1157,21 @@ describe('StudentService dashboard', () => {
   });
 
   it('rejects withdrawal when the internship does not exist or belongs to another student', async () => {
-    const { service, internshipRepo, dataSource } = createService();
+    const { service, internshipRepo, transactionManager } = createService();
     internshipRepo.findOne.mockResolvedValue(null);
     await expect(service.withdrawInternship('missing', studentId)).rejects.toMatchObject({
       code: 'NOT_FOUND',
-      statusCode: 404,
     });
 
-    internshipRepo.findOne.mockResolvedValue({ id: 'foreign', studentId: 'other-student' });
+    internshipRepo.findOne.mockResolvedValue({ id: 'foreign', studentId: 'other-student', status: InternshipStatus.DRAFT });
     await expect(service.withdrawInternship('foreign', studentId)).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      statusCode: 403,
     });
-    expect(dataSource.transaction).not.toHaveBeenCalled();
+    expect(transactionManager.update).not.toHaveBeenCalled();
   });
 
-  it('rejects withdrawal outside draft and pending-commission states before a transaction', async () => {
-    const { service, internshipRepo, dataSource } = createService();
+  it('rejects withdrawal outside allowed pre-approval states before mutating state', async () => {
+    const { service, internshipRepo, transactionManager } = createService();
     internshipRepo.findOne.mockResolvedValue({
       id: 'internship-10',
       studentId,
@@ -790,15 +1179,18 @@ describe('StudentService dashboard', () => {
     });
 
     await expect(service.withdrawInternship('internship-10', studentId)).rejects.toMatchObject({
-      code: 'INVALID_STATE',
-      statusCode: 409,
-      message: 'Yalnızca taslak veya komisyon onayındaki başvurular geri çekilebilir',
+      code: 'INVALID_STATE_TRANSITION',
     });
-    expect(dataSource.transaction).not.toHaveBeenCalled();
+    expect(transactionManager.update).not.toHaveBeenCalled();
   });
 
-  it.each([InternshipStatus.DRAFT, InternshipStatus.PENDING_COMMISSION])(
-    'cancels a %s internship and writes the existing status history in one transaction',
+  it.each([
+    InternshipStatus.DRAFT,
+    InternshipStatus.PENDING_EMPLOYER,
+    InternshipStatus.PENDING_COMMISSION,
+    InternshipStatus.REVISION_REQUESTED,
+  ])(
+    'withdraws a %s internship to WITHDRAWN, revokes unused tokens, and writes history in one transaction',
     async (oldStatus) => {
       const { service, internshipRepo, dataSource, transactionManager } = createService();
       const internship = {
@@ -811,32 +1203,40 @@ describe('StudentService dashboard', () => {
 
       await expect(service.withdrawInternship('internship-11', studentId)).resolves.toEqual({
         success: true,
-        status: InternshipStatus.CANCELLED,
+        status: InternshipStatus.WITHDRAWN,
       });
 
-      expect(internship).toMatchObject({ status: InternshipStatus.CANCELLED, locked: true });
+      expect(internship).toMatchObject({ status: InternshipStatus.WITHDRAWN, locked: true });
       expect(dataSource.transaction).toHaveBeenCalledTimes(1);
-      expect(transactionManager.save).toHaveBeenNthCalledWith(1, InternshipEntity, internship);
+      expect(transactionManager.update).toHaveBeenCalledWith(
+        InternshipEntity,
+        { id: 'internship-11' },
+        expect.objectContaining({ status: InternshipStatus.WITHDRAWN, locked: true }),
+      );
+      expect(transactionManager.update).toHaveBeenCalledWith(
+        EmployerTokenEntity,
+        { internshipId: 'internship-11', isUsed: false },
+        { isUsed: true, usedAt: now, consumedAt: now },
+      );
       expect(transactionManager.create).toHaveBeenCalledWith(
         InternshipStatusHistoryEntity,
         expect.objectContaining({
           internshipId: 'internship-11',
           fromStatus: oldStatus,
-          toStatus: InternshipStatus.CANCELLED,
+          toStatus: InternshipStatus.WITHDRAWN,
           reason: 'Başvuru öğrenci tarafından geri çekildi.',
           changedBy: studentId,
           changedAt: now,
         }),
       );
-      expect(transactionManager.save).toHaveBeenNthCalledWith(
-        2,
+      expect(transactionManager.save).toHaveBeenCalledWith(
         InternshipStatusHistoryEntity,
         expect.objectContaining({ __entityType: InternshipStatusHistoryEntity }),
       );
     },
   );
 
-  it('updates an owned log and clears existing revision flags', async () => {
+  it('updates an owned log in logbook-revision ONGOING mode and clears existing revision flags', async () => {
     const { service, dailyLogRepo, fileStorage } = createService();
     const logDate = new Date('2026-03-03T00:00:00.000Z');
     const log = {
@@ -848,7 +1248,7 @@ describe('StudentService dashboard', () => {
       attachmentStorageKey: 'daily-logs/old.pdf',
       revisionFlagged: true,
       revisionRequested: false,
-      internship: { studentId, status: InternshipStatus.PENDING_EVALUATION },
+      internship: { studentId, status: InternshipStatus.ONGOING },
     };
     dailyLogRepo.findOne.mockResolvedValue(log);
 
@@ -882,7 +1282,7 @@ describe('StudentService dashboard', () => {
     const internship = {
       id: 'internship-13',
       studentId,
-      status: InternshipStatus.REVISION_REQUESTED,
+      status: InternshipStatus.ONGOING,
       startDate: '2026-03-01T00:00:00.000Z',
       endDate: '2026-03-10T00:00:00.000Z',
     };
@@ -900,7 +1300,7 @@ describe('StudentService dashboard', () => {
     const file = {
       originalname: 'Daily Log.PDF',
       mimetype: 'application/pdf',
-      buffer: Buffer.from('file contents'),
+      buffer: Buffer.from('%PDF-1.4\nfile contents'),
     } as Express.Multer.File;
 
     await expect(
@@ -951,7 +1351,6 @@ describe('StudentService dashboard', () => {
       service.createDailyLog('internship-14', studentId, { date: '2026-03-07', content: 'Weekend' } as any),
     ).rejects.toMatchObject({
       code: 'VALIDATION_ERROR',
-      statusCode: 400,
       message: 'Hafta sonu günlerine staj günlüğü girilemez',
     });
     expect(dailyLogRepo.findOne).not.toHaveBeenCalled();
@@ -973,8 +1372,6 @@ describe('StudentService dashboard', () => {
       service.createDailyLog('internship-15', studentId, { date: '2026-03-02', content: 'Duplicate' } as any),
     ).rejects.toMatchObject({
       code: 'CONFLICT',
-      statusCode: 409,
-      message: 'Bu tarih için zaten kayıt girilmiş',
     });
     expect(dailyLogRepo.save).not.toHaveBeenCalled();
   });
@@ -1007,7 +1404,7 @@ describe('StudentService dashboard', () => {
     const file = {
       originalname: 'Updated.PDF',
       mimetype: 'application/pdf',
-      buffer: Buffer.from('file contents'),
+      buffer: Buffer.from('%PDF-1.4\nfile contents'),
     } as Express.Multer.File;
     dailyLogRepo.findOne.mockResolvedValue(log);
 
@@ -1036,11 +1433,42 @@ describe('StudentService dashboard', () => {
     });
 
     await expect(service.updateDailyLog('log-4', studentId, {} as any)).rejects.toMatchObject({
-      code: 'INVALID_STATE',
-      statusCode: 409,
-      message: 'Bu kayıt şu anki aşamada düzenlenemez',
+      code: 'INVALID_STATE_TRANSITION',
     });
     expect(dailyLogRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('blocks unflagged edits, deletes, and new log creation during ONGOING logbook revision (D4)', async () => {
+    const { service, internshipRepo, dailyLogRepo, dailyLogMaintenanceRepository } = createService();
+    const log = {
+      id: 'log-unflagged',
+      internshipId: 'internship-rev-1',
+      logDate: new Date('2026-03-04T00:00:00.000Z'),
+      revisionFlagged: false,
+      revisionRequested: false,
+      internship: { studentId, status: InternshipStatus.ONGOING },
+    };
+    dailyLogRepo.findOne.mockResolvedValueOnce(log);
+    dailyLogMaintenanceRepository.isInLogbookRevision.mockResolvedValueOnce(true);
+    await expect(service.updateDailyLog('log-unflagged', studentId, { content: 'Edit' } as any))
+      .rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
+
+    dailyLogRepo.findOne.mockResolvedValueOnce(log);
+    dailyLogMaintenanceRepository.isInLogbookRevision.mockResolvedValueOnce(true);
+    await expect(service.deleteDailyLog('log-unflagged', studentId))
+      .rejects.toMatchObject({ code: 'INVALID_STATE' });
+
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-rev-1',
+      studentId,
+      status: InternshipStatus.ONGOING,
+      startDate: '2026-03-01T00:00:00.000Z',
+      endDate: '2026-03-10T00:00:00.000Z',
+    });
+    dailyLogMaintenanceRepository.isInLogbookRevision.mockResolvedValueOnce(true);
+    await expect(
+      service.createDailyLog('internship-rev-1', studentId, { date: '2026-03-05', content: 'New' } as any),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
   });
 
   it('blocks logbook submission and reports the existing missing-day list', async () => {
@@ -1063,7 +1491,6 @@ describe('StudentService dashboard', () => {
 
     await expect(service.submitLogbook('internship-16', studentId)).rejects.toMatchObject({
       code: 'VALIDATION_ERROR',
-      statusCode: 400,
       message: 'Defter teslim edilemedi. Eksik günler var: 2026-03-02, 2026-03-04',
     });
     expect(completeInternshipUseCase.execute).not.toHaveBeenCalled();
@@ -1109,7 +1536,7 @@ describe('StudentService dashboard', () => {
     );
   });
 
-  it('keeps a successful completion when logbook PDF compilation fails', async () => {
+  it('reports PDF compilation failures accurately after committing completion and allows safe idempotent retry without duplicate workflow transition', async () => {
     const {
       service,
       internshipRepo,
@@ -1119,7 +1546,7 @@ describe('StudentService dashboard', () => {
       generateStajDefteriUseCase,
     } = createService();
     const workingDay = new Date('2026-03-02T00:00:00.000Z');
-    internshipRepo.findOne.mockResolvedValue({
+    internshipRepo.findOne.mockResolvedValueOnce({
       id: 'internship-18',
       studentId,
       status: InternshipStatus.ONGOING,
@@ -1128,14 +1555,30 @@ describe('StudentService dashboard', () => {
     });
     workingDaysCalc.calculate.mockReturnValue({ workingDays: [workingDay], workingDaysCount: 1 });
     dailyLogRepo.find.mockResolvedValue([{ logDate: workingDay }]);
-    generateStajDefteriUseCase.execute.mockRejectedValue(new Error('PDF compiler unavailable'));
+    generateStajDefteriUseCase.execute.mockRejectedValueOnce(new Error('PDF compiler unavailable'));
+
+    await expect(service.submitLogbook('internship-18', studentId)).rejects.toMatchObject({
+      code: 'LOGBOOK_SUBMITTED_PDF_GENERATION_FAILED',
+    });
+    expect(completeInternshipUseCase.execute).toHaveBeenCalledTimes(1);
+    expect(completeInternshipUseCase.execute).toHaveBeenCalledWith('internship-18', studentId);
+
+    // Safe retry when already in PENDING_EVALUATION does not re-execute CompleteInternshipUseCase
+    internshipRepo.findOne.mockResolvedValueOnce({
+      id: 'internship-18',
+      studentId,
+      status: InternshipStatus.PENDING_EVALUATION,
+      startDate: '2026-03-02T00:00:00.000Z',
+      endDate: '2026-03-02T00:00:00.000Z',
+    });
+    generateStajDefteriUseCase.execute.mockResolvedValueOnce(Buffer.from('recovered pdf'));
 
     await expect(service.submitLogbook('internship-18', studentId)).resolves.toEqual({
       success: true,
       status: InternshipStatus.PENDING_EVALUATION,
-      stajDefteriGenerated: false,
+      stajDefteriGenerated: true,
     });
-    expect(completeInternshipUseCase.execute).toHaveBeenCalledWith('internship-18', studentId);
+    expect(completeInternshipUseCase.execute).toHaveBeenCalledTimes(1);
   });
 
   it.each([InternshipStatus.DRAFT, InternshipStatus.REVISION_REQUESTED])(
@@ -1147,7 +1590,6 @@ describe('StudentService dashboard', () => {
         dataSource,
         transactionManager,
         holidayRepo,
-        workingDaysCalc,
       } = createService();
       const internship = {
         id: 'internship-19',
@@ -1155,11 +1597,16 @@ describe('StudentService dashboard', () => {
         departmentId,
         status: sourceStatus,
         startDate: '2026-03-02T00:00:00.000Z',
-        endDate: '2026-03-29T00:00:00.000Z',
+        endDate: '2026-03-31T00:00:00.000Z',
       };
       internshipRepo.findOne.mockResolvedValue(internship);
-      transactionManager.find.mockResolvedValue([{ email: 'academic@example.test' }]);
-      workingDaysCalc.calculate.mockReturnValue({ workingDays: [], workingDaysCount: 20 });
+      const baseFind = transactionManager.find.getMockImplementation()!;
+      transactionManager.find.mockImplementation(async (entityType: unknown, opts: unknown) => {
+        if (entityType === UserEntity) {
+          return [{ email: 'academic@example.test' }];
+        }
+        return baseFind(entityType, opts);
+      });
       vi.spyOn(service, 'getInternshipDetail').mockResolvedValue({} as any);
 
       await expect(service.submitInternship(internship.id, studentId)).resolves.toEqual({});
@@ -1167,7 +1614,11 @@ describe('StudentService dashboard', () => {
       expect(holidayRepo.find).toHaveBeenCalledOnce();
       expect(holidayRepo.find.mock.calls[0][0].where[0]).toEqual({ departmentId });
       expect(dataSource.transaction).toHaveBeenCalledOnce();
-      expect(transactionManager.save).toHaveBeenCalledWith(InternshipEntity, internship);
+      expect(transactionManager.update).toHaveBeenCalledWith(
+        InternshipEntity,
+        { id: internship.id },
+        expect.objectContaining({ status: InternshipStatus.PENDING_COMMISSION }),
+      );
       expect(internship.status).toBe(InternshipStatus.PENDING_COMMISSION);
       expect(transactionManager.create).toHaveBeenCalledWith(
         InternshipStatusHistoryEntity,
@@ -1196,30 +1647,35 @@ describe('StudentService dashboard', () => {
   );
 
   it('rejects submission when a required external document is missing', async () => {
-    const { service, internshipRepo, documentTypeRepo, documentRepo, dataSource } = createService();
+    const { service, internshipRepo, documentTypeRepo, documentRepo, transactionManager } = createService();
     internshipRepo.findOne.mockResolvedValue({
       id: 'internship-20',
       studentId,
       departmentId,
       status: InternshipStatus.REVISION_REQUESTED,
       startDate: '2026-03-02T00:00:00.000Z',
-      endDate: '2026-03-29T00:00:00.000Z',
+      endDate: '2026-03-31T00:00:00.000Z',
     });
     documentTypeRepo.find.mockResolvedValue([
-      { id: 'document-type-1', name: 'Zorunlu Belge', source: DocumentSource.EXTERNAL_UPLOAD },
+      {
+        id: 'document-type-1',
+        name: 'Zorunlu Belge',
+        source: DocumentSource.EXTERNAL_UPLOAD,
+        allowedFileTypes: ['application/pdf'],
+        maxFileSize: 5 * 1024 * 1024,
+      },
     ]);
     documentRepo.find.mockResolvedValue([]);
 
     await expect(service.submitInternship('internship-20', studentId)).rejects.toMatchObject({
       code: 'VALIDATION_ERROR',
-      statusCode: 400,
       message: 'Zorunlu belge eksik: Zorunlu Belge',
     });
-    expect(dataSource.transaction).not.toHaveBeenCalled();
+    expect(transactionManager.update).not.toHaveBeenCalled();
   });
 
   it('preserves the student ownership check before submission side effects', async () => {
-    const { service, internshipRepo, dataSource } = createService();
+    const { service, internshipRepo, transactionManager } = createService();
     internshipRepo.findOne.mockResolvedValue({
       id: 'internship-21',
       studentId: 'another-student',
@@ -1228,9 +1684,8 @@ describe('StudentService dashboard', () => {
 
     await expect(service.submitInternship('internship-21', studentId)).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      statusCode: 403,
     });
-    expect(dataSource.transaction).not.toHaveBeenCalled();
+    expect(transactionManager.update).not.toHaveBeenCalled();
   });
 
   it('uploads a new versioned application document and returns the stored document details', async () => {
@@ -1245,7 +1700,7 @@ describe('StudentService dashboard', () => {
     const file = {
       originalname: 'transcript.PDF',
       mimetype: 'application/pdf',
-      buffer: Buffer.from('pdf contents'),
+      buffer: Buffer.from('%PDF-1.4\npdf contents'),
     } as Express.Multer.File;
 
     await expect(service.uploadDocument('internship-22', studentId, 'document-type-1', file)).resolves.toEqual({
@@ -1284,8 +1739,50 @@ describe('StudentService dashboard', () => {
 
     await expect(
       service.uploadDocument('internship-23', studentId, 'document-type-1', {} as Express.Multer.File),
-    ).rejects.toMatchObject({ code: 'INVALID_STATE', statusCode: 409 });
+    ).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
     expect(documentTypeRepo.findOne).not.toHaveBeenCalled();
+    expect(fileStorage.save).not.toHaveBeenCalled();
+  });
+
+  it('rejects mismatched or disallowed file extensions on student uploads before writing storage', async () => {
+    const { service, internshipRepo, documentTypeRepo, dailyLogRepo, fileStorage } = createService();
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-23b',
+      studentId,
+      status: InternshipStatus.ONGOING,
+      startDate: '2026-03-01T00:00:00.000Z',
+      endDate: '2026-03-10T00:00:00.000Z',
+    });
+    dailyLogRepo.findOne.mockResolvedValue(null);
+
+    await expect(
+      service.createDailyLog(
+        'internship-23b',
+        studentId,
+        { date: '2026-03-02', content: 'Log entry' } as any,
+        {
+          originalname: 'payload.html',
+          mimetype: 'application/pdf',
+          buffer: Buffer.from('%PDF-1.4\nvalid-prefix'),
+        } as Express.Multer.File,
+      ),
+    ).rejects.toMatchObject({ code: 'FILE_TYPE_NOT_ALLOWED' });
+
+    internshipRepo.findOne.mockResolvedValue({
+      id: 'internship-23c',
+      studentId,
+      status: InternshipStatus.DRAFT,
+    });
+    documentTypeRepo.findOne.mockResolvedValue({ id: 'document-type-1' });
+
+    await expect(
+      service.uploadDocument('internship-23c', studentId, 'document-type-1', {
+        originalname: 'payload.html',
+        mimetype: 'application/pdf',
+        buffer: Buffer.from('%PDF-1.4\nvalid-prefix'),
+      } as Express.Multer.File),
+    ).rejects.toMatchObject({ code: 'FILE_TYPE_NOT_ALLOWED' });
+
     expect(fileStorage.save).not.toHaveBeenCalled();
   });
 
@@ -1337,13 +1834,12 @@ describe('StudentService dashboard', () => {
 
   it('blocks creating a draft when the student already has an active internship', async () => {
     const { service, internshipRepo, userRepo } = createService();
+    userRepo.findOne.mockResolvedValue({ id: studentId, departmentId });
     internshipRepo.findOne.mockResolvedValue({ id: 'active-internship' });
 
     await expect(service.createDraft(studentId, { companyId: 'company-1' } as any)).rejects.toMatchObject({
-      code: 'CONFLICT',
-      statusCode: 409,
+      code: 'DUPLICATE_APPLICATION',
     });
-    expect(userRepo.findOne).not.toHaveBeenCalled();
   });
 
   it('returns a revision-requested draft to DRAFT when the student edits it', async () => {
@@ -1438,21 +1934,29 @@ describe('StudentService dashboard', () => {
     );
   });
 
-  it('blocks employer-link resend after the existing hourly limit', async () => {
+  it('blocks employer-link resend after the existing hourly limit and rejects EVALUATION status', async () => {
     const { service, employerLinkQueryRepository, tokenGenerator, dataSource } = createService();
     employerLinkQueryRepository.findInternshipWithContactDetails.mockResolvedValue({
       id: 'internship-27',
       studentId,
       status: InternshipStatus.EVALUATION,
     });
+
+    await expect(service.resendEmployerLink('internship-27', studentId)).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+    });
+
+    employerLinkQueryRepository.findInternshipWithContactDetails.mockResolvedValue({
+      id: 'internship-27',
+      studentId,
+      status: InternshipStatus.PENDING_EVALUATION,
+    });
     employerLinkQueryRepository.countTokensCreatedAfter.mockResolvedValue(3);
 
     await expect(service.resendEmployerLink('internship-27', studentId)).rejects.toMatchObject({
       code: 'TOO_MANY_REQUESTS',
-      statusCode: 429,
     });
     expect(tokenGenerator.generateRandomToken).not.toHaveBeenCalled();
-    expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
   it('delegates student PDF requests with the existing requester role and fallback values', async () => {
@@ -1527,7 +2031,6 @@ describe('StudentService dashboard', () => {
 
     await expect(service.getZorunluStajBelgesiPdf('internship-29', studentId)).rejects.toMatchObject({
       code: 'NOT_FOUND',
-      statusCode: 404,
       message: 'Staj bulunamadı',
     });
     expect(generateZorunluStajBelgesiUseCase.execute).not.toHaveBeenCalled();
@@ -1535,7 +2038,6 @@ describe('StudentService dashboard', () => {
     internshipRepo.findOne.mockResolvedValue({ id: 'internship-29', studentId: 'another-student' });
     await expect(service.getZorunluStajBelgesiPdf('internship-29', studentId)).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      statusCode: 403,
       message: 'Erişim reddedildi',
     });
     expect(generateZorunluStajBelgesiUseCase.execute).not.toHaveBeenCalled();

@@ -4,6 +4,11 @@ import { DomainException } from '../../../common/exceptions/domain.exception';
 import { IUserRepository } from '../../ports/user.repository.port';
 import { ICompanyRepository } from '../../ports/company.repository.port';
 import { Internship } from '../../../domain/entities/internship.entity';
+import {
+  paginate,
+  PaginatedResult,
+  parsePaginationParams,
+} from '../../../common/pagination/paginate';
 
 export interface InternshipListProjection {
   internship: Internship;
@@ -45,36 +50,29 @@ export class ListInternshipsUseCase {
     private readonly companyRepository?: ICompanyRepository,
   ) {}
 
-  async execute(input: ListInternshipsInput): Promise<InternshipListItem[]> {
-    let internships: Internship[] = [];
-    let projections: InternshipListProjection[] | undefined;
+  private resolveScope(input: ListInternshipsInput): {
+    studentId?: string;
+    departmentId?: string;
+  } {
     if (input.role === 'STUDENT') {
-      projections = this.internshipRepository.findAllWithProjection
-        ? await this.internshipRepository.findAllWithProjection({ studentId: input.userId })
-        : undefined;
-      if (!projections) internships = await this.internshipRepository.findAllByStudent(input.userId);
-      else
-      internships = projections.map((item) => item.internship);
-    } else if (input.role === 'ACADEMIC') {
+      return { studentId: input.userId };
+    }
+    if (input.role === 'ACADEMIC') {
       if (!input.departmentId) {
         throw new Error('Department ID is required for non-student list');
       }
-      projections = this.internshipRepository.findAllWithProjection
-        ? await this.internshipRepository.findAllWithProjection({ departmentId: input.departmentId })
-        : undefined;
-      if (!projections) internships = await this.internshipRepository.findAllByDepartment(input.departmentId);
-      else internships = projections.map((item) => item.internship);
-    } else {
-      throw new DomainException('FORBIDDEN', 'Insufficient permissions', 403);
+      return { departmentId: input.departmentId };
     }
+    throw new DomainException('FORBIDDEN', 'Insufficient permissions');
+  }
 
-    return Promise.all(internships.map(async (internship) => {
-      const projection = projections?.find((item) => item.internship.id === internship.id);
-      const [student, company] = projection ? [null, null] : await Promise.all([
-        this.userRepository?.findById(internship.studentId),
-        this.companyRepository?.findById(internship.companyId),
-      ]);
-      return {
+  private mapItem(
+    internship: Internship,
+    projection?: InternshipListProjection,
+    student?: { firstName: string; lastName: string; studentNumber: string | null } | null,
+    company?: { name: string } | null,
+  ): InternshipListItem {
+    return {
       id: internship.id,
       departmentId: internship.departmentId,
       studentId: internship.studentId,
@@ -97,10 +95,72 @@ export class ListInternshipsUseCase {
       employerLogsApprovedAt: internship.employerLogsApprovedAt
         ? internship.employerLogsApprovedAt.toISOString()
         : null,
-        studentName: projection?.studentName ?? (student ? `${student.firstName} ${student.lastName}`.trim() : undefined),
-        studentNumber: projection?.studentNumber ?? student?.studentNumber,
-        companyName: projection?.companyName ?? company?.name,
+      studentName:
+        projection?.studentName ??
+        (student ? `${student.firstName} ${student.lastName}`.trim() : undefined),
+      studentNumber: projection?.studentNumber ?? student?.studentNumber,
+      companyName: projection?.companyName ?? company?.name,
+    };
+  }
+
+  async execute(input: ListInternshipsInput): Promise<InternshipListItem[]> {
+    const scope = this.resolveScope(input);
+    let internships: Internship[] = [];
+    let projections: InternshipListProjection[] | undefined;
+
+    if (this.internshipRepository.findAllWithProjection) {
+      projections = await this.internshipRepository.findAllWithProjection(scope);
+    }
+
+    if (projections) {
+      internships = projections.map((item) => item.internship);
+    } else if (scope.studentId) {
+      internships = await this.internshipRepository.findAllByStudent(scope.studentId);
+    } else if (scope.departmentId) {
+      internships = await this.internshipRepository.findAllByDepartment(scope.departmentId);
+    }
+
+    const projectionById = projections
+      ? new Map(projections.map((item) => [item.internship.id, item]))
+      : null;
+
+    return Promise.all(
+      internships.map(async (internship) => {
+        const projection = projectionById?.get(internship.id);
+        const [student, company] = projection
+          ? [null, null]
+          : await Promise.all([
+              this.userRepository?.findById(internship.studentId),
+              this.companyRepository?.findById(internship.companyId),
+            ]);
+        return this.mapItem(internship, projection, student, company);
+      }),
+    );
+  }
+
+  async executePaginated(
+    input: ListInternshipsInput & { page?: string; pageSize?: string },
+  ): Promise<PaginatedResult<InternshipListItem>> {
+    const scope = this.resolveScope(input);
+    const { page, pageSize, skip, take } = parsePaginationParams(
+      input.page,
+      input.pageSize,
+    );
+
+    if (this.internshipRepository.findPageWithProjection) {
+      const result = await this.internshipRepository.findPageWithProjection({
+        ...scope,
+        skip,
+        take,
+      });
+      return {
+        items: result.items.map((item) => this.mapItem(item.internship, item)),
+        total: result.total,
+        page,
+        pageSize,
       };
-    }));
+    }
+
+    return paginate(await this.execute(input), input.page, input.pageSize);
   }
 }

@@ -3,22 +3,34 @@ import {
   NestInterceptor,
   ExecutionContext,
   CallHandler,
-  Logger,
+  Optional,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
+import { IApplicationLogger } from '../../application/ports/application-logger.port';
 import { IAuditLogRepository } from '../../application/ports/audit-log.repository.port';
+import { DomainException } from '../../common/exceptions/domain.exception';
+import { mapDomainExceptionToHttpStatus } from '../../common/filters/domain-exception-http-status';
+import { getCorrelationId } from '../../common/observability/request-context';
+import { NestApplicationLogger } from '../services/nest-application-logger.service';
 
 @Injectable()
 export class AuditInterceptor implements NestInterceptor {
-  private readonly logger = new Logger(AuditInterceptor.name);
+  private readonly logger: IApplicationLogger;
 
-  constructor(private readonly auditLogRepository: IAuditLogRepository) {}
+  constructor(
+    private readonly auditLogRepository: IAuditLogRepository,
+    @Optional() logger?: IApplicationLogger,
+  ) {
+    this.logger = logger ?? new NestApplicationLogger();
+  }
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const httpContext = context.switchToHttp();
-    const request = httpContext.getRequest<Request & { user?: { id?: string; role?: string } }>();
+    const request = httpContext.getRequest<
+      Request & { id?: string; user?: { id?: string; role?: string } }
+    >();
     const response = httpContext.getResponse<Response>();
 
     const isMutation = ['POST', 'PATCH', 'PUT', 'DELETE'].includes(
@@ -26,25 +38,28 @@ export class AuditInterceptor implements NestInterceptor {
     );
     if (!isMutation) return next.handle();
 
-    const forwarded = request.headers['x-forwarded-for'];
-    const ipAddress =
-      typeof forwarded === 'string'
-        ? forwarded.split(',')[0].trim()
-        : Array.isArray(forwarded)
-          ? forwarded[0].trim()
-          : request.socket?.remoteAddress || 'UNKNOWN';
-
+    const ipAddress = request.ip || request.socket?.remoteAddress || 'UNKNOWN';
     const userId = request.user?.id || null;
     const userRole = request.user?.role || null;
+    const correlationId = request.id || getCorrelationId();
 
-    const payload: Record<string, unknown> = request.body
-      ? (this.redactSensitiveData(JSON.parse(JSON.stringify(request.body))) as Record<string, unknown>)
-      : {};
-    payload.query = this.redactSensitiveData({ ...(request.query ?? {}) });
+    const redactedBody = request.body
+      ? this.redactSensitiveData(request.body)
+      : undefined;
+    const payload: Record<string, unknown> =
+      redactedBody && typeof redactedBody === 'object' && !Array.isArray(redactedBody)
+        ? { ...(redactedBody as Record<string, unknown>) }
+        : redactedBody !== undefined
+          ? { body: redactedBody }
+          : {};
+    payload.query = this.redactSensitiveData(request.query ?? {});
     payload.headers = this.redactSensitiveData({
       'content-type': request.headers['content-type'],
       'user-agent': request.headers['user-agent'],
     });
+    if (correlationId) {
+      payload.correlationId = correlationId;
+    }
 
     return next.handle().pipe(
       tap({
@@ -58,11 +73,7 @@ export class AuditInterceptor implements NestInterceptor {
             payload,
           ),
         error: (error: unknown) => {
-          const errObj = error as { statusCode?: number; status?: number; getStatus?: () => number };
-          const statusCode =
-            errObj?.statusCode ||
-            errObj?.status ||
-            (typeof errObj?.getStatus === 'function' ? errObj.getStatus() : 500);
+          const statusCode = this.resolveErrorStatus(error);
           this.logAction(
             request,
             statusCode,
@@ -74,6 +85,23 @@ export class AuditInterceptor implements NestInterceptor {
         },
       }),
     );
+  }
+
+  private resolveErrorStatus(error: unknown): number {
+    if (error instanceof DomainException) {
+      return mapDomainExceptionToHttpStatus(error);
+    }
+    const errObj = error as {
+      status?: number;
+      getStatus?: () => number;
+    } | null;
+    if (errObj && typeof errObj.getStatus === 'function') {
+      return errObj.getStatus();
+    }
+    if (errObj && typeof errObj.status === 'number') {
+      return errObj.status;
+    }
+    return 500;
   }
 
   private logAction(
@@ -95,12 +123,15 @@ export class AuditInterceptor implements NestInterceptor {
         statusCode,
       })
       .catch((err: Error) =>
-        this.logger.error('Failed to write audit log', err.stack),
+        this.logger.error(AuditInterceptor.name, 'Failed to write audit log', err.stack),
       );
   }
 
   private redactSensitiveData(data: unknown): unknown {
     if (!data || typeof data !== 'object') return data;
+    if (Array.isArray(data)) {
+      return data.map((item) => this.redactSensitiveData(item));
+    }
 
     const sensitiveKeys = [
       'password',
@@ -110,17 +141,28 @@ export class AuditInterceptor implements NestInterceptor {
       'csrf',
       'cookie',
       'x-csrf-token',
+      'tckimlik',
+      'tc_kimlik',
+      'iban',
+      'phone',
+      'contactphone',
+      'address',
+      'scannedpdfbase64',
+      'signature',
     ];
 
     const record = data as Record<string, unknown>;
+    const sanitized: Record<string, unknown> = {};
     for (const key of Object.keys(record)) {
       if (sensitiveKeys.some((sk) => key.toLowerCase().includes(sk))) {
-        record[key] = '[REDACTED]';
-      } else if (typeof record[key] === 'object') {
-        record[key] = this.redactSensitiveData(record[key]);
+        sanitized[key] = '[REDACTED]';
+      } else if (typeof record[key] === 'object' && record[key] !== null) {
+        sanitized[key] = this.redactSensitiveData(record[key]);
+      } else {
+        sanitized[key] = record[key];
       }
     }
-    return record;
+    return sanitized;
   }
 
   private sanitizeUrl(value: string): string {

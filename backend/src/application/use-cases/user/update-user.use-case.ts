@@ -1,7 +1,6 @@
-import { Injectable, Optional } from '@nestjs/common';
 import { User } from '../../../domain/entities/user.entity';
-import { Email } from '../../../domain/value-objects/email.vo';
 import { Role, UserRole } from '../../../domain/value-objects/role.vo';
+import { isValidTcKimlik } from '../../../domain/policies/tc-kimlik.validator';
 import { IUserRepository } from '../../ports/user.repository.port';
 import { IDateProvider } from '../../ports/date-provider.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
@@ -15,6 +14,7 @@ export interface UpdateUserInput {
   isActive?: boolean;
   studentNumber?: string | null;
   departmentId?: string | null;
+  tcKimlik?: string | null;
   phone?: string | null;
   address?: string | null;
 }
@@ -27,23 +27,23 @@ export interface UpdateUserResult {
   role: UserRole;
   departmentId: string | null;
   studentNumber: string | null;
+  tcKimlik: string | null;
   isActive: boolean;
   phone?: string | null;
   address?: string | null;
 }
 
-@Injectable()
 export class UpdateUserUseCase {
   constructor(
     private readonly userRepository: IUserRepository,
     private readonly dateProvider: IDateProvider,
-    @Optional() private readonly departmentRepository?: IDepartmentRepository,
+    private readonly departmentRepository?: IDepartmentRepository,
   ) {}
 
   async execute(input: UpdateUserInput): Promise<UpdateUserResult> {
     const existing = await this.userRepository.findById(input.userId);
     if (!existing) {
-      throw new DomainException('NOT_FOUND', 'User not found', 404);
+      throw new DomainException('NOT_FOUND', 'User not found');
     }
 
     const now = this.dateProvider.now();
@@ -64,40 +64,51 @@ export class UpdateUserUseCase {
         departmentId = null;
       }
     } else if (!departmentId) {
-      throw new DomainException('VALIDATION_ERROR', 'Department is required for this role', 400);
+      throw new DomainException('VALIDATION_ERROR', 'Department is required for this role');
     }
     if (role.getValue() === UserRole.STUDENT && !studentNumber) {
-      throw new DomainException('VALIDATION_ERROR', 'Student number is required for students', 400);
+      throw new DomainException('VALIDATION_ERROR', 'Student number is required for students');
     }
     if (departmentId) {
       const department = await this.departmentRepository?.findById(departmentId);
       if (!department) {
-        throw new DomainException('VALIDATION_ERROR', 'Department not found', 400);
+        throw new DomainException('VALIDATION_ERROR', 'Department not found');
       }
+    }
+
+    let tcKimlik = existing.tcKimlik;
+    if (input.tcKimlik !== undefined) {
+      const normalizedTc = input.tcKimlik ? input.tcKimlik.trim() : null;
+      if (role.getValue() === UserRole.STUDENT && !normalizedTc) {
+        throw new DomainException(
+          'VALIDATION_ERROR',
+          'Öğrenciler için T.C. Kimlik Numarası zorunludur',
+        );
+      }
+      if (normalizedTc && !isValidTcKimlik(normalizedTc)) {
+        throw new DomainException(
+          'VALIDATION_ERROR',
+          'Geçersiz T.C. Kimlik Numarası',
+        );
+      }
+      tcKimlik = normalizedTc;
     }
 
     const phone = input.phone !== undefined ? input.phone : existing.phone;
     const address = input.address !== undefined ? input.address : existing.address;
 
-    const updatedUser = new User(
-      existing.id,
+    const updatedUser = User.update(existing, {
       departmentId,
-      existing.email,
-      existing.passwordHash,
       role,
       firstName,
       lastName,
       studentNumber,
-      existing.profilePhotoPath,
+      tcKimlik,
       isActive,
-      existing.lastLogin,
-      existing.createdAt,
-      now,
-      existing.mustChangePassword,
-      existing.tcKimlik,
       phone,
       address,
-    );
+      updatedAt: now,
+    });
 
     const savedUser = await this.userRepository.update(updatedUser);
 
@@ -109,6 +120,7 @@ export class UpdateUserUseCase {
       role: savedUser.role.getValue(),
       departmentId: savedUser.departmentId,
       studentNumber: savedUser.studentNumber,
+      tcKimlik: savedUser.tcKimlik,
       isActive: savedUser.isActive,
       phone: savedUser.phone,
       address: savedUser.address,

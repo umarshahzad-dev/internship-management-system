@@ -1,4 +1,3 @@
-/* oxlint-disable react(only-export-components), react-hooks(exhaustive-deps) */
 import { useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import {
@@ -9,8 +8,7 @@ import {
   Select,
   Textarea,
 } from '../../../components/ui'
-import { canReviewDocuments } from '../../../routes/capabilities'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import type { UserRole } from '../../auth'
 import { useTableUrlState } from '../../shared'
 import {
@@ -22,15 +20,7 @@ import { InternshipDocumentsTablePanel } from '../components/InternshipDocuments
 import { useInternshipDocumentQueries } from '../hooks/useInternshipDocumentQueries'
 import { useInternshipDocumentActions } from '../hooks/useInternshipDocumentActions'
 
-export type { ApplicationDocument, RequiredDocumentType } from '../model/documents'
-export { buildDocumentChecklist } from '../model/documents'
-
 const EMPTY_APPLICATION_DOCUMENTS: ApplicationDocument[] = []
-
-// oxlint-disable-next-line react(only-export-components)
-export function canReviewApplicationDocument(role: UserRole, status?: string) {
-  return canReviewDocuments(role, status)
-}
 
 export function InternshipDocumentsPage({ role = 'STUDENT' }: { role?: UserRole }) {
   const { id } = useParams<{ id: string }>()

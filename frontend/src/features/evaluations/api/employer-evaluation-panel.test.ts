@@ -1,49 +1,40 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { requestEmployerEvaluationLink, submitManualEmployerEvaluation } from './employer-evaluation-panel'
+import { api } from '../../../lib/api'
+import {
+  requestEmployerEvaluationLink,
+  submitManualEmployerEvaluation,
+} from './employer-evaluation-panel'
 
-describe('academic employer evaluation panel transport', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-    vi.restoreAllMocks()
-  })
+describe('employer evaluation panel API', () => {
+  afterEach(() => vi.restoreAllMocks())
 
-  it('requests an employer link using the existing same-origin endpoint', async () => {
-    const response = { ok: true, json: vi.fn().mockResolvedValue({ link: '/employer/evaluate/token' }) }
-    const fetchMock = vi.fn().mockResolvedValue(response)
-    vi.stubGlobal('fetch', fetchMock)
+  it('requests a fallback employer evaluation link through the Axios CSRF client', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({
+      data: { token: 'eval-token-1' },
+    } as never)
 
     await expect(requestEmployerEvaluationLink('internship-1')).resolves.toEqual({
-      link: '/employer/evaluate/token',
+      token: 'eval-token-1',
     })
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/academic/evaluations/internship-1/resend-employer-link',
-      { method: 'POST' },
+    expect(post).toHaveBeenCalledWith(
+      '/academic/evaluations/internship-1/resend-employer-link',
     )
   })
 
-  it('posts the existing manual evaluation JSON and preserves its error message', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true })
-    vi.stubGlobal('fetch', fetchMock)
+  it('submits manual employer evaluation through the Axios CSRF client', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: undefined } as never)
     const payload = {
-      employerName: 'Acme Ltd',
-      grades: { quality: { letter: 'A' } },
-      comments: undefined,
-      scannedPdfBase64: 'cGRm',
+      employerName: 'Ada Employer',
+      grades: { attendance: { letter: 'A' } },
+      comments: 'Great work',
+      scannedPdfBase64: 'JVBERi0=',
     }
 
-    await expect(submitManualEmployerEvaluation('internship-1', payload)).resolves.toBeUndefined()
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/academic/evaluations/internship-1/manual-evaluation',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      },
-    )
+    await submitManualEmployerEvaluation('internship-1', payload)
 
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }))
-    await expect(submitManualEmployerEvaluation('internship-1', payload)).rejects.toThrow(
-      'Değerlendirme kaydedilemedi',
+    expect(post).toHaveBeenCalledWith(
+      '/academic/evaluations/internship-1/manual-evaluation',
+      payload,
     )
   })
 })

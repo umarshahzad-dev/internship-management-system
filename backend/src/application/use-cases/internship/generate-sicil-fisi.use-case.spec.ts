@@ -81,7 +81,13 @@ describe('GenerateSicilFisiUseCase', () => {
     expect(config.get).toHaveBeenCalledWith('FRONTEND_URLS', 'http://localhost:5183');
     expect(qrCode.generateBase64).toHaveBeenCalledWith('https://portal.example.test/verify/internship-1');
     expect(pdfCompiler.compile).toHaveBeenCalledWith('sicil_fisi.typ', expect.objectContaining({
-      student: expect.objectContaining({ name: 'Ada Lovelace', number: '12345' }),
+      student: expect.objectContaining({
+        name: 'Ada Lovelace',
+        number: '12345',
+        classYear: '-',
+        birthYear: '-',
+        birthPlace: '-',
+      }),
       internship: {
         startDate: '2026-02-01',
         endDate: '2026-02-15',
@@ -111,7 +117,7 @@ describe('GenerateSicilFisiUseCase', () => {
     const { useCase, internship, userRepository, companyRepository, evaluationRepository } = createUseCase();
 
     await expect(useCase.execute(internship.id, 'other-student', 'STUDENT'))
-      .rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+      .rejects.toMatchObject({ code: 'FORBIDDEN' });
 
     expect(userRepository.findById).not.toHaveBeenCalled();
     expect(companyRepository.findById).not.toHaveBeenCalled();
@@ -123,7 +129,7 @@ describe('GenerateSicilFisiUseCase', () => {
     evaluationRepository.findByInternship.mockResolvedValue(null);
 
     await expect(useCase.execute(internship.id, 'department-1', 'ACADEMIC'))
-      .rejects.toMatchObject({ code: 'EVALUATION_MISSING', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'EVALUATION_MISSING' });
 
     expect(pdfCompiler.compile).not.toHaveBeenCalled();
   });

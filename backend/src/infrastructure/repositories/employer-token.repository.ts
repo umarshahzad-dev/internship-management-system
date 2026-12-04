@@ -42,7 +42,14 @@ export class EmployerTokenRepository extends IEmployerTokenRepository {
     const entity = EmployerTokenMapper.toPersistence(token);
     await this.employerTokenRepository.update(
       { tokenHash: token.tokenHash },
-      entity,
+      {
+        internshipId: entity.internshipId,
+        tokenType: entity.tokenType,
+        expiresAt: entity.expiresAt,
+        isUsed: entity.isUsed,
+        usedAt: entity.usedAt,
+        consumedAt: entity.consumedAt,
+      },
     );
     const updated = await this.employerTokenRepository.findOne({
       where: { tokenHash: token.tokenHash },

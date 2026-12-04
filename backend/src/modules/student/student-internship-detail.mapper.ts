@@ -30,10 +30,26 @@ export function mapStudentInternshipDetail(
   evaluation: StudentInternshipEvaluationRecord | null,
   employerEvaluationStatus: 'PENDING' | 'SUBMITTED' | 'EXPIRED' | null,
   latestToken: StudentInternshipTokenRecord | null,
+  sgkStatus: string | null = null,
 ) {
+  const latestHistory =
+    statusHistory.length > 0 ? statusHistory[statusHistory.length - 1] : null;
+  const isLogbookRevision =
+    internship.status === InternshipStatus.ONGOING &&
+    Boolean(
+      latestHistory &&
+        latestHistory.toStatus === InternshipStatus.ONGOING &&
+        (latestHistory.fromStatus === InternshipStatus.PENDING_EVALUATION ||
+          latestHistory.fromStatus === InternshipStatus.EVALUATION),
+    );
+  const logbookRevisionReason = isLogbookRevision
+    ? latestHistory?.reason ?? internship.academicNote ?? null
+    : null;
+
   return {
     id: internship.id,
     status: internship.status,
+    sgkStatus,
     startDate: new Date(internship.startDate).toISOString().slice(0, 10),
     endDate: new Date(internship.endDate).toISOString().slice(0, 10),
     totalWorkingDays: workingDaysCount,
@@ -43,6 +59,8 @@ export function mapStudentInternshipDetail(
     scope: internship.scope || [],
     scopeOtherNote: internship.scopeOtherNote,
     academicNote: internship.academicNote,
+    isLogbookRevision,
+    logbookRevisionReason,
     company: {
       id: internship.company?.id,
       name: internship.company?.name,

@@ -1,18 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { randomUUID } from 'crypto';
-import * as path from 'path';
-import { IStudentDailyLogMaintenanceRepository } from '../../application/ports/student-daily-log-maintenance-repository.port';
-import { IFileStorage } from '../../application/ports/file-storage.port';
-import { DomainException } from '../../common/exceptions/domain.exception';
-import { InternshipStatus } from '../../domain/enums/internship-status.enum';
-import { assertMimeType } from '../../common/files/validate-upload';
+import { CreateDailyLogUseCase } from '../../application/use-cases/daily-log/create-daily-log.use-case';
+import { DeleteDailyLogUseCase } from '../../application/use-cases/daily-log/delete-daily-log.use-case';
+import { UpdateDailyLogUseCase } from '../../application/use-cases/daily-log/update-daily-log.use-case';
 import { CreateDailyLogDto, UpdateDailyLogDto } from './dto/student.dto';
 
 @Injectable()
 export class StudentDailyLogMaintenanceService {
   constructor(
-    private readonly dailyLogRepository: IStudentDailyLogMaintenanceRepository,
-    private readonly fileStorage: IFileStorage,
+    private readonly createDailyLogUseCase: CreateDailyLogUseCase,
+    private readonly updateDailyLogUseCase: UpdateDailyLogUseCase,
+    private readonly deleteDailyLogUseCase: DeleteDailyLogUseCase,
   ) {}
 
   async createDailyLog(
@@ -21,77 +18,23 @@ export class StudentDailyLogMaintenanceService {
     dto: CreateDailyLogDto,
     file?: Express.Multer.File,
   ) {
-    const internship = await this.dailyLogRepository.findInternship(internshipId);
-    if (!internship) throw new DomainException('NOT_FOUND', 'Staj bulunamadı', 404);
-    if (internship.studentId !== studentId) {
-      throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
-    }
-
-    if (
-      internship.status !== InternshipStatus.ONGOING &&
-      internship.status !== InternshipStatus.REVISION_REQUESTED
-    ) {
-      throw new DomainException(
-        'INVALID_STATE',
-        'Günlük kayıtlar yalnızca staj devam ederken veya revizyonda girilebilir',
-        409,
-      );
-    }
-
-    const logDate = new Date(dto.date);
-    logDate.setUTCHours(0, 0, 0, 0);
-
-    const s = new Date(internship.startDate);
-    s.setUTCHours(0, 0, 0, 0);
-    const e = new Date(internship.endDate);
-    e.setUTCHours(0, 0, 0, 0);
-
-    if (logDate < s || logDate > e) {
-      throw new DomainException(
-        'VALIDATION_ERROR',
-        'Kayıt tarihi staj tarih aralığında olmalıdır',
-        400,
-      );
-    }
-
-    // Reject weekend dates
-    const dayOfWeek = logDate.getUTCDay();
-    if (dayOfWeek === 0 || dayOfWeek === 6) {
-      throw new DomainException(
-        'VALIDATION_ERROR',
-        'Hafta sonu günlerine staj günlüğü girilemez',
-        400,
-      );
-    }
-
-    const existing = await this.dailyLogRepository.findByInternshipAndDate(internshipId, logDate);
-    if (existing) {
-      throw new DomainException('CONFLICT', 'Bu tarih için zaten kayıt girilmiş', 409);
-    }
-
-    let attachmentStorageKey: string | null = null;
-    if (file) {
-      attachmentStorageKey = await this.saveAttachment(file);
-    }
-
-    const log = this.dailyLogRepository.create({
+    const saved = await this.createDailyLogUseCase.execute({
       internshipId,
-      logDate,
-      department: dto.department || null,
+      currentUserId: studentId,
+      logDate: new Date(dto.date),
       content: dto.content,
-      attachmentStorageKey,
-      revisionFlagged: false,
-      revisionRequested: false,
+      department: dto.department || null,
+      attachment: file ?? null,
+      rejectWeekends: true,
     });
 
-    const saved = await this.dailyLogRepository.save(log);
     return {
       id: saved.id,
       internshipId: saved.internshipId,
-      date: new Date(saved.logDate).toISOString().slice(0, 10),
-      department: saved.department,
+      date: saved.logDate,
+      department: saved.department ?? null,
       content: saved.content,
-      attachmentStorageKey: saved.attachmentStorageKey,
+      attachmentStorageKey: saved.attachmentStorageKey ?? null,
     };
   }
 
@@ -101,78 +44,29 @@ export class StudentDailyLogMaintenanceService {
     dto: UpdateDailyLogDto,
     file?: Express.Multer.File,
   ) {
-    const log = await this.dailyLogRepository.findByIdWithInternship(logId);
-    if (!log) throw new DomainException('NOT_FOUND', 'Kayıt bulunamadı', 404);
-    if (log.internship.studentId !== studentId) {
-      throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
-    }
+    const saved = await this.updateDailyLogUseCase.execute({
+      logId,
+      currentUserId: studentId,
+      content: dto.content,
+      department: dto.department,
+      attachment: file ?? null,
+      clearRevisionFlagsOnEdit: true,
+    });
 
-    if (
-      log.internship.status !== InternshipStatus.ONGOING &&
-      !log.revisionFlagged &&
-      !log.revisionRequested
-    ) {
-      throw new DomainException(
-        'INVALID_STATE',
-        'Bu kayıt şu anki aşamada düzenlenemez',
-        409,
-      );
-    }
-
-    if (dto.content) log.content = dto.content;
-    if (dto.department !== undefined) log.department = dto.department;
-
-    if (file) {
-      log.attachmentStorageKey = await this.saveAttachment(file);
-    }
-
-    // If it was revision flagged, editing un-flags it
-    if (log.revisionFlagged || log.revisionRequested) {
-      log.revisionFlagged = false;
-      log.revisionRequested = false;
-    }
-
-    const saved = await this.dailyLogRepository.save(log);
     return {
       id: saved.id,
-      date: new Date(saved.logDate).toISOString().slice(0, 10),
-      department: saved.department,
+      date: saved.logDate,
+      department: saved.department ?? null,
       content: saved.content,
-      attachmentStorageKey: saved.attachmentStorageKey,
+      attachmentStorageKey: saved.attachmentStorageKey ?? null,
     };
   }
 
   async deleteDailyLog(logId: string, studentId: string) {
-    const log = await this.dailyLogRepository.findByIdWithInternship(logId);
-    if (!log) throw new DomainException('NOT_FOUND', 'Kayıt bulunamadı', 404);
-    if (log.internship.studentId !== studentId) {
-      throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
-    }
-
-    if (log.internship.status !== InternshipStatus.ONGOING) {
-      throw new DomainException(
-        'INVALID_STATE',
-        'Yalnızca aktif staj esnasında kayıt silinebilir',
-        409,
-      );
-    }
-
-    if (log.attachmentStorageKey) {
-      try {
-        await this.fileStorage.delete(log.attachmentStorageKey);
-      } catch {
-        // ignore storage deletion failure
-      }
-    }
-
-    await this.dailyLogRepository.deleteById(log.id);
+    await this.deleteDailyLogUseCase.execute({
+      logId,
+      currentUserId: studentId,
+    });
     return { success: true };
-  }
-
-  private async saveAttachment(file: Express.Multer.File): Promise<string> {
-    assertMimeType(file, ['application/pdf', 'image/jpeg', 'image/png']);
-    const ext = path.extname(file.originalname).slice(1).toLowerCase();
-    const filename = `${randomUUID()}.${ext}`;
-    return this.fileStorage.save(file.buffer, 'daily-logs', filename);
   }
 }

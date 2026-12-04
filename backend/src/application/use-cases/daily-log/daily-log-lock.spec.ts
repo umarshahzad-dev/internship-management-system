@@ -34,7 +34,7 @@ describe('daily-log completion lock', () => {
         logDate: new Date('2026-08-15T00:00:00.000Z'),
         content: 'Completed the required work for the day.',
       }),
-    ).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION', statusCode: 409 });
+    ).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
   });
 
   it.each(lockedStatuses)('rejects editing a log after %s', async (status) => {
@@ -60,6 +60,6 @@ describe('daily-log completion lock', () => {
         currentUserId: 'student-1',
         content: 'Attempted edit after completion.',
       }),
-    ).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION', statusCode: 409 });
+    ).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
   });
 });

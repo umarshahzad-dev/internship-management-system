@@ -1,62 +1,65 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { LoadingState } from '../components/ui'
 import { AuthenticatedLayout } from '../layout/AuthenticatedLayout'
 import { PublicLayout } from '../layout/PublicLayout'
-import { LoginPage } from '../features/auth/LoginPage'
-import { ForgotPasswordPage, ResetPasswordPage } from '../features/auth/PasswordResetPages'
-import { ChangePasswordPage } from '../features/auth/ChangePasswordPage'
 import { useAuth, type UserRole } from '../features/auth'
 import { AuthGuard, RoleGuard } from './guards'
 import { DocumentTitle, MaintenancePage, NotFoundPage } from './pages'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
 import { canAccessRoute, type RoutePermissionKey } from './route-permissions'
-import { InternshipListPage } from '../features/internships/InternshipListPage'
-import { InternshipDetailPage } from '../features/internships/InternshipDetailPage'
-import { InternshipDocumentsPage } from '../features/internships/pages/InternshipDocumentsPage'
-import { SgkPage } from '../features/sgk'
-import { InternshipActionPage } from '../features/internships/pages/InternshipActionPage'
-import { PdfDownloadPage } from '../features/shared/pages/PdfDownloadPage'
-import { AcademicScoringPage } from '../features/academic/pages/AcademicScoringPage'
-import { ProfilePage } from '../features/profile/pages/ProfilePage'
-import { StudentDashboardPage } from '../features/student/pages/StudentDashboardPage'
-import { StudentInternshipsPage } from '../features/student/pages/StudentInternshipsPage'
-import { StudentInternshipDetailPage } from '../features/student/pages/StudentInternshipDetailPage'
-import { StudentApplyPage } from '../features/student/pages/StudentApplyPage'
-import { StudentCalendarPage } from '../features/student/pages/StudentCalendarPage'
-import { StudentResourcesPage } from '../features/student/pages/StudentResourcesPage'
-import { StudentCompaniesPage } from '../features/student/pages/StudentCompaniesPage'
-import { StudentProfilePage } from '../features/student/pages/StudentProfilePage'
-import { StudentOperationsPage } from '../features/student/pages/StudentOperationsPage'
-import { AcademicDashboardPage } from '../features/academic/pages/AcademicDashboardPage'
-import { AcademicApplicationsPage } from '../features/academic/pages/AcademicApplicationsPage'
-import { AcademicEvaluationsPage } from '../features/academic/pages/AcademicEvaluationsPage'
-import { AcademicDocumentTypesPage } from '../features/academic/pages/AcademicDocumentTypesPage'
-import { AcademicResourcesPage } from '../features/academic/pages/AcademicResourcesPage'
-import { AcademicStudentsPage } from '../features/academic/pages/AcademicStudentsPage'
-import { StudentFilePage } from '../features/shared/pages/StudentFilePage'
-import { AcademicAnnouncementsPage } from '../features/academic/pages/AcademicAnnouncementsPage'
-import { AcademicCompaniesPage } from '../features/academic/pages/AcademicCompaniesPage'
-import { AcademicProfilePage } from '../features/academic/pages/AcademicProfilePage'
-import { AcademicArchivePage } from '../features/academic/pages/AcademicArchivePage'
-import { AdministrativeDashboardPage } from '../features/administrative/pages/AdministrativeDashboardPage'
-import { AdministrativeSgkQueuePage } from '../features/administrative/pages/AdministrativeSgkQueuePage'
-import { AdministrativeInternshipsPage } from '../features/administrative/pages/AdministrativeInternshipsPage'
-import { AdministrativeCompaniesPage } from '../features/administrative/pages/AdministrativeCompaniesPage'
-import { AdministrativeAnnouncementsPage } from '../features/administrative/pages/AdministrativeAnnouncementsPage'
-import { AdminDashboardPage } from '../features/admin/pages/AdminDashboardPage'
-import { AdminInternshipDetailPage } from '../features/admin/pages/AdminInternshipDetailPage'
-import { AdminInternshipsPage } from '../features/admin/pages/AdminInternshipsPage'
-import { AdminOperationsPage } from '../features/admin/pages/AdminOperationsPage'
-import { AdminCrudPage } from '../features/admin/pages/AdminCrudPages'
-import { EmployerApprovalPage } from '../features/public/pages/EmployerApprovalPage'
-import { EmployerEvaluationPage } from '../features/public/pages/EmployerEvaluationPage'
-import { PublicVerificationPage } from '../features/public/pages/PublicVerificationPage'
-import { PublicZorunluStajVerificationPage } from '../features/public/pages/PublicZorunluStajVerificationPage'
-import { SystemConfigsPage } from '../features/admin/pages/SystemConfigsPage'
-import { ReadOnlyCatalogPage } from '../features/catalogs/pages/ReadOnlyCatalogPage'
-import { AdminAnnouncementsPage } from '../features/announcement/pages/AdminAnnouncementsPage'
-import { CalendarHolidaysPage } from '../features/admin/pages/CalendarHolidaysPage'
-import { AdminReportsPage } from '../features/admin/pages/AdminReportsPage'
+
+const LoginPage = lazy(() => import('../features/auth/LoginPage').then((m) => ({ default: m.LoginPage })))
+const ForgotPasswordPage = lazy(() => import('../features/auth/PasswordResetPages').then((m) => ({ default: m.ForgotPasswordPage })))
+const ResetPasswordPage = lazy(() => import('../features/auth/PasswordResetPages').then((m) => ({ default: m.ResetPasswordPage })))
+const ChangePasswordPage = lazy(() => import('../features/auth/ChangePasswordPage').then((m) => ({ default: m.ChangePasswordPage })))
+const InternshipListPage = lazy(() => import('../features/internships/InternshipListPage').then((m) => ({ default: m.InternshipListPage })))
+const InternshipDetailPage = lazy(() => import('../features/internships/InternshipDetailPage').then((m) => ({ default: m.InternshipDetailPage })))
+const InternshipDocumentsPage = lazy(() => import('../features/internships/pages/InternshipDocumentsPage').then((m) => ({ default: m.InternshipDocumentsPage })))
+const SgkPage = lazy(() => import('../features/sgk').then((m) => ({ default: m.SgkPage })))
+const InternshipActionPage = lazy(() => import('../features/internships/pages/InternshipActionPage').then((m) => ({ default: m.InternshipActionPage })))
+const PdfDownloadPage = lazy(() => import('../features/shared/pages/PdfDownloadPage').then((m) => ({ default: m.PdfDownloadPage })))
+const AcademicScoringPage = lazy(() => import('../features/academic/pages/AcademicScoringPage').then((m) => ({ default: m.AcademicScoringPage })))
+const ProfilePage = lazy(() => import('../features/profile/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })))
+const StudentDashboardPage = lazy(() => import('../features/student/pages/StudentDashboardPage').then((m) => ({ default: m.StudentDashboardPage })))
+const StudentInternshipsPage = lazy(() => import('../features/student/pages/StudentInternshipsPage').then((m) => ({ default: m.StudentInternshipsPage })))
+const StudentInternshipDetailPage = lazy(() => import('../features/student/pages/StudentInternshipDetailPage').then((m) => ({ default: m.StudentInternshipDetailPage })))
+const StudentApplyPage = lazy(() => import('../features/student/pages/StudentApplyPage').then((m) => ({ default: m.StudentApplyPage })))
+const StudentCalendarPage = lazy(() => import('../features/student/pages/StudentCalendarPage').then((m) => ({ default: m.StudentCalendarPage })))
+const StudentResourcesPage = lazy(() => import('../features/student/pages/StudentResourcesPage').then((m) => ({ default: m.StudentResourcesPage })))
+const StudentCompaniesPage = lazy(() => import('../features/student/pages/StudentCompaniesPage').then((m) => ({ default: m.StudentCompaniesPage })))
+const StudentProfilePage = lazy(() => import('../features/student/pages/StudentProfilePage').then((m) => ({ default: m.StudentProfilePage })))
+const StudentOperationsPage = lazy(() => import('../features/student/pages/StudentOperationsPage').then((m) => ({ default: m.StudentOperationsPage })))
+const AcademicDashboardPage = lazy(() => import('../features/academic/pages/AcademicDashboardPage').then((m) => ({ default: m.AcademicDashboardPage })))
+const AcademicApplicationsPage = lazy(() => import('../features/academic/pages/AcademicApplicationsPage').then((m) => ({ default: m.AcademicApplicationsPage })))
+const AcademicEvaluationsPage = lazy(() => import('../features/academic/pages/AcademicEvaluationsPage').then((m) => ({ default: m.AcademicEvaluationsPage })))
+const AcademicDocumentTypesPage = lazy(() => import('../features/academic/pages/AcademicDocumentTypesPage').then((m) => ({ default: m.AcademicDocumentTypesPage })))
+const AcademicResourcesPage = lazy(() => import('../features/academic/pages/AcademicResourcesPage').then((m) => ({ default: m.AcademicResourcesPage })))
+const AcademicStudentsPage = lazy(() => import('../features/academic/pages/AcademicStudentsPage').then((m) => ({ default: m.AcademicStudentsPage })))
+const StudentFilePage = lazy(() => import('../features/shared/pages/StudentFilePage').then((m) => ({ default: m.StudentFilePage })))
+const AcademicAnnouncementsPage = lazy(() => import('../features/academic/pages/AcademicAnnouncementsPage').then((m) => ({ default: m.AcademicAnnouncementsPage })))
+const AcademicCompaniesPage = lazy(() => import('../features/academic/pages/AcademicCompaniesPage').then((m) => ({ default: m.AcademicCompaniesPage })))
+const AcademicProfilePage = lazy(() => import('../features/academic/pages/AcademicProfilePage').then((m) => ({ default: m.AcademicProfilePage })))
+const AcademicArchivePage = lazy(() => import('../features/academic/pages/AcademicArchivePage').then((m) => ({ default: m.AcademicArchivePage })))
+const AdministrativeDashboardPage = lazy(() => import('../features/administrative/pages/AdministrativeDashboardPage').then((m) => ({ default: m.AdministrativeDashboardPage })))
+const AdministrativeSgkQueuePage = lazy(() => import('../features/administrative/pages/AdministrativeSgkQueuePage').then((m) => ({ default: m.AdministrativeSgkQueuePage })))
+const AdministrativeInternshipsPage = lazy(() => import('../features/administrative/pages/AdministrativeInternshipsPage').then((m) => ({ default: m.AdministrativeInternshipsPage })))
+const AdministrativeCompaniesPage = lazy(() => import('../features/administrative/pages/AdministrativeCompaniesPage').then((m) => ({ default: m.AdministrativeCompaniesPage })))
+const AdministrativeAnnouncementsPage = lazy(() => import('../features/administrative/pages/AdministrativeAnnouncementsPage').then((m) => ({ default: m.AdministrativeAnnouncementsPage })))
+const AdminDashboardPage = lazy(() => import('../features/admin/pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })))
+const AdminInternshipDetailPage = lazy(() => import('../features/admin/pages/AdminInternshipDetailPage').then((m) => ({ default: m.AdminInternshipDetailPage })))
+const AdminInternshipsPage = lazy(() => import('../features/admin/pages/AdminInternshipsPage').then((m) => ({ default: m.AdminInternshipsPage })))
+const AdminOperationsPage = lazy(() => import('../features/admin/pages/AdminOperationsPage').then((m) => ({ default: m.AdminOperationsPage })))
+const AdminCrudPage = lazy(() => import('../features/admin/pages/AdminCrudPages').then((m) => ({ default: m.AdminCrudPage })))
+const EmployerApprovalPage = lazy(() => import('../features/public/pages/EmployerApprovalPage').then((m) => ({ default: m.EmployerApprovalPage })))
+const EmployerEvaluationPage = lazy(() => import('../features/public/pages/EmployerEvaluationPage').then((m) => ({ default: m.EmployerEvaluationPage })))
+const PublicVerificationPage = lazy(() => import('../features/public/pages/PublicVerificationPage').then((m) => ({ default: m.PublicVerificationPage })))
+const PublicZorunluStajVerificationPage = lazy(() => import('../features/public/pages/PublicZorunluStajVerificationPage').then((m) => ({ default: m.PublicZorunluStajVerificationPage })))
+const SystemConfigsPage = lazy(() => import('../features/admin/pages/SystemConfigsPage').then((m) => ({ default: m.SystemConfigsPage })))
+const ReadOnlyCatalogPage = lazy(() => import('../features/catalogs/pages/ReadOnlyCatalogPage').then((m) => ({ default: m.ReadOnlyCatalogPage })))
+const AdminAnnouncementsPage = lazy(() => import('../features/announcement/pages/AdminAnnouncementsPage').then((m) => ({ default: m.AdminAnnouncementsPage })))
+const CalendarHolidaysPage = lazy(() => import('../features/admin/pages/CalendarHolidaysPage').then((m) => ({ default: m.CalendarHolidaysPage })))
+const AdminReportsPage = lazy(() => import('../features/admin/pages/AdminReportsPage').then((m) => ({ default: m.AdminReportsPage })))
 
 export interface AppRoutesProps { isAuthenticated?: boolean; role?: UserRole }
 function permitted(role: UserRole, permission: RoutePermissionKey, page: ReactNode) { return <RoleGuard role={role} allowedRoles={permissionRoles(permission)}>{page}</RoleGuard> }
@@ -72,10 +75,11 @@ function dashboardForRole(role: UserRole) {
 }
 export function AppRoutes({ isAuthenticated, role }: AppRoutesProps) {
   const auth = useAuth()
+  const location = useLocation()
   const effectiveIsAuthenticated = isAuthenticated ?? auth.isAuthenticated
   const effectiveRole = role ?? auth.user?.role ?? 'STUDENT'
   const effectiveLoading = isAuthenticated === undefined ? auth.isLoading : false
-  return <RouteErrorBoundary><Routes>
+  return <RouteErrorBoundary key={location.pathname}><Suspense fallback={<LoadingState />}><Routes>
     <Route path="/" element={<Navigate to="/login" replace />} />
     <Route path="/login" element={auth.isAuthenticated ? <Navigate to="/dashboard" replace /> : <PublicLayout><DocumentTitle title="Oturum aç" /><LoginPage onAuthenticated={auth.setSessionUser} /></PublicLayout>} />
     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -85,7 +89,6 @@ export function AppRoutes({ isAuthenticated, role }: AppRoutesProps) {
     <Route path="/employer/evaluate/:token" element={<PublicLayout><EmployerEvaluationPage /></PublicLayout>} />
     <Route path="/verify/zorunlu-staj/:studentId" element={<PublicLayout><PublicZorunluStajVerificationPage /></PublicLayout>} />
     <Route path="/verify/:internshipId" element={<PublicLayout><PublicVerificationPage /></PublicLayout>} />
-    <Route path="/verify/:id" element={<PublicLayout><PublicVerificationPage /></PublicLayout>} />
     <Route element={<AuthGuard isAuthenticated={effectiveIsAuthenticated} isLoading={effectiveLoading} />}>
       <Route path="/change-password" element={<ChangePasswordPage />} />
       <Route element={<AuthenticatedLayout role={effectiveRole} />}>
@@ -178,5 +181,5 @@ export function AppRoutes({ isAuthenticated, role }: AppRoutesProps) {
       <Route path="*" element={<NotFoundPage />} />
     </Route></Route>
     <Route path="*" element={<NotFoundPage />} />
-  </Routes></RouteErrorBoundary>
+  </Routes></Suspense></RouteErrorBoundary>
 }

@@ -13,7 +13,7 @@ import {
   Select,
   Textarea,
 } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { useAuth } from '../../auth'
 import { useDepartments } from '../../departments'
 import { matchesAnnouncementSearch } from '../model/announcement-search'
@@ -35,6 +35,7 @@ export function AdminAnnouncementsPage() {
   const { data: departments = [] } = useDepartments()
   const [deleting, setDeleting] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('true')
   const form = useAnnouncementForm({
     user: auth.user,
     createAnnouncement: create.mutateAsync,
@@ -45,7 +46,7 @@ export function AdminAnnouncementsPage() {
   const items = source.filter(
     (item) =>
       matchesAnnouncementSearch(item, search) &&
-      (form.active === '' || String(item.isActive !== false) === form.active),
+      (statusFilter === '' || String(item.isActive !== false) === statusFilter),
   )
   return (
     <>
@@ -68,8 +69,8 @@ export function AdminAnnouncementsPage() {
           filters={
             <Select
               label="Durum"
-              value={form.active}
-              onChange={(event) => form.setActive(event.target.value)}
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
               options={[
                 { value: '', label: 'Tümü' },
                 { value: 'true', label: 'Aktif' },

@@ -14,6 +14,7 @@ import { Throttle } from '@nestjs/throttler';
 import { AuthGuard, AuthenticatedRequest } from './guards/auth.guard';
 import { CsrfGuard } from './guards/csrf.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
+import { Public } from '../../common/decorators/public.decorator';
 import { LoginUseCase } from '../../application/use-cases/auth/login.use-case';
 import { RefreshTokenUseCase } from '../../application/use-cases/auth/refresh-token.use-case';
 import { LogoutUseCase } from '../../application/use-cases/auth/logout.use-case';
@@ -41,6 +42,7 @@ export class AuthController {
     private readonly config: IConfigProvider,
   ) {}
 
+  @Public()
   @Throttle({ default: { limit: 50, ttl: 60000 } })
   @Post('login')
   @HttpCode(HttpStatus.OK)
@@ -71,6 +73,7 @@ export class AuthController {
     return responseBody;
   }
 
+  @Public()
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   async refresh(@Body() dto: RefreshTokenDto) {
@@ -102,6 +105,7 @@ export class AuthController {
     return { csrfToken: req.session!.csrfToken };
   }
 
+  @Public()
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('password-reset/request')
   @HttpCode(HttpStatus.ACCEPTED)
@@ -110,6 +114,7 @@ export class AuthController {
     return { message: 'If email exists, reset link sent.' };
   }
 
+  @Public()
   @Post('password-reset/confirm')
   @HttpCode(HttpStatus.OK)
   async passwordResetConfirm(@Body() dto: PasswordResetConfirmDto) {
@@ -125,12 +130,14 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async changePassword(
     @CurrentUser() user: { id: string },
+    @Req() req: AuthenticatedRequest,
     @Body() dto: ChangePasswordDto,
   ) {
     await this.changePasswordUseCase.execute({
       userId: user.id,
       currentPassword: dto.currentPassword,
       newPassword: dto.newPassword,
+      currentSessionId: req.session?.id,
     });
     return { message: 'Şifre başarıyla güncellendi.' };
   }

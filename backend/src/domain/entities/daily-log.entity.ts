@@ -1,3 +1,14 @@
+export interface DailyLogUpdate {
+  logDate?: Date;
+  content?: string;
+  updatedAt?: Date;
+  revisionRequested?: boolean;
+  department?: string | null;
+  attachmentStorageKey?: string | null;
+  revisionFlagged?: boolean;
+  revisionNote?: string | null;
+}
+
 export class DailyLog {
   private readonly _id: string;
   private readonly _internshipId: string;
@@ -76,6 +87,28 @@ export class DailyLog {
   get createdAt(): Date {
     return this._createdAt;
   }
+  static update(existing: DailyLog, changes: DailyLogUpdate): DailyLog {
+    return new DailyLog(
+      existing.id,
+      existing.internshipId,
+      changes.logDate !== undefined ? changes.logDate : existing.logDate,
+      changes.content !== undefined ? changes.content : existing.content,
+      existing.createdAt,
+      changes.updatedAt !== undefined ? changes.updatedAt : existing.updatedAt,
+      changes.revisionRequested !== undefined
+        ? changes.revisionRequested
+        : (existing.revisionRequested ?? false),
+      changes.department !== undefined ? changes.department : (existing.department ?? null),
+      changes.attachmentStorageKey !== undefined
+        ? changes.attachmentStorageKey
+        : (existing.attachmentStorageKey ?? null),
+      changes.revisionFlagged !== undefined
+        ? changes.revisionFlagged
+        : (existing.revisionFlagged ?? false),
+      changes.revisionNote !== undefined ? changes.revisionNote : (existing.revisionNote ?? null),
+    );
+  }
+
   get updatedAt(): Date {
     return this._updatedAt;
   }

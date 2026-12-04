@@ -1,8 +1,18 @@
 import { api, unwrapPaginatedResult, type PaginatedPayload } from '../../../lib/api'
 
-export async function listAdminRecords<T>(endpoint: string, params: Record<string, unknown>): Promise<PaginatedPayload<T>> {
-  const { data } = await api.get<T[] | Partial<PaginatedPayload<T>>>(endpoint, { params })
-  return unwrapPaginatedResult(data)
+export interface AdminListPayload<T> extends PaginatedPayload<T> {
+  facets?: {
+    cities?: string[]
+    industries?: string[]
+  }
+}
+
+export async function listAdminRecords<T>(endpoint: string, params: Record<string, unknown>): Promise<AdminListPayload<T>> {
+  const { data } = await api.get<T[] | Partial<AdminListPayload<T>>>(endpoint, { params })
+  const paginated = unwrapPaginatedResult(data)
+  return !Array.isArray(data) && data.facets
+    ? { ...paginated, facets: data.facets }
+    : paginated
 }
 
 export function createAdminRecord(endpoint: string, payload: Record<string, unknown>) {

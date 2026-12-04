@@ -27,7 +27,7 @@ KTÜN Internship Management and Automation System (IMAS) is an internal universi
 
 ## Architecture overview
 
-The backend is a modular monolith using clean-architecture boundaries. Controllers translate HTTP requests into application use-case inputs. Use cases contain business rules and depend on ports in `application/ports`; PostgreSQL, MinIO, SMTP, Typst, and clock/token services are infrastructure adapters. Domain entities and value objects are framework-independent. See [docs/architecture.md](docs/architecture.md).
+The backend is a modular monolith using hexagonal / clean-architecture boundaries enforced by automated AST dependency tests (`backend/src/architecture/dependency-boundaries.spec.ts` and `frontend/src/architecture/dependency-boundaries.test.ts`). Controllers translate HTTP requests into canonical application use cases in `application/use-cases/`; academic and student portal services delegate write workflows to those use cases while keeping read-only query/export facades thin. Use cases own all business rules and depend only on abstract ports in `application/ports/` (including `IUnitOfWork` for atomic PostgreSQL transactions with `pessimistic_write` locking and `IEmailTransport` for outbox delivery). Cross-cutting infrastructure adapters (`IDateProvider`, `IConfigProvider`, `IApplicationLogger`, `IPdfCompiler`) are provided globally by `PlatformModule`. Domain entities, policies, exceptions (`domain/exceptions/domain.exception.ts`), and value objects are strictly framework-independent. See [docs/architecture.md](docs/architecture.md).
 
 ## Getting started
 
@@ -94,42 +94,64 @@ docker-compose.yml         local PostgreSQL, MinIO, backend, frontend, Mailpit
 
 ## Testing and development workflow
 
-Run checks in the containers:
+Run checks locally or inside the containers:
 
 ```bash
-docker compose exec backend npm run build
-docker compose exec backend npm test
-docker compose exec frontend npm run lint
-docker compose exec frontend npm run build
-docker compose exec frontend npm test -- --run
+# Backend static checks & DB-free unit suite (includes AST architecture boundaries)
+cd backend
+npm run lint
+npx tsc -p tsconfig.build.json --noEmit
+npm run build
+npm run test:unit
+
+# Backend database/API integration suite (requires isolated imas_test DB on port 15442)
+npm run test:integration
+
+# Frontend static checks, build & unit suite (includes AST architecture boundaries)
+cd frontend
+npx oxlint
+npx tsc -p tsconfig.app.json --noEmit
+npm run build
+npm test
 ```
 
-The current repository test suites contain 115 backend tests across 35 files and 88 frontend tests across 27 files (counts can change as coverage grows). In development, the Compose mounts enable Vite/Nest watch mode. TypeORM synchronization is enabled outside production; production deployments should run reviewed migrations explicitly. Set `SEED=true` only for a disposable/demo database.
+- `backend` separates DB-free unit tests (`npm run test:unit`, excluding `src/**/*.integration.spec.ts`) from live PostgreSQL/HTTP integration tests (`npm run test:integration`).
+- In development, Docker Compose mounts enable Vite/Nest watch mode. TypeORM synchronization is enabled outside production; production deployments must run reviewed migrations explicitly (`npm run migration:run`). Set `SEED=true` only for a disposable/demo database.
+- Running PDF generation outside Docker requires the `typst` CLI (`v0.15.1`) on `PATH`; inside Docker, `backend/Dockerfile` and `backend/Dockerfile.prod` install and SHA-256 verify Typst `v0.15.1` automatically.
 
 ## Environment variables
 
-Copy the three example files and replace `change-me` values for any non-local deployment.
+Copy the example files and replace `change-me` values for any non-local deployment. Root `.env` and `.env.production` are ignored by `.gitignore`.
 
 | File | Key variables |
 | --- | --- |
 | `.env` | `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `COMPOSE_PROJECT_NAME` |
-| `backend/.env` | database, `JWT_SECRET`, `FRONTEND_URL(S)`, MinIO, SMTP, seeding, upload, and test API settings |
-| `frontend/.env` | `VITE_API_URL`, optional `VITE_PUBLIC_API_URL` |
+| `.env.production` | Copy from `.env.production.example` for `docker-compose.prod.yml` (strict production validation for `JWT_SECRET`, `DB_PASSWORD`, `FRONTEND_URLS`, SMTP, MinIO) |
+| `backend/.env` | database, `JWT_SECRET`, `FRONTEND_URL(S)`, `STORAGE_DRIVER` (`local` or `minio`), MinIO, SMTP, seeding, upload, and test API settings |
+| `frontend/.env` | `VITE_API_URL`, optional `VITE_PUBLIC_API_URL` (note: in `docker-compose.yml` these are also passed via environment; in `docker-compose.prod.yml` they are baked at build time via `args`) |
 
-The complete key list is documented in each `.env.example` file.
+The complete key list is documented in each `.env.example` / `.env.production.example` file.
 
 ## Document engine
 
-Application letters, logbooks, mandatory letters, and personnel forms are rendered by Typst templates in `backend/templates`. Generated PDFs can include university branding, employer-signature timestamps, and QR codes that point to masked public verification endpoints. Templates and uploads are stored through the file-storage port so the adapter can be changed without changing use-case rules.
+Application letters, logbooks, mandatory letters, and personnel forms are rendered by Typst (`v0.15.1`) templates in `backend/templates` via `IPdfCompiler` (provided globally by `PlatformModule`). Generated PDFs can include university branding, employer-signature timestamps, and QR codes that point to masked public verification endpoints. Templates and uploads are stored through `IFileStorage` (`StorageModule` with unified `resolveStorageDriver()` defaulting to `local`).
 
 ## Security highlights
 
-- Argon2 password hashing and session-bound HTTP-only cookies for browser authentication.
-- Short-lived JWT/refresh-token support for API clients, revocation, idle/absolute session limits, and login throttling.
-- CSRF tokens on state-changing browser requests, global DTO whitelisting, upload validation, and Helmet headers.
+- Fail-closed global `AuthGuard` (`APP_GUARD`) requiring explicit `@Public()` on unauthenticated routes.
+- Argon2 password hashing, session-bound HTTP-only cookies, short-lived JWT/refresh tokens with transactional `pessimistic_write` rotation, token reuse detection revoking active sessions, and password-change session revocation.
+- `CsrfGuard` skips CSRF only when `AuthGuard` verified a Bearer token (`request.authMethod === 'bearer'`), blocking cookie + dummy-Bearer bypasses.
+- Global DTO whitelisting (`forbidNonWhitelisted`), magic-byte upload validation, Helmet headers, and graceful shutdown hooks (`app.enableShutdownHooks()`).
 - Server-side RBAC and department scoping; frontend navigation mirrors the same capability map.
-- Audit records for critical mutations and an outbox for reliable notification delivery.
-- Public verification and employer-token responses expose only the minimum masked information needed for verification.
+- Audit records for critical mutations and a transactional outbox delivering emails via `IEmailTransport` with hardened SMTP TLS/auth/timeout configuration.
+- Public verification and employer-token responses expose only masked projections (student name and student number are both masked).
+
+## Deferred enterprise roadmap
+
+Intentionally out of scope for the current single-instance release and documented in [docs/architecture.md](docs/architecture.md):
+- Redis-backed distributed `ICacheService` and multi-replica `ThrottlerStorage`.
+- University OIDC / SAML / LDAP identity provider (`IIdentityProvider` + nullable `password_hash`).
+- Alternative RDBMS or PDF engine adapters beyond PostgreSQL and Typst.
 
 ## License and usage
 

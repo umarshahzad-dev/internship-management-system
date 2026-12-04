@@ -90,7 +90,7 @@ describe('StudentModule logbook PDF wiring', () => {
           employerLogsApprovedAt: null,
         }) } },
         { provide: IUserRepository, useValue: { findById: vi.fn().mockResolvedValue({
-          firstName: 'Fixture', lastName: 'Student', studentNumber: '12345', tcKimlik: null,
+          firstName: 'Fixture', lastName: 'Student', studentNumber: '12345', tcKimlik: '11111111110',
         }) } },
         { provide: ICompanyRepository, useValue: { findById: vi.fn().mockResolvedValue({ name: 'Fixture Company' }) } },
         { provide: IDepartmentRepository, useValue: { findById: vi.fn().mockResolvedValue({ name: 'Fixture Department' }) } },

@@ -92,7 +92,20 @@ export class ApplicationDocumentRepository extends IApplicationDocumentRepositor
 
   async update(document: ApplicationDocument): Promise<ApplicationDocument> {
     const entity = ApplicationDocumentMapper.toPersistence(document);
-    await this.documentRepository.update({ id: document.id }, entity);
+    await this.documentRepository.update(
+      { id: document.id },
+      {
+        internshipId: entity.internshipId,
+        documentTypeId: entity.documentTypeId,
+        filePath: entity.filePath,
+        originalFilename: entity.originalFilename,
+        versionNumber: entity.versionNumber,
+        status: entity.status,
+        rejectionReason: entity.rejectionReason,
+        uploadedAt: entity.uploadedAt,
+        updatedAt: entity.updatedAt,
+      },
+    );
     const updated = await this.documentRepository.findOne({
       where: { id: document.id },
     });

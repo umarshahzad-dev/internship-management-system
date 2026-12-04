@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../../lib/api'
 import {
+  completeSgkProcessing,
   exportAdministrativeSgkQueue,
   fetchAdministrativeSgkQueue,
   fetchAdministrativeSgkRows,
   fetchSgkDocument,
+  fetchSgkPage,
   fetchSgkRows,
   updateSgkStatus,
   uploadSgkDocument,
@@ -69,5 +71,31 @@ describe('SGK API service', () => {
 
     await expect(exportAdministrativeSgkQueue()).resolves.toBe(blob)
     expect(get).toHaveBeenCalledWith('/admin-staff/sgk/export', { responseType: 'blob' })
+  })
+
+  it('fetches paginated and filtered SGK rows from the server', async () => {
+    const payload = { items: [{ id: 'sgk-1', status: 'PENDING' }], total: 250, page: 2, pageSize: 15 }
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: payload } as never)
+
+    await expect(
+      fetchSgkPage({ page: 2, pageSize: 15, search: 'ada', status: 'PENDING' }),
+    ).resolves.toEqual(payload)
+    expect(get).toHaveBeenCalledWith('/sgk', {
+      params: { page: 2, pageSize: 15, search: 'ada', status: 'PENDING' },
+    })
+  })
+
+  it('completes SGK processing atomically with or without a PDF document', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never)
+    const file = new File(['pdf'], 'sgk.pdf', { type: 'application/pdf' })
+
+    await completeSgkProcessing('sgk-1')
+    expect(post).toHaveBeenNthCalledWith(1, '/sgk/sgk-1/complete')
+
+    await completeSgkProcessing('sgk-2', file)
+    const [url, body] = post.mock.calls[1]
+    expect(url).toBe('/sgk/sgk-2/complete')
+    expect(body).toBeInstanceOf(FormData)
+    expect((body as FormData).get('file')).toBe(file)
   })
 })

@@ -74,13 +74,15 @@ describe('TypeOrmStudentDashboardQueryRepository', () => {
     expect(dailyLogs.count).toHaveBeenCalledWith({ where: { internshipId: 'internship-1' } });
   });
 
-  it('loads the evaluation by internship id', async () => {
+  it('loads the active non-superseded evaluation by internship id', async () => {
     const { repository, evaluations } = createAdapter();
     const evaluation = { id: 'evaluation-1' };
     evaluations.findOne.mockResolvedValue(evaluation);
 
     await expect(repository.findEvaluation('internship-1')).resolves.toBe(evaluation);
-    expect(evaluations.findOne).toHaveBeenCalledWith({ where: { internshipId: 'internship-1' } });
+    expect(evaluations.findOne).toHaveBeenCalledWith({
+      where: { internshipId: 'internship-1', supersededAt: IsNull() },
+    });
   });
 
   it('loads the newest revision history row', async () => {

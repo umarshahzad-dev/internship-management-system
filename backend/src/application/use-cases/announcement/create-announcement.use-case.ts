@@ -12,7 +12,7 @@ export class CreateAnnouncementUseCase {
     let departmentId = input.departmentId ?? null;
     if (role === UserRole.ACADEMIC) {
       if (!callerDepartmentId) {
-        throw new DomainException('FORBIDDEN', 'Academics must belong to a department', 403);
+        throw new DomainException('FORBIDDEN', 'Academics must belong to a department');
       }
       departmentId = callerDepartmentId;
     }

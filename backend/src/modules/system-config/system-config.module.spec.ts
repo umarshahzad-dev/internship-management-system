@@ -24,11 +24,17 @@ describe('SystemConfigModule application wiring', () => {
     expect(binding?.useClass).toBe(MaintenanceModeCacheInvalidator);
   });
 
-  it('constructs configuration management from its repository and invalidation ports', () => {
+  it('constructs configuration management from its repository, invalidation, and resolve-config ports', () => {
     const binding = providers.find((provider) => provider.provide === ManageSystemConfigUseCase);
 
-    expect(binding?.inject).toEqual([ISystemConfigRepository, IMaintenanceModeCacheInvalidator]);
-    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(ManageSystemConfigUseCase);
+    expect(binding?.inject).toEqual([
+      ISystemConfigRepository,
+      IMaintenanceModeCacheInvalidator,
+      ResolveConfigValueUseCase,
+    ]);
+    expect(
+      binding?.useFactory?.({}, {}, { invalidateCache: vi.fn() }),
+    ).toBeInstanceOf(ManageSystemConfigUseCase);
   });
 
   it('constructs department resolution from the global and department repositories', () => {

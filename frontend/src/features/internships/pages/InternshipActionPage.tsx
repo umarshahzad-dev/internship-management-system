@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Button, ConfirmDialog, ErrorState, PageHeader, Panel, Textarea } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { useInternshipAction } from '../internship.queries'
 
 type InternshipAction =

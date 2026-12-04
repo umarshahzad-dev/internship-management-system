@@ -5,6 +5,7 @@ import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { DomainException } from '../../common/exceptions/domain.exception';
+import { safeDownloadMimeType } from '../../common/files/validate-upload';
 import { AcademicResourcesService } from './academic-resources.service';
 
 @Controller('resources')
@@ -17,7 +18,7 @@ export class StudentResourceController {
   async getMyDepartmentResources(@Req() req: AuthenticatedRequest) {
     const departmentId = req.user?.departmentId;
     if (!departmentId) {
-      throw new DomainException('FORBIDDEN', 'Öğrencinin kayıtlı olduğu bir bölüm bulunamadı', 403);
+      throw new DomainException('FORBIDDEN', 'Öğrencinin kayıtlı olduğu bir bölüm bulunamadı');
     }
     return this.academicResourcesService.listResources(departmentId);
   }
@@ -31,15 +32,16 @@ export class StudentResourceController {
   ) {
     const departmentId = req.user?.departmentId;
     if (!departmentId) {
-      throw new DomainException('FORBIDDEN', 'Öğrencinin kayıtlı olduğu bir bölüm bulunamadı', 403);
+      throw new DomainException('FORBIDDEN', 'Öğrencinin kayıtlı olduğu bir bölüm bulunamadı');
     }
     const { buffer, mimeType, filename } =
       await this.academicResourcesService.downloadResource(id, departmentId);
 
     res.set({
-      'Content-Type': mimeType,
+      'Content-Type': safeDownloadMimeType(mimeType),
       'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
       'Content-Length': buffer.length,
+      'X-Content-Type-Options': 'nosniff',
     });
     res.end(buffer);
   }

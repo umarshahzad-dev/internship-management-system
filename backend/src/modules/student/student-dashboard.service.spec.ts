@@ -155,6 +155,8 @@ describe('StudentDashboardService', () => {
         companyIsVerified: true,
         nextAction: 'START_LOGGING',
         revisionNote: null,
+        isLogbookRevision: false,
+        logbookRevisionReason: null,
         employerEvaluationStatus: null,
         employerTokenExpiresAt: null,
       },
@@ -195,10 +197,8 @@ describe('StudentDashboardService', () => {
       relations: { company: true },
       order: { createdAt: 'DESC' },
     });
-    expect(holidayRepository.find).toHaveBeenNthCalledWith(1, {
-      where: [{ departmentId: 'department-1' }, { departmentId: expect.anything() }],
-    });
-    expect(holidayRepository.find).toHaveBeenNthCalledWith(2, {
+    expect(holidayRepository.find).toHaveBeenCalledTimes(1);
+    expect(holidayRepository.find).toHaveBeenCalledWith({
       where: [{ departmentId: 'department-1' }, { departmentId: expect.anything() }],
       order: { holidayDate: 'ASC' },
     });

@@ -9,6 +9,7 @@ const STATUS_BADGE_CLASS_NAMES: Record<string, string> = {
   REJECTED: 'bg-rose-100 text-rose-800',
   ONGOING: 'bg-blue-100 text-blue-800',
   REVISION_REQUESTED: 'bg-amber-100 text-amber-800',
+  WITHDRAWN: 'bg-gray-100 text-gray-600',
 }
 
 export function getInternshipListStatusPresentation(
@@ -27,6 +28,14 @@ export function getInternshipListStatusPresentation(
       badgeClassName: STATUS_BADGE_CLASS_NAMES.REJECTED,
       resultLabel: 'BAŞARISIZ (FAIL)',
       resultClassName: 'font-bold text-rose-700',
+    }
+  }
+
+  if (status === 'WITHDRAWN') {
+    return {
+      badgeClassName: STATUS_BADGE_CLASS_NAMES.WITHDRAWN,
+      resultLabel: 'Geri Çekildi',
+      resultClassName: 'font-medium text-gray-500',
     }
   }
 

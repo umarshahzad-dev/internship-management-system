@@ -35,12 +35,12 @@ export class StudentResourcesService {
   ): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
     const student = await this.userRepo.findById(studentId);
     if (!student?.departmentId) {
-      throw new DomainException('FORBIDDEN', 'Öğrencinin bölüm kaydı bulunamadı', 403);
+      throw new DomainException('FORBIDDEN', 'Öğrencinin bölüm kaydı bulunamadı');
     }
 
     const resource = await this.resourceRepo.findByIdAndDepartment(id, student.departmentId);
     if (!resource) {
-      throw new DomainException('NOT_FOUND', 'Kaynak dosya bulunamadı', 404);
+      throw new DomainException('NOT_FOUND', 'Kaynak dosya bulunamadı');
     }
 
     const buffer = await this.fileStorage.get(resource.filePath);

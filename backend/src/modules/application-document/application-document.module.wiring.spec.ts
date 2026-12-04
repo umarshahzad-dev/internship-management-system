@@ -17,6 +17,8 @@ import { UploadApplicationDocumentUseCase } from '../../application/use-cases/ap
 import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity'
 import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service'
 import { LocalFileStorageService } from '../../infrastructure/services/local-file-storage.service'
+import { PlatformModule } from '../../infrastructure/platform/platform.module'
+import { StorageModule } from '../../infrastructure/storage/storage.module'
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service'
 import { RolesGuard } from '../user/guards/roles.guard'
 import { ApplicationDocumentModule } from './application-document.module'
@@ -36,6 +38,7 @@ describe('ApplicationDocumentModule provider wiring', () => {
     const documentTypeRepository = {}
     const applicationDocumentRepository = {}
     const testingModule = await Test.createTestingModule({
+      imports: [PlatformModule, StorageModule],
       providers: [
         ...providers.filter((provider) => provider !== RolesGuard),
         { provide: IApplicationDocumentRepository, useValue: applicationDocumentRepository },
@@ -47,6 +50,7 @@ describe('ApplicationDocumentModule provider wiring', () => {
     }).compile()
 
     expect(imports).toContain(InternshipModule)
+    expect(imports).toContain(StorageModule)
     expect(
       providers.some(
         (provider) =>

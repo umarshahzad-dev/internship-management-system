@@ -14,9 +14,9 @@ import { IInternshipCompletionPersistence } from '../../ports/internship-complet
 import { IApplicationLogger } from '../../ports/application-logger.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { InternshipStatusHistory } from '../../../domain/entities/internship-status-history.entity';
+import { escapeHtml } from '../../../common/utils/html-escape';
 
 export interface CompleteInternshipResult {
-  token: string;
   expiresAt: Date;
   status: InternshipStatus;
 }
@@ -41,9 +41,9 @@ export class CompleteInternshipUseCase {
   ): Promise<CompleteInternshipResult> {
     const internship = await this.internshipRepository.findById(internshipId);
     if (!internship)
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     if (internship.studentId !== currentUserId)
-      throw new DomainException('FORBIDDEN', 'Access denied', 403);
+      throw new DomainException('FORBIDDEN', 'Access denied');
 
     const oldStatus = internship.status;
     const now = this.dateProvider.now();
@@ -107,18 +107,12 @@ export class CompleteInternshipUseCase {
         await this.emailSender.send({
           to: targetEmail,
           subject: 'Öğrenci Staj Değerlendirme Anketi',
-          html: `<p>Öğrencinin staj süreci tamamlanmıştır. Değerlendirme anketini doldurmak için tıklayın: <a href="${evaluationLink}">${evaluationLink}</a></p>`,
+          html: `<p>Öğrencinin staj süreci tamamlanmıştır. Değerlendirme anketini doldurmak için tıklayın: <a href="${escapeHtml(evaluationLink)}">${escapeHtml(evaluationLink)}</a></p>`,
         });
       }
     }
 
-    this.logger.log(
-      CompleteInternshipUseCase.name,
-      `Employer evaluation token generated: ${plainToken} (expires: ${expiresAt.toISOString()})`,
-    );
-
     return {
-      token: plainToken,
       expiresAt,
       status: internship.status,
     };

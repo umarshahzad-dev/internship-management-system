@@ -1,9 +1,7 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 
-import {
-  ZIP_ARCHIVE_FACTORY,
-  type ZipArchiveFactoryPort,
-} from '../../application/ports/zip-archive-factory.port';
+import { IApplicationLogger } from '../../application/ports/application-logger.port';
+import { IZipArchiveFactory } from '../../application/ports/zip-archive-factory.port';
 import { IAcademicArchiveZipQueryRepository } from '../../application/ports/academic-archive-zip-query-repository.port';
 import { IAcademicRepository } from '../../application/ports/academic.repository.port';
 import { IFileStorage } from '../../application/ports/file-storage.port';
@@ -13,15 +11,13 @@ import { safeDate } from './academic-formatters';
 
 @Injectable()
 export class AcademicArchiveZipService {
-  private readonly logger = new Logger('AcademicService');
-
   constructor(
     private readonly archiveQueryRepository: IAcademicArchiveZipQueryRepository,
     private readonly academicRepository: IAcademicRepository,
     private readonly fileStorage: IFileStorage,
     private readonly academicArchiveExcelService: AcademicArchiveExcelService,
-    @Inject(ZIP_ARCHIVE_FACTORY)
-    private readonly zipArchiveFactory: ZipArchiveFactoryPort,
+    private readonly zipArchiveFactory: IZipArchiveFactory,
+    @Optional() private readonly logger?: IApplicationLogger,
   ) {}
 
   async exportInternshipZip(
@@ -30,15 +26,14 @@ export class AcademicArchiveZipService {
   ): Promise<{ stream: NodeJS.ReadableStream; filename: string }> {
     const internship = await this.archiveQueryRepository.findInternshipWithStudentAndCompany(id);
     if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Staj bulunamadı', 404);
+      throw new DomainException('NOT_FOUND', 'Staj bulunamadı');
     }
     if (internship.departmentId !== departmentId) {
-      throw new DomainException('FORBIDDEN', 'Access denied to other department records', 403);
+      throw new DomainException('FORBIDDEN', 'Access denied to other department records');
     }
 
     const archive = this.zipArchiveFactory.create(9);
 
-    // 1. Add Summary Info TXT
     const summaryText = [
       `STAJ ARŞİV DOSYASI`,
       `===================`,
@@ -51,7 +46,6 @@ export class AcademicArchiveZipService {
     ].join('\n');
     archive.append(summaryText, 'ozet.txt');
 
-    // 2. Fetch Application Documents and append to zip
     const docs = await this.archiveQueryRepository.findDocuments(id);
 
     for (const doc of docs) {
@@ -65,11 +59,14 @@ export class AcademicArchiveZipService {
           }
         }
       } catch (err) {
-        this.logger.warn(`Could not add doc ${doc.id} to archive zip: ${err}`);
+        this.logger?.warn(
+          AcademicArchiveZipService.name,
+          `Could not add document ${doc.id} to archive zip`,
+          { documentId: doc.id, error: err instanceof Error ? err.message : String(err) },
+        );
       }
     }
 
-    // 3. Add Sicil Fişi Scan if exists
     const evaluation = await this.archiveQueryRepository.findEvaluation(id);
     if (evaluation?.scannedSicilFisiPath) {
       try {
@@ -78,7 +75,11 @@ export class AcademicArchiveZipService {
           archive.append(sicilBuf, 'sicil_fisi.pdf');
         }
       } catch (err) {
-        this.logger.warn(`Could not add sicil fisi to archive zip: ${err}`);
+        this.logger?.warn(
+          AcademicArchiveZipService.name,
+          'Could not add sicil fisi scan to archive zip',
+          { internshipId: id, error: err instanceof Error ? err.message : String(err) },
+        );
       }
     }
 
@@ -97,14 +98,12 @@ export class AcademicArchiveZipService {
   ): Promise<{ stream: NodeJS.ReadableStream; filename: string }> {
     const archive = this.zipArchiveFactory.create(6);
 
-    // 1. Generate the Excel summary and add it to the root of the zip
     const { buffer: excelBuffer } = await this.academicArchiveExcelService.exportArchiveExcel(
       departmentId,
       params,
     );
     archive.append(excelBuffer, 'staj-arsivi-ozet.xlsx');
 
-    // 2. Fetch top 50 internships to bundle documents
     const result = await this.academicRepository.findArchive(departmentId, {
       ...params,
       page: 1,
@@ -127,8 +126,12 @@ export class AcademicArchiveZipService {
             }
           }
         }
-      } catch {
-        // Continue if any document fails
+      } catch (err) {
+        this.logger?.warn(
+          AcademicArchiveZipService.name,
+          `Could not bundle archive documents for internship ${item.id}`,
+          { internshipId: item.id, error: err instanceof Error ? err.message : String(err) },
+        );
       }
     }
 

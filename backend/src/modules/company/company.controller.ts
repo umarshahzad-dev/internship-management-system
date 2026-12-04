@@ -16,7 +16,8 @@ import {
   Res,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { documentUploadOptions } from '../../common/files/upload-options';
+import { csvUploadOptions } from '../../common/files/upload-options';
+import { DomainException } from '../../common/exceptions/domain.exception';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
@@ -30,10 +31,9 @@ import { ImportCompaniesUseCase } from '../../application/use-cases/company/impo
 import { CreateCompanyDto } from './dto/create-company.dto';
 import { UpdateCompanyDto } from './dto/update-company.dto';
 import { UserRole } from '../../domain/value-objects/role.vo';
-import { paginate } from '../../common/pagination/paginate';
 
 @Controller('companies')
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, RolesGuard)
 export class CompanyController {
   constructor(
     private readonly listCompaniesUseCase: ListCompaniesUseCase,
@@ -66,14 +66,17 @@ export class CompanyController {
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
   ) {
-    return paginate(await this.listCompaniesUseCase.execute({
+    const parsedIsActive = isActive !== undefined ? isActive === 'true' : undefined;
+    return this.listCompaniesUseCase.executePaginated({
       currentUserRole: req.user!.role,
       search,
       city,
       industry,
-      isActive: isActive !== undefined ? isActive === 'true' : undefined,
+      isActive: parsedIsActive,
       isVerified: isVerified !== undefined ? isVerified === 'true' : undefined,
-    }), page, pageSize);
+      page,
+      pageSize,
+    });
   }
 
   @Post()
@@ -140,6 +143,7 @@ export class CompanyController {
   @Post(':id/verify')
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.ADMIN)
+  @UseGuards(RolesGuard, CsrfGuard)
   async verify(@Param('id', new ParseUUIDPipe()) id: string) {
     await this.verifyCompanyUseCase.execute(id);
     return { message: 'Company verified' };
@@ -148,10 +152,10 @@ export class CompanyController {
   @Post('import')
   @Roles(UserRole.ADMIN)
   @UseGuards(RolesGuard, CsrfGuard)
-  @UseInterceptors(FileInterceptor('file', documentUploadOptions))
+  @UseInterceptors(FileInterceptor('file', csvUploadOptions))
   async importCompanies(@UploadedFile() file: Express.Multer.File) {
     if (!file) {
-      throw new Error('File is required');
+      throw new DomainException('VALIDATION_ERROR', 'File is required');
     }
     return this.importCompaniesUseCase.execute(file.buffer);
   }

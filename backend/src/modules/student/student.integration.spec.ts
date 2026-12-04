@@ -71,6 +71,10 @@ describe('Student Portal Integration Tests', () => {
     const foreignUserRow = await dbClient.query(`SELECT id, password_hash, department_id FROM users WHERE email = 'student.ee1@example.com'`);
     if (foreignUserRow.rows.length > 0) {
       await dbClient.query(
+        `UPDATE users SET tc_kimlik = COALESCE(tc_kimlik, '10000000146') WHERE id = $1`,
+        [foreignUserRow.rows[0].id],
+      );
+      await dbClient.query(
         `UPDATE internships SET status = 'COMPLETED' WHERE student_id = $1 AND status IN ('DRAFT', 'PENDING_COMMISSION', 'APPROVED_PENDING_SGK', 'ONGOING', 'PENDING_EVALUATION', 'REVISION_REQUESTED', 'REVISION', 'APPLIED')`,
         [foreignUserRow.rows[0].id],
       );
@@ -138,6 +142,10 @@ describe('Student Portal Integration Tests', () => {
       ? electricalAcademicRes.headers.getSetCookie()
       : [];
     electricalAcademicCookies = rawElectricalAcademicCookies.map((c) => c.split(';')[0]).join('; ');
+
+    await dbClient.query(
+      `UPDATE users SET tc_kimlik = COALESCE(tc_kimlik, '10000000146') WHERE email = 'student.ee2@example.com'`,
+    );
 
     const completedStudentRes = await fetch(`${BASE_URL}/api/v1/auth/login`, {
       method: 'POST',
@@ -736,7 +744,7 @@ describe('Student Portal Integration Tests', () => {
     });
     expect(withdrawRes.status).toBe(201);
     const body = await withdrawRes.json();
-    expect(body.status).toBe('CANCELLED');
+    expect(body.status).toBe('WITHDRAWN');
   });
 
   // -------------------------------------------------------------
@@ -834,8 +842,8 @@ describe('Student Portal Integration Tests', () => {
       expect(response.status).toBe(409);
       const body = await response.json();
       expect(body.error).toMatchObject({
-        code: 'INVALID_STATE_TRANSITION',
-        message: 'Only ONGOING internships can be completed',
+        code: 'INVALID_STATE',
+        message: 'Yalnızca devam eden stajın defteri teslim edilebilir',
       });
 
       const persisted = await dbClient.query(

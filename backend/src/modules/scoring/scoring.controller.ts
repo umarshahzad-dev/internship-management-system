@@ -39,7 +39,6 @@ export class ScoringController {
       throw new DomainException(
         'FORBIDDEN',
         'Academic must have a department',
-        403,
       );
     }
     return this.enterAcademicScoreUseCase.execute({

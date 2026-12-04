@@ -33,7 +33,7 @@ export class DownloadEmployerEvaluationDailyLogAttachmentUseCase {
       log.internshipId !== tokenContext.internshipId ||
       !log.attachmentStorageKey
     ) {
-      throw new DomainException('NOT_FOUND', 'Ek dosya bulunamadı', 404);
+      throw new DomainException('NOT_FOUND', 'Ek dosya bulunamadı');
     }
 
     const buffer = await this.fileStorage.get(log.attachmentStorageKey);

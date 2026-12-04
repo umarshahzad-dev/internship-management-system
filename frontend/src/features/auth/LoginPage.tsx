@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { login } from './auth.service'
+import { login as authLogin } from './auth.service'
+import { useOptionalAuth } from './auth-context'
 import type { UserProfile, LoginRequest } from './auth.types'
 import { loginSchema } from './login.schema'
 import campusBg from '../../assets/campus-bg.jpg'
@@ -13,6 +14,7 @@ interface LoginPageProps {
 }
 
 export function LoginPage({ onAuthenticated }: LoginPageProps) {
+  const auth = useOptionalAuth()
   const [showPassword, setShowPassword] = useState(false)
   const [notice, setNotice] = useState('')
   const {
@@ -29,7 +31,8 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
   async function submit(credentials: LoginRequest) {
     setNotice('')
     try {
-      const user = await login({ email: credentials.email.trim(), password: credentials.password })
+      const credentialsPayload = { email: credentials.email.trim(), password: credentials.password }
+      const user = auth ? await auth.login(credentialsPayload) : await authLogin(credentialsPayload)
       onAuthenticated?.(user)
       setNotice(`${user.firstName}, oturumunuz açıldı. Çalışma alanınız hazırlanıyor.`)
     } catch {

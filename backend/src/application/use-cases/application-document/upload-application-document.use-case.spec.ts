@@ -3,18 +3,27 @@ import { DomainException } from '../../../common/exceptions/domain.exception';
 import { ApplicationDocument } from '../../../domain/entities/application-document.entity';
 import { ApplicationDocumentStatus } from '../../../domain/enums/application-document-status.enum';
 import { DocumentSource } from '../../../domain/enums/document-source.enum';
+import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
 import { UploadApplicationDocumentUseCase } from './upload-application-document.use-case';
+import { UploadedFileInput } from '../../types/uploaded-file.input';
 
 const now = new Date('2026-11-12T12:00:00.000Z');
 
 function createUseCase(options: {
   source?: DocumentSource;
   ownerId?: string;
+  status?: InternshipStatus;
+  locked?: boolean;
   existing?: ApplicationDocument | null;
   failWrite?: boolean;
 } = {}) {
   const internships = {
-    findById: vi.fn().mockResolvedValue({ id: 'internship-1', studentId: options.ownerId ?? 'student-1' }),
+    findById: vi.fn().mockResolvedValue({
+      id: 'internship-1',
+      studentId: options.ownerId ?? 'student-1',
+      status: options.status ?? InternshipStatus.DRAFT,
+      locked: options.locked ?? false,
+    }),
   };
   const documentTypes = {
     findById: vi.fn().mockResolvedValue({ source: options.source ?? DocumentSource.EXTERNAL_UPLOAD }),
@@ -51,8 +60,8 @@ const input = {
   file: {
     originalname: 'passport.PDF',
     mimetype: 'application/pdf',
-    buffer: Buffer.from('pdf bytes'),
-  } as Express.Multer.File,
+    buffer: Buffer.from('%PDF-1.4\npdf bytes'),
+  } as UploadedFileInput,
 };
 
 describe('UploadApplicationDocumentUseCase', () => {
@@ -103,30 +112,42 @@ describe('UploadApplicationDocumentUseCase', () => {
     expect(context.documents.create).not.toHaveBeenCalled();
   });
 
-  it('checks internship ownership and document source before saving a file', async () => {
+  it('checks internship ownership, editable status, and document source before saving a file', async () => {
     const wrongOwner = createUseCase({ ownerId: 'student-2' });
     await expect(wrongOwner.useCase.execute(input))
-      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'You do not own this internship record', 403));
+      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'You do not own this internship record'));
     expect(wrongOwner.documentTypes.findById).not.toHaveBeenCalled();
     expect(wrongOwner.storage.save).not.toHaveBeenCalled();
 
+    for (const status of [
+      InternshipStatus.PENDING_COMMISSION,
+      InternshipStatus.APPROVED_PENDING_SGK,
+      InternshipStatus.ONGOING,
+      InternshipStatus.COMPLETED,
+    ]) {
+      const frozen = createUseCase({ status });
+      await expect(frozen.useCase.execute(input))
+        .rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
+      expect(frozen.storage.save).not.toHaveBeenCalled();
+    }
+
     const generatedType = createUseCase({ source: DocumentSource.SYSTEM_GENERATED });
     await expect(generatedType.useCase.execute(input))
-      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'System generated documents cannot be manually uploaded', 403));
+      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'System generated documents cannot be manually uploaded'));
     expect(generatedType.storage.save).not.toHaveBeenCalled();
   });
 
   it('preserves MIME and extension validation errors before storage writes', async () => {
     const wrongMime = createUseCase();
     await expect(wrongMime.useCase.execute({
-      ...input, file: { ...input.file, mimetype: 'text/plain' } as Express.Multer.File,
-    })).rejects.toMatchObject(new DomainException('FILE_TYPE_NOT_ALLOWED', 'Unsupported file type', 400));
+      ...input, file: { ...input.file, mimetype: 'text/plain' } as UploadedFileInput,
+    })).rejects.toMatchObject(new DomainException('FILE_TYPE_NOT_ALLOWED', 'Unsupported file type'));
     expect(wrongMime.storage.save).not.toHaveBeenCalled();
 
     const wrongExtension = createUseCase();
     await expect(wrongExtension.useCase.execute({
-      ...input, file: { ...input.file, originalname: 'passport.docx' } as Express.Multer.File,
-    })).rejects.toMatchObject(new DomainException('FILE_TYPE_NOT_ALLOWED', 'Only PDF, JPG, and PNG are allowed', 415));
+      ...input, file: { ...input.file, originalname: 'passport.docx' } as UploadedFileInput,
+    })).rejects.toMatchObject(new DomainException('FILE_TYPE_NOT_ALLOWED', 'Only PDF, JPG, and PNG are allowed'));
     expect(wrongExtension.storage.save).not.toHaveBeenCalled();
   });
 

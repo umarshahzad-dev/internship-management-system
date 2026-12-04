@@ -49,7 +49,7 @@ describe('CreateCompanyUseCase', () => {
 
     await expect(new CreateCompanyUseCase(repository, dates).execute({
       ...validInput, taxNumber: '9876543210',
-    })).rejects.toMatchObject(new DomainException('VALIDATION_ERROR', 'Invalid tax number', 400));
+    })).rejects.toMatchObject(new DomainException('VALIDATION_ERROR', 'Invalid tax number'));
 
     expect(repository.findByTaxNumber).not.toHaveBeenCalled();
     expect(repository.create).not.toHaveBeenCalled();
@@ -65,7 +65,7 @@ describe('CreateCompanyUseCase', () => {
 
     await expect(new CreateCompanyUseCase(repository, dates).execute(validInput))
       .rejects.toMatchObject(new DomainException(
-        'CONFLICT', 'Company with this tax number already exists', 409,
+        'CONFLICT', 'Company with this tax number already exists',
       ));
 
     expect(repository.findByTaxNumber).toHaveBeenCalledWith('1234567890');

@@ -13,6 +13,7 @@ describe('buildDailyLogAttachmentHeaders', () => {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       'Content-Disposition': 'inline; filename="gunluk_ek_2026-05-03.docx"',
       'Content-Length': '1234',
+      'X-Content-Type-Options': 'nosniff',
     });
   });
 
@@ -27,6 +28,7 @@ describe('buildDailyLogAttachmentHeaders', () => {
       'Content-Type': 'application/octet-stream',
       'Content-Disposition': 'inline; filename="gunluk_ek_2026-05-03.unknown"',
       'Content-Length': '0',
+      'X-Content-Type-Options': 'nosniff',
     });
 
     expect(

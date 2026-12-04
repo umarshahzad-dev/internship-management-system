@@ -17,9 +17,11 @@ import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { UpdateSystemConfigDto } from './dto/update-system-config.dto';
+import { UpsertSystemConfigOverrideDto } from './dto/upsert-system-config-override.dto';
+import { CreateSystemConfigDto } from './dto/create-system-config.dto';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
+import { Public } from '../../common/decorators/public.decorator';
 import { ResolveConfigValueUseCase } from '../../application/use-cases/system-config/resolve-config-value.use-case';
-import { paginate } from '../../common/pagination/paginate';
 
 @Controller('system-configs')
 export class SystemConfigController {
@@ -35,7 +37,9 @@ export class SystemConfigController {
   @Put('override')
   @UseGuards(AuthGuard, RolesGuard, CsrfGuard)
   @Roles(UserRole.ADMIN)
-  async putOverride(@Body() body: { departmentId: string; key: string; value: string }) { return this.resolveUseCase.override(body.departmentId, body.key, body.value); }
+  async putOverride(@Body() body: UpsertSystemConfigOverrideDto) {
+    return this.resolveUseCase.override(body.departmentId, body.key, body.value);
+  }
 
   /** Removes a department-specific override and restores the global value. */
   @Delete('override')
@@ -43,6 +47,7 @@ export class SystemConfigController {
   @Roles(UserRole.ADMIN)
   async deleteOverride(@Query('departmentId') departmentId: string, @Query('key') key: string) { await this.resolveUseCase.remove(departmentId, key); return { success: true }; }
 
+  @Public()
   @Get('public')
   async getPublicConfigs() {
     return this.manageUseCase.getAllConfigs();
@@ -52,12 +57,28 @@ export class SystemConfigController {
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   async getAdminConfigs(@Req() req: AuthenticatedRequest, @Query('search') search?: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string, @Query('sortBy') sortBy?: string, @Query('sortDir') sortDir?: string) {
+    if (this.manageUseCase.listAdminConfigsPaginated) {
+      return this.manageUseCase.listAdminConfigsPaginated(req.user!.role, {
+        search,
+        sortBy,
+        sortDir,
+        page,
+        pageSize,
+      });
+    }
     const sorted = await this.manageUseCase.listAdminConfigs(req.user!.role, {
       search,
       sortBy,
       sortDir,
     });
-    return paginate(sorted, page, pageSize);
+    const pageNum = Math.max(1, Number.parseInt(page ?? '1', 10) || 1);
+    const sizeNum = Math.min(100, Math.max(1, Number.parseInt(pageSize ?? '20', 10) || 20));
+    return {
+      items: sorted.slice((pageNum - 1) * sizeNum, pageNum * sizeNum),
+      page: pageNum,
+      pageSize: sizeNum,
+      total: sorted.length,
+    };
   }
 
   @Patch(':key')
@@ -76,7 +97,7 @@ export class SystemConfigController {
   @UseGuards(AuthGuard, RolesGuard, CsrfGuard)
   @Roles(UserRole.ADMIN)
   async createConfig(
-    @Body() body: { key: string; value: string; description?: string; isPublic?: boolean },
+    @Body() body: CreateSystemConfigDto,
     @Req() req: AuthenticatedRequest,
   ) {
     await this.manageUseCase.createConfig(

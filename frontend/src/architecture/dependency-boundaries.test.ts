@@ -1,6 +1,6 @@
 /// <reference types="node" />
 
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import * as ts from 'typescript'
 import { describe, expect, it } from 'vitest'
@@ -138,35 +138,6 @@ function getHttpClientImports(filePath: string): string[] {
   return imports
 }
 
-function isLegacyDomainImport(filePath: string, specifier: string): boolean {
-  const legacyDomainDirectory = resolve(sourceRoot, 'features/domain')
-  const pathFromLegacyDomain = relative(legacyDomainDirectory, filePath)
-  const isLegacyDomainFile =
-    pathFromLegacyDomain === '' ||
-    (!pathFromLegacyDomain.startsWith('..') && !pathFromLegacyDomain.startsWith('/'))
-  if (isLegacyDomainFile) return false
-
-  const normalizedSpecifier = specifier.replaceAll('\\', '/')
-  if (
-    normalizedSpecifier === 'features/domain' ||
-    normalizedSpecifier.startsWith('features/domain/') ||
-    normalizedSpecifier === '@/features/domain' ||
-    normalizedSpecifier.startsWith('@/features/domain/')
-  ) {
-    return true
-  }
-
-  if (!specifier.startsWith('.')) return false
-
-  const target = resolve(dirname(filePath), specifier)
-  const pathFromTarget = relative(legacyDomainDirectory, target)
-  return (
-    pathFromTarget !== '' &&
-    !pathFromTarget.startsWith('..') &&
-    !pathFromTarget.startsWith('/')
-  )
-}
-
 function isTransportBoundary(filePath: string): boolean {
   const pathFromSource = relative(sourceRoot, filePath).replaceAll('\\', '/')
   return (
@@ -194,11 +165,11 @@ function findHttpCallsOutsideBoundaries(): string[] {
   })
 }
 
-function findLegacyDomainImports(): string[] {
+function findRawFetchCalls(): string[] {
   return getProductionFiles(sourceRoot).flatMap((filePath) =>
-    getModuleSpecifiers(filePath)
-      .filter((specifier) => isLegacyDomainImport(filePath, specifier))
-      .map((specifier) => `${relative(sourceRoot, filePath)} -> ${specifier}`),
+    getDirectHttpCalls(filePath)
+      .filter((call) => call.startsWith('fetch at line'))
+      .map((call) => `${relative(sourceRoot, filePath)}: ${call}`),
   )
 }
 
@@ -244,7 +215,9 @@ function getFeatureOwner(filePath: string): string | null {
 }
 
 function isEntryPoint(filePath: string): boolean {
-  return /(^|[\\/])index\.tsx?$/.test(filePath)
+  const featuresDirectory = resolve(sourceRoot, 'features')
+  const pathFromFeatures = relative(featuresDirectory, filePath).replaceAll('\\', '/')
+  return /^[^/]+\/index\.tsx?$/.test(pathFromFeatures)
 }
 
 function findCrossFeatureDeepImports(): string[] {
@@ -268,13 +241,39 @@ function findCrossFeatureDeepImports(): string[] {
   })
 }
 
+function findUpwardLayerInversions(): string[] {
+  return getProductionFiles(sourceRoot).flatMap((sourcePath) => {
+    const sourceRel = relative(sourceRoot, sourcePath).replaceAll('\\', '/')
+    const sourceLayer = sourceRel.split('/')[0]
+
+    return getModuleSpecifiers(sourcePath).flatMap((specifier) => {
+      const targetPath = resolveTypeScriptModule(sourcePath, specifier)
+      if (!targetPath) return []
+
+      const targetRel = relative(sourceRoot, targetPath).replaceAll('\\', '/')
+      const targetLayer = targetRel.split('/')[0]
+
+      const isForbidden =
+        (sourceLayer === 'components' && targetLayer === 'features') ||
+        (sourceLayer === 'features' && targetLayer === 'routes') ||
+        (sourceLayer === 'layout' && targetLayer === 'routes')
+
+      return isForbidden ? [`${sourceRel} -> ${targetRel}`] : []
+    })
+  })
+}
+
 describe('frontend dependency direction', () => {
   it('keeps direct HTTP requests inside feature API adapters and the auth service', () => {
     expect(findHttpCallsOutsideBoundaries()).toEqual([])
   }, 15_000)
 
-  it('keeps production imports out of the legacy domain re-export folder', () => {
-    expect(findLegacyDomainImports()).toEqual([])
+  it('forbids raw fetch() calls in production code so CSRF headers are always attached', () => {
+    expect(findRawFetchCalls()).toEqual([])
+  }, 15_000)
+
+  it('removes the unused legacy features/domain folder completely', () => {
+    expect(existsSync(resolve(sourceRoot, 'features/domain'))).toBe(false)
   })
 
   it('keeps HTTP client imports inside API boundaries', () => {
@@ -283,5 +282,9 @@ describe('frontend dependency direction', () => {
 
   it('routes cross-feature imports through feature entry points', () => {
     expect(findCrossFeatureDeepImports()).toEqual([])
+  }, 15_000)
+
+  it('prevents upward layer inversions across components, features, layout, and routes', () => {
+    expect(findUpwardLayerInversions()).toEqual([])
   }, 15_000)
 })

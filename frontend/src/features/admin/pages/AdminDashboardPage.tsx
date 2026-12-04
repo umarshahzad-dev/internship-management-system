@@ -3,7 +3,7 @@ import { AlertTriangle, CalendarDays, Download } from 'lucide-react'
 import { Badge, Button, ErrorState, LoadingState, PageHeader } from '../../../components/ui'
 import { downloadBlob } from '../../../lib/download-blob'
 import { useAdminDepartment } from '../../departments'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import {
   downloadHistoricalReport,
   downloadCurrentTermReport,

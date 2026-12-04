@@ -1,17 +1,10 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve } from 'node:path'
 import * as ts from 'typescript'
 import { describe, expect, it } from 'vitest'
+import { DomainException } from '../domain/exceptions/domain.exception'
 
 const sourceRoot = resolve(process.cwd(), 'src')
-const existingNestCoupledUserUseCases = [
-  'application/use-cases/user/create-user.use-case.ts -> @nestjs/common',
-  'application/use-cases/user/get-user.use-case.ts -> @nestjs/common',
-  'application/use-cases/user/import-users.use-case.ts -> @nestjs/common',
-  'application/use-cases/user/list-users.use-case.ts -> @nestjs/common',
-  'application/use-cases/user/update-user.use-case.ts -> @nestjs/common',
-  'application/use-cases/user/upload-profile-photo.use-case.ts -> @nestjs/common',
-]
 
 function getProductionSourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -88,7 +81,7 @@ function isInsideDirectory(filePath: string, directoryPath: string): boolean {
 }
 
 function findForbiddenDependencies(
-  layer: 'domain' | 'application' | 'infrastructure',
+  layer: 'domain' | 'application' | 'infrastructure' | 'common',
   forbiddenDirectories: string[],
   forbiddenPackages: RegExp[],
 ): string[] {
@@ -114,7 +107,23 @@ function findForbiddenDependencies(
   )
 }
 
-describe('backend dependency direction', () => {
+const INFRASTRUCTURE_PACKAGES: RegExp[] = [
+  /^@nestjs\//,
+  /^typeorm$/,
+  /^express$/,
+  /^multer$/,
+  /^fastify$/,
+  /^papaparse$/,
+  /^class-validator$/,
+  /^class-transformer$/,
+  /^argon2$/,
+  /^nodemailer$/,
+  /^exceljs$/,
+  /^minio$/,
+  /^archiver$/,
+]
+
+describe('backend dependency direction & hexagonal boundaries', () => {
   it('recognizes a forbidden directory root and children without matching sibling directories', () => {
     const infrastructure = resolve(sourceRoot, 'infrastructure')
 
@@ -124,50 +133,88 @@ describe('backend dependency direction', () => {
     expect(isInsideDirectory(resolve(sourceRoot, 'application/index.ts'), infrastructure)).toBe(false)
   })
 
-  it('keeps domain code independent of application, infrastructure, and framework code', () => {
+  it('keeps domain code independent of application, infrastructure, and framework/adapter packages', () => {
     const violations = findForbiddenDependencies(
       'domain',
       ['application', 'infrastructure', 'modules'],
-      [/^@nestjs\//, /^typeorm$/, /^express$/, /^fastify$/],
+      INFRASTRUCTURE_PACKAGES,
     )
 
     expect(violations).toEqual([])
   })
 
-  it('keeps application code independent of infrastructure and Nest TypeORM adapters', () => {
+  it('keeps application code independent of infrastructure, Nest/TypeORM, CSV parsers, and validation libraries', () => {
     const violations = findForbiddenDependencies(
       'application',
       ['infrastructure', 'modules'],
-      [/^@nestjs\/typeorm$/, /^typeorm$/],
+      INFRASTRUCTURE_PACKAGES,
     )
 
     expect(violations).toEqual([])
   })
 
-  it('keeps infrastructure adapters independent of presentation modules', () => {
+  it('keeps infrastructure adapters independent of presentation modules, application services, and use cases', () => {
     const violations = findForbiddenDependencies(
       'infrastructure',
-      ['modules'],
+      ['modules', 'application/services', 'application/use-cases'],
       [],
     )
 
     expect(violations).toEqual([])
   })
 
-  it('keeps existing Nest common imports confined to the known User use cases', () => {
-    const violations = getProductionSourceFiles(
-      resolve(sourceRoot, 'application'),
+  it('keeps common utilities and middleware independent of infrastructure and TypeORM', () => {
+    const violations = findForbiddenDependencies(
+      'common',
+      ['infrastructure'],
+      [/^typeorm$/, /^@nestjs\/typeorm$/],
     )
-      .flatMap((filePath) =>
-        getModuleSpecifiers(filePath)
-          .filter((specifier) => specifier.startsWith('@nestjs/'))
-          .map(
-            (specifier) =>
-              `${relative(sourceRoot, filePath).replaceAll('\\', '/')} -> ${specifier}`,
-          ),
-      )
-      .sort()
 
-    expect(violations).toEqual(existingNestCoupledUserUseCases)
+    expect(violations).toEqual([])
+  })
+
+  it('keeps DomainException in domain/exceptions free of HTTP status codes and framework imports', () => {
+    const ex = new DomainException('FORBIDDEN', 'Access denied')
+    expect('statusCode' in ex).toBe(false)
+    const domainExceptionPath = resolve(sourceRoot, 'domain/exceptions/domain.exception.ts')
+    expect(getModuleSpecifiers(domainExceptionPath)).toEqual([])
+  })
+
+  it('standardizes application ports on abstract classes without Symbol DI tokens', () => {
+    const portsDirectory = resolve(sourceRoot, 'application/ports')
+    const symbolPortFiles = getProductionSourceFiles(portsDirectory).filter((filePath) =>
+      /\bSymbol\s*\(/.test(readFileSync(filePath, 'utf8')),
+    )
+
+    expect(symbolPortFiles).toEqual([])
+  })
+
+  it('prevents controllers and presentation services from bypassing ports to import concrete infrastructure or TypeORM directly', () => {
+    const modulesDirectory = resolve(sourceRoot, 'modules')
+    const nonModuleFiles = getProductionSourceFiles(modulesDirectory).filter(
+      (filePath) => !filePath.endsWith('.module.ts'),
+    )
+
+    const bypassedBoundaries = nonModuleFiles.flatMap((filePath) =>
+      getModuleSpecifiers(filePath).flatMap((specifier) => {
+        const localTarget = resolveLocalImport(filePath, specifier)
+        const importsInfrastructure =
+          localTarget !== null &&
+          isInsideDirectory(localTarget, resolve(sourceRoot, 'infrastructure'))
+        const importsOrmDirectly =
+          specifier === 'typeorm' || specifier === '@nestjs/typeorm'
+
+        return importsInfrastructure || importsOrmDirectly
+          ? [`${relative(sourceRoot, filePath)} -> ${specifier}`]
+          : []
+      }),
+    )
+
+    expect(bypassedBoundaries).toEqual([])
+  })
+
+  it('ensures pass-through God wrappers AcademicService and StudentService remain retired', () => {
+    expect(existsSync(resolve(sourceRoot, 'modules/academic/academic.service.ts'))).toBe(false)
+    expect(existsSync(resolve(sourceRoot, 'modules/student/student.service.ts'))).toBe(false)
   })
 })

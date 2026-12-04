@@ -5,6 +5,7 @@ export interface StudentApplicationDocumentInternshipRecord {
   id: string;
   studentId: string;
   status: InternshipStatus;
+  locked?: boolean;
 }
 
 export interface StudentApplicationDocumentTypeRecord {

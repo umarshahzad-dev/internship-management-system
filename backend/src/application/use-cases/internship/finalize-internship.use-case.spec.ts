@@ -74,7 +74,7 @@ describe('FinalizeInternshipUseCase', () => {
       internshipId: internship.id,
       userId: 'academic-1',
       departmentId: 'department-2',
-    })).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+    })).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
     expect(dateProvider.now).not.toHaveBeenCalled();
     expect(internshipRepository.update).not.toHaveBeenCalled();
@@ -89,8 +89,34 @@ describe('FinalizeInternshipUseCase', () => {
       internshipId: internship.id,
       userId: 'academic-1',
       departmentId: 'department-1',
-    })).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION', statusCode: 409 });
+    })).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
 
+    expect(internshipRepository.update).not.toHaveBeenCalled();
+    expect(historyRepository.create).not.toHaveBeenCalled();
+  });
+
+  it('delegates transactional finalization to finalizationPersistence when provided', async () => {
+    const internship = createInternship(InternshipStatus.GRADED);
+    const { internshipRepository, historyRepository, dateProvider } = createUseCase(internship);
+    const finalizationPersistence = { finalize: vi.fn().mockResolvedValue(undefined) };
+    const useCase = new FinalizeInternshipUseCase(
+      internshipRepository as never,
+      historyRepository as never,
+      dateProvider,
+      finalizationPersistence,
+    );
+
+    await useCase.execute({
+      internshipId: internship.id,
+      userId: 'academic-1',
+      departmentId: 'department-1',
+    });
+
+    expect(finalizationPersistence.finalize).toHaveBeenCalledWith({
+      internshipId: internship.id,
+      userId: 'academic-1',
+      now,
+    });
     expect(internshipRepository.update).not.toHaveBeenCalled();
     expect(historyRepository.create).not.toHaveBeenCalled();
   });

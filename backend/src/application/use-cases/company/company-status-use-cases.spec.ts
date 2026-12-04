@@ -63,7 +63,7 @@ describe('Company status use cases', () => {
     const dates = { now: vi.fn() };
 
     await expect(new UseCase(repository, dates).execute('missing'))
-      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Company not found', 404));
+      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Company not found'));
     expect(dates.now).not.toHaveBeenCalled();
     expect(repository.update).not.toHaveBeenCalled();
   });

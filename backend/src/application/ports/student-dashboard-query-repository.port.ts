@@ -42,6 +42,12 @@ export interface StudentDashboardRevisionRecord {
   reason: string | null;
 }
 
+export interface StudentDashboardStatusTransitionRecord {
+  fromStatus: InternshipStatus | null;
+  toStatus: InternshipStatus;
+  reason: string | null;
+}
+
 export interface StudentDashboardEmployerTokenRecord {
   expiresAt: Date;
   isUsed: boolean;
@@ -57,6 +63,9 @@ export abstract class IStudentDashboardQueryRepository {
   abstract countDailyLogs(internshipId: string): Promise<number>;
   abstract findEvaluation(internshipId: string): Promise<{ id: string } | null>;
   abstract findLatestRevision(internshipId: string): Promise<StudentDashboardRevisionRecord | null>;
+  abstract findLatestStatusTransition?(
+    internshipId: string,
+  ): Promise<StudentDashboardStatusTransitionRecord | null>;
   abstract findLatestEvaluationToken(internshipId: string): Promise<StudentDashboardEmployerTokenRecord | null>;
   abstract findHistory(
     studentId: string,

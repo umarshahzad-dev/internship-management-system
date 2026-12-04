@@ -47,7 +47,13 @@ export function AdminUserFormFields({
         type="email"
         value={String(form.email ?? '')}
         error={fieldErrors.email}
-        onChange={(event) => onFieldChange('email', event.target.value)}
+        disabled={modal === 'edit'}
+        helperText={modal === 'edit' ? 'E-posta adresi değiştirilemez' : undefined}
+        onChange={
+          modal === 'edit'
+            ? undefined
+            : (event) => onFieldChange('email', event.target.value)
+        }
       />
       <Select
         label="Rol"
@@ -77,13 +83,7 @@ export function AdminUserFormFields({
             maxLength={11}
             value={String(form.tcKimlik ?? '')}
             error={fieldErrors.tcKimlik}
-            onChange={
-              modal === 'edit'
-                ? undefined
-                : (event) => onFieldChange('tcKimlik', event.target.value)
-            }
-            disabled={modal === 'edit'}
-            helperText={modal === 'edit' ? 'TC Kimlik numarası değiştirilemez' : undefined}
+            onChange={(event) => onFieldChange('tcKimlik', event.target.value)}
             placeholder="11 haneli T.C. Kimlik No"
           />
         </>
@@ -93,13 +93,7 @@ export function AdminUserFormFields({
           maxLength={11}
           value={String(form.tcKimlik ?? '')}
           error={fieldErrors.tcKimlik}
-          onChange={
-            modal === 'edit'
-              ? undefined
-              : (event) => onFieldChange('tcKimlik', event.target.value)
-          }
-          disabled={modal === 'edit'}
-          helperText={modal === 'edit' ? 'TC Kimlik numarası değiştirilemez' : undefined}
+          onChange={(event) => onFieldChange('tcKimlik', event.target.value)}
           placeholder="11 haneli T.C. Kimlik No"
         />
       )}

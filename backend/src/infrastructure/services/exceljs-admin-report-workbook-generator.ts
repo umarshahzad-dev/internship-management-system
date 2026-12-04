@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import ExcelJS from 'exceljs';
-import type { AdminReportWorkbookGeneratorPort } from '../../application/ports/admin-report-workbook-generator.port';
+import { IAdminReportWorkbookGenerator } from '../../application/ports/admin-report-workbook-generator.port';
 import type { AdminReportData } from '../../application/ports/report.repository.port';
 
 @Injectable()
-export class ExcelJsAdminReportWorkbookGenerator implements AdminReportWorkbookGeneratorPort {
+export class ExcelJsAdminReportWorkbookGenerator extends IAdminReportWorkbookGenerator {
   async generate(data: AdminReportData): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
     this.addSheet(workbook, 'Stajlar', ['Öğrenci Adı', 'Öğrenci No', 'Bölüm', 'Firma Adı', 'Başlangıç', 'Bitiş', 'Durum', 'Akademik Not'], data.internships.map((row) => [row.studentName, row.studentNumber, row.departmentName, row.companyName, row.startDate, row.endDate, row.status, row.academicGrade]));

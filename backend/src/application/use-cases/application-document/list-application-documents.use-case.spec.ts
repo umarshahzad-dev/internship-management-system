@@ -102,7 +102,7 @@ describe('ListApplicationDocumentsUseCase', () => {
     await expect(useCase.execute({
       internshipId: 'internship-1', currentUserId: userId,
       currentUserRole: role, currentUserDepartmentId: departmentId,
-    })).rejects.toMatchObject(new DomainException('FORBIDDEN', message, 403));
+    })).rejects.toMatchObject(new DomainException('FORBIDDEN', message));
     expect(applicationDocumentRepository.findLatestByInternship).not.toHaveBeenCalled();
   });
 
@@ -116,7 +116,7 @@ describe('ListApplicationDocumentsUseCase', () => {
     await expect(useCase.execute({
       internshipId: 'missing', currentUserId: 'student-1',
       currentUserRole: 'STUDENT', currentUserDepartmentId: null,
-    })).rejects.toMatchObject(new DomainException('NOT_FOUND', 'Internship not found', 404));
+    })).rejects.toMatchObject(new DomainException('NOT_FOUND', 'Internship not found'));
     expect(applicationDocumentRepository.findLatestByInternship).not.toHaveBeenCalled();
   });
 });

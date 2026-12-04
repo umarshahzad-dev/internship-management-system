@@ -8,13 +8,13 @@ export class UpdateDepartmentUseCase {
 
   async execute(id: string, input: { name?: string; facultyName?: string; minInternshipDays?: number; maxInternshipDays?: number }) {
     const existing = await this.repository.findById(id);
-    if (!existing) throw new DomainException('NOT_FOUND', 'Department not found', 404);
+    if (!existing) throw new DomainException('NOT_FOUND', 'Department not found');
     const name = input.name?.trim() || existing.name;
     const facultyName = input.facultyName?.trim() || existing.facultyName;
     const minInternshipDays = input.minInternshipDays ?? existing.minInternshipDays ?? 20;
     const maxInternshipDays = input.maxInternshipDays ?? existing.maxInternshipDays ?? 60;
     const duplicate = await this.repository.findByName(name);
-    if (duplicate && duplicate.id !== id) throw new DomainException('CONFLICT', 'Department name already exists', 409);
+    if (duplicate && duplicate.id !== id) throw new DomainException('CONFLICT', 'Department name already exists');
     const updated = await this.repository.update(new Department(id, name, facultyName, existing.createdAt, this.dates.now(), existing.headFullName, existing.headTitle, minInternshipDays, maxInternshipDays));
     return {
       id: updated.id,

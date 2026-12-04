@@ -10,7 +10,7 @@ import {
   Panel,
   Select,
 } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { useAuth } from '../../auth'
 import {
   useAdminAnnouncements,
@@ -28,6 +28,7 @@ export function AcademicAnnouncementsPage() {
 
   const [deleting, setDeleting] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('true')
   const form = useAcademicAnnouncementForm(auth.user?.departmentId)
 
   const source = list.data ?? []
@@ -36,7 +37,7 @@ export function AcademicAnnouncementsPage() {
   const items = filterAcademicAnnouncements(
     source,
     search,
-    form.active,
+    statusFilter,
     auth.user?.departmentId,
   )
 
@@ -70,8 +71,8 @@ export function AcademicAnnouncementsPage() {
             filters={
               <Select
                 label="Durum"
-                value={form.active}
-                onChange={(e) => form.setActive(e.target.value)}
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
                 options={[
                   { value: '', label: 'Tümü' },
                   { value: 'true', label: 'Yayında' },

@@ -86,4 +86,5 @@ export abstract class IStudentInternshipQueryRepository {
     internshipId: string,
     tokenType: EmployerTokenType,
   ): Promise<StudentInternshipTokenRecord | null>;
+  findSgkStatus?(internshipId: string): Promise<string | null>;
 }

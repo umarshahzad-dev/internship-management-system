@@ -12,18 +12,15 @@ import { DocumentTypeRepository } from '../../infrastructure/repositories/docume
 import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity';
 import { IDocumentTypeRepository } from '../../application/ports/document-type.repository.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
-import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
-import { LocalFileStorageService } from '../../infrastructure/services/local-file-storage.service';
+import { StorageModule } from '../../infrastructure/storage/storage.module';
 import { IFileStorage } from '../../application/ports/file-storage.port';
 import { RolesGuard } from '../user/guards/roles.guard';
 
 @Module({
-  imports: [AuthModule, TypeOrmModule.forFeature([DocumentTypeEntity])],
+  imports: [AuthModule, StorageModule, TypeOrmModule.forFeature([DocumentTypeEntity])],
   controllers: [DocumentTypeController],
   providers: [
     { provide: IDocumentTypeRepository, useClass: DocumentTypeRepository },
-    { provide: IDateProvider, useClass: SystemDateProvider },
-    { provide: IFileStorage, useClass: LocalFileStorageService },
     {
       provide: ListDocumentTypesUseCase,
       useFactory: (repository: IDocumentTypeRepository) => new ListDocumentTypesUseCase(repository),

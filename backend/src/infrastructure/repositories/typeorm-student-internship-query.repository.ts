@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
 import {
@@ -17,6 +17,7 @@ import { EmployerTokenEntity } from '../database/entities/employer-token.entity'
 import { HolidayEntity } from '../database/entities/holiday.entity';
 import { InternshipEntity } from '../database/entities/internship.entity';
 import { InternshipStatusHistoryEntity } from '../database/entities/internship-status-history.entity';
+import { SgkTrackingEntity } from '../database/entities/sgk-tracking.entity';
 
 @Injectable()
 export class TypeOrmStudentInternshipQueryRepository implements IStudentInternshipQueryRepository {
@@ -27,6 +28,9 @@ export class TypeOrmStudentInternshipQueryRepository implements IStudentInternsh
     @InjectRepository(InternshipStatusHistoryEntity) private readonly history: Repository<InternshipStatusHistoryEntity>,
     @InjectRepository(EmployerEvaluationEntity) private readonly evaluations: Repository<EmployerEvaluationEntity>,
     @InjectRepository(EmployerTokenEntity) private readonly tokens: Repository<EmployerTokenEntity>,
+    @Optional()
+    @InjectRepository(SgkTrackingEntity)
+    private readonly sgkTracking?: Repository<SgkTrackingEntity>,
   ) {}
 
   findForCompanyName(internshipId: string): Promise<StudentInternshipDetailRecord | null> {
@@ -40,7 +44,7 @@ export class TypeOrmStudentInternshipQueryRepository implements IStudentInternsh
     const [items, total] = await this.internships.findAndCount({
       where: { studentId },
       relations: { company: true },
-      order: { createdAt: 'DESC' },
+      order: { createdAt: 'DESC', id: 'DESC' },
       skip,
       take,
     });
@@ -73,7 +77,7 @@ export class TypeOrmStudentInternshipQueryRepository implements IStudentInternsh
   }
 
   findEvaluation(internshipId: string): Promise<StudentInternshipEvaluationRecord | null> {
-    return this.evaluations.findOne({ where: { internshipId } });
+    return this.evaluations.findOne({ where: { internshipId, supersededAt: IsNull() } });
   }
 
   findLatestEvaluationToken(
@@ -84,5 +88,13 @@ export class TypeOrmStudentInternshipQueryRepository implements IStudentInternsh
       where: { internshipId, tokenType },
       order: { createdAt: 'DESC' },
     });
+  }
+
+  async findSgkStatus(internshipId: string): Promise<string | null> {
+    if (!this.sgkTracking) {
+      return null;
+    }
+    const row = await this.sgkTracking.findOne({ where: { internshipId } });
+    return row?.status ?? null;
   }
 }

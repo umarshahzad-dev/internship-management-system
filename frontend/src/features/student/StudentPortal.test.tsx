@@ -182,7 +182,8 @@ describe('Student Portal Frontend Features', () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:required-document')
   })
 
-  it('opens the established document URL in a new tab when the download request fails', async () => {
+  it('shows an error toast without opening a fallback tab when the download request fails', async () => {
+    mockToast.addToast.mockClear()
     vi.spyOn(api, 'get').mockImplementation(async (url) => {
       if (url === '/student/dashboard') {
         return {
@@ -197,8 +198,13 @@ describe('Student Portal Frontend Features', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Zorunlu Staj Belgesi İndir/i }))
 
     await waitFor(() => {
-      expect(open).toHaveBeenCalledWith('/api/v1/student/documents/zorunlu-staj-belgesi', '_blank')
+      expect(mockToast.addToast).toHaveBeenCalledWith({
+        variant: 'error',
+        title: 'Belge indirilemedi',
+        message: 'Download unavailable',
+      })
     })
+    expect(open).not.toHaveBeenCalled()
   })
 
   it('renders StudentInternshipsPage with paginated history and Yeni Staj Başlat button', async () => {

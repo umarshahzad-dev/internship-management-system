@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Button, ErrorState, Input, PageHeader, Panel } from '../../components/ui'
 import { PublicLayout } from '../../layout/PublicLayout'
 import { normalizeApiError } from '../../lib/api'
-import { DocumentTitle } from '../../routes/pages'
+import { DocumentTitle } from '../../components/ui'
 import { confirmPasswordReset, requestPasswordReset } from './auth.service'
 
 export function ForgotPasswordPage() {

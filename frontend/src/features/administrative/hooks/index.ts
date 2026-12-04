@@ -9,4 +9,5 @@ export {
   useAdministrativeCompanyDirectory,
   useAdministrativeDashboardRows,
   useAdministrativeSgkQueue,
+  useAdministrativeSgkQueuePage,
 } from './useAdministrativePortalQueries'

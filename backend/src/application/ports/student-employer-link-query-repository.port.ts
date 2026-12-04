@@ -14,4 +14,5 @@ export abstract class IStudentEmployerLinkQueryRepository {
     internshipId: string,
   ): Promise<StudentEmployerLinkInternshipRecord | null>;
   abstract countTokensCreatedAfter(internshipId: string, createdAfter: Date): Promise<number>;
+  abstract hasActiveEvaluation?(internshipId: string): Promise<boolean>;
 }

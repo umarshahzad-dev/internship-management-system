@@ -5,7 +5,7 @@ import { DailyLogRepository } from '../../../infrastructure/repositories/daily-l
 import { UpdateDailyLogUseCase } from './update-daily-log.use-case';
 
 describe('UpdateDailyLogUseCase persistence mapping', () => {
-  it('currently sends default revision and attachment fields in the update payload', async () => {
+  it('preserves existing revision and attachment fields in the update payload', async () => {
     const createdAt = new Date('2026-05-01T10:00:00.000Z');
     const updatedAt = new Date('2026-05-02T10:00:00.000Z');
     const now = new Date('2026-05-03T10:00:00.000Z');
@@ -72,11 +72,11 @@ describe('UpdateDailyLogUseCase persistence mapping', () => {
       expect.objectContaining({
         content: 'Updated log content',
         updatedAt: now,
-        revisionRequested: false,
-        department: null,
-        attachmentStorageKey: null,
-        revisionFlagged: false,
-        revisionNote: null,
+        revisionRequested: true,
+        department: 'Mechanical engineering',
+        attachmentStorageKey: 'daily-logs/log-1.pdf',
+        revisionFlagged: true,
+        revisionNote: 'Please add more detail',
       }),
     );
     expect(result).toEqual({

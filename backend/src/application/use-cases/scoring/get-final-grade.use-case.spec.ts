@@ -64,7 +64,7 @@ describe('GetFinalGradeUseCase', () => {
     await expect(useCase.execute({
       internshipId: 'internship-1', currentUserId: 'student-2',
       currentUserRole: 'STUDENT', currentUserDepartmentId: null,
-    })).rejects.toMatchObject(new DomainException('FORBIDDEN', 'Only owner can view final grade', 403));
+    })).rejects.toMatchObject(new DomainException('FORBIDDEN', 'Only owner can view final grade'));
     expect(grades.findByInternship).not.toHaveBeenCalled();
   });
 
@@ -74,7 +74,7 @@ describe('GetFinalGradeUseCase', () => {
     await expect(useCase.execute({
       internshipId: 'internship-1', currentUserId: 'student-1',
       currentUserRole: 'STUDENT', currentUserDepartmentId: null,
-    })).rejects.toMatchObject(new DomainException('FORBIDDEN', 'Final grades are available after grading', 403));
+    })).rejects.toMatchObject(new DomainException('FORBIDDEN', 'Final grades are available after grading'));
     expect(grades.findByInternship).not.toHaveBeenCalled();
   });
 
@@ -93,7 +93,7 @@ describe('GetFinalGradeUseCase', () => {
     await expect(useCase.execute({
       internshipId: 'internship-1', currentUserId: 'academic-1',
       currentUserRole: 'ACADEMIC', currentUserDepartmentId: 'department-2',
-    })).rejects.toMatchObject(new DomainException('FORBIDDEN', 'Academic cannot view other departments', 403));
+    })).rejects.toMatchObject(new DomainException('FORBIDDEN', 'Academic cannot view other departments'));
     expect(grades.findByInternship).not.toHaveBeenCalled();
   });
 
@@ -103,7 +103,7 @@ describe('GetFinalGradeUseCase', () => {
     await expect(useCase.execute({
       internshipId: 'internship-1', currentUserId: 'admin-1',
       currentUserRole: 'ADMIN', currentUserDepartmentId: null,
-    })).rejects.toMatchObject(new DomainException('FORBIDDEN', 'Admin cannot view final grade', 403));
+    })).rejects.toMatchObject(new DomainException('FORBIDDEN', 'Admin cannot view final grade'));
     expect(grades.findByInternship).not.toHaveBeenCalled();
   });
 
@@ -112,7 +112,7 @@ describe('GetFinalGradeUseCase', () => {
     await expect(missingInternship.useCase.execute({
       internshipId: 'missing', currentUserId: 'student-1',
       currentUserRole: 'STUDENT', currentUserDepartmentId: null,
-    })).rejects.toMatchObject(new DomainException('NOT_FOUND', 'Internship not found', 404));
+    })).rejects.toMatchObject(new DomainException('NOT_FOUND', 'Internship not found'));
     expect(missingInternship.grades.findByInternship).not.toHaveBeenCalled();
 
     const missingGrade = createUseCase();
@@ -120,6 +120,6 @@ describe('GetFinalGradeUseCase', () => {
     await expect(missingGrade.useCase.execute({
       internshipId: 'internship-1', currentUserId: 'student-1',
       currentUserRole: 'STUDENT', currentUserDepartmentId: null,
-    })).rejects.toMatchObject(new DomainException('NOT_FOUND', 'Final grade not found', 404));
+    })).rejects.toMatchObject(new DomainException('NOT_FOUND', 'Final grade not found'));
   });
 });

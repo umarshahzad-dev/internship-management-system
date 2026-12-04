@@ -30,12 +30,12 @@ export class ListDailyLogsUseCase {
       input.internshipId,
     );
     if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     }
 
     if (input.currentUserRole === 'STUDENT') {
       if (internship.studentId !== input.currentUserId) {
-        throw new DomainException('FORBIDDEN', 'Only owner can view logs', 403);
+        throw new DomainException('FORBIDDEN', 'Only owner can view logs');
       }
     } else if (input.currentUserRole === 'ACADEMIC') {
       if (
@@ -45,20 +45,20 @@ export class ListDailyLogsUseCase {
         throw new DomainException(
           'FORBIDDEN',
           'Academic cannot view logs of other departments',
-          403,
         );
       }
       if (
         ![
+          InternshipStatus.PENDING_EVALUATION,
           InternshipStatus.EVALUATION,
           InternshipStatus.GRADED,
           InternshipStatus.COMPLETED,
+          InternshipStatus.REJECTED,
         ].includes(internship.status)
       ) {
         throw new DomainException(
           'FORBIDDEN',
           'Daily logs are available to academic staff after evaluation begins',
-          403,
         );
       }
     } else {
@@ -66,7 +66,6 @@ export class ListDailyLogsUseCase {
       throw new DomainException(
         'FORBIDDEN',
         'Admins cannot view daily logs',
-        403,
       );
     }
 

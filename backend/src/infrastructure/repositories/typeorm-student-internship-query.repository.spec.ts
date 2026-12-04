@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { IsNull } from 'typeorm';
 import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
 import { TypeOrmStudentInternshipQueryRepository } from './typeorm-student-internship-query.repository';
 
@@ -9,6 +10,7 @@ function createAdapter() {
   const history = { find: vi.fn() };
   const evaluations = { findOne: vi.fn() };
   const tokens = { findOne: vi.fn() };
+  const sgkTracking = { findOne: vi.fn() };
   const repository = new TypeOrmStudentInternshipQueryRepository(
     internships as never,
     holidays as never,
@@ -16,8 +18,9 @@ function createAdapter() {
     history as never,
     evaluations as never,
     tokens as never,
+    sgkTracking as never,
   );
-  return { repository, internships, holidays, documents, history, evaluations, tokens };
+  return { repository, internships, holidays, documents, history, evaluations, tokens, sgkTracking };
 }
 
 describe('TypeOrmStudentInternshipQueryRepository', () => {
@@ -41,7 +44,7 @@ describe('TypeOrmStudentInternshipQueryRepository', () => {
     expect(internships.findAndCount).toHaveBeenCalledWith({
       where: { studentId: 'student-1' },
       relations: { company: true },
-      order: { createdAt: 'DESC' },
+      order: { createdAt: 'DESC', id: 'DESC' },
       skip: 20,
       take: 10,
     });
@@ -98,12 +101,20 @@ describe('TypeOrmStudentInternshipQueryRepository', () => {
     tokens.findOne.mockResolvedValue(token);
 
     await expect(repository.findEvaluation('internship-1')).resolves.toBe(evaluation);
-    expect(evaluations.findOne).toHaveBeenCalledWith({ where: { internshipId: 'internship-1' } });
+    expect(evaluations.findOne).toHaveBeenCalledWith({
+      where: { internshipId: 'internship-1', supersededAt: IsNull() },
+    });
     await expect(repository.findLatestEvaluationToken('internship-1', EmployerTokenType.EVALUATION))
       .resolves.toBe(token);
     expect(tokens.findOne).toHaveBeenCalledWith({
       where: { internshipId: 'internship-1', tokenType: EmployerTokenType.EVALUATION },
       order: { createdAt: 'DESC' },
     });
+  });
+
+  it('reads sgkStatus when sgkTracking repository is bound', async () => {
+    const { repository, sgkTracking } = createAdapter();
+    sgkTracking.findOne.mockResolvedValue({ status: 'ACTIVE' });
+    await expect(repository.findSgkStatus('internship-1')).resolves.toBe('ACTIVE');
   });
 });

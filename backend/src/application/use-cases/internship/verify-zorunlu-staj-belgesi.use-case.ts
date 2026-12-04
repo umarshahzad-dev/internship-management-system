@@ -1,6 +1,7 @@
 import { IUserRepository } from '../../ports/user.repository.port';
 import { IDepartmentRepository } from '../../ports/department.repository.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
+import { PublicVerificationMapper } from '../../mappers/public-verification.mapper';
 
 export interface VerifyZorunluStajBelgesiResult {
   studentId: string;
@@ -36,7 +37,7 @@ export class VerifyZorunluStajBelgesiUseCase {
   async execute(studentId: string): Promise<VerifyZorunluStajBelgesiResult> {
     const student = await this.userRepository.findById(studentId);
     if (!student || student.role.getValue() !== 'STUDENT') {
-      throw new DomainException('NOT_FOUND', 'Student record not found', 404);
+      throw new DomainException('NOT_FOUND', 'Student record not found');
     }
 
     const department = student.departmentId
@@ -46,7 +47,7 @@ export class VerifyZorunluStajBelgesiUseCase {
     return {
       studentId: student.id,
       studentName: this.maskFullName(student.firstName, student.lastName),
-      studentNumber: student.studentNumber,
+      studentNumber: PublicVerificationMapper.maskStudentNumber(student.studentNumber),
       department: department?.name || 'Mühendislik Bölümü',
       departmentId: student.departmentId,
       university: 'Konya Teknik Üniversitesi',

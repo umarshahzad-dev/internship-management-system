@@ -33,8 +33,16 @@ import { MaintenanceModeCacheInvalidator } from '../../infrastructure/services/m
       useFactory: (
         configs: ISystemConfigRepository,
         maintenanceCache: IMaintenanceModeCacheInvalidator,
-      ) => new ManageSystemConfigUseCase(configs, maintenanceCache),
-      inject: [ISystemConfigRepository, IMaintenanceModeCacheInvalidator],
+        resolveConfig: ResolveConfigValueUseCase,
+      ) =>
+        new ManageSystemConfigUseCase(configs, maintenanceCache, () =>
+          resolveConfig.invalidateCache(),
+        ),
+      inject: [
+        ISystemConfigRepository,
+        IMaintenanceModeCacheInvalidator,
+        ResolveConfigValueUseCase,
+      ],
     },
     {
       provide: ResolveConfigValueUseCase,

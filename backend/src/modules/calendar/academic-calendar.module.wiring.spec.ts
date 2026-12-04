@@ -13,6 +13,7 @@ import { UpdateCalendarUseCase } from '../../application/use-cases/calendar/upda
 import { AcademicCalendarEntity } from '../../infrastructure/database/entities/academic-calendar.entity'
 import { AcademicCalendarRepository } from '../../infrastructure/repositories/academic-calendar.repository'
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service'
+import { PlatformModule } from '../../infrastructure/platform/platform.module'
 import { AcademicCalendarModule } from './academic-calendar.module'
 import { RolesGuard } from '../user/guards/roles.guard'
 
@@ -23,6 +24,7 @@ describe('AcademicCalendarModule provider wiring', () => {
       AcademicCalendarModule,
     ) as Provider[]
     const testingModule = await Test.createTestingModule({
+      imports: [PlatformModule],
       providers: [
         ...providers.filter((provider) => provider !== RolesGuard),
         { provide: getRepositoryToken(AcademicCalendarEntity), useValue: {} },

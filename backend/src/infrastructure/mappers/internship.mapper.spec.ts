@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Internship } from '../../domain/entities/internship.entity';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { InternshipEntity } from '../database/entities/internship.entity';
 import { InternshipMapper } from './internship.mapper';
@@ -60,11 +61,11 @@ describe('InternshipMapper persistence behavior', () => {
     expect(persisted.academicNote).toBeNull();
     expect(persisted.gradingData).toEqual({ attendance: 'A' });
 
+    expect(domain.isPaidInternship).toBe(false);
+    expect(persisted.isPaidInternship).toBe(false);
     expect(domain).not.toHaveProperty('termId');
-    expect(domain).not.toHaveProperty('isPaidInternship');
     expect(domain).not.toHaveProperty('employerTokenStatusCache');
     expect(persisted.termId).toBeUndefined();
-    expect(persisted.isPaidInternship).toBeUndefined();
     expect(persisted.employerTokenStatusCache).toBeUndefined();
   });
 
@@ -90,5 +91,45 @@ describe('InternshipMapper persistence behavior', () => {
         academicNote: null,
       }),
     );
+  });
+
+  it('retains optional domain fields across Internship.update and toPersistence roundtrips', () => {
+    const persistedEntity = createPersistedInternship({
+      status: InternshipStatus.APPROVED_PENDING_SGK,
+      isRemote: true,
+      scope: ['backend'],
+      scopeOtherNote: 'API design',
+      academicNote: 'Approved with note',
+      supervisor: {
+        fullName: 'Lead Eng',
+        branch: 'Software',
+        title: 'Manager',
+        email: 'lead@company.test',
+      },
+      academicFinalizedAt: new Date('2026-03-31T00:00:00.000Z'),
+      academicFinalizedBy: 'academic-9',
+    });
+
+    const domain = InternshipMapper.toDomain(persistedEntity);
+    const updated = Internship.update(domain, {
+      status: InternshipStatus.ONGOING,
+      updatedAt: new Date('2026-03-05T00:00:00.000Z'),
+    });
+    const roundtripped = InternshipMapper.toPersistence(updated);
+
+    expect(roundtripped.status).toBe(InternshipStatus.ONGOING);
+    expect(roundtripped.isRemote).toBe(true);
+    expect(roundtripped.scope).toEqual(['backend']);
+    expect(roundtripped.scopeOtherNote).toBe('API design');
+    expect(roundtripped.academicNote).toBe('Approved with note');
+    expect(roundtripped.supervisor).toEqual({
+      fullName: 'Lead Eng',
+      branch: 'Software',
+      title: 'Manager',
+      email: 'lead@company.test',
+    });
+    expect(roundtripped.supervisorEmail).toBe('lead@company.test');
+    expect(roundtripped.academicFinalizedAt).toEqual(new Date('2026-03-31T00:00:00.000Z'));
+    expect(roundtripped.academicFinalizedBy).toBe('academic-9');
   });
 });

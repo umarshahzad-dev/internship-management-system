@@ -12,7 +12,14 @@ const makeDependencies = (overrides: Record<string, any> = {}) => {
     ...(overrides.internship ?? {}),
   };
   const dailyLogs = [{ logDate: new Date('2026-06-02T00:00:00.000Z'), content: 'Worked' }];
-  const user = { id: 'student-1', firstName: 'Ada', lastName: 'Lovelace', studentNumber: 'S-1', tcKimlik: null };
+  const user = {
+    id: 'student-1',
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    studentNumber: 'S-1',
+    tcKimlik: '11111111110',
+    ...(overrides.user ?? {}),
+  };
   const department = { name: 'Computer Science', facultyName: null, headFullName: null, headTitle: null };
   const company = { name: 'Company', address: null };
   const internshipRepository = { findById: vi.fn().mockResolvedValue(internship) };
@@ -53,14 +60,14 @@ describe('GenerateStajDefteriUseCase', () => {
     expect(deps.config.get).toHaveBeenCalledWith('FRONTEND_URLS', 'http://localhost:5183');
     expect(deps.qrCodeService.generateBase64).toHaveBeenCalledWith('https://front.example/verify/internship-1');
     expect(deps.pdfCompiler.compile).toHaveBeenCalledWith('staj_defteri.typ', {
-      student: { name: 'Ada Lovelace', number: 'S-1', tc: '10000000146' },
+      student: { name: 'Ada Lovelace', number: 'S-1', tc: '11111111110' },
       department: {
-        name: 'Computer Science', faculty: 'Mühendislik ve Doğa Bilimleri Fakültesi',
-        headName: 'Bölüm Başkanı', headTitle: 'Bölüm Başkanı',
+        name: 'Computer Science', faculty: '-',
+        headName: '-', headTitle: '-',
       },
       company: {
-        name: 'Company', address: 'Adres belirtilmedi',
-        supervisorName: 'Supervisor', supervisorTitle: 'İş Yeri Amiri',
+        name: 'Company', address: '-',
+        supervisorName: 'Supervisor', supervisorTitle: '-',
       },
       internship: { startDate: '2026-06-01', endDate: '2026-06-30', totalDays: '1' },
       evaluation: { approvalDate: 'Onay Bekliyor', isEmployerApproved: false },
@@ -84,13 +91,13 @@ describe('GenerateStajDefteriUseCase', () => {
   it('preserves student ownership, academic department, and unsupported-status gates', async () => {
     const notOwner = makeDependencies();
     await expect(notOwner.useCase.execute('internship-1', 'student-2', 'STUDENT'))
-      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'Access denied', 403));
+      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'Access denied'));
     expect(notOwner.dailyLogRepository.findByInternship).not.toHaveBeenCalled();
 
     const wrongDepartment = makeDependencies();
     wrongDepartment.userRepository.findById.mockResolvedValue({ departmentId: 'department-2' });
     await expect(wrongDepartment.useCase.execute('internship-1', 'academic-1', 'ACADEMIC'))
-      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'Department access denied', 403));
+      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'Department access denied'));
     expect(wrongDepartment.dailyLogRepository.findByInternship).not.toHaveBeenCalled();
 
     const invalidStatus = makeDependencies({ internship: { status: InternshipStatus.ONGOING } });
@@ -98,7 +105,6 @@ describe('GenerateStajDefteriUseCase', () => {
       .rejects.toMatchObject(new DomainException(
         'INVALID_STATE_TRANSITION',
         'Staj Defteri can only be generated after the internship is completed',
-        409,
       ));
     expect(invalidStatus.config.get).not.toHaveBeenCalled();
   });
@@ -107,11 +113,27 @@ describe('GenerateStajDefteriUseCase', () => {
     const missing = makeDependencies();
     missing.internshipRepository.findById.mockResolvedValue(null);
     await expect(missing.useCase.execute('missing', 'student-1', 'STUDENT'))
-      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Internship not found', 404));
+      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Internship not found'));
 
     const brokenData = makeDependencies();
     brokenData.departmentRepository.findById.mockResolvedValue(null);
     await expect(brokenData.useCase.execute('internship-1', 'student-1', 'STUDENT'))
-      .rejects.toMatchObject(new DomainException('INTERNAL_ERROR', 'Data integrity failure', 500));
+      .rejects.toMatchObject(new DomainException('INTERNAL_ERROR', 'Data integrity failure'));
+
+    const missingTc = makeDependencies({ user: { tcKimlik: null } });
+    await expect(missingTc.useCase.execute('internship-1', 'student-1', 'STUDENT'))
+      .rejects.toMatchObject(new DomainException(
+        'VALIDATION_ERROR',
+        'Student TC Kimlik number is required to generate Staj Defteri',
+      ));
+    expect(missingTc.pdfCompiler.compile).not.toHaveBeenCalled();
+
+    const missingStudentNumber = makeDependencies({ user: { studentNumber: null } });
+    await expect(missingStudentNumber.useCase.execute('internship-1', 'student-1', 'STUDENT'))
+      .rejects.toMatchObject(new DomainException(
+        'VALIDATION_ERROR',
+        'Student number is required to generate Staj Defteri',
+      ));
+    expect(missingStudentNumber.pdfCompiler.compile).not.toHaveBeenCalled();
   });
 });

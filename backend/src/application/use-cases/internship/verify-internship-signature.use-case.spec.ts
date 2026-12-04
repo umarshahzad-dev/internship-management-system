@@ -100,10 +100,11 @@ describe('VerifyInternshipSignatureUseCase', () => {
     expect(result.valid).toBe(true);
     expect(result.university).toBe('Konya Teknik Üniversitesi');
     expect(result.student.name).toBe('A**** Y****');
-    expect(result.student.number).toBe('20260001');
+    expect(result.student.number).toBe('2026**01');
 
     // Verify PII is completely excluded
     const rawJson = JSON.stringify(result);
+    expect(rawJson).not.toContain('20260001');
     expect(rawJson).not.toContain('192.168.1.1'); // IP excluded
     expect(rawJson).not.toContain('4200000001'); // Tax/TC excluded
     expect(rawJson).not.toContain('TR123456789012345678901234'); // IBAN excluded

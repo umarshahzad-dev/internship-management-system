@@ -109,7 +109,7 @@ export class InternshipController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Req() req: AuthenticatedRequest,
   ) {
-    await this.approveInternshipUseCase.execute(id, req.user!.id);
+    await this.approveInternshipUseCase.execute(id, req.user!.id, getInternshipDepartmentId(req));
     return { message: 'Application approved' };
   }
 
@@ -124,6 +124,7 @@ export class InternshipController {
     await this.rejectInternshipUseCase.execute({
       internshipId: id,
       academicId: req.user!.id,
+      academicDepartmentId: getInternshipDepartmentId(req),
       reason: dto.reason,
     });
     return { message: 'Application rejected' };
@@ -140,6 +141,7 @@ export class InternshipController {
     await this.requestRevisionInternshipUseCase.execute({
       internshipId: id,
       academicId: req.user!.id,
+      academicDepartmentId: getInternshipDepartmentId(req),
       reason: dto.reason,
     });
     return { message: 'Revision requested' };

@@ -1,18 +1,11 @@
-import { useEffect } from 'react'
-import { PageHeader, Panel } from '../components/ui'
+import { DocumentTitle, PageHeader, Panel } from '../components/ui'
 import { PublicLayout } from '../layout/PublicLayout'
+
+export { DocumentTitle }
 
 export interface RoutePageProps {
   title: string
   description?: string
-}
-
-export function DocumentTitle({ title }: { title: string }) {
-  useEffect(() => {
-    document.title = `${title} | KTÜN IMAS`
-  }, [title])
-
-  return null
 }
 
 export function RoutePage({
@@ -90,7 +83,12 @@ export function NotFoundPage() {
   )
 }
 
-export function RouteErrorPage() {
+export interface RouteErrorPageProps {
+  isChunkError?: boolean
+  onRetry?: () => void
+}
+
+export function RouteErrorPage({ isChunkError = false, onRetry }: RouteErrorPageProps = {}) {
   return (
     <PublicLayout>
       <main className="flex min-h-screen items-center justify-center p-6">
@@ -99,8 +97,30 @@ export function RouteErrorPage() {
           <Panel>
             <PageHeader
               title="Bir hata oluştu"
-              description="İşlem beklenmedik bir nedenle tamamlanamadı."
+              description={
+                isChunkError
+                  ? 'Sayfa bileşeni yüklenemedi veya uygulamanın yeni bir sürümü yayınlandı. Devam etmek için sayfayı yenileyin.'
+                  : 'İşlem beklenmedik bir nedenle tamamlanamadı.'
+              }
             />
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="inline-flex items-center rounded-md bg-navy px-4 py-2 text-sm font-semibold text-white transition hover:bg-navy-light"
+              >
+                Sayfayı yenile
+              </button>
+              {onRetry ? (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-navy transition hover:bg-gray-50"
+                >
+                  Tekrar dene
+                </button>
+              ) : null}
+            </div>
           </Panel>
         </div>
       </main>

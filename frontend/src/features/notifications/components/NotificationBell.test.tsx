@@ -89,4 +89,25 @@ describe('NotificationBell existing behavior', () => {
 
     await waitFor(() => expect(post).toHaveBeenCalledWith('/notifications/read-all'))
   })
+
+  it('disables background notification polling when the tab is hidden', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { notifications: [], unreadCount: 0 } } as never)
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider initialUser={user} restoreSession={false}>
+          <MemoryRouter initialEntries={['/student/dashboard']}>
+            <NotificationBell />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    )
+
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(1))
+    const query = queryClient.getQueryCache().find({ queryKey: ['notifications', user.id] })
+    const observerOptions = (query?.observers[0] as { options?: { refetchIntervalInBackground?: boolean; refetchInterval?: number } } | undefined)?.options
+    expect(observerOptions?.refetchIntervalInBackground).toBe(false)
+    expect(observerOptions?.refetchInterval).toBe(60_000)
+  })
 })

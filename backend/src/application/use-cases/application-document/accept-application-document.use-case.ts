@@ -26,7 +26,6 @@ export class AcceptApplicationDocumentUseCase {
       throw new DomainException(
         'NOT_FOUND',
         'Application document not found',
-        404,
       );
     }
 
@@ -34,14 +33,13 @@ export class AcceptApplicationDocumentUseCase {
       document.internshipId,
     );
     if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     }
 
     if (internship.departmentId !== input.academicDepartmentId) {
       throw new DomainException(
         'FORBIDDEN',
         'Academic cannot review documents of other departments',
-        403,
       );
     }
 
@@ -49,7 +47,6 @@ export class AcceptApplicationDocumentUseCase {
       throw new DomainException(
         'INVALID_STATE_TRANSITION',
         'Only pending documents can be accepted',
-        409,
       );
     }
 

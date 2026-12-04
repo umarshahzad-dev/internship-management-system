@@ -18,6 +18,7 @@ import { GenerateSicilFisiUseCase } from '../../application/use-cases/internship
 import { DownloadApplicationDocumentUseCase } from '../../application/use-cases/application-document/download-application-document.use-case';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { DomainException } from '../../common/exceptions/domain.exception';
+import { safeDownloadMimeType } from '../../common/files/validate-upload';
 
 @Controller('internships')
 @UseGuards(AuthGuard)
@@ -36,13 +37,12 @@ export class InternshipDocumentsController {
         throw new DomainException(
           'VALIDATION_ERROR',
           'X-Department-Id header is required for admin',
-          400,
         );
       }
       return dept as string;
     }
     if (!req.user?.departmentId) {
-      throw new DomainException('FORBIDDEN', 'User has no department', 403);
+      throw new DomainException('FORBIDDEN', 'User has no department');
     }
     return req.user.departmentId;
   }
@@ -57,7 +57,7 @@ export class InternshipDocumentsController {
   ) {
     const targetStudentId = req.user!.role === UserRole.STUDENT ? req.user!.id : studentId;
     if (!targetStudentId) {
-      throw new DomainException('VALIDATION_ERROR', 'studentId query is required for staff access', 400);
+      throw new DomainException('VALIDATION_ERROR', 'studentId query is required for staff access');
     }
     const pdfBuffer = await this.generateZorunluStajBelgesiUseCase.execute(
       targetStudentId,
@@ -89,9 +89,10 @@ export class InternshipDocumentsController {
     });
 
     res.set({
-      'Content-Type': result.mimeType,
+      'Content-Type': safeDownloadMimeType(result.mimeType),
       'Content-Disposition': `attachment; filename="${encodeURIComponent(result.filename)}"`,
       'Content-Length': result.buffer.length.toString(),
+      'X-Content-Type-Options': 'nosniff',
     });
     res.end(result.buffer);
   }

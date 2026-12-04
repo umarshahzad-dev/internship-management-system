@@ -16,20 +16,22 @@ import { EmployerEvaluationEntity } from '../../infrastructure/database/entities
 import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity';
 import { AnnouncementEntity } from '../../infrastructure/database/entities/announcement.entity';
 import { DepartmentEntity } from '../../infrastructure/database/entities/department.entity';
+import { SgkTrackingEntity } from '../../infrastructure/database/entities/sgk-tracking.entity';
 
 import { AuthModule } from '../auth/auth.module';
 import { CompanyModule } from '../company/company.module';
 import { DepartmentModule } from '../department/department.module';
 import { InternshipModule } from '../internship/internship.module';
 import { DailyLogModule } from '../daily-log/daily-log.module';
+import { EmployerEvaluationModule } from '../employer-evaluation/employer-evaluation.module';
 import { NotificationModule } from '../notification/notification.module';
+import { SgkModule } from '../sgk/sgk.module';
 import { StudentController } from './student.controller';
 import { StudentAccountController } from './student-account.controller';
 import { StudentCatalogController } from './student-catalog.controller';
 import { StudentPdfController } from './student-pdf.controller';
 import { StudentLogbookController } from './student-logbook.controller';
 import { StudentApplicationsController } from './student-applications.controller';
-import { StudentService } from './student.service';
 import { StudentResourcesService } from './student-resources.service';
 import { StudentProfileService } from './student-profile.service';
 import { StudentNotificationsService } from './student-notifications.service';
@@ -39,9 +41,7 @@ import { StudentAnnouncementsService } from './student-announcements.service';
 import { StudentDashboardService } from './student-dashboard.service';
 import { StudentInternshipQueryService } from './student-internship-query.service';
 import { StudentLogbookQueryService } from './student-logbook-query.service';
-import { StudentInternshipWithdrawalService } from './student-internship-withdrawal.service';
 import { StudentDailyLogMaintenanceService } from './student-daily-log-maintenance.service';
-import { StudentInternshipSubmissionService } from './student-internship-submission.service';
 import { StudentApplicationDocumentService } from './student-application-document.service';
 import { StudentApplicationDraftService } from './student-application-draft.service';
 import { StudentEmployerLinkService } from './student-employer-link.service';
@@ -50,14 +50,11 @@ import { StudentPdfService } from './student-pdf.service';
 
 import { WorkingDaysCalculator } from '../../application/services/working-days.calculator';
 import { IFileStorage } from '../../application/ports/file-storage.port';
-import { MinioFileStorageService } from '../../infrastructure/services/minio-file-storage.service';
+import { StorageModule } from '../../infrastructure/storage/storage.module';
 import { ITokenGenerator } from '../../application/ports/token-generator.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
-import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
 import { IConfigProvider } from '../../application/ports/config-provider.port';
-import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service';
 import { IPdfCompiler } from '../../application/ports/pdf-compiler.port';
-import { TypstCompilerService } from '../../infrastructure/services/typst-compiler.service';
 import { QrCodeService } from '../../infrastructure/services/qr-code.service';
 import { IQrCodeGenerator } from '../../application/ports/qr-code-generator.port';
 import { ILocalFileReader } from '../../application/ports/local-file-reader.port';
@@ -79,28 +76,14 @@ import { IStudentInternshipQueryRepository } from '../../application/ports/stude
 import { TypeOrmStudentInternshipQueryRepository } from '../../infrastructure/repositories/typeorm-student-internship-query.repository';
 import { IStudentLogbookQueryRepository } from '../../application/ports/student-logbook-query-repository.port';
 import { TypeOrmStudentLogbookQueryRepository } from '../../infrastructure/repositories/typeorm-student-logbook-query.repository';
-import { IStudentDailyLogMaintenanceRepository } from '../../application/ports/student-daily-log-maintenance-repository.port';
-import { TypeOrmStudentDailyLogMaintenanceRepository } from '../../infrastructure/repositories/typeorm-student-daily-log-maintenance.repository';
 import { IStudentDashboardQueryRepository } from '../../application/ports/student-dashboard-query-repository.port';
 import { TypeOrmStudentDashboardQueryRepository } from '../../infrastructure/repositories/typeorm-student-dashboard-query.repository';
-import { IStudentApplicationDocumentRepository } from '../../application/ports/student-application-document-repository.port';
-import { TypeOrmStudentApplicationDocumentRepository } from '../../infrastructure/repositories/typeorm-student-application-document.repository';
-import { IStudentInternshipWithdrawalRepository } from '../../application/ports/student-internship-withdrawal-repository.port';
-import { TypeOrmStudentInternshipWithdrawalRepository } from '../../infrastructure/repositories/typeorm-student-internship-withdrawal.repository';
 import { IStudentLogbookSubmissionRepository } from '../../application/ports/student-logbook-submission-repository.port';
 import { TypeOrmStudentLogbookSubmissionRepository } from '../../infrastructure/repositories/typeorm-student-logbook-submission.repository';
 import { IStudentApplicationDraftRepository } from '../../application/ports/student-application-draft-repository.port';
 import { TypeOrmStudentApplicationDraftRepository } from '../../infrastructure/repositories/typeorm-student-application-draft.repository';
-import { IStudentInternshipSubmissionQueryRepository } from '../../application/ports/student-internship-submission-query-repository.port';
-import { TypeOrmStudentInternshipSubmissionQueryRepository } from '../../infrastructure/repositories/typeorm-student-internship-submission-query.repository';
-import { IStudentEmployerLinkQueryRepository } from '../../application/ports/student-employer-link-query-repository.port';
-import { TypeOrmStudentEmployerLinkQueryRepository } from '../../infrastructure/repositories/typeorm-student-employer-link-query.repository';
 import { IStudentNotificationRepository } from '../../application/ports/student-notification-repository.port';
 import { TypeOrmStudentNotificationRepository } from '../../infrastructure/repositories/typeorm-student-notification.repository';
-import { IStudentEmployerLinkPersistence } from '../../application/ports/student-employer-link-persistence.port';
-import { TypeOrmStudentEmployerLinkPersistence } from '../../infrastructure/repositories/typeorm-student-employer-link-persistence';
-import { IStudentInternshipSubmissionPersistence } from '../../application/ports/student-internship-submission-persistence.port';
-import { TypeOrmStudentInternshipSubmissionPersistence } from '../../infrastructure/repositories/typeorm-student-internship-submission-persistence';
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
 import { IDepartmentRepository } from '../../application/ports/department.repository.port';
 import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
@@ -112,7 +95,6 @@ import { IEmailSender } from '../../application/ports/email-sender.port';
 import { CompleteInternshipUseCase } from '../../application/use-cases/internship/complete-internship.use-case';
 import { IInternshipCompletionPersistence } from '../../application/ports/internship-completion-persistence.port';
 import { IApplicationLogger } from '../../application/ports/application-logger.port';
-import { NestApplicationLogger } from '../../infrastructure/services/nest-application-logger.service';
 import { GenerateApplicationFormUseCase } from '../../application/use-cases/internship/generate-application-form.use-case';
 import { GenerateStajDefteriUseCase } from '../../application/use-cases/daily-log/generate-staj-defteri.use-case';
 import { GenerateSicilFisiUseCase } from '../../application/use-cases/internship/generate-sicil-fisi.use-case';
@@ -125,7 +107,10 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     DepartmentModule,
     InternshipModule,
     DailyLogModule,
+    EmployerEvaluationModule,
     NotificationModule,
+    SgkModule,
+    StorageModule,
     TypeOrmModule.forFeature([
       InternshipEntity,
       DailyLogEntity,
@@ -142,6 +127,7 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
       InternshipStatusHistoryEntity,
       AnnouncementEntity,
       DepartmentEntity,
+      SgkTrackingEntity,
     ]),
   ],
   controllers: [
@@ -153,7 +139,6 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     StudentApplicationsController,
   ],
   providers: [
-    StudentService,
     StudentResourcesService,
     StudentProfileService,
     StudentNotificationsService,
@@ -163,9 +148,7 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     StudentDashboardService,
     StudentInternshipQueryService,
     StudentLogbookQueryService,
-    StudentInternshipWithdrawalService,
     StudentDailyLogMaintenanceService,
-    StudentInternshipSubmissionService,
     StudentApplicationDocumentService,
     StudentApplicationDraftService,
     StudentEmployerLinkService,
@@ -297,11 +280,6 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     },
     { provide: IQrCodeGenerator, useClass: QrCodeService },
     { provide: ILocalFileReader, useClass: NodeLocalFileReader },
-    { provide: IFileStorage, useClass: MinioFileStorageService },
-    { provide: IDateProvider, useClass: SystemDateProvider },
-    { provide: IConfigProvider, useClass: EnvConfigProvider },
-    { provide: IApplicationLogger, useClass: NestApplicationLogger },
-    { provide: IPdfCompiler, useClass: TypstCompilerService },
     { provide: IUserProfileRepository, useClass: TypeOrmUserProfileRepository },
     { provide: IAcademicResourceRepository, useClass: TypeOrmAcademicResourceRepository },
     { provide: IStudentCalendarRepository, useClass: TypeOrmStudentCalendarRepository },
@@ -316,20 +294,8 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
     },
     { provide: IStudentLogbookQueryRepository, useClass: TypeOrmStudentLogbookQueryRepository },
     {
-      provide: IStudentDailyLogMaintenanceRepository,
-      useClass: TypeOrmStudentDailyLogMaintenanceRepository,
-    },
-    {
       provide: IStudentDashboardQueryRepository,
       useClass: TypeOrmStudentDashboardQueryRepository,
-    },
-    {
-      provide: IStudentApplicationDocumentRepository,
-      useClass: TypeOrmStudentApplicationDocumentRepository,
-    },
-    {
-      provide: IStudentInternshipWithdrawalRepository,
-      useClass: TypeOrmStudentInternshipWithdrawalRepository,
     },
     {
       provide: IStudentLogbookSubmissionRepository,
@@ -340,26 +306,9 @@ import { GenerateZorunluStajBelgesiUseCase } from '../../application/use-cases/i
       useClass: TypeOrmStudentApplicationDraftRepository,
     },
     {
-      provide: IStudentInternshipSubmissionQueryRepository,
-      useClass: TypeOrmStudentInternshipSubmissionQueryRepository,
-    },
-    {
-      provide: IStudentEmployerLinkQueryRepository,
-      useClass: TypeOrmStudentEmployerLinkQueryRepository,
-    },
-    {
       provide: IStudentNotificationRepository,
       useClass: TypeOrmStudentNotificationRepository,
     },
-    {
-      provide: IStudentEmployerLinkPersistence,
-      useClass: TypeOrmStudentEmployerLinkPersistence,
-    },
-    {
-      provide: IStudentInternshipSubmissionPersistence,
-      useClass: TypeOrmStudentInternshipSubmissionPersistence,
-    },
   ],
-  exports: [StudentService],
 })
 export class StudentModule {}

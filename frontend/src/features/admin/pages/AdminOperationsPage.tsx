@@ -13,7 +13,7 @@ import {
 } from '../../../components/ui'
 import { useTableUrlState } from '../../shared'
 import { useAuth } from '../../auth'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { DepartmentSelect } from '../../departments'
 import { AdminOperationFormModal } from '../components/AdminOperationFormModal'
 import { AdminOperationsTable } from '../components/AdminOperationsTable'

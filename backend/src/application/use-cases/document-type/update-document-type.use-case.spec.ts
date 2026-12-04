@@ -50,7 +50,7 @@ describe('UpdateDocumentTypeUseCase', () => {
       templatePath: 'templates/current.pdf',
       createdAt: existing.createdAt,
       updatedAt: now,
-      displayOrder: 0,
+      displayOrder: 7,
     });
     expect(dateProvider.now).toHaveBeenCalledOnce();
     expect(result).toEqual({
@@ -98,7 +98,7 @@ describe('UpdateDocumentTypeUseCase', () => {
     await expect(new UpdateDocumentTypeUseCase(repository as never, dateProvider).execute({
       documentTypeId: 'missing',
       departmentId: 'department-1',
-    })).rejects.toMatchObject(new DomainException('NOT_FOUND', 'Document type not found', 404));
+    })).rejects.toMatchObject(new DomainException('NOT_FOUND', 'Document type not found'));
     expect(repository.update).not.toHaveBeenCalled();
     expect(dateProvider.now).not.toHaveBeenCalled();
   });
@@ -116,7 +116,6 @@ describe('UpdateDocumentTypeUseCase', () => {
     })).rejects.toMatchObject(new DomainException(
       'FORBIDDEN',
       'Cannot update a document type from another department',
-      403,
     ));
     expect(repository.update).not.toHaveBeenCalled();
     expect(dateProvider.now).not.toHaveBeenCalled();

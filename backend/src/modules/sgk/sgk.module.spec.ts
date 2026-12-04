@@ -9,7 +9,9 @@ import { IInternshipRepository } from '../../application/ports/internship.reposi
 import { DownloadSgkDocumentUseCase } from '../../application/use-cases/sgk/download-sgk-document.use-case';
 import { UpdateSgkStatusUseCase } from '../../application/use-cases/sgk/update-sgk-status.use-case';
 import { IDateProvider } from '../../application/ports/date-provider.port';
+import { ISgkDocumentUploadPersistence } from '../../application/ports/sgk-document-upload-persistence.port';
 import { ISgkStatusPersistence } from '../../application/ports/sgk-status-persistence.port';
+import { IUnitOfWork } from '../../application/ports/unit-of-work.port';
 import { TransitionToOngoingUseCase } from '../../application/use-cases/sgk/transition-to-ongoing.use-case';
 import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port';
 import { CreateSgkRecordUseCase } from '../../application/use-cases/sgk/create-sgk-record.use-case';
@@ -63,8 +65,9 @@ describe('SgkModule application wiring', () => {
       IInternshipRepository,
       IFileStorage,
       IDateProvider,
+      ISgkDocumentUploadPersistence,
     ]);
-    expect(binding?.useFactory?.({}, {}, {}, {}, {})).toBeInstanceOf(UploadSgkDocumentUseCase);
+    expect(binding?.useFactory?.({}, {}, {}, {}, {}, {})).toBeInstanceOf(UploadSgkDocumentUseCase);
   });
 
   it('constructs SGK record creation from its existing repository and date ports', () => {
@@ -83,7 +86,7 @@ describe('SgkModule application wiring', () => {
     expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(CreateSgkRecordUseCase);
   });
 
-  it('constructs the internship transition from its existing repository and date ports', () => {
+  it('constructs the internship transition from its unit of work and clock ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Array<{
       provide?: unknown;
       inject?: unknown[];
@@ -91,13 +94,8 @@ describe('SgkModule application wiring', () => {
     }>;
     const binding = providers.find((provider) => provider.provide === TransitionToOngoingUseCase);
 
-    expect(binding?.inject).toEqual([
-      IInternshipRepository,
-      IInternshipStatusHistoryRepository,
-      ISgkTrackingRepository,
-      IDateProvider,
-    ]);
-    expect(binding?.useFactory?.({}, {}, {}, {})).toBeInstanceOf(TransitionToOngoingUseCase);
+    expect(binding?.inject).toEqual([IUnitOfWork, IDateProvider]);
+    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(TransitionToOngoingUseCase);
   });
 
   it('constructs the SGK status transition from its existing ports', () => {

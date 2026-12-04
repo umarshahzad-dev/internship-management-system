@@ -24,7 +24,7 @@ export class PublicEmployerEvaluationController {
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   async validate(@Query('token') token: string) {
     if (!token) {
-      throw new DomainException('VALIDATION_ERROR', 'Token is required', 400);
+      throw new DomainException('VALIDATION_ERROR', 'Token is required');
     }
     return this.validateEmployerTokenUseCase.execute({ plainToken: token });
   }
@@ -33,7 +33,7 @@ export class PublicEmployerEvaluationController {
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   async dailyLogs(@Query('token') token: string) {
     if (!token) {
-      throw new DomainException('VALIDATION_ERROR', 'Token is required', 400);
+      throw new DomainException('VALIDATION_ERROR', 'Token is required');
     }
     return this.getEmployerEvaluationDailyLogsUseCase.execute(token);
   }
@@ -46,7 +46,7 @@ export class PublicEmployerEvaluationController {
     @Res() res: Response,
   ) {
     if (!token) {
-      throw new DomainException('VALIDATION_ERROR', 'Token is required', 400);
+      throw new DomainException('VALIDATION_ERROR', 'Token is required');
     }
     const { storageKey, logDate, buffer } =
       await this.downloadEmployerEvaluationDailyLogAttachmentUseCase.execute({

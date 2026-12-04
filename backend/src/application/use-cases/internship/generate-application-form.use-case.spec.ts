@@ -12,7 +12,16 @@ import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
 import { GenerateApplicationFormUseCase } from './generate-application-form.use-case';
 
 describe('GenerateApplicationFormUseCase photo reading', () => {
-  function createHarness(fileStorage?: IFileStorage) {
+  function createHarness(
+    fileStorage?: IFileStorage,
+    overrides: {
+      internship?: Record<string, unknown>;
+      student?: Record<string, unknown>;
+      company?: Record<string, unknown>;
+      department?: Record<string, unknown> | null;
+      academicYear?: string | null;
+    } = {},
+  ) {
     const photo = Buffer.from('profile-photo');
     const internship = {
       id: 'internship-1',
@@ -23,23 +32,42 @@ describe('GenerateApplicationFormUseCase photo reading', () => {
       startDate: new Date('2026-07-01T00:00:00.000Z'),
       endDate: new Date('2026-07-28T00:00:00.000Z'),
       createdAt: new Date('2026-06-01T00:00:00.000Z'),
+      ...overrides.internship,
     };
     const student = {
       id: 'student-1',
       firstName: 'Ada',
       lastName: 'Lovelace',
+      tcKimlik: '11111111110',
+      studentNumber: '20260001',
       email: { toValue: () => 'ada@example.edu' },
       profilePhotoPath: '/uploads/student/photo.png',
       departmentId: 'department-1',
+      ...overrides.student,
     };
-    const company = { id: 'company-1', name: 'Company' };
-    const department = { id: 'department-1', name: 'Department' };
+    const company = {
+      id: 'company-1',
+      name: 'Company',
+      taxNumber: '1234567890',
+      contactPerson: 'Grace Hopper',
+      ...overrides.company,
+    };
+    const department =
+      overrides.department === undefined
+        ? { id: 'department-1', name: 'Department' }
+        : overrides.department;
     const internshipRepository = { findById: vi.fn().mockResolvedValue(internship) };
     const userRepository = { findById: vi.fn().mockResolvedValue(student) };
     const companyRepository = { findById: vi.fn().mockResolvedValue(company) };
     const departmentRepository = { findById: vi.fn().mockResolvedValue(department) };
     const pdfCompiler = { compile: vi.fn().mockResolvedValue(Buffer.from('pdf')) };
-    const config = { get: vi.fn().mockResolvedValue('http://localhost:5183') };
+    const config = {
+      get: vi.fn(async (key: string) =>
+        key === 'ACADEMIC_YEAR'
+          ? (overrides.academicYear === undefined ? '2026-2027' : overrides.academicYear)
+          : 'http://localhost:5183',
+      ),
+    };
     const qrCodeService = { generateBase64: vi.fn().mockResolvedValue('qr-base64') };
     const localFileReader = { read: vi.fn().mockResolvedValue(photo) };
     const useCase = new GenerateApplicationFormUseCase(
@@ -76,5 +104,78 @@ describe('GenerateApplicationFormUseCase photo reading', () => {
     expect(fileStorage.get).toHaveBeenCalledWith('/uploads/student/photo.png');
     expect(localFileReader.read).not.toHaveBeenCalled();
     expect(pdfCompiler.compile.mock.calls[0][1].photoBase64).toBeNull();
+  });
+
+  it('rejects missing tcKimlik, studentNumber, supervisor, or zero working days before compiling', async () => {
+    const missingTc = createHarness(undefined, { student: { tcKimlik: null } });
+    await expect(missingTc.useCase.execute('internship-1', 'student-1', 'STUDENT')).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+    });
+    expect(missingTc.pdfCompiler.compile).not.toHaveBeenCalled();
+
+    const missingNumber = createHarness(undefined, { student: { studentNumber: null } });
+    await expect(missingNumber.useCase.execute('internship-1', 'student-1', 'STUDENT')).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+    });
+    expect(missingNumber.pdfCompiler.compile).not.toHaveBeenCalled();
+
+    const missingSupervisor = createHarness(undefined, { company: { contactPerson: null } });
+    await expect(missingSupervisor.useCase.execute('internship-1', 'student-1', 'STUDENT')).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+    });
+    expect(missingSupervisor.pdfCompiler.compile).not.toHaveBeenCalled();
+
+    const zeroWorkingDays = createHarness(undefined, {
+      internship: {
+        startDate: new Date('2026-07-04T00:00:00.000Z'),
+        endDate: new Date('2026-07-05T00:00:00.000Z'),
+      },
+    });
+    await expect(zeroWorkingDays.useCase.execute('internship-1', 'student-1', 'STUDENT')).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+    });
+    expect(zeroWorkingDays.pdfCompiler.compile).not.toHaveBeenCalled();
+  });
+
+  it('never substitutes fake PII or hardcoded legal defaults for absent optional fields', async () => {
+    const { useCase, pdfCompiler } = createHarness(undefined, {
+      internship: { createdAt: undefined },
+      academicYear: null,
+    });
+
+    await useCase.execute('internship-1', 'student-1', 'STUDENT');
+
+    const payload = pdfCompiler.compile.mock.calls[0][1];
+    expect(payload.student).toMatchObject({
+      tcKimlik: '11111111110',
+      studentNumber: '20260001',
+      phone: '-',
+      address: '-',
+      classYear: '-',
+      academicYear: '2025-2026',
+    });
+    expect(payload.supervisor).toMatchObject({
+      name: 'Grace Hopper',
+      title: '-',
+      branch: '-',
+      fax: '-',
+    });
+    expect(payload.internship).toMatchObject({
+      durationDays: 20,
+    });
+    expect(payload.signatures.studentDeclarationTimestamp).toBeNull();
+    const serialized = JSON.stringify(payload);
+    for (const forbidden of [
+      '10000000146',
+      '0555 123 4567',
+      'Selçuklu / Konya',
+      '3. Sınıf',
+      'Ahmet Yılmaz',
+      'info@sirket.com',
+      'www.sirket.com',
+      'BEYAN EDİLDİ',
+    ]) {
+      expect(serialized).not.toContain(forbidden);
+    }
   });
 });

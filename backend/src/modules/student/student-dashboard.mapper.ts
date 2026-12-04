@@ -54,6 +54,8 @@ export function mapStudentDashboardActiveInternship(
   revisionNote: string | null,
   employerEvaluationStatus: 'PENDING' | 'SUBMITTED' | 'EXPIRED' | null,
   employerTokenExpiresAt: string | null,
+  isLogbookRevision = false,
+  logbookRevisionReason: string | null = null,
 ): Record<string, unknown> {
   return {
     id: internship.id,
@@ -65,6 +67,8 @@ export function mapStudentDashboardActiveInternship(
     companyIsVerified: Boolean(internship.company?.isVerified),
     nextAction,
     revisionNote,
+    isLogbookRevision,
+    logbookRevisionReason,
     employerEvaluationStatus,
     employerTokenExpiresAt,
   };

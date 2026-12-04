@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { ApplyWizard } from '../components/ApplyWizard'
 
 export function StudentApplyPage() {

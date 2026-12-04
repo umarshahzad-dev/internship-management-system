@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '../../lib/api'
 import { csrfStore } from '../../lib/csrf-store'
+import { queryClient } from '../../lib/query-client'
 import { AuthProvider, useAuth } from './auth-context'
 import type { UserProfile } from './auth.types'
 
@@ -65,5 +66,61 @@ describe('AuthProvider session lifecycle', () => {
     resolveMe({ data: { id: 'stale', email: 'stale@example.com', firstName: 'Stale', lastName: 'Probe', role: 'STUDENT', departmentId: null, profilePhotoPath: null } })
     await screen.findByTestId('authenticated')
     expect(screen.getByTestId('user')).toHaveTextContent('admin@example.com')
+  })
+
+  it('wipes all cached portal queries on logout and when switching users via setSessionUser', async () => {
+    function SwitchProbe() {
+      const auth = useAuth()
+      return (
+        <div>
+          <button
+            onClick={() =>
+              auth.setSessionUser({
+                id: 'u2',
+                email: 'second@ktun.edu.tr',
+                firstName: 'Bora',
+                lastName: 'Kaya',
+                role: 'STUDENT',
+                departmentId: 'dept-1',
+                profilePhotoPath: null,
+              })
+            }
+          >
+            Switch
+          </button>
+          <button onClick={() => void auth.logout()}>Logout</button>
+          <span data-testid="active-email">{auth.user?.email ?? 'none'}</span>
+        </div>
+      )
+    }
+
+    vi.spyOn(api, 'post').mockResolvedValue({ data: {} })
+    const firstUser: UserProfile = {
+      id: 'u1',
+      email: 'first@ktun.edu.tr',
+      firstName: 'Ayşe',
+      lastName: 'Yılmaz',
+      role: 'STUDENT',
+      departmentId: 'dept-1',
+      profilePhotoPath: null,
+    }
+    queryClient.setQueryData(['student', 'dashboard', 'u1'], { activeInternship: { id: 'secret-1' } })
+    queryClient.setQueryData(['admin', 'dashboard-summary'], { kpis: { totalApplications: 99 } })
+
+    const user = userEvent.setup()
+    render(
+      <AuthProvider initialUser={firstUser} restoreSession={false}>
+        <SwitchProbe />
+      </AuthProvider>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Switch' }))
+    expect(screen.getByTestId('active-email')).toHaveTextContent('second@ktun.edu.tr')
+    expect(queryClient.getQueryData(['student', 'dashboard', 'u1'])).toBeUndefined()
+    expect(queryClient.getQueryData(['admin', 'dashboard-summary'])).toBeUndefined()
+
+    queryClient.setQueryData(['student', 'dashboard', 'u2'], { activeInternship: { id: 'secret-2' } })
+    await user.click(screen.getByRole('button', { name: 'Logout' }))
+    expect(queryClient.getQueryData(['student', 'dashboard', 'u2'])).toBeUndefined()
   })
 })

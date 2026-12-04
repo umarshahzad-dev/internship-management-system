@@ -42,7 +42,11 @@ describe('TypeOrmAcademicEmployerLinkPersistence', () => {
 
     expect(dataSource.transaction).toHaveBeenCalledOnce();
     expect(queryBuilder.update).toHaveBeenCalledWith(EmployerTokenEntity);
-    expect(queryBuilder.set).toHaveBeenCalledWith({ isUsed: true });
+    expect(queryBuilder.set).toHaveBeenCalledWith({
+      isUsed: true,
+      usedAt: input.createdAt,
+      consumedAt: input.createdAt,
+    });
     expect(queryBuilder.where).toHaveBeenCalledWith('internship_id = :id AND is_used = false', { id: 'internship-1' });
     expect(manager.create).toHaveBeenCalledWith(
       EmployerTokenEntity,
@@ -62,7 +66,7 @@ describe('TypeOrmAcademicEmployerLinkPersistence', () => {
       expect.objectContaining({
         recipientEmail: 'hr@example.test',
         subject: 'Stajyer Değerlendirme Formu (Yeniden Gönderildi)',
-        body: 'Sayın yetkili, stajyer değerlendirme bağlantınız: https://portal.example.test/employer/evaluate?token=plain-token',
+        body: '<p>Sayın yetkili, stajyer değerlendirme bağlantınız: <a href="https://portal.example.test/employer/evaluate/plain-token">https://portal.example.test/employer/evaluate/plain-token</a></p>',
         status: 'PENDING',
         retryCount: 0,
       }),

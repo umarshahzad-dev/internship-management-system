@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   RotateCw,
 } from 'lucide-react'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { PageHeader, Button, Spinner, ErrorState } from '../../../components/ui'
 import { fetchAcademicDashboardStats } from '../api/dashboard'
 import type { AcademicDashboardStats } from '../api/dashboard'

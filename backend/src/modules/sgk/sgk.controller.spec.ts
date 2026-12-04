@@ -10,7 +10,12 @@ describe('SgkController document upload routes', () => {
 
   function createController() {
     const listSgkRecordsUseCase = {
-      execute: vi.fn().mockResolvedValue([{ id: 'record-1' }, { id: 'record-2' }]),
+      executePaginated: vi.fn().mockResolvedValue({
+        items: [{ id: 'record-2' }],
+        page: 2,
+        pageSize: 1,
+        total: 2,
+      }),
     };
     const uploadSgkDocumentUseCase = { execute: vi.fn().mockResolvedValue({ success: true }) };
     const controller = new SgkController(
@@ -43,8 +48,18 @@ describe('SgkController document upload routes', () => {
       total: 2,
     });
 
-    expect(listSgkRecordsUseCase.execute).toHaveBeenNthCalledWith(1, 'department-1');
-    expect(listSgkRecordsUseCase.execute).toHaveBeenNthCalledWith(2, 'department-1');
+    expect(listSgkRecordsUseCase.executePaginated).toHaveBeenNthCalledWith(1, 'department-1', {
+      page: '2',
+      pageSize: '1',
+      status: undefined,
+      search: undefined,
+    });
+    expect(listSgkRecordsUseCase.executePaginated).toHaveBeenNthCalledWith(2, 'department-1', {
+      page: '2',
+      pageSize: '1',
+      status: undefined,
+      search: undefined,
+    });
   });
 
   it('sends the same upload command through both existing document routes', async () => {
@@ -72,9 +87,9 @@ describe('SgkController document upload routes', () => {
 
     await expect(
       controller.uploadDocument('tracking-1', undefined as never, request),
-    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR', statusCode: 400 });
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await expect(
       controller.uploadDocumentCanonical('tracking-1', undefined as never, request),
-    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR', statusCode: 400 });
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
   });
 });

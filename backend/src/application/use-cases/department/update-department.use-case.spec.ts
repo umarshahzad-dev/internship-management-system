@@ -70,7 +70,6 @@ describe('UpdateDepartmentUseCase', () => {
 
     await expect(useCase.execute('missing', {})).rejects.toMatchObject({
       code: 'NOT_FOUND',
-      statusCode: 404,
       message: 'Department not found',
     });
     expect(repository.findByName).not.toHaveBeenCalled();
@@ -89,7 +88,6 @@ describe('UpdateDepartmentUseCase', () => {
 
     await expect(useCase.execute('department-1', { name: 'Other' })).rejects.toMatchObject({
       code: 'CONFLICT',
-      statusCode: 409,
       message: 'Department name already exists',
     });
     expect(repository.update).not.toHaveBeenCalled();

@@ -2,6 +2,7 @@ import { MODULE_METADATA } from '@nestjs/common/constants'
 import type { Provider } from '@nestjs/common'
 import { getRepositoryToken } from '@nestjs/typeorm'
 import { Test } from '@nestjs/testing'
+import { DataSource } from 'typeorm'
 import { describe, expect, it } from 'vitest'
 import { IDateProvider } from '../../application/ports/date-provider.port'
 import { IEmployerEvaluationRepository } from '../../application/ports/employer-evaluation.repository.port'
@@ -14,6 +15,7 @@ import { FinalGradeEntity } from '../../infrastructure/database/entities/final-g
 import { FinalGradeRepository } from '../../infrastructure/repositories/final-grade.repository'
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service'
 import { RolesGuard } from '../user/guards/roles.guard'
+import { PlatformModule } from '../../infrastructure/platform/platform.module'
 import { ScoringModule } from './scoring.module'
 import { InternshipModule } from '../internship/internship.module'
 import { EmployerEvaluationModule } from '../employer-evaluation/employer-evaluation.module'
@@ -29,12 +31,14 @@ describe('ScoringModule provider wiring', () => {
   it('resolves the grade adapter, date provider, and scoring use cases', async () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, ScoringModule) as Provider[]
     const testingModule = await Test.createTestingModule({
+      imports: [PlatformModule],
       providers: [
         ...providers.filter((provider) => provider !== RolesGuard),
         { provide: getRepositoryToken(FinalGradeEntity), useValue: {} },
         { provide: IInternshipRepository, useValue: {} },
         { provide: IInternshipStatusHistoryRepository, useValue: {} },
         { provide: IEmployerEvaluationRepository, useValue: {} },
+        { provide: DataSource, useValue: {} },
       ],
     }).compile()
 

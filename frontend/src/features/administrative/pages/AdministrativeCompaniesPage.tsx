@@ -10,7 +10,7 @@ import {
   Table,
 } from '../../../components/ui'
 import type { TableColumn } from '../../../components/ui/Table'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import {
   filterDepartmentCompanies,
   paginateDepartmentCompanies,

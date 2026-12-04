@@ -1,9 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 
-import {
-  ACADEMIC_ARCHIVE_WORKBOOK_GENERATOR,
-  type AcademicArchiveWorkbookGeneratorPort,
-} from '../../application/ports/academic-archive-workbook-generator.port';
+import { IAcademicArchiveWorkbookGenerator } from '../../application/ports/academic-archive-workbook-generator.port';
 import { IAcademicRepository } from '../../application/ports/academic.repository.port';
 import { safeDate } from './academic-formatters';
 
@@ -11,21 +8,19 @@ import { safeDate } from './academic-formatters';
 export class AcademicArchiveExcelService {
   constructor(
     private readonly academicRepository: IAcademicRepository,
-    @Inject(ACADEMIC_ARCHIVE_WORKBOOK_GENERATOR)
-    private readonly workbookGenerator: AcademicArchiveWorkbookGeneratorPort,
+    private readonly workbookGenerator: IAcademicArchiveWorkbookGenerator,
   ) {}
 
   async exportArchiveExcel(
     departmentId: string,
     params: { search?: string; result?: string; termId?: string },
   ): Promise<{ buffer: Buffer; filename: string }> {
-    const result = await this.academicRepository.findArchive(departmentId, {
+    const items = await this.academicRepository.findArchiveForExport(departmentId, {
       ...params,
-      page: 1,
-      limit: 10000,
+      maxRows: 10000,
     });
 
-    const buffer = await this.workbookGenerator.generate(result.items);
+    const buffer = await this.workbookGenerator.generate(items);
     const dateStr = safeDate(new Date()).replace(/-/g, '');
     return {
       buffer,

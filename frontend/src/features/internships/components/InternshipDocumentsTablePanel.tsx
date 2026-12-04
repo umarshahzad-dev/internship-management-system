@@ -9,7 +9,7 @@ import {
   Select,
   Table,
 } from '../../../components/ui'
-import { canReviewDocuments } from '../../../routes/capabilities'
+import { canReviewDocuments } from '../../../lib/capabilities'
 import type { UserRole } from '../../auth'
 import type { ApplicationDocument } from '../model/documents'
 

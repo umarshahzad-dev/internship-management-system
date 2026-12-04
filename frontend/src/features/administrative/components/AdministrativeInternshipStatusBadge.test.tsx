@@ -7,9 +7,13 @@ describe('AdministrativeInternshipStatusBadge', () => {
     ['APPROVED_PENDING_SGK', 'SGK Bekleyen', 'bg-red/10', 'text-red'],
     ['ONGOING', 'Aktif Staj', 'bg-blue-100', 'text-blue-800'],
     ['ACTIVE', 'Aktif Staj', 'bg-blue-100', 'text-blue-800'],
+    ['PENDING_EVALUATION', 'İşveren Değerlendirmesi Bekleyen', 'bg-amber-100', 'text-amber-900'],
     ['EVALUATION', 'Değerlendirme', 'bg-amber-100', 'text-amber-900'],
+    ['REVISION_REQUESTED', 'Düzeltme İstendi', 'bg-amber-100', 'text-amber-900'],
     ['GRADED', 'Notlandırıldı', 'bg-emerald-100', 'text-emerald-800'],
     ['COMPLETED', 'Tamamlandı', 'bg-emerald-100', 'text-emerald-800'],
+    ['REJECTED', 'Reddedildi', 'bg-red/10', 'text-red'],
+    ['WITHDRAWN', 'Geri Çekildi', 'bg-red/10', 'text-red'],
     ['CUSTOM_STATE', 'CUSTOM_STATE', 'bg-amber-100', 'text-amber-900'],
     [undefined, '—', 'bg-amber-100', 'text-amber-900'],
   ] as const)(

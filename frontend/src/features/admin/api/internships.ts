@@ -10,6 +10,11 @@ export interface AdminInternship {
   endDate: string
   status: string
   employerGrade: string
+  employerScore?: number | null
+  academicScore?: number | null
+  finalScore?: number | null
+  letterGrade?: string | null
+  officialOutcome?: 'PASS' | 'FAIL' | null
   readOnly: true
 }
 

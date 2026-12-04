@@ -11,11 +11,8 @@ import { IApplicationDocumentRepository } from '../../application/ports/applicat
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { IDocumentTypeRepository } from '../../application/ports/document-type.repository.port';
 import { IFileStorage } from '../../application/ports/file-storage.port';
-import { LocalFileStorageService } from '../../infrastructure/services/local-file-storage.service';
+import { StorageModule } from '../../infrastructure/storage/storage.module';
 import { IDateProvider } from '../../application/ports/date-provider.port';
-import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
-import { IConfigProvider } from '../../application/ports/config-provider.port';
-import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service';
 import { RolesGuard } from '../user/guards/roles.guard';
 
 @Module({
@@ -23,12 +20,10 @@ import { RolesGuard } from '../user/guards/roles.guard';
     AuthModule,
     DocumentTypeModule,
     InternshipModule,
+    StorageModule,
   ],
   controllers: [ApplicationDocumentController],
   providers: [
-    { provide: IFileStorage, useClass: LocalFileStorageService },
-    { provide: IDateProvider, useClass: SystemDateProvider },
-    { provide: IConfigProvider, useClass: EnvConfigProvider },
     {
       provide: UploadApplicationDocumentUseCase,
       useFactory: (

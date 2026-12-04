@@ -13,7 +13,6 @@ import { CompanyEntity } from '../../infrastructure/database/entities/company.en
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
 import { ICompanyImportCsvParser } from '../../application/ports/company-import-csv-parser.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
-import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
 import { PapaParseCompanyImportCsvParser } from '../../infrastructure/services/papaparse-company-import-csv-parser';
 import { RolesGuard } from '../user/guards/roles.guard';
 
@@ -23,7 +22,6 @@ import { RolesGuard } from '../user/guards/roles.guard';
   providers: [
     { provide: ICompanyRepository, useClass: CompanyRepository },
     { provide: ICompanyImportCsvParser, useClass: PapaParseCompanyImportCsvParser },
-    { provide: IDateProvider, useClass: SystemDateProvider },
     {
       provide: ListCompaniesUseCase,
       useFactory: (repository: ICompanyRepository) => new ListCompaniesUseCase(repository),

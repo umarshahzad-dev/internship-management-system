@@ -89,7 +89,7 @@ describe('TypeOrmSgkStatusPersistence', () => {
       },
       {
         entity: InternshipEntity,
-        where: { id: 'internship-202' },
+        where: { id: 'internship-202', status: InternshipStatus.APPROVED_PENDING_SGK },
         data: { status: InternshipStatus.ONGOING, updatedAt: changedAt },
       },
     ]);
@@ -152,14 +152,13 @@ describe('TypeOrmSgkStatusPersistence', () => {
     expect(internshipRepository.update).toHaveBeenCalledWith(expect.objectContaining({
       status: InternshipStatus.ONGOING,
       updatedAt: changedAt,
-      // The existing fallback reconstructs with omitted optional fields, so mapper defaults remain observable.
-      isRemote: false,
-      scope: null,
-      scopeOtherNote: null,
-      supervisor: null,
-      academicNote: null,
-      academicFinalizedAt: null,
-      academicFinalizedBy: null,
+      isRemote: true,
+      scope: ['laboratory'],
+      scopeOtherNote: 'other scope',
+      supervisor: { fullName: 'Supervisor Name', branch: 'Engineering', title: 'Lead', email: 'supervisor@example.com' },
+      academicNote: 'existing academic note',
+      academicFinalizedAt: new Date('2026-09-05T10:00:00Z'),
+      academicFinalizedBy: 'academic-3',
     }));
     expect(internshipHistoryRepository.create).toHaveBeenCalledWith(expect.objectContaining({
       fromStatus: InternshipStatus.APPROVED_PENDING_SGK,
@@ -212,5 +211,66 @@ describe('TypeOrmSgkStatusPersistence', () => {
     expect(sgkTrackingRepository.update).toHaveBeenCalledOnce();
     expect(historyRepository.create).toHaveBeenCalledOnce();
     expect(internshipRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects concurrent duplicate SGK transition inside FOR UPDATE TX and skips duplicate internship history when already ONGOING', async () => {
+    const manager = {
+      findOne: vi.fn().mockResolvedValue({ id: 'sgk-101', status: SgkStatus.ACTIVE }),
+      update: vi.fn(),
+      create: vi.fn(),
+      save: vi.fn(),
+    };
+    const dataSource = {
+      transaction: vi.fn(async (work: (m: typeof manager) => Promise<void>) => work(manager)),
+    };
+    const persistence = new TypeOrmSgkStatusPersistence(
+      {} as never,
+      {} as never,
+      {} as never,
+      undefined,
+      dataSource as never,
+    );
+
+    await expect(
+      persistence.persistStatusChange({
+        tracking: createTracking(),
+        internship: createInternship(),
+        newStatus: SgkStatus.ACTIVE,
+        userId: 'user-404',
+        changedAt: new Date('2026-09-15T10:00:00Z'),
+        shouldTransitionInternship: true,
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
+
+    const racingManager = {
+      findOne: vi.fn().mockResolvedValue({ id: 'sgk-101', status: SgkStatus.PENDING }),
+      update: vi
+        .fn()
+        .mockResolvedValueOnce({ affected: 1 })
+        .mockResolvedValueOnce({ affected: 0 }),
+      create: vi.fn((_e: unknown, data: unknown) => data),
+      save: vi.fn().mockResolvedValue(undefined),
+    };
+    const racingDataSource = {
+      transaction: vi.fn(async (work: (m: typeof racingManager) => Promise<void>) => work(racingManager)),
+    };
+    const racingPersistence = new TypeOrmSgkStatusPersistence(
+      {} as never,
+      {} as never,
+      {} as never,
+      undefined,
+      racingDataSource as never,
+    );
+
+    await racingPersistence.persistStatusChange({
+      tracking: createTracking(),
+      internship: createInternship(),
+      newStatus: SgkStatus.ACTIVE,
+      userId: 'user-404',
+      changedAt: new Date('2026-09-15T10:00:00Z'),
+      shouldTransitionInternship: true,
+    });
+    expect(racingManager.save).toHaveBeenCalledTimes(1);
+    expect(racingManager.save).toHaveBeenCalledWith(SgkStatusHistoryEntity, expect.anything());
   });
 });

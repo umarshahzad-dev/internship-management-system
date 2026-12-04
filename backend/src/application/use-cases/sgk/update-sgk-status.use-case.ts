@@ -1,5 +1,6 @@
 import { SgkStatus } from '../../../domain/enums/sgk-status.enum';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
+import { hasDateArrived } from '../../../domain/policies/internship-date-range';
 import { ISgkTrackingRepository } from '../../ports/sgk-tracking.repository.port';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { IDateProvider } from '../../ports/date-provider.port';
@@ -33,19 +34,18 @@ export class UpdateSgkStatusUseCase {
       input.sgkTrackingId,
     );
     if (!tracking)
-      throw new DomainException('NOT_FOUND', 'SGK tracking not found', 404);
+      throw new DomainException('NOT_FOUND', 'SGK tracking not found');
 
     const internship = await this.internshipRepository.findById(
       tracking.internshipId,
     );
     if (!internship)
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
 
     if (internship.departmentId !== input.departmentId) {
       throw new DomainException(
         'FORBIDDEN',
         'User cannot manage SGK for other departments',
-        403,
       );
     }
 
@@ -60,14 +60,14 @@ export class UpdateSgkStatusUseCase {
       throw new DomainException(
         'INVALID_STATE_TRANSITION',
         `Cannot transition from ${tracking.status} to ${input.newStatus}`,
-        409,
       );
     }
 
     const now = this.dateProvider.now();
     const shouldTransitionInternship =
       input.newStatus === SgkStatus.ACTIVE &&
-      internship.status === InternshipStatus.APPROVED_PENDING_SGK;
+      internship.status === InternshipStatus.APPROVED_PENDING_SGK &&
+      hasDateArrived(internship.startDate, now);
 
     await this.statusPersistence.persistStatusChange({
       tracking,

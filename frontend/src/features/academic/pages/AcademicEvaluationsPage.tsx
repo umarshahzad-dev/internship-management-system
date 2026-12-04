@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import {
   DocumentPreviewModal,
 } from '../../../components/ui'
@@ -62,6 +62,8 @@ export function AcademicEvaluationsPage() {
     setManualEvalModal,
     manualEmployerName,
     setManualEmployerName,
+    manualOverrideReason,
+    setManualOverrideReason,
     manualGrades,
     setManualGrades,
     manualFileName,
@@ -130,16 +132,27 @@ export function AcademicEvaluationsPage() {
         <ManualEvaluationModal
           open={manualEvalModal}
           employerName={manualEmployerName}
+          hasExistingEvaluation={Boolean(detail?.evaluation)}
+          overrideReason={manualOverrideReason}
           grades={manualGrades}
           fileName={manualFileName}
           isPending={manualEvalMutation.isPending}
           onEmployerNameChange={setManualEmployerName}
+          onOverrideReasonChange={setManualOverrideReason}
           onGradeChange={(key, grade) => setManualGrades({ ...manualGrades, [key]: grade })}
           onFileUpload={handleFileUpload}
           onClose={() => setManualEvalModal(false)}
           onSubmit={() => {
             if (!manualEmployerName.trim()) {
               addToast({ title: 'Eksik Alan', message: 'Lütfen yetkili adını giriniz.', variant: 'error' })
+              return
+            }
+            if (detail?.evaluation && manualOverrideReason.trim().length < 10) {
+              addToast({
+                title: 'Eksik Gerekçe',
+                message: 'Mevcut değerlendirmeyi güncellemek için en az 10 karakter gerekçe giriniz.',
+                variant: 'error',
+              })
               return
             }
             manualEvalMutation.mutate()

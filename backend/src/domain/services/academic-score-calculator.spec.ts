@@ -36,4 +36,38 @@ describe('calculateAcademicScore', () => {
       }).letterGrade,
     ).toBe('FF')
   })
+
+  it('grades fractional boundary scores without falling into FF gaps', () => {
+    expect(calculateAcademicScore(100, 100, 100).letterGrade).toBe('AA')
+    expect(calculateAcademicScore(90, 90, 90).letterGrade).toBe('AA')
+    expect(calculateAcademicScore(89.5, 89.5, 89.5).letterGrade).toBe('BA')
+    expect(calculateAcademicScore(79.9, 79.9, 79.9).letterGrade).toBe('BB')
+    expect(calculateAcademicScore(69.5, 69.5, 69.5).letterGrade).toBe('CB')
+    expect(calculateAcademicScore(59.5, 59.5, 59.5).letterGrade).toBe('CC')
+    expect(calculateAcademicScore(49.9, 49.9, 49.9).letterGrade).toBe('DC')
+    expect(calculateAcademicScore(39.9, 39.9, 39.9).letterGrade).toBe('DD')
+    expect(calculateAcademicScore(29.9, 29.9, 29.9).letterGrade).toBe('FF')
+  })
+
+  it('closes fractional gaps for custom adjacent integer brackets', () => {
+    expect(
+      calculateAcademicScore(89.5, 89.5, 89.5, {
+        letter_grade_scale: { AA: [90, 100], BA: [80, 89] },
+      }).letterGrade,
+    ).toBe('BA')
+  })
+
+  it('rejects non-finite and out-of-range score inputs', () => {
+    for (const invalid of [Number.NaN, Number.POSITIVE_INFINITY, -0.1, 100.1]) {
+      expect(() => calculateAcademicScore(invalid, 80, 80)).toThrow(
+        'logQuality must be a finite number between 0 and 100',
+      )
+      expect(() => calculateAcademicScore(80, invalid, 80)).toThrow(
+        'reportQuality must be a finite number between 0 and 100',
+      )
+      expect(() => calculateAcademicScore(80, 80, invalid)).toThrow(
+        'employerScore must be a finite number between 0 and 100',
+      )
+    }
+  })
 })

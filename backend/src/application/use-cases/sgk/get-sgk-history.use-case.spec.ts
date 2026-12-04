@@ -62,7 +62,7 @@ describe('GetSgkHistoryUseCase', () => {
     const { useCase, internshipRepository, historyRepository } = createUseCase({ foundTracking: null });
 
     await expect(useCase.execute('missing', 'department-1')).rejects.toMatchObject(
-      new DomainException('NOT_FOUND', 'SGK tracking not found', 404),
+      new DomainException('NOT_FOUND', 'SGK tracking not found'),
     );
     expect(internshipRepository.findById).not.toHaveBeenCalled();
     expect(historyRepository.findBySgkTracking).not.toHaveBeenCalled();
@@ -72,7 +72,7 @@ describe('GetSgkHistoryUseCase', () => {
     const { useCase, historyRepository } = createUseCase({ foundInternship: null });
 
     await expect(useCase.execute('sgk-1', 'department-1')).rejects.toMatchObject(
-      new DomainException('NOT_FOUND', 'Internship not found', 404),
+      new DomainException('NOT_FOUND', 'Internship not found'),
     );
     expect(historyRepository.findBySgkTracking).not.toHaveBeenCalled();
   });
@@ -83,7 +83,7 @@ describe('GetSgkHistoryUseCase', () => {
     });
 
     await expect(useCase.execute('sgk-1', 'department-1')).rejects.toMatchObject(
-      new DomainException('FORBIDDEN', 'Academic cannot view SGK history of other departments', 403),
+      new DomainException('FORBIDDEN', 'Academic cannot view SGK history of other departments'),
     );
     expect(historyRepository.findBySgkTracking).not.toHaveBeenCalled();
   });

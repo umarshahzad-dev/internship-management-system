@@ -73,7 +73,7 @@ describe('UpdateCompanyUseCase', () => {
 
     await expect(new UpdateCompanyUseCase(repository, dates).execute({
       companyId: 'company-1', taxNumber: '1231231234',
-    })).rejects.toMatchObject(new DomainException('CONFLICT', 'Tax number already exists', 409));
+    })).rejects.toMatchObject(new DomainException('CONFLICT', 'Tax number already exists'));
 
     expect(repository.findByTaxNumber).toHaveBeenCalledWith('1231231234');
     expect(dates.now).not.toHaveBeenCalled();
@@ -86,7 +86,7 @@ describe('UpdateCompanyUseCase', () => {
 
     await expect(new UpdateCompanyUseCase(repository, dates).execute({
       companyId: 'missing', taxNumber: '1231231234',
-    })).rejects.toMatchObject(new DomainException('NOT_FOUND', 'Company not found', 404));
+    })).rejects.toMatchObject(new DomainException('NOT_FOUND', 'Company not found'));
 
     expect(repository.findByTaxNumber).not.toHaveBeenCalled();
     expect(dates.now).not.toHaveBeenCalled();

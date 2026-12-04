@@ -9,9 +9,12 @@ import { INotificationOutboxWriter } from '../../application/ports/notification-
 import { IPasswordHasher } from '../../application/ports/password-hasher.port';
 import { IUserRepository } from '../../application/ports/user.repository.port';
 import { IUserSecurityStateRepository } from '../../application/ports/user-security-state.repository.port';
+import { IUserProvisioningPersistence } from '../../application/ports/user-provisioning-persistence.port';
+import { IUserImportCsvParser } from '../../application/ports/user-import-csv-parser.port';
 import { CreateUserUseCase } from '../../application/use-cases/user/create-user.use-case';
 import { ImportUsersUseCase } from '../../application/use-cases/user/import-users.use-case';
 import { NotificationOutboxEntity } from '../../infrastructure/database/entities/notification-outbox.entity';
+import { PlatformModule } from '../../infrastructure/platform/platform.module';
 import { TypeOrmNotificationOutboxWriter } from '../../infrastructure/repositories/typeorm-notification-outbox-writer';
 import { UserModule } from './user.module';
 
@@ -38,13 +41,15 @@ describe('UserModule notification outbox wiring', () => {
     Module({
       providers: [
         getBinding(UserModule, INotificationOutboxWriter),
-        CreateUserUseCase,
-        ImportUsersUseCase,
+        getBinding(UserModule, CreateUserUseCase),
+        getBinding(UserModule, ImportUsersUseCase),
         { provide: IUserRepository, useValue: {} },
         { provide: IUserSecurityStateRepository, useValue: {} },
         { provide: IDepartmentRepository, useValue: {} },
         { provide: IPasswordHasher, useValue: {} },
         { provide: IDateProvider, useValue: {} },
+        { provide: IUserProvisioningPersistence, useValue: {} },
+        { provide: IUserImportCsvParser, useValue: { parse: () => [] } },
         {
           provide: getRepositoryToken(NotificationOutboxEntity),
           useValue: { save: vi.fn() },
@@ -54,7 +59,7 @@ describe('UserModule notification outbox wiring', () => {
     })(UserOutboxProviderScope);
 
     const testingModule = await Test.createTestingModule({
-      imports: [UserOutboxProviderScope],
+      imports: [PlatformModule, UserOutboxProviderScope],
     }).compile();
 
     const outboxWriter = testingModule.get(INotificationOutboxWriter);

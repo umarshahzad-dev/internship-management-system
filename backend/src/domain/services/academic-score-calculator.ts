@@ -1,3 +1,5 @@
+import { DomainException } from '../exceptions/domain.exception'
+
 export interface AcademicGradingData {
   academic_criteria?: {
     log_quality?: number
@@ -22,6 +24,19 @@ export function calculateAcademicScore(
   employerScore: number,
   gradingData?: AcademicGradingData,
 ): AcademicScoreCalculation {
+  for (const [label, value] of [
+    ['logQuality', logQuality],
+    ['reportQuality', reportQuality],
+    ['employerScore', employerScore],
+  ] as const) {
+    if (!Number.isFinite(value) || value < 0 || value > 100) {
+      throw new DomainException(
+        'VALIDATION_ERROR',
+        `${label} must be a finite number between 0 and 100`,
+      )
+    }
+  }
+
   let logWeight = 0.7
   let reportWeight = 0.3
 
@@ -52,25 +67,38 @@ export function calculateAcademicScore(
   return { academicScore, finalScore, letterGrade }
 }
 
+const DEFAULT_LETTER_GRADE_SCALE: Record<string, [number, number]> = {
+  AA: [90, 100],
+  BA: [80, 89],
+  BB: [70, 79],
+  CB: [60, 69],
+  CC: [50, 59],
+  DC: [40, 49],
+  DD: [30, 39],
+  FF: [0, 29],
+}
+
 function determineLetterGrade(
   score: number,
   scale?: Record<string, [number, number]>,
 ): string {
-  if (!scale) {
-    scale = {
-      AA: [90, 100],
-      BA: [80, 89],
-      BB: [70, 79],
-      CB: [60, 69],
-      CC: [50, 59],
-      DC: [40, 49],
-      DD: [30, 39],
-      FF: [0, 29],
-    }
-  }
+  const entries = Object.entries(scale ?? DEFAULT_LETTER_GRADE_SCALE).sort(
+    (a, b) => b[1][0] - a[1][0],
+  )
 
-  for (const [letter, range] of Object.entries(scale)) {
-    if (score >= range[0] && score <= range[1]) return letter
+  for (let i = 0; i < entries.length; i++) {
+    const [letter, [min, max]] = entries[i]
+    if (score >= min && score <= max) return letter
+    const higherMin = i > 0 ? entries[i - 1][1][0] : undefined
+    // Close fractional gaps between adjacent integer brackets (e.g. 89.5 between [80, 89] and [90, 100]).
+    if (
+      higherMin !== undefined &&
+      higherMin === max + 1 &&
+      score >= min &&
+      score < higherMin
+    ) {
+      return letter
+    }
   }
 
   return 'FF'

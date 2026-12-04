@@ -5,14 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SgkPage } from './SgkPage'
 
 const mocks = vi.hoisted(() => ({
-  fetchSgkRows: vi.fn(),
+  fetchSgkPage: vi.fn(),
   fetchSgkDocument: vi.fn(),
   updateSgkStatus: vi.fn(),
   uploadSgkDocument: vi.fn(),
 }))
 
 vi.mock('../api/sgk', () => ({
-  fetchSgkRows: mocks.fetchSgkRows,
+  fetchSgkPage: mocks.fetchSgkPage,
   fetchSgkDocument: mocks.fetchSgkDocument,
   updateSgkStatus: mocks.updateSgkStatus,
   uploadSgkDocument: mocks.uploadSgkDocument,
@@ -47,7 +47,12 @@ function sgkRow(overrides: Record<string, unknown> = {}) {
 
 describe('SgkPage', () => {
   beforeEach(() => {
-    mocks.fetchSgkRows.mockReset().mockResolvedValue([sgkRow()])
+    mocks.fetchSgkPage.mockReset().mockResolvedValue({
+      items: [sgkRow()],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    })
     mocks.fetchSgkDocument.mockReset().mockResolvedValue(new Blob(['pdf']))
     mocks.updateSgkStatus.mockReset().mockResolvedValue(undefined)
     mocks.uploadSgkDocument.mockReset().mockResolvedValue(undefined)
@@ -55,22 +60,42 @@ describe('SgkPage', () => {
 
   afterEach(() => vi.restoreAllMocks())
 
-  it('renders SGK rows and filters the visible list by the entered search', async () => {
-    mocks.fetchSgkRows.mockResolvedValue([
-      sgkRow(),
-      sgkRow({ id: 'sgk-2', studentName: 'Mehmet Demir', companyName: 'Other Company' }),
-    ])
+  it('requests server-filtered paginated SGK rows when search changes', async () => {
+    mocks.fetchSgkPage.mockImplementation(async ({ search }: { search?: string }) => ({
+      items: search === 'Acme'
+        ? [sgkRow()]
+        : [
+            sgkRow(),
+            sgkRow({ id: 'sgk-2', studentName: 'Mehmet Demir', companyName: 'Other Company' }),
+          ],
+      total: search === 'Acme' ? 1 : 2,
+      page: 1,
+      pageSize: 20,
+    }))
 
     renderPage()
 
     expect(await screen.findByText('Ayşe Yılmaz')).toBeVisible()
     expect(screen.getByText('Mehmet Demir')).toBeVisible()
+    expect(mocks.fetchSgkPage).toHaveBeenCalledWith({
+      page: 1,
+      pageSize: 20,
+      search: undefined,
+    })
+
     fireEvent.change(screen.getByPlaceholderText('Öğrenci, firma veya durum ara'), {
       target: { value: 'Acme' },
     })
 
-    expect(screen.getByText('Ayşe Yılmaz')).toBeVisible()
-    expect(screen.queryByText('Mehmet Demir')).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(mocks.fetchSgkPage).toHaveBeenCalledWith({
+        page: 1,
+        pageSize: 20,
+        search: 'Acme',
+      }),
+    )
+    expect(await screen.findByText('Ayşe Yılmaz')).toBeVisible()
+    await waitFor(() => expect(screen.queryByText('Mehmet Demir')).not.toBeInTheDocument())
   })
 
   it('updates a row status, preserves the local status label, and refetches rows', async () => {
@@ -82,7 +107,7 @@ describe('SgkPage', () => {
     await waitFor(() => expect(mocks.updateSgkStatus).toHaveBeenCalledWith('sgk-1', 'SUBMITTED'))
     expect(await screen.findByText('SGK durumu güncellendi.')).toBeVisible()
     expect(screen.getByText('SUBMITTED')).toBeVisible()
-    expect(mocks.fetchSgkRows).toHaveBeenCalledTimes(2)
+    expect(mocks.fetchSgkPage).toHaveBeenCalledTimes(2)
   })
 
   it('uploads the selected file in the existing FormData field and refetches rows', async () => {
@@ -98,11 +123,16 @@ describe('SgkPage', () => {
     expect(formData).toBeInstanceOf(FormData)
     expect(formData.get('file')).toBe(file)
     expect(await screen.findByText('SGK belgesi yüklendi.')).toBeVisible()
-    expect(mocks.fetchSgkRows).toHaveBeenCalledTimes(2)
+    expect(mocks.fetchSgkPage).toHaveBeenCalledTimes(2)
   })
 
   it('downloads an existing document as the current PDF filename', async () => {
-    mocks.fetchSgkRows.mockResolvedValue([sgkRow({ documentPath: 'sgk/record.pdf' })])
+    mocks.fetchSgkPage.mockResolvedValue({
+      items: [sgkRow({ documentPath: 'sgk/record.pdf' })],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    })
     const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:sgk-document')
     const revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
@@ -138,11 +168,16 @@ describe('SgkPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Upload denied')
     expect(screen.queryByText('SGK belgesi yüklendi.')).not.toBeInTheDocument()
-    expect(mocks.fetchSgkRows).toHaveBeenCalledTimes(1)
+    expect(mocks.fetchSgkPage).toHaveBeenCalledTimes(1)
   })
 
   it('shows the current download error when the service rejects', async () => {
-    mocks.fetchSgkRows.mockResolvedValue([sgkRow({ documentPath: 'sgk/record.pdf' })])
+    mocks.fetchSgkPage.mockResolvedValue({
+      items: [sgkRow({ documentPath: 'sgk/record.pdf' })],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    })
     mocks.fetchSgkDocument.mockRejectedValue(new Error('Download denied'))
     renderPage()
 

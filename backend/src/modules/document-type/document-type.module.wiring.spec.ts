@@ -15,22 +15,31 @@ import { UploadTemplateUseCase } from '../../application/use-cases/document-type
 import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity'
 import { DocumentTypeRepository } from '../../infrastructure/repositories/document-type.repository'
 import { LocalFileStorageService } from '../../infrastructure/services/local-file-storage.service'
+import { PlatformModule } from '../../infrastructure/platform/platform.module'
+import { StorageModule } from '../../infrastructure/storage/storage.module'
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service'
 import { RolesGuard } from '../user/guards/roles.guard'
 import { DocumentTypeModule } from './document-type.module'
 
 describe('DocumentTypeModule provider wiring', () => {
   it('resolves document storage, repository, date, and application use cases', async () => {
+    const imports = Reflect.getMetadata(
+      MODULE_METADATA.IMPORTS,
+      DocumentTypeModule,
+    ) as unknown[]
     const providers = Reflect.getMetadata(
       MODULE_METADATA.PROVIDERS,
       DocumentTypeModule,
     ) as Provider[]
     const testingModule = await Test.createTestingModule({
+      imports: [PlatformModule, StorageModule],
       providers: [
         ...providers.filter((provider) => provider !== RolesGuard),
         { provide: getRepositoryToken(DocumentTypeEntity), useValue: {} },
       ],
     }).compile()
+
+    expect(imports).toContain(StorageModule)
 
     expect(testingModule.get(IDocumentTypeRepository)).toBeInstanceOf(DocumentTypeRepository)
     expect(testingModule.get(IFileStorage)).toBeInstanceOf(LocalFileStorageService)

@@ -58,14 +58,16 @@ describe('ListDailyLogsUseCase', () => {
     const dailyLogRepository = { findByInternship: vi.fn() };
 
     await expect(new ListDailyLogsUseCase(dailyLogRepository, internshipRepository).execute(input))
-      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'Only owner can view logs', 403));
+      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'Only owner can view logs'));
     expect(dailyLogRepository.findByInternship).not.toHaveBeenCalled();
   });
 
   it.each([
+    InternshipStatus.PENDING_EVALUATION,
     InternshipStatus.EVALUATION,
     InternshipStatus.GRADED,
     InternshipStatus.COMPLETED,
+    InternshipStatus.REJECTED,
   ])('allows academic access to the same department in %s', async (status) => {
     const internshipRepository = { findById: vi.fn().mockResolvedValue(internship({ status })) };
     const dailyLogRepository = { findByInternship: vi.fn().mockResolvedValue([]) };
@@ -102,11 +104,11 @@ describe('ListDailyLogsUseCase', () => {
       findById: vi.fn().mockResolvedValue(internship()),
     });
     await expect(admin.execute({ ...input, currentUserRole: 'ADMIN' }))
-      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'Admins cannot view daily logs', 403));
+      .rejects.toMatchObject(new DomainException('FORBIDDEN', 'Admins cannot view daily logs'));
 
     const missing = new ListDailyLogsUseCase(dailyLogRepository, { findById: vi.fn().mockResolvedValue(null) });
     await expect(missing.execute(input))
-      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Internship not found', 404));
+      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Internship not found'));
     expect(dailyLogRepository.findByInternship).not.toHaveBeenCalled();
   });
 });

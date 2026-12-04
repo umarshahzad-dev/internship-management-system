@@ -22,5 +22,6 @@ export function buildDailyLogAttachmentHeaders(
     'Content-Type': contentType,
     'Content-Disposition': `inline; filename="${encodeURIComponent(filename)}"`,
     'Content-Length': contentLength.toString(),
+    'X-Content-Type-Options': 'nosniff',
   };
 }

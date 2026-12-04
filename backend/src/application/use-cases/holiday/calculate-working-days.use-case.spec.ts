@@ -51,7 +51,7 @@ describe('CalculateWorkingDaysUseCase', () => {
       startDate: new Date('2026-06-02T00:00:00.000Z'),
       endDate: new Date('2026-06-01T00:00:00.000Z'),
       includeSaturdays: false,
-    })).rejects.toMatchObject(new DomainException('VALIDATION_ERROR', 'End date cannot be before start date', 400));
+    })).rejects.toMatchObject(new DomainException('VALIDATION_ERROR', 'End date cannot be before start date'));
 
     expect(repository.findBetweenDates).not.toHaveBeenCalled();
   });

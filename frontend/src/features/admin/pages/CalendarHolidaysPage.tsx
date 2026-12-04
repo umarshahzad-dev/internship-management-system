@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router-dom'
 import { Button, ConfirmDialog, DataToolbar, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Select } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { useTableUrlState } from '../../shared'
 import { useDepartments } from '../../departments'
 import { HolidayFormModal, TermFormModal } from '../components/CalendarEntryFormModals'

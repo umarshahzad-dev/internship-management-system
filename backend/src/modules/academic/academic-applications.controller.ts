@@ -1,12 +1,14 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { AcademicOverviewQueryUseCase } from '../../application/use-cases/academic/academic-overview-query.use-case';
+import { ApproveInternshipUseCase } from '../../application/use-cases/internship/approve-internship.use-case';
+import { RejectInternshipUseCase } from '../../application/use-cases/internship/reject-internship.use-case';
+import { RequestRevisionInternshipUseCase } from '../../application/use-cases/internship/request-revision-internship.use-case';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
-import { AcademicService } from './academic.service';
 import { AcademicApplicationQueryService } from './academic-application-query.service';
-import { AcademicApplicationReviewService } from './academic-application-review.service';
 import { RejectApplicationDto } from './dto/reject-application.dto';
 import { RequestRevisionDto } from './dto/request-revision.dto';
 import { getAcademicDepartmentId } from './academic-request-context';
@@ -16,9 +18,11 @@ import { getAcademicDepartmentId } from './academic-request-context';
 @Roles(UserRole.ACADEMIC)
 export class AcademicApplicationsController {
   constructor(
-    private readonly academicService: AcademicService,
+    private readonly overviewQueryUseCase: AcademicOverviewQueryUseCase,
     private readonly academicApplicationQueryService: AcademicApplicationQueryService,
-    private readonly academicApplicationReviewService: AcademicApplicationReviewService,
+    private readonly approveInternshipUseCase: ApproveInternshipUseCase,
+    private readonly rejectInternshipUseCase: RejectInternshipUseCase,
+    private readonly requestRevisionInternshipUseCase: RequestRevisionInternshipUseCase,
   ) {}
 
   @Get('applications')
@@ -30,7 +34,7 @@ export class AcademicApplicationsController {
     @Query('limit') limit?: string,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    return this.academicService.listApplications(departmentId, {
+    return this.overviewQueryUseCase.listApplications(departmentId, {
       status,
       search,
       page: page ? parseInt(page, 10) : 1,
@@ -54,7 +58,7 @@ export class AcademicApplicationsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    await this.academicApplicationReviewService.approveApplication(id, departmentId, req.user!.id);
+    await this.approveInternshipUseCase.execute(id, req.user!.id, departmentId);
     return { success: true, message: 'Başvuru başarıyla onaylandı' };
   }
 
@@ -66,12 +70,12 @@ export class AcademicApplicationsController {
     @Body() dto: RejectApplicationDto,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    await this.academicApplicationReviewService.rejectApplication(
-      id,
-      departmentId,
-      req.user!.id,
-      dto.reason,
-    );
+    await this.rejectInternshipUseCase.execute({
+      internshipId: id,
+      academicId: req.user!.id,
+      academicDepartmentId: departmentId,
+      reason: dto.reason,
+    });
     return { success: true, message: 'Başvuru reddedildi' };
   }
 
@@ -83,12 +87,12 @@ export class AcademicApplicationsController {
     @Body() dto: RequestRevisionDto,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    await this.academicApplicationReviewService.requestRevisionApplication(
-      id,
-      departmentId,
-      req.user!.id,
-      dto.reason,
-    );
+    await this.requestRevisionInternshipUseCase.execute({
+      internshipId: id,
+      academicId: req.user!.id,
+      academicDepartmentId: departmentId,
+      reason: dto.reason,
+    });
     return { success: true, message: 'Düzeltme talebi öğrenciye iletildi' };
   }
 }

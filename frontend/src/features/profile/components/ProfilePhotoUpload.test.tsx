@@ -10,7 +10,7 @@ function renderUploader(onUploadSuccess?: (newPath: string) => void) {
   const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
   const addToast = vi.fn(() => 1)
 
-  render(
+  const { unmount } = render(
     <QueryClientProvider client={queryClient}>
       <ToastContext.Provider value={{ addToast, dismissToast: vi.fn() }}>
         <ProfilePhotoUpload
@@ -22,7 +22,7 @@ function renderUploader(onUploadSuccess?: (newPath: string) => void) {
     </QueryClientProvider>,
   )
 
-  return { addToast, invalidateQueries }
+  return { addToast, invalidateQueries, unmount }
 }
 
 describe('ProfilePhotoUpload', () => {
@@ -60,13 +60,14 @@ describe('ProfilePhotoUpload', () => {
     )
   })
 
-  it('uploads a valid photo, invalidates the existing profile queries and reports its path', async () => {
+  it('uploads a valid photo, invalidates the aligned profile queries, revokes object URL, and reports its path (F13-011)', async () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:profile-preview')
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
     const post = vi.spyOn(api, 'post').mockResolvedValue({
       data: { profilePhotoPath: '/files/new-photo.png' },
     } as never)
     const onUploadSuccess = vi.fn()
-    const { addToast, invalidateQueries } = renderUploader(onUploadSuccess)
+    const { addToast, invalidateQueries, unmount } = renderUploader(onUploadSuccess)
 
     fireEvent.change(screen.getByLabelText('Profil fotoğrafı seç'), {
       target: { files: [new File(['avatar'], 'avatar.png', { type: 'image/png' })] },
@@ -79,10 +80,13 @@ describe('ProfilePhotoUpload', () => {
       { headers: { 'Content-Type': 'multipart/form-data' } },
     )
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['auth', 'me'] })
-    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['student-profile'] })
-    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['academic-profile'] })
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['student', 'profile'] })
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['academic', 'profile'] })
     expect(addToast).toHaveBeenCalledWith(
       expect.objectContaining({ variant: 'success', title: 'Başarılı' }),
     )
+
+    unmount()
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:profile-preview')
   })
 })

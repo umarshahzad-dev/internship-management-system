@@ -3,12 +3,14 @@ import { Button } from '../../../components/ui'
 
 type AcademicEvaluationActionBarProps = {
   canFinalize: boolean
+  canRequestRevision?: boolean
   onRequestRevision: () => void
   onFinalize: (result: 'PASS' | 'FAIL') => void
 }
 
 export function AcademicEvaluationActionBar({
   canFinalize,
+  canRequestRevision = true,
   onRequestRevision,
   onFinalize,
 }: AcademicEvaluationActionBarProps) {
@@ -35,6 +37,7 @@ export function AcademicEvaluationActionBar({
         <Button
           variant="outline"
           onClick={onRequestRevision}
+          disabled={!canRequestRevision}
           className="flex items-center gap-1.5 text-navy border-gray-300 hover:bg-gray-50"
         >
           <AlertTriangle className="h-4 w-4 text-amber-600" />

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { IAcademicArchiveZipQueryRepository } from '../../application/ports/academic-archive-zip-query-repository.port';
 import { ApplicationDocumentEntity } from '../database/entities/application-document.entity';
 import { EmployerEvaluationEntity } from '../database/entities/employer-evaluation.entity';
@@ -32,6 +32,6 @@ export class TypeOrmAcademicArchiveZipQueryRepository implements IAcademicArchiv
   }
 
   findEvaluation(internshipId: string) {
-    return this.evaluations.findOne({ where: { internshipId } });
+    return this.evaluations.findOne({ where: { internshipId, supersededAt: IsNull() } });
   }
 }

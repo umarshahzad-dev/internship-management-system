@@ -53,6 +53,7 @@ export interface ManualEvaluationInput {
   employerName: string
   grades: Record<string, { letter: string }>
   scannedPdfBase64: string | undefined
+  overrideReason?: string
 }
 
 export async function fetchEvaluations(

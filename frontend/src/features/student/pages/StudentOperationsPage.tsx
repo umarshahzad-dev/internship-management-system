@@ -9,7 +9,7 @@ import {
   Panel,
   Select,
 } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { buildDocumentChecklist } from '../../internships'
 import {
   useCompanies,

@@ -35,7 +35,6 @@ export class PasswordResetConfirmUseCase {
       throw new DomainException(
         'INVALID_OR_EXPIRED_TOKEN',
         'Invalid or expired token',
-        400,
       );
     }
 
@@ -44,7 +43,6 @@ export class PasswordResetConfirmUseCase {
       throw new DomainException(
         'INVALID_OR_EXPIRED_TOKEN',
         'Invalid or expired token',
-        400,
       );
     }
 

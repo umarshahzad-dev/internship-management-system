@@ -27,16 +27,15 @@ export class GenerateSicilFisiUseCase {
   ): Promise<Buffer> {
     const internship = await this.internshipRepository.findById(internshipId);
     if (!internship)
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     if (role === 'STUDENT') {
       if (internship.studentId !== departmentIdOrUserId) {
-        throw new DomainException('FORBIDDEN', 'Access denied', 403);
+        throw new DomainException('FORBIDDEN', 'Access denied');
       }
     } else if (role !== 'ADMIN' && internship.departmentId !== departmentIdOrUserId) {
       throw new DomainException(
         'FORBIDDEN',
         'Cannot access records outside your department',
-        403,
       );
     }
 
@@ -50,13 +49,11 @@ export class GenerateSicilFisiUseCase {
       throw new DomainException(
         'INTERNAL_ERROR',
         'Data integrity failure',
-        500,
       );
     if (!evaluation)
       throw new DomainException(
         'EVALUATION_MISSING',
         'Employer has not submitted an evaluation yet',
-        404,
       );
 
     const frontendUrls = await this.config.get<string>(
@@ -78,25 +75,25 @@ export class GenerateSicilFisiUseCase {
 
     const payload = {
       department: {
-        name: department?.name || 'Bölüm',
-        faculty: department?.facultyName || 'Mühendislik ve Doğa Bilimleri Fakültesi',
-        headName: department?.headFullName || 'Bölüm Başkanı',
-        headTitle: department?.headTitle || 'Bölüm Başkanı',
+        name: department?.name?.trim() || '-',
+        faculty: department?.facultyName?.trim() || '-',
+        headName: department?.headFullName?.trim() || '-',
+        headTitle: department?.headTitle?.trim() || '-',
       },
       student: {
-        name: `${student.firstName} ${student.lastName}`,
-        department: department?.name || 'Mühendislik',
-        number: student.studentNumber || 'N/A',
-        classYear: 'N/A',
-        birthYear: 'N/A',
-        birthPlace: 'N/A',
+        name: `${student.firstName} ${student.lastName}`.trim(),
+        department: department?.name?.trim() || '-',
+        number: student.studentNumber || '-',
+        classYear: '-',
+        birthYear: '-',
+        birthPlace: '-',
       },
       internship: {
         startDate: start.toISOString().slice(0, 10),
         endDate: end.toISOString().slice(0, 10),
         workedDays: totalDays.toString(),
         absentDays: '0',
-        departmentsWorked: department?.name || 'Mühendislik',
+        departmentsWorked: department?.name?.trim() || '-',
       },
       company: {
         supervisorName: evaluation.employerName || 'Dijital Onay',

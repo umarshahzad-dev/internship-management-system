@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Badge, DataToolbar, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Table } from '../../../components/ui'
 import type { TableColumn } from '../../../components/ui/Table'
 import { matchesAnnouncementSearch, type AdministrativeAnnouncement } from '../../announcement'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { useAdministrativeAnnouncements } from '../hooks'
 
 const announcementColumns: TableColumn<AdministrativeAnnouncement>[] = [

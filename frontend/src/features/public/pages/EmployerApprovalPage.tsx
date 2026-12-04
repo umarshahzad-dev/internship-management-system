@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Button, ErrorState, Input, PageHeader, Panel } from '../../../components/ui'
 import { normalizeApiError } from '../../../lib/api'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { approveEmployerInternship } from '../api/employer'
 
 export function EmployerApprovalPage() {

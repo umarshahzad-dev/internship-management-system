@@ -14,7 +14,7 @@ import {
   Res,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { documentUploadOptions, imageUploadOptions } from '../../common/files/upload-options';
+import { csvUploadOptions, imageUploadOptions } from '../../common/files/upload-options';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { RolesGuard } from './guards/roles.guard';
@@ -81,10 +81,10 @@ export class UserController {
   @Post('import')
   @Roles(UserRole.ADMIN)
   @UseGuards(RolesGuard, CsrfGuard)
-  @UseInterceptors(FileInterceptor('file', documentUploadOptions))
+  @UseInterceptors(FileInterceptor('file', csvUploadOptions))
   async importUsers(@UploadedFile() file: Express.Multer.File) {
     if (!file) {
-      throw new DomainException('VALIDATION_ERROR', 'File is required', 400);
+      throw new DomainException('VALIDATION_ERROR', 'File is required');
     }
     return this.importUsersUseCase.execute(file.buffer);
   }
@@ -111,39 +111,59 @@ export class UserController {
     @Req() req: AuthenticatedRequest,
   ) {
     if (!file) {
-      throw new DomainException('VALIDATION_ERROR', 'File is required', 400);
+      throw new DomainException('VALIDATION_ERROR', 'File is required');
     }
-    return this.uploadProfilePhotoUseCase.execute(req.user!.id, file);
+    return this.uploadProfilePhotoUseCase.execute(req.user!.id, {
+      originalname: file.originalname,
+      mimetype: file.mimetype,
+      buffer: file.buffer,
+    });
   }
 
   @Get('me/photo')
   async getMyPhoto(@Req() req: AuthenticatedRequest, @Res() res: import('express').Response) {
-    return this.serveUserPhoto(req.user!.id, res);
+    return this.serveUserPhoto(req.user!.id, req, res);
   }
 
   @Get(':id/photo')
-  async getUserPhoto(@Param('id') id: string, @Res() res: import('express').Response) {
-    return this.serveUserPhoto(id, res);
+  async getUserPhoto(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() req: AuthenticatedRequest,
+    @Res() res: import('express').Response,
+  ) {
+    return this.serveUserPhoto(id, req, res);
   }
 
-  private async serveUserPhoto(userId: string, res: import('express').Response) {
-    const user = await this.getUserUseCase.execute({
+  private async serveUserPhoto(
+    userId: string,
+    req: AuthenticatedRequest,
+    res: import('express').Response,
+  ) {
+    const user = await this.getUserUseCase.executeForPhoto({
       userId,
-      currentUserId: userId,
-      currentUserRole: 'ADMIN',
+      currentUserId: req.user!.id,
+      currentUserRole: req.user!.role,
+      currentUserDepartmentId: req.user!.departmentId,
     });
-    if (!user || !user.profilePhotoPath) {
-      throw new DomainException('NOT_FOUND', 'Profil fotoğrafı bulunamadı', 404);
+    if (!user.profilePhotoPath) {
+      throw new DomainException('NOT_FOUND', 'Profil fotoğrafı bulunamadı');
     }
     try {
       const buffer = await this.fileStorage.get(user.profilePhotoPath);
       const ext = path.extname(user.profilePhotoPath).toLowerCase();
       const mime = ext === '.png' ? 'image/png' : 'image/jpeg';
       res.setHeader('Content-Type', mime);
-      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       res.send(buffer);
-    } catch {
-      throw new DomainException('NOT_FOUND', 'Profil fotoğrafı dosyası bulunamadı', 404);
+    } catch (err) {
+      if (
+        (err instanceof DomainException && err.code === 'NOT_FOUND') ||
+        (err as NodeJS.ErrnoException | null)?.code === 'ENOENT'
+      ) {
+        throw new DomainException('NOT_FOUND', 'Profil fotoğrafı dosyası bulunamadı');
+      }
+      throw err;
     }
   }
 
@@ -167,7 +187,7 @@ export class UserController {
     @Body() dto: UpdateUserDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    if (id === req.user!.id && dto.isActive === false) throw new DomainException('FORBIDDEN', 'You cannot deactivate your own account', 403);
+    if (id === req.user!.id && dto.isActive === false) throw new DomainException('FORBIDDEN', 'You cannot deactivate your own account');
     return this.updateUserUseCase.execute({
       userId: id,
       firstName: dto.firstName,
@@ -176,6 +196,7 @@ export class UserController {
       isActive: dto.isActive,
       studentNumber: dto.studentNumber,
       departmentId: dto.departmentId,
+      tcKimlik: dto.tcKimlik,
     });
   }
 }

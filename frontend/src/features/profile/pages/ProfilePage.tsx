@@ -1,5 +1,4 @@
-/* oxlint-disable react(set-state-in-effect) */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   Button,
@@ -9,7 +8,7 @@ import {
   Panel,
   useToast,
 } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { normalizeApiError } from '../../../lib/api'
 import { invalidateDomainQueries } from '../../../lib/mutation-invalidation'
 import { queryClient } from '../../../lib/query-client'
@@ -18,54 +17,26 @@ import { ProfilePasswordChangeModal } from '../components/ProfilePasswordChangeM
 import { ProfileContactDetailsForm } from '../components/ProfileContactDetailsForm'
 import { Lock } from 'lucide-react'
 import { usePasswordChange } from '../../auth'
-import { fetchCurrentUserProfile, fetchProfileDepartments, updateUserProfile } from '../api/user-profile'
+import {
+  fetchCurrentUserProfile,
+  fetchProfileDepartments,
+  updateUserProfile,
+  type ProfileRecord,
+} from '../api/user-profile'
 import { formatUnitDepartment } from '../model/profile-formatters'
 import { ProfileIdentityCard } from '../components/ProfileIdentityCard'
 
-export function ProfilePage() {
+function ProfileEditableForm({ data }: { data: ProfileRecord }) {
   const { addToast } = useToast()
-  const profile = useQuery({
-    queryKey: queryKeys.auth.me,
-    queryFn: fetchCurrentUserProfile,
+  const initialFirstName = data.firstName ?? ''
+  const initialLastName = data.lastName ?? ''
+
+  const [phone, setPhone] = useState(data.phone ?? '')
+  const [address, setAddress] = useState(data.address ?? '')
+  const [savedContact, setSavedContact] = useState({
+    phone: data.phone ?? '',
+    address: data.address ?? '',
   })
-
-  // Department name lookup
-  const departmentsQuery = useQuery({
-    queryKey: queryKeys.departments.all,
-    queryFn: fetchProfileDepartments,
-    enabled: Boolean(profile.data?.departmentId && !profile.data?.departmentName),
-  })
-
-  const rawDepartmentName =
-    profile.data?.departmentName ||
-    departmentsQuery.data?.find((d) => d.id === profile.data?.departmentId)?.name ||
-    null
-
-  const departmentName = formatUnitDepartment(profile.data?.role, rawDepartmentName)
-
-  const [firstName, setFirstName] = useState('')
-  const [lastName, setLastName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [address, setAddress] = useState('')
-  const [initial, setInitial] = useState({ firstName: '', lastName: '', phone: '', address: '' })
-
-  const passwordChange = usePasswordChange()
-
-  useEffect(() => {
-    if (profile.data) {
-      const next = {
-        firstName: profile.data.firstName ?? '',
-        lastName: profile.data.lastName ?? '',
-        phone: profile.data.phone ?? '',
-        address: profile.data.address ?? '',
-      }
-      setFirstName(next.firstName)
-      setLastName(next.lastName)
-      setPhone(next.phone)
-      setAddress(next.address)
-      setInitial(next)
-    }
-  }, [profile.data])
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -74,9 +45,7 @@ export function ProfilePage() {
         address: address.trim() || null,
       }),
     onSuccess: async () => {
-      setInitial({
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
+      setSavedContact({
         phone: phone.trim(),
         address: address.trim(),
       })
@@ -91,6 +60,47 @@ export function ProfilePage() {
       })
     },
   })
+
+  const dirty =
+    phone.trim() !== savedContact.phone || address.trim() !== savedContact.address
+
+  return (
+    <ProfileContactDetailsForm
+      firstName={initialFirstName}
+      lastName={initialLastName}
+      phone={phone}
+      address={address}
+      dirty={dirty}
+      isSaving={mutation.isPending}
+      onPhoneChange={setPhone}
+      onAddressChange={setAddress}
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (dirty) void mutation.mutateAsync()
+      }}
+    />
+  )
+}
+
+export function ProfilePage() {
+  const profile = useQuery({
+    queryKey: queryKeys.auth.me,
+    queryFn: fetchCurrentUserProfile,
+  })
+
+  const departmentsQuery = useQuery({
+    queryKey: queryKeys.departments.all,
+    queryFn: fetchProfileDepartments,
+    enabled: Boolean(profile.data?.departmentId && !profile.data?.departmentName),
+  })
+
+  const rawDepartmentName =
+    profile.data?.departmentName ||
+    departmentsQuery.data?.find((d) => d.id === profile.data?.departmentId)?.name ||
+    null
+
+  const departmentName = formatUnitDepartment(profile.data?.role, rawDepartmentName)
+  const passwordChange = usePasswordChange()
 
   if (profile.isLoading) {
     return (
@@ -114,18 +124,14 @@ export function ProfilePage() {
     )
   }
 
-  const dirty =
-    firstName.trim() !== initial.firstName ||
-    lastName.trim() !== initial.lastName ||
-    phone.trim() !== initial.phone ||
-    address.trim() !== initial.address
-
   const roleLabel =
     profile.data.role === 'ADMIN'
       ? 'Sistem Yöneticisi'
       : profile.data.role === 'ADMINISTRATIVE'
         ? 'İdari Personel'
         : profile.data.role
+
+  const formResetKey = `${profile.data.id}:${profile.data.phone ?? ''}:${profile.data.address ?? ''}`
 
   return (
     <>
@@ -146,22 +152,8 @@ export function ProfilePage() {
             profilePhotoPath={profile.data.profilePhotoPath}
           />
 
-          {/* Contact Details & Password */}
           <div className="lg:col-span-2 space-y-6">
-            <ProfileContactDetailsForm
-              firstName={firstName}
-              lastName={lastName}
-              phone={phone}
-              address={address}
-              dirty={dirty}
-              isSaving={mutation.isPending}
-              onPhoneChange={setPhone}
-              onAddressChange={setAddress}
-              onSubmit={(event) => {
-                event.preventDefault()
-                if (dirty) void mutation.mutateAsync()
-              }}
-            />
+            <ProfileEditableForm key={formResetKey} data={profile.data} />
 
             <Panel
               title="Hesap Güvenliği"

@@ -2,6 +2,8 @@ import type { QueryClient } from '@tanstack/react-query'
 import { queryClient as defaultQueryClient } from '../../lib/query-client'
 
 const departmentScopedDomains = new Set([
+  'announcements',
+  'calendar',
   'departments',
   'internships',
   'daily-logs',
@@ -9,10 +11,14 @@ const departmentScopedDomains = new Set([
   'companies',
   'users',
   'sgk',
+  'system-configs',
+  'student-file',
 ])
 
 export function isDepartmentScopedQueryKey(queryKey: readonly unknown[]) {
-  return typeof queryKey[0] === 'string' && departmentScopedDomains.has(queryKey[0])
+  if (typeof queryKey[0] !== 'string') return false
+  if (queryKey[0] === 'admin') return queryKey[1] !== 'dashboard'
+  return departmentScopedDomains.has(queryKey[0])
 }
 
 export function invalidateDepartmentScopedQueries(client: QueryClient = defaultQueryClient) {

@@ -20,11 +20,11 @@ import { AuditLogEntity } from '../infrastructure/database/entities/audit-log.en
 import { NotificationOutboxEntity } from '../infrastructure/database/entities/notification-outbox.entity';
 import { AnnouncementEntity } from '../infrastructure/database/entities/announcement.entity';
 
-import { IFileStorage } from '../application/ports/file-storage.port';
-import { MinioFileStorageService } from '../infrastructure/services/minio-file-storage.service';
+import { StorageModule } from '../infrastructure/storage/storage.module';
 
 @Module({
   imports: [
+    StorageModule,
     TypeOrmModule.forFeature([
       DepartmentEntity,
       UserEntity,
@@ -46,9 +46,6 @@ import { MinioFileStorageService } from '../infrastructure/services/minio-file-s
       AnnouncementEntity,
     ]),
   ],
-  providers: [
-    SeedService,
-    { provide: IFileStorage, useClass: MinioFileStorageService },
-  ],
+  providers: [SeedService],
 })
 export class SeedModule {}

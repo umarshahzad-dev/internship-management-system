@@ -22,7 +22,6 @@ export class VerifyInternshipSignatureUseCase {
       throw new DomainException(
         'NOT_FOUND',
         'Internship record not found',
-        404,
       );
     }
 
@@ -36,7 +35,6 @@ export class VerifyInternshipSignatureUseCase {
       throw new DomainException(
         'INTERNAL_ERROR',
         'Data integrity failure',
-        500,
       );
     }
 

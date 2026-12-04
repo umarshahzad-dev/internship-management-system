@@ -20,6 +20,7 @@ import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
+import { SgkStatus } from '../../domain/enums/sgk-status.enum';
 import { CreateSgkRecordUseCase } from '../../application/use-cases/sgk/create-sgk-record.use-case';
 import { ListSgkRecordsUseCase } from '../../application/use-cases/sgk/list-sgk-records.use-case';
 import { UploadSgkDocumentUseCase } from '../../application/use-cases/sgk/upload-sgk-document.use-case';
@@ -31,7 +32,6 @@ import { DomainException } from '../../common/exceptions/domain.exception';
 import { DownloadSgkDocumentUseCase } from '../../application/use-cases/sgk/download-sgk-document.use-case';
 import { ExportSgkRecordsUseCase } from '../../application/use-cases/sgk/export-sgk-records.use-case';
 import { Response } from 'express';
-import { paginate } from '../../common/pagination/paginate';
 
 @Controller()
 @UseGuards(AuthGuard)
@@ -45,11 +45,11 @@ export class SgkController {
     private readonly transitionToOngoingUseCase: TransitionToOngoingUseCase,
     private readonly downloadSgkDocumentUseCase: DownloadSgkDocumentUseCase,
     private readonly exportSgkRecordsUseCase: ExportSgkRecordsUseCase,
-  ) {}
+  ) { }
 
   private getDepartmentId(req: AuthenticatedRequest): string {
     if (!req.user?.departmentId)
-      throw new DomainException('FORBIDDEN', 'User has no department', 403);
+      throw new DomainException('FORBIDDEN', 'User has no department');
     return req.user.departmentId;
   }
 
@@ -69,24 +69,42 @@ export class SgkController {
   @Get('sgk')
   @Roles(UserRole.ADMINISTRATIVE)
   @UseGuards(RolesGuard)
-  async list(@Req() req: AuthenticatedRequest, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
-    return this.listDepartmentRecords(req, page, pageSize);
+  async list(
+    @Req() req: AuthenticatedRequest,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('search') search?: string,
+    @Query('status') status?: string,
+  ) {
+    return this.listDepartmentRecords(req, page, pageSize, search, status);
   }
 
   @Get('sgk/department')
   @Roles(UserRole.ADMINISTRATIVE)
   @UseGuards(RolesGuard)
-  async listByDepartment(@Req() req: AuthenticatedRequest, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
-    return this.listDepartmentRecords(req, page, pageSize);
+  async listByDepartment(
+    @Req() req: AuthenticatedRequest,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('search') search?: string,
+    @Query('status') status?: string,
+  ) {
+    return this.listDepartmentRecords(req, page, pageSize, search, status);
   }
 
   private async listDepartmentRecords(
     req: AuthenticatedRequest,
     page?: string,
     pageSize?: string,
+    search?: string,
+    status?: string,
   ) {
-    const records = await this.listSgkRecordsUseCase.execute(this.getDepartmentId(req));
-    return paginate(records, page, pageSize);
+    return this.listSgkRecordsUseCase.executePaginated(this.getDepartmentId(req), {
+      page,
+      pageSize,
+      search,
+      status,
+    });
   }
 
   @Post('internships/:id/sgk')
@@ -111,22 +129,29 @@ export class SgkController {
     @Param('id', new ParseUUIDPipe()) sgkTrackingId: string,
     @UploadedFile() file: Express.Multer.File,
     @Req() req: AuthenticatedRequest,
+    @Query('activate') activate?: string,
   ) {
-    return this.executeDocumentUpload(sgkTrackingId, file, req);
+    return this.executeDocumentUpload(sgkTrackingId, file, req, activate === 'true');
   }
 
   private async executeDocumentUpload(
     sgkTrackingId: string,
     file: Express.Multer.File,
     req: AuthenticatedRequest,
+    activate = false,
   ) {
     if (!file)
-      throw new DomainException('VALIDATION_ERROR', 'File is required', 400);
+      throw new DomainException('VALIDATION_ERROR', 'File is required');
     return this.uploadSgkDocumentUseCase.execute({
       sgkTrackingId,
       userId: req.user!.id,
       departmentId: this.getDepartmentId(req),
-      file,
+      file: {
+        originalname: file.originalname,
+        mimetype: file.mimetype,
+        buffer: file.buffer,
+      },
+      ...(activate ? { activate: true } : {}),
     });
   }
 
@@ -139,8 +164,30 @@ export class SgkController {
     @Param('id', new ParseUUIDPipe()) sgkTrackingId: string,
     @UploadedFile() file: Express.Multer.File,
     @Req() req: AuthenticatedRequest,
+    @Query('activate') activate?: string,
   ) {
-    return this.executeDocumentUpload(sgkTrackingId, file, req);
+    return this.executeDocumentUpload(sgkTrackingId, file, req, activate === 'true');
+  }
+
+  /** Atomically completes SGK processing with an optional PDF upload and ACTIVE transition. */
+  @Post('sgk/:id/complete')
+  @Roles(UserRole.ADMINISTRATIVE)
+  @UseGuards(RolesGuard, CsrfGuard)
+  @UseInterceptors(FileInterceptor('file', pdfUploadOptions))
+  async completeRecord(
+    @Param('id', new ParseUUIDPipe()) sgkTrackingId: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    if (file) {
+      return this.executeDocumentUpload(sgkTrackingId, file, req, true);
+    }
+    return this.updateSgkStatusUseCase.execute({
+      sgkTrackingId,
+      newStatus: SgkStatus.ACTIVE,
+      userId: req.user!.id,
+      departmentId: this.getDepartmentId(req),
+    });
   }
 
   @Get('sgk/:id/document')
@@ -148,7 +195,7 @@ export class SgkController {
   @UseGuards(RolesGuard)
   async downloadDocument(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: AuthenticatedRequest, @Res() res: Response) {
     const result = await this.downloadSgkDocumentUseCase.execute(id, this.getDepartmentId(req));
-    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${result.filename}"`, 'Content-Length': result.buffer.length.toString() });
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${result.filename}"`, 'Content-Length': result.buffer.length.toString(), 'X-Content-Type-Options': 'nosniff' });
     res.end(result.buffer);
   }
 

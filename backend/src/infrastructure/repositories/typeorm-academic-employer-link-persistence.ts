@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { escapeHtml } from '../../common/utils/html-escape';
 import { IAcademicEmployerLinkPersistence, AcademicEmployerLinkRenewal } from '../../application/ports/academic-employer-link-persistence.port';
 import { IConfigProvider } from '../../application/ports/config-provider.port';
 import { EmployerTokenType } from '../../domain/enums/employer-token-type.enum';
@@ -19,7 +20,11 @@ export class TypeOrmAcademicEmployerLinkPersistence implements IAcademicEmployer
       await manager
         .createQueryBuilder()
         .update(EmployerTokenEntity)
-        .set({ isUsed: true })
+        .set({
+          isUsed: true,
+          usedAt: renewal.createdAt,
+          consumedAt: renewal.createdAt,
+        })
         .where('internship_id = :id AND is_used = false', { id: renewal.internshipId })
         .execute();
 
@@ -36,13 +41,13 @@ export class TypeOrmAcademicEmployerLinkPersistence implements IAcademicEmployer
 
       const frontendUrls = await this.config.get<string>('FRONTEND_URLS', 'http://localhost:5183');
       const frontend = frontendUrls.split(',')[0].trim();
-      const magicLink = `${frontend}/employer/evaluate?token=${renewal.plainToken}`;
+      const magicLink = `${frontend}/employer/evaluate/${renewal.plainToken}`;
 
       if (renewal.recipientEmail) {
         const outbox = manager.create(NotificationOutboxEntity, {
           recipientEmail: renewal.recipientEmail,
           subject: 'Stajyer Değerlendirme Formu (Yeniden Gönderildi)',
-          body: `Sayın yetkili, stajyer değerlendirme bağlantınız: ${magicLink}`,
+          body: `<p>Sayın yetkili, stajyer değerlendirme bağlantınız: <a href="${escapeHtml(magicLink)}">${escapeHtml(magicLink)}</a></p>`,
           status: OutboxStatus.PENDING,
           retryCount: 0,
         });

@@ -45,7 +45,6 @@ describe('DeleteAnnouncementUseCase', () => {
       )).rejects.toMatchObject(new DomainException(
         'FORBIDDEN',
         'You may only delete your department announcements',
-        403,
       ));
 
       expect(repo.delete).not.toHaveBeenCalled();
@@ -56,7 +55,7 @@ describe('DeleteAnnouncementUseCase', () => {
     const repo = { findById: vi.fn().mockResolvedValue(null), delete: vi.fn() };
 
     await expect(new DeleteAnnouncementUseCase(repo).execute('missing'))
-      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Announcement not found', 404));
+      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Announcement not found'));
 
     expect(repo.delete).not.toHaveBeenCalled();
   });

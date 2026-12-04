@@ -12,17 +12,19 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { SubmitInternshipUseCase } from '../../application/use-cases/internship/submit-internship.use-case';
+import { WithdrawInternshipUseCase } from '../../application/use-cases/internship/withdraw-internship.use-case';
+import { pdfOrImageUploadOptions } from '../../common/files/upload-options';
+import { InternshipStatus } from '../../domain/enums/internship-status.enum';
+import { UserRole } from '../../domain/value-objects/role.vo';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
-import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
-import { UserRole } from '../../domain/value-objects/role.vo';
+import { RolesGuard } from '../user/guards/roles.guard';
+import { CreateDraftInternshipDto, UpdateDraftInternshipDto } from './dto/student.dto';
 import { StudentApplicationDocumentService } from './student-application-document.service';
 import { StudentApplicationDraftService } from './student-application-draft.service';
 import { StudentInternshipQueryService } from './student-internship-query.service';
-import { StudentInternshipSubmissionService } from './student-internship-submission.service';
-import { StudentInternshipWithdrawalService } from './student-internship-withdrawal.service';
-import { CreateDraftInternshipDto, UpdateDraftInternshipDto } from './dto/student.dto';
 
 @Controller('student')
 @UseGuards(AuthGuard, RolesGuard)
@@ -32,8 +34,8 @@ export class StudentApplicationsController {
     private readonly applicationDocumentService: StudentApplicationDocumentService,
     private readonly applicationDraftService: StudentApplicationDraftService,
     private readonly internshipQueryService: StudentInternshipQueryService,
-    private readonly internshipSubmissionService: StudentInternshipSubmissionService,
-    private readonly internshipWithdrawalService: StudentInternshipWithdrawalService,
+    private readonly submitInternshipUseCase: SubmitInternshipUseCase,
+    private readonly withdrawInternshipUseCase: WithdrawInternshipUseCase,
   ) {}
 
   @Post('internships/draft')
@@ -59,11 +61,11 @@ export class StudentApplicationsController {
 
   @Post('internships/:id/documents')
   @UseGuards(CsrfGuard)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', pdfOrImageUploadOptions))
   async uploadDocument(
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body('documentTypeId') documentTypeId: string,
+    @Body('documentTypeId', new ParseUUIDPipe()) documentTypeId: string,
     @UploadedFile() file: Express.Multer.File,
   ) {
     return this.applicationDocumentService.uploadDocument(
@@ -90,7 +92,10 @@ export class StudentApplicationsController {
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    await this.internshipSubmissionService.submitInternship(id, req.user!.id);
+    await this.submitInternshipUseCase.execute({
+      internshipId: id,
+      currentUserId: req.user!.id,
+    });
     return this.internshipQueryService.getInternshipDetail(id, req.user!.id);
   }
 
@@ -100,6 +105,7 @@ export class StudentApplicationsController {
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return this.internshipWithdrawalService.withdrawInternship(id, req.user!.id);
+    await this.withdrawInternshipUseCase.execute(id, req.user!.id);
+    return { success: true, status: InternshipStatus.WITHDRAWN };
   }
 }

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useToast } from '../../../components/ui'
+import { normalizeApiError } from '../../../lib/api'
 import {
   fetchStudentInternshipDocument,
   resendStudentEmployerLink,
@@ -60,8 +61,12 @@ export function useStudentInternshipDetailActions(
       link.click()
       link.remove()
       window.URL.revokeObjectURL(url)
-    } catch {
-      window.open(`/api/v1${endpoint}`, '_blank')
+    } catch (err: unknown) {
+      addToast({
+        variant: 'error',
+        title: 'Belge indirilemedi',
+        message: normalizeApiError(err).message,
+      })
     }
   }
 

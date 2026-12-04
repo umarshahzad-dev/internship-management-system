@@ -62,6 +62,18 @@ export class PublicVerificationMapper {
     return w && w.length > 0 ? `${w[0].toUpperCase()}****` : '****';
   }
 
+  static maskStudentNumber(value: string | null | undefined): string | null {
+    const trimmed = value?.trim();
+    if (!trimmed) return null;
+    if (trimmed.length > 6) {
+      return `${trimmed.slice(0, 4)}${'*'.repeat(trimmed.length - 6)}${trimmed.slice(-2)}`;
+    }
+    if (trimmed.length >= 3) {
+      return `${trimmed[0]}${'*'.repeat(trimmed.length - 2)}${trimmed[trimmed.length - 1]}`;
+    }
+    return '****';
+  }
+
   static toResponse(input: VerificationInputFixture): VerifySignatureResponse {
     const { internship, student, company, department } = input;
 
@@ -84,7 +96,7 @@ export class PublicVerificationMapper {
       department: department?.name || 'Bölüm',
       student: {
         name: maskedName,
-        number: student.studentNumber || 'N/A',
+        number: PublicVerificationMapper.maskStudentNumber(student.studentNumber) ?? 'N/A',
       },
       internship: {
         company: company.name,

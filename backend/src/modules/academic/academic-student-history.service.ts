@@ -17,7 +17,7 @@ export class AcademicStudentHistoryService {
       UserRole.STUDENT,
     );
     if (!student) {
-      throw new DomainException('NOT_FOUND', 'Öğrenci bulunamadı veya bölümünüze ait değil', 404);
+      throw new DomainException('NOT_FOUND', 'Öğrenci bulunamadı veya bölümünüze ait değil');
     }
 
     const internships = await this.historyRepository.findInternships(studentId);

@@ -37,7 +37,7 @@ export class GetEmployerEvaluationUseCase {
       input.internshipId,
     );
     if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     }
 
     if (input.currentUserRole === 'STUDENT') {
@@ -45,7 +45,6 @@ export class GetEmployerEvaluationUseCase {
         throw new DomainException(
           'FORBIDDEN',
           'Only owner can view evaluation',
-          403,
         );
       }
       if (
@@ -56,7 +55,6 @@ export class GetEmployerEvaluationUseCase {
         throw new DomainException(
           'FORBIDDEN',
           'Evaluation results are available after grading',
-          403,
         );
       }
     } else if (input.currentUserRole === 'ACADEMIC') {
@@ -67,14 +65,12 @@ export class GetEmployerEvaluationUseCase {
         throw new DomainException(
           'FORBIDDEN',
           'Academic cannot view other departments',
-          403,
         );
       }
     } else {
       throw new DomainException(
         'FORBIDDEN',
         'Admin cannot view evaluations',
-        403,
       );
     }
 
@@ -82,7 +78,7 @@ export class GetEmployerEvaluationUseCase {
       input.internshipId,
     );
     if (!evaluation) {
-      throw new DomainException('NOT_FOUND', 'Evaluation not found', 404);
+      throw new DomainException('NOT_FOUND', 'Evaluation not found');
     }
 
     return {

@@ -1,10 +1,10 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
+import { AcademicOverviewQueryUseCase } from '../../application/use-cases/academic/academic-overview-query.use-case';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
 import { Roles } from '../user/decorators/roles.decorator';
 import { UserRole } from '../../domain/value-objects/role.vo';
-import { AcademicService } from './academic.service';
 import { AcademicArchiveExcelService } from './academic-archive-excel.service';
 import { AcademicArchiveZipService } from './academic-archive-zip.service';
 import { getAcademicDepartmentId } from './academic-request-context';
@@ -14,7 +14,7 @@ import { getAcademicDepartmentId } from './academic-request-context';
 @Roles(UserRole.ACADEMIC)
 export class AcademicArchiveController {
   constructor(
-    private readonly academicService: AcademicService,
+    private readonly overviewQueryUseCase: AcademicOverviewQueryUseCase,
     private readonly archiveExcelService: AcademicArchiveExcelService,
     private readonly archiveZipService: AcademicArchiveZipService,
   ) {}
@@ -29,7 +29,7 @@ export class AcademicArchiveController {
     @Query('limit') limit?: string,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    return this.academicService.getArchive(departmentId, {
+    return this.overviewQueryUseCase.getArchive(departmentId, {
       search,
       result,
       termId,
@@ -60,6 +60,22 @@ export class AcademicArchiveController {
     res.end(buffer);
   }
 
+  private pipeZipStream(stream: NodeJS.ReadableStream & { destroy?: () => void }, res: Response) {
+    stream.on('error', () => {
+      if (!res.headersSent) {
+        res.status(500).json({ message: 'ZIP arşivi oluşturulurken hata oluştu' });
+      } else {
+        res.destroy();
+      }
+    });
+    res.on('close', () => {
+      if (!res.writableEnded && typeof stream.destroy === 'function') {
+        stream.destroy();
+      }
+    });
+    stream.pipe(res);
+  }
+
   @Get('archive/export-bulk-zip')
   async exportArchiveBulkZip(
     @Req() req: AuthenticatedRequest,
@@ -78,7 +94,7 @@ export class AcademicArchiveController {
       'Content-Type': 'application/zip',
       'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
     });
-    stream.pipe(res);
+    this.pipeZipStream(stream, res);
   }
 
   @Get('archive/:id/export-zip')
@@ -97,6 +113,6 @@ export class AcademicArchiveController {
       'Content-Type': 'application/zip',
       'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
     });
-    stream.pipe(res);
+    this.pipeZipStream(stream, res);
   }
 }

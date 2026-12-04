@@ -3,6 +3,8 @@ import { announcementApi, type AdministrativeAnnouncement } from '../../announce
 import {
   fetchAdministrativeSgkQueue,
   fetchAdministrativeSgkRows,
+  fetchSgkPage,
+  type SgkListQueryParams,
 } from '../../sgk'
 import {
   buildDepartmentCompanyList,
@@ -42,5 +44,12 @@ export function useAdministrativeSgkQueue<Row>() {
   return useQuery({
     queryKey: ['sgk', 'administrative', 'queue'],
     queryFn: () => fetchAdministrativeSgkQueue<Row>(),
+  })
+}
+
+export function useAdministrativeSgkQueuePage<Row>(params: SgkListQueryParams) {
+  return useQuery({
+    queryKey: ['sgk', 'administrative', 'queue', params],
+    queryFn: () => fetchSgkPage<Row>(params),
   })
 }

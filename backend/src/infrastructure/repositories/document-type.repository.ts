@@ -23,14 +23,33 @@ export class DocumentTypeRepository extends IDocumentTypeRepository {
   async findByDepartment(departmentId: string): Promise<DocumentType[]> {
     const entities = await this.documentTypeRepository.find({
       where: { departmentId },
-      order: { name: 'ASC' },
+      order: { name: 'ASC', id: 'ASC' },
     });
     return entities.map(DocumentTypeMapper.toDomain);
   }
 
   async findAll(): Promise<DocumentType[]> {
-    const entities = await this.documentTypeRepository.find({ order: { name: 'ASC' } });
+    const entities = await this.documentTypeRepository.find({
+      order: { name: 'ASC', id: 'ASC' },
+    });
     return entities.map(DocumentTypeMapper.toDomain);
+  }
+
+  async findPage(params: {
+    departmentId?: string;
+    skip: number;
+    take: number;
+  }): Promise<{ items: DocumentType[]; total: number }> {
+    const [entities, total] = await this.documentTypeRepository.findAndCount({
+      where: params.departmentId ? { departmentId: params.departmentId } : {},
+      order: { name: 'ASC', id: 'ASC' },
+      skip: params.skip,
+      take: params.take,
+    });
+    return {
+      items: entities.map(DocumentTypeMapper.toDomain),
+      total,
+    };
   }
 
   async create(documentType: DocumentType): Promise<DocumentType> {

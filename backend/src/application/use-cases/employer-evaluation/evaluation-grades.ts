@@ -20,7 +20,6 @@ export function parseEvaluationGrades(
       throw new DomainException(
         'VALIDATION_ERROR',
         `Missing grade for ${criterion}`,
-        400,
       );
     }
     const score = letterToScore(letter);
@@ -36,7 +35,6 @@ function letterToScore(letter: string): number {
     throw new DomainException(
       'VALIDATION_ERROR',
       `Invalid grade letter: ${letter}`,
-      400,
     );
   }
   return score;

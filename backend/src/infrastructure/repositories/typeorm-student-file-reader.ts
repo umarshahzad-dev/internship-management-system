@@ -1,7 +1,10 @@
 import { InjectRepository } from '@nestjs/typeorm';
 import { Injectable } from '@nestjs/common';
-import { Repository } from 'typeorm';
-import { StudentFileReaderPort, StudentFileInternshipDetails } from '../../application/ports/student-file-reader.port';
+import { IsNull, Repository } from 'typeorm';
+import {
+  IStudentFileReader,
+  StudentFileInternshipDetails,
+} from '../../application/ports/student-file-reader.port';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { UserEntity } from '../database/entities/user.entity';
 import { InternshipEntity } from '../database/entities/internship.entity';
@@ -12,7 +15,7 @@ import { EmployerEvaluationEntity } from '../database/entities/employer-evaluati
 import { FinalGradeEntity } from '../database/entities/final-grade.entity';
 
 @Injectable()
-export class TypeOrmStudentFileReader implements StudentFileReaderPort {
+export class TypeOrmStudentFileReader extends IStudentFileReader {
   constructor(
     @InjectRepository(UserEntity) private readonly users: Repository<UserEntity>,
     @InjectRepository(InternshipEntity) private readonly internships: Repository<InternshipEntity>,
@@ -21,7 +24,9 @@ export class TypeOrmStudentFileReader implements StudentFileReaderPort {
     @InjectRepository(SgkTrackingEntity) private readonly sgk: Repository<SgkTrackingEntity>,
     @InjectRepository(EmployerEvaluationEntity) private readonly evaluations: Repository<EmployerEvaluationEntity>,
     @InjectRepository(FinalGradeEntity) private readonly grades: Repository<FinalGradeEntity>,
-  ) {}
+  ) {
+    super();
+  }
 
   findStudent(studentId: string) {
     return this.users.findOne({
@@ -50,7 +55,7 @@ export class TypeOrmStudentFileReader implements StudentFileReaderPort {
         order: { changedAt: 'ASC' },
       }),
       this.sgk.findOne({ where: { internshipId } }),
-      this.evaluations.findOne({ where: { internshipId } }),
+      this.evaluations.findOne({ where: { internshipId, supersededAt: IsNull() } }),
       this.grades.findOne({ where: { internshipId } }),
     ]);
 

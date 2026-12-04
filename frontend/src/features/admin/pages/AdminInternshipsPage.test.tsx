@@ -91,7 +91,10 @@ describe('Admin internship read-only pages', () => {
 
     expect(await screen.findByText('Example Ltd')).toBeInTheDocument()
     expect(screen.getByText('Arşivlendi / Tamamlandı')).toBeInTheDocument()
+    expect(screen.getByText('İşveren notu')).toBeInTheDocument()
     expect(screen.getByText('85')).toBeInTheDocument()
+    expect(screen.getByText('Akademik not')).toBeInTheDocument()
+    expect(screen.getByText('N/A')).toBeInTheDocument()
     expect(get).toHaveBeenCalledWith('/admin/internships/internship-1')
     expect(screen.getByText(/Günlük kayıtlar, belgeler ve işveren değerlendirmesi/)).toBeInTheDocument()
   })

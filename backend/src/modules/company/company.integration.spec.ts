@@ -67,37 +67,38 @@ describe('Company authorization integration', () => {
     }
   });
 
-  it('currently allows an Admin company verification POST without a CSRF header', async () => {
+  it('rejects an Admin company verification POST without a CSRF header', async () => {
     const response = await fetch(`${BASE_URL}/api/v1/companies/${companyId}/verify`, {
       method: 'POST',
       headers: { Cookie: adminCookies },
     });
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(403);
     const result = await dbClient.query(
       'SELECT is_verified FROM companies WHERE id = $1',
       [companyId],
     );
-    expect(result.rows[0]?.is_verified).toBe(true);
+    expect(result.rows[0]?.is_verified).toBe(false);
     expect(adminCsrfToken).toBeTruthy();
   });
 
-  it('currently allows a Student to verify a company despite Admin role metadata', async () => {
+  it('rejects a Student attempting to verify a company despite Admin role metadata', async () => {
     const response = await fetch(`${BASE_URL}/api/v1/companies/${companyId}/verify`, {
       method: 'POST',
       headers: { Cookie: studentCookies },
     });
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(403);
     const result = await dbClient.query(
       'SELECT is_verified FROM companies WHERE id = $1',
       [companyId],
     );
-    expect(result.rows[0]?.is_verified).toBe(true);
+    expect(result.rows[0]?.is_verified).toBe(false);
   });
 
-  it('currently rejects a text/csv import at the document upload filter', async () => {
-    const taxNumber = `CSV${Date.now()}`;
+  it('accepts a text/csv import for Admin with CSRF token', async () => {
+    const taxNumber = '1000000018';
+    await dbClient.query('DELETE FROM companies WHERE tax_number = $1', [taxNumber]);
     const body = new FormData();
     body.append(
       'file',
@@ -114,11 +115,12 @@ describe('Company authorization integration', () => {
       body,
     });
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(201);
     const result = await dbClient.query(
       'SELECT count(*)::int AS count FROM companies WHERE tax_number = $1',
       [taxNumber],
     );
-    expect(result.rows[0]?.count).toBe(0);
+    expect(result.rows[0]?.count).toBe(1);
+    await dbClient.query('DELETE FROM companies WHERE tax_number = $1', [taxNumber]);
   });
 });

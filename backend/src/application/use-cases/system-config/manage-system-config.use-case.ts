@@ -5,6 +5,11 @@ import {
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { IMaintenanceModeCacheInvalidator } from '../../ports/maintenance-mode-cache-invalidator.port';
 import { validateSystemConfigValue } from '../../services/system-config-validation';
+import {
+  paginate,
+  PaginatedResult,
+  parsePaginationParams,
+} from '../../../common/pagination/paginate';
 
 export interface AdminSystemConfigListOptions {
   search?: string;
@@ -20,6 +25,7 @@ export class ManageSystemConfigUseCase {
   constructor(
     private readonly configRepo: ISystemConfigRepository,
     private readonly maintenanceCache: IMaintenanceModeCacheInvalidator,
+    private readonly onConfigChanged?: () => void,
   ) {}
 
   async getAllConfigs(role?: string): Promise<SystemConfigData[]> {
@@ -62,12 +68,43 @@ export class ManageSystemConfigUseCase {
     });
   }
 
+  async listAdminConfigsPaginated(
+    role: string,
+    options: AdminSystemConfigListOptions & {
+      page?: string;
+      pageSize?: string;
+    },
+  ): Promise<PaginatedResult<SystemConfigData>> {
+    if (this.configRepo.findPage) {
+      const { page, pageSize, skip, take } = parsePaginationParams(
+        options.page,
+        options.pageSize,
+      );
+      const result = await this.configRepo.findPage({
+        includePrivate: role === 'ADMIN',
+        search: options.search,
+        sortBy: options.sortBy,
+        sortDir: options.sortDir,
+        skip,
+        take,
+      });
+      return {
+        items: result.items,
+        total: result.total,
+        page,
+        pageSize,
+      };
+    }
+
+    const sorted = await this.listAdminConfigs(role, options);
+    return paginate(sorted, options.page, options.pageSize);
+  }
+
   async updateConfig(key: string, value: string, role: string): Promise<void> {
     if (role !== 'ADMIN') {
       throw new DomainException(
         'FORBIDDEN',
         'Only administrators can modify system configurations',
-        403,
       );
     }
 
@@ -78,12 +115,12 @@ export class ManageSystemConfigUseCase {
       throw new DomainException(
         'NOT_FOUND',
         `Configuration key '${key}' does not exist`,
-        404,
       );
     }
 
     const validationError = validateSystemConfigValue(key, value, configs);
-    if (validationError) throw new DomainException('VALIDATION_ERROR', validationError, 400);
+    if (validationError)
+      throw new DomainException('VALIDATION_ERROR', validationError);
 
     await this.configRepo.upsert(
       key,
@@ -94,6 +131,7 @@ export class ManageSystemConfigUseCase {
 
     // Invalidate cache immediately on mutation
     this.cache = null;
+    this.onConfigChanged?.();
     if (key === 'MAINTENANCE_MODE') this.maintenanceCache.invalidate();
   }
 
@@ -108,7 +146,6 @@ export class ManageSystemConfigUseCase {
       throw new DomainException(
         'FORBIDDEN',
         'Only administrators can create system configurations',
-        403,
       );
     }
     const configs = await this.configRepo.findAll(true);
@@ -116,15 +153,18 @@ export class ManageSystemConfigUseCase {
       throw new DomainException(
         'CONFLICT',
         `Configuration key '${key}' already exists`,
-        409,
       );
     }
     const validationError = validateSystemConfigValue(key, value, configs);
-    if (validationError) throw new DomainException('VALIDATION_ERROR', validationError, 400);
+    if (validationError)
+      throw new DomainException('VALIDATION_ERROR', validationError);
 
     await this.configRepo.upsert(key, value, description || key, isPublic);
     this.cache = null;
+    this.onConfigChanged?.();
   }
 
-  invalidateMaintenanceCache() { this.maintenanceCache.invalidate(); }
+  invalidateMaintenanceCache() {
+    this.maintenanceCache.invalidate();
+  }
 }

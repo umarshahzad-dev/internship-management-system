@@ -12,7 +12,7 @@ import {
   Select,
   Table,
 } from '../../components/ui'
-import { DocumentTitle } from '../../routes/pages'
+import { DocumentTitle } from '../../components/ui'
 import type { UserRole } from '../auth'
 import { useAdminDepartment } from '../departments'
 import { useTableUrlState } from '../shared'

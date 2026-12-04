@@ -1,3 +1,10 @@
+import { canReviewDocuments } from '../../../lib/capabilities'
+import type { UserRole } from '../../auth'
+
+export function canReviewApplicationDocument(role: UserRole, status?: string) {
+  return canReviewDocuments(role, status)
+}
+
 export interface RequiredDocumentType {
   id: string
   name: string

@@ -43,7 +43,7 @@ export class AcademicDocumentTypesService {
   ): Promise<AcademicDocumentTypeRecord> {
     const docType = await this.documentTypeRepository.findByIdAndDepartment(id, departmentId);
     if (!docType) {
-      throw new DomainException('NOT_FOUND', 'Belge türü bulunamadı', 404);
+      throw new DomainException('NOT_FOUND', 'Belge türü bulunamadı');
     }
 
     if (dto.name !== undefined) docType.name = dto.name.trim();
@@ -60,7 +60,7 @@ export class AcademicDocumentTypesService {
   async deleteDocumentType(id: string, departmentId: string): Promise<void> {
     const docType = await this.documentTypeRepository.findByIdAndDepartment(id, departmentId);
     if (!docType) {
-      throw new DomainException('NOT_FOUND', 'Belge türü bulunamadı', 404);
+      throw new DomainException('NOT_FOUND', 'Belge türü bulunamadı');
     }
     await this.documentTypeRepository.deleteById(id);
   }

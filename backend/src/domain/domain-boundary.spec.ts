@@ -5,10 +5,6 @@ import { describe, expect, it } from 'vitest'
 
 const sourceRoot = resolve(process.cwd(), 'src')
 const domainRoot = resolve(sourceRoot, 'domain')
-const sharedDomainException = resolve(
-  sourceRoot,
-  'common/exceptions/domain.exception.ts',
-)
 
 function getDomainSourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -76,7 +72,7 @@ describe('domain dependency boundary', () => {
           target === domainRoot ||
           (!relative(domainRoot, target).startsWith('..') &&
             !relative(domainRoot, target).startsWith('/'))
-        if (isDomainTarget || target === sharedDomainException) return []
+        if (isDomainTarget) return []
 
         return [`${relative(sourceRoot, filePath)} -> ${specifier}`]
       }),

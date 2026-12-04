@@ -59,7 +59,6 @@ export class LoginUseCase {
       throw new DomainException(
         'INVALID_CREDENTIALS',
         'Invalid email or password',
-        401,
       );
     }
 
@@ -72,7 +71,6 @@ export class LoginUseCase {
       throw new DomainException(
         'ACCOUNT_LOCKED',
         'Account is temporarily locked',
-        423,
       );
     }
 
@@ -102,7 +100,6 @@ export class LoginUseCase {
       throw new DomainException(
         'INVALID_CREDENTIALS',
         'Invalid email or password',
-        401,
       );
     }
 

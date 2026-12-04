@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useToast } from '../../../components/ui'
+import { normalizeApiError } from '../../../lib/api'
 import {
   createStudentDailyLog,
   submitStudentLogbook,
@@ -76,8 +77,25 @@ export function useStudentLogbookActions({
       void queryClient.invalidateQueries({ queryKey: ['student'] })
       if (onSubmitted) onSubmitted()
     },
-    onError: (err: { message?: string } | Error) => {
-      addToast({ variant: 'error', title: err.message || 'Defter teslim edilemedi.' })
+    onError: (err: unknown) => {
+      const normalized = normalizeApiError(err)
+      if (normalized.code === 'LOGBOOK_SUBMITTED_PDF_GENERATION_FAILED') {
+        setShowSubmitConfirm(false)
+        void queryClient.invalidateQueries({ queryKey: ['student'] })
+        if (onSubmitted) onSubmitted()
+        addToast({
+          variant: 'error',
+          title:
+            normalized.message ||
+            'Staj defteri teslim edildi ancak PDF önizlemesi şu anda oluşturulamadı.',
+        })
+        return
+      }
+      const fallbackMessage =
+        err && typeof err === 'object' && 'message' in err && typeof err.message === 'string'
+          ? err.message
+          : normalized.message
+      addToast({ variant: 'error', title: fallbackMessage || 'Defter teslim edilemedi.' })
     },
   })
 

@@ -28,7 +28,7 @@ const internship = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('UpdateDailyLogUseCase', () => {
-  it('preserves current update projection and constructor-default metadata behavior', async () => {
+  it('updates supplied daily-log fields while preserving revision and attachment metadata', async () => {
     const log = existingLog();
     const now = new Date('2026-06-10T12:00:00.000Z');
     const newLogDate = new Date('2026-06-09T00:00:00.000Z');
@@ -40,7 +40,7 @@ describe('UpdateDailyLogUseCase', () => {
     const dateProvider = { now: vi.fn().mockReturnValue(now) };
 
     const result = await new UpdateDailyLogUseCase(
-      dailyLogRepository, internshipRepository, dateProvider,
+      dailyLogRepository as never, internshipRepository as never, dateProvider,
     ).execute({
       logId: 'log-1',
       logDate: newLogDate,
@@ -56,12 +56,11 @@ describe('UpdateDailyLogUseCase', () => {
     expect(updated.content).toBe('Updated content');
     expect(updated.createdAt).toBe(log.createdAt);
     expect(updated.updatedAt).toBe(now);
-    // Current reconstruction passes only the original six required values, so optional metadata defaults.
-    expect(updated.revisionRequested).toBe(false);
-    expect(updated.revisionFlagged).toBe(false);
-    expect(updated.department).toBeNull();
-    expect(updated.attachmentStorageKey).toBeNull();
-    expect(updated.revisionNote).toBeNull();
+    expect(updated.revisionRequested).toBe(true);
+    expect(updated.revisionFlagged).toBe(true);
+    expect(updated.department).toBe('Software');
+    expect(updated.attachmentStorageKey).toBe('internship-1/log-1.pdf');
+    expect(updated.revisionNote).toBe('Please revise');
     expect(result).toEqual({
       id: 'log-1', internshipId: 'internship-1', logDate: '2026-06-09',
       content: 'Updated content', updatedAt: now.toISOString(),
@@ -77,9 +76,9 @@ describe('UpdateDailyLogUseCase', () => {
       const internshipRepository = { findById: vi.fn().mockResolvedValue(internship(value)) };
       const dateProvider = { now: vi.fn() };
 
-      await expect(new UpdateDailyLogUseCase(dailyLogRepository, internshipRepository, dateProvider)
+      await expect(new UpdateDailyLogUseCase(dailyLogRepository as never, internshipRepository as never, dateProvider)
         .execute({ logId: 'log-1', currentUserId: 'student-1' }))
-        .rejects.toMatchObject(new DomainException(value.code as never, value.message, value.statusCode));
+        .rejects.toMatchObject(new DomainException(value.code as never, value.message));
       expect(dateProvider.now).not.toHaveBeenCalled();
       expect(dailyLogRepository.update).not.toHaveBeenCalled();
     }
@@ -89,19 +88,18 @@ describe('UpdateDailyLogUseCase', () => {
     const dateProvider = { now: vi.fn() };
     const missingLogRepository = { findById: vi.fn().mockResolvedValue(null), update: vi.fn() };
     const internshipRepository = { findById: vi.fn() };
-    await expect(new UpdateDailyLogUseCase(missingLogRepository, internshipRepository, dateProvider)
+    await expect(new UpdateDailyLogUseCase(missingLogRepository as never, internshipRepository as never, dateProvider)
       .execute({ logId: 'missing', currentUserId: 'student-1' }))
-      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Daily log not found', 404));
+      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Daily log not found'));
     expect(internshipRepository.findById).not.toHaveBeenCalled();
 
     const repository = { findById: vi.fn().mockResolvedValue(existingLog()), update: vi.fn() };
     const inRangeCheck = { findById: vi.fn().mockResolvedValue(internship()) };
-    await expect(new UpdateDailyLogUseCase(repository, inRangeCheck, dateProvider).execute({
+    await expect(new UpdateDailyLogUseCase(repository as never, inRangeCheck as never, dateProvider).execute({
       logId: 'log-1', currentUserId: 'student-1', logDate: new Date('2026-05-31T00:00:00.000Z'),
     })).rejects.toMatchObject(new DomainException(
       'VALIDATION_ERROR',
       'Log date must be within internship start and end dates',
-      400,
     ));
     expect(repository.update).not.toHaveBeenCalled();
     expect(dateProvider.now).not.toHaveBeenCalled();
@@ -117,18 +115,67 @@ describe('UpdateDailyLogUseCase', () => {
         update: vi.fn().mockRejectedValue(error),
       };
       const useCase = new UpdateDailyLogUseCase(
-        repository,
-        { findById: vi.fn().mockResolvedValue(internship()) },
+        repository as never,
+        { findById: vi.fn().mockResolvedValue(internship()) } as never,
         { now: vi.fn().mockReturnValue(new Date('2026-06-10T12:00:00.000Z')) },
       );
 
       if ('code' in error) {
         await expect(useCase.execute({ logId: 'log-1', currentUserId: 'student-1' }))
-          .rejects.toMatchObject(new DomainException('CONFLICT', 'A log already exists for this date', 409));
+          .rejects.toMatchObject(new DomainException('CONFLICT', 'A log already exists for this date'));
       } else {
         await expect(useCase.execute({ logId: 'log-1', currentUserId: 'student-1' }))
           .rejects.toBe(error);
       }
     }
+  });
+
+  it('blocks unflagged log edits and date changes during logbook revision, and clears flags on flagged update', async () => {
+    const now = new Date('2026-06-10T12:00:00.000Z');
+    const unflaggedLog = new DailyLog(
+      'log-2',
+      'internship-1',
+      new Date('2026-06-03T00:00:00.000Z'),
+      'Unflagged',
+      now,
+      now,
+      false,
+    );
+    const blockedRepo = {
+      findById: vi.fn().mockResolvedValue(unflaggedLog),
+      isInLogbookRevision: vi.fn().mockResolvedValue(true),
+      update: vi.fn(),
+    };
+    await expect(
+      new UpdateDailyLogUseCase(
+        blockedRepo as never,
+        { findById: vi.fn().mockResolvedValue(internship()) } as never,
+        { now: vi.fn().mockReturnValue(now) },
+      ).execute({ logId: 'log-2', content: 'Edit', currentUserId: 'student-1' }),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
+
+    const flaggedRepo = {
+      findById: vi.fn().mockResolvedValue(existingLog()),
+      isInLogbookRevision: vi.fn().mockResolvedValue(true),
+      update: vi.fn().mockImplementation(async (value) => value),
+    };
+    const uc = new UpdateDailyLogUseCase(
+      flaggedRepo as never,
+      { findById: vi.fn().mockResolvedValue(internship()) } as never,
+      { now: vi.fn().mockReturnValue(now) },
+    );
+    await expect(
+      uc.execute({
+        logId: 'log-1',
+        logDate: new Date('2026-06-09T00:00:00.000Z'),
+        content: 'New',
+        currentUserId: 'student-1',
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
+
+    await uc.execute({ logId: 'log-1', content: 'Fixed entry', currentUserId: 'student-1' });
+    const saved = flaggedRepo.update.mock.calls[0][0] as DailyLog;
+    expect(saved.revisionFlagged).toBe(false);
+    expect(saved.revisionRequested).toBe(false);
   });
 });

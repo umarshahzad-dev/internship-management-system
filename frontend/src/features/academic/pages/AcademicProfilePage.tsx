@@ -9,7 +9,7 @@ import {
   PageHeader,
   Panel,
 } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { Lock } from 'lucide-react'
 import { usePasswordChange } from '../../auth'
 import { fetchAcademicProfile } from '../api'
@@ -19,8 +19,8 @@ import { AcademicContactForm } from '../components/AcademicContactForm'
 import { AcademicIdentityCard } from '../components/AcademicIdentityCard'
 
 export const AcademicProfilePage: React.FC = () => {
-  const [phone, setPhone] = useState('')
-  const [address, setAddress] = useState('')
+  const [phoneDraft, setPhoneDraft] = useState<string | null>(null)
+  const [addressDraft, setAddressDraft] = useState<string | null>(null)
 
   const passwordChange = usePasswordChange()
 
@@ -31,13 +31,10 @@ export const AcademicProfilePage: React.FC = () => {
     refetch,
   } = useQuery<AcademicProfileData>({
     queryKey: ['academic', 'profile'],
-    queryFn: async () => {
-      const profileData = await fetchAcademicProfile()
-      setPhone(profileData.phone || '')
-      setAddress(profileData.address || '')
-      return profileData
-    },
+    queryFn: fetchAcademicProfile,
   })
+  const phone = phoneDraft ?? profile?.phone ?? ''
+  const address = addressDraft ?? profile?.address ?? ''
   const { saveMutation } = useAcademicProfileActions(profile, phone, address)
 
   if (isLoading) {
@@ -93,9 +90,16 @@ export const AcademicProfilePage: React.FC = () => {
               phoneError={phoneError}
               isDirty={isDirty}
               isSaving={saveMutation.isPending}
-              onPhoneChange={setPhone}
-              onAddressChange={setAddress}
-              onSave={() => saveMutation.mutate()}
+              onPhoneChange={setPhoneDraft}
+              onAddressChange={setAddressDraft}
+              onSave={() =>
+                saveMutation.mutate(undefined, {
+                  onSuccess: () => {
+                    setPhoneDraft(null)
+                    setAddressDraft(null)
+                  },
+                })
+              }
             />
 
             <Panel

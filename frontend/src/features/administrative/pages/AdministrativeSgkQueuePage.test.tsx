@@ -51,96 +51,145 @@ describe('AdministrativeSgkQueuePage', () => {
     mocks.downloadBlob.mockReset()
   })
 
-  it('filters the current SGK status queue by the existing company search field', async () => {
-    const get = vi.spyOn(api, 'get').mockResolvedValue({
-      data: [
-        {
-          id: 'queue-1',
-          internshipId: 'internship-1',
-          studentName: 'İpek Student',
-          studentNumber: '2026001',
-          companyName: 'Örnek Teknoloji',
-          startDate: '2026-06-01',
-          endDate: '2026-07-01',
-          status: 'PENDING',
+  it('requests server-side filtered SGK rows by search and status and supports >200 totals', async () => {
+    const get = vi.spyOn(api, 'get').mockImplementation(async (_url, config) => {
+      const params = (config as { params?: { page?: number; search?: string; status?: string } })?.params
+      if (params?.search === 'TEKNOLOJİ') {
+        return {
+          data: {
+            items: [
+              {
+                id: 'queue-1',
+                internshipId: 'internship-1',
+                studentName: 'İpek Student',
+                studentNumber: '2026001',
+                companyName: 'Örnek Teknoloji',
+                startDate: '2026-06-01',
+                endDate: '2026-07-01',
+                status: 'PENDING',
+              },
+            ],
+            total: 1,
+            page: 1,
+            pageSize: 15,
+          },
+        } as never
+      }
+      return {
+        data: {
+          items: [
+            {
+              id: 'queue-1',
+              internshipId: 'internship-1',
+              studentName: 'İpek Student',
+              studentNumber: '2026001',
+              companyName: 'Örnek Teknoloji',
+              startDate: '2026-06-01',
+              endDate: '2026-07-01',
+              status: 'PENDING',
+            },
+            {
+              id: 'queue-2',
+              internshipId: 'internship-2',
+              studentName: 'Bora Student',
+              studentNumber: '2026002',
+              companyName: 'Başka Firma',
+              startDate: '2026-06-01',
+              endDate: '2026-07-01',
+              status: 'PENDING',
+            },
+          ],
+          total: 250,
+          page: params?.page ?? 1,
+          pageSize: 15,
         },
-        {
-          id: 'queue-2',
-          internshipId: 'internship-2',
-          studentName: 'Bora Student',
-          studentNumber: '2026002',
-          companyName: 'Başka Firma',
-          startDate: '2026-06-01',
-          endDate: '2026-07-01',
-          status: 'PENDING',
-        },
-      ],
-    } as never)
+      } as never
+    })
 
     renderPage()
 
     expect(await screen.findByRole('row', { name: /İpek Student/ })).toBeVisible()
-    expect(get).toHaveBeenCalledWith('/sgk', { params: { pageSize: 200 } })
+    expect(get).toHaveBeenCalledWith('/sgk', {
+      params: { page: 1, pageSize: 15, status: 'PENDING' },
+    })
     expect(screen.getByRole('row', { name: /Bora Student/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Sayfa 17' })).toBeVisible()
 
     fireEvent.change(screen.getByPlaceholderText('Öğrenci adı, no veya firma ara…'), {
       target: { value: 'TEKNOLOJİ' },
     })
 
-    expect(screen.getByRole('row', { name: /İpek Student/ })).toBeVisible()
-    expect(screen.queryByRole('row', { name: /Bora Student/ })).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(get).toHaveBeenCalledWith('/sgk', {
+        params: { page: 1, pageSize: 15, search: 'TEKNOLOJİ', status: 'PENDING' },
+      }),
+    )
+    expect(await screen.findByRole('row', { name: /İpek Student/ })).toBeVisible()
+    await waitFor(() => expect(screen.queryByRole('row', { name: /Bora Student/ })).not.toBeInTheDocument())
     expect(screen.getByRole('combobox', { name: 'Durum' })).toHaveValue('PENDING')
   })
 
-  it('filters by the selected status and synchronizes the existing URL parameters', async () => {
-    vi.spyOn(api, 'get').mockResolvedValue({
-      data: [
-        {
-          id: 'pending-1',
-          internshipId: 'internship-1',
-          studentName: 'Pending Student',
-          studentNumber: '2026001',
-          companyName: 'Example Ltd',
-          startDate: '2026-06-01',
-          endDate: '2026-07-01',
-          status: 'PENDING',
+  it('filters by the selected status via server parameters and synchronizes URL parameters', async () => {
+    const get = vi.spyOn(api, 'get').mockImplementation(async (_url, config) => {
+      const status = (config as { params?: { status?: string } })?.params?.status
+      if (status === 'SUBMITTED') {
+        return {
+          data: {
+            items: [
+              {
+                id: 'submitted-1',
+                internshipId: 'internship-2',
+                studentName: 'Submitted Student',
+                studentNumber: '2026002',
+                companyName: 'Example Ltd',
+                startDate: '2026-06-01',
+                endDate: '2026-07-01',
+                status: 'SUBMITTED',
+              },
+            ],
+            total: 1,
+            page: 1,
+            pageSize: 15,
+          },
+        } as never
+      }
+      return {
+        data: {
+          items: [
+            {
+              id: 'pending-1',
+              internshipId: 'internship-1',
+              studentName: 'Pending Student',
+              studentNumber: '2026001',
+              companyName: 'Example Ltd',
+              startDate: '2026-06-01',
+              endDate: '2026-07-01',
+              status: 'PENDING',
+            },
+          ],
+          total: 1,
+          page: 1,
+          pageSize: 15,
         },
-        {
-          id: 'submitted-1',
-          internshipId: 'internship-2',
-          studentName: 'Submitted Student',
-          studentNumber: '2026002',
-          companyName: 'Example Ltd',
-          startDate: '2026-06-01',
-          endDate: '2026-07-01',
-          status: 'SUBMITTED',
-        },
-        {
-          id: 'active-1',
-          internshipId: 'internship-3',
-          studentName: 'Active Student',
-          studentNumber: '2026003',
-          companyName: 'Example Ltd',
-          startDate: '2026-06-01',
-          endDate: '2026-07-01',
-          status: 'ACTIVE',
-        },
-      ],
-    } as never)
+      } as never
+    })
 
     renderPage()
 
     expect(await screen.findByRole('row', { name: /Pending Student/ })).toBeVisible()
     expect(screen.queryByRole('row', { name: /Submitted Student/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('row', { name: /Active Student/ })).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Durum' }), {
       target: { value: 'SUBMITTED' },
     })
 
-    expect(screen.getByRole('row', { name: /Submitted Student/ })).toBeVisible()
-    expect(screen.queryByRole('row', { name: /Pending Student/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('row', { name: /Active Student/ })).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(get).toHaveBeenCalledWith('/sgk', {
+        params: { page: 1, pageSize: 15, status: 'SUBMITTED' },
+      }),
+    )
+    expect(await screen.findByRole('row', { name: /Submitted Student/ })).toBeVisible()
+    await waitFor(() => expect(screen.queryByRole('row', { name: /Pending Student/ })).not.toBeInTheDocument())
     expect(screen.getByLabelText('current search')).toHaveTextContent('?status=SUBMITTED&page=1')
   })
 

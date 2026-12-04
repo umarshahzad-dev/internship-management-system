@@ -15,6 +15,7 @@ export function EmployerEvaluationStatusBadge({ status }: { status: string }) {
     case 'SUBMITTED':
       return <Badge variant="success">İşveren Puanladı</Badge>
     case 'MANUAL':
+    case 'MANUAL_OVERRIDE':
       return <Badge variant="info">Elden Teslim Edildi</Badge>
     case 'PENDING':
     default:

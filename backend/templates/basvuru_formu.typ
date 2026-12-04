@@ -8,39 +8,39 @@
 #set par(leading: 0.6em)
 
 #let student_name = if "name" in data.student { data.student.name } else { data.student.at("firstName", default: "") + " " + data.student.at("lastName", default: "") }
-#let student_tc = data.student.at("tcKimlik", default: data.student.at("tc", default: "10000000146"))
-#let student_number = data.student.at("studentNumber", default: data.student.at("number", default: "20260001"))
-#let student_class = data.student.at("classYear", default: "3. Sınıf")
-#let student_year = data.student.at("academicYear", default: "2026-2027")
-#let student_phone = data.student.at("phone", default: "0555 123 4567")
-#let student_address = data.student.at("address", default: "Selçuklu / KONYA")
+#let student_tc = data.student.at("tcKimlik", default: data.student.at("tc", default: "-"))
+#let student_number = data.student.at("studentNumber", default: data.student.at("number", default: "-"))
+#let student_class = data.student.at("classYear", default: "-")
+#let student_year = data.student.at("academicYear", default: "-")
+#let student_phone = data.student.at("phone", default: "-")
+#let student_address = data.student.at("address", default: "-")
 
-#let company_name = data.company.at("name", default: "Firma Adı")
-#let company_address = data.company.at("address", default: "Konya Teknokent, Selçuklu / KONYA")
-#let company_industry = data.company.at("industry", default: "Yazılım ve Bilişim Teknolojileri")
-#let company_tax = data.company.at("taxNumber", default: "4200000001")
-#let company_sgk = data.company.at("sgkNumber", default: "SGK-420001")
-#let company_phone = data.company.at("phone", default: "0332 555 1000")
-#let company_web = data.company.at("website", default: "www.sirket.com")
+#let company_name = data.company.at("name", default: "-")
+#let company_address = data.company.at("address", default: "-")
+#let company_industry = data.company.at("industry", default: "-")
+#let company_tax = data.company.at("taxNumber", default: "-")
+#let company_sgk = data.company.at("sgkNumber", default: "-")
+#let company_phone = data.company.at("phone", default: "-")
+#let company_web = data.company.at("website", default: "-")
 
 #let supervisor = data.at("supervisor", default: (:))
-#let supervisor_name = supervisor.at("name", default: "Ahmet Yılmaz")
-#let supervisor_title = supervisor.at("title", default: "Kıdemli Mühendis")
-#let supervisor_branch = supervisor.at("branch", default: "Bilgisayar Mühendisliği")
-#let supervisor_email = supervisor.at("email", default: "supervisor@sirket.com")
+#let supervisor_name = supervisor.at("name", default: "-")
+#let supervisor_title = supervisor.at("title", default: "-")
+#let supervisor_branch = supervisor.at("branch", default: "-")
+#let supervisor_email = supervisor.at("email", default: "-")
 #let supervisor_phone = supervisor.at("phone", default: company_phone)
-#let supervisor_fax = supervisor.at("fax", default: "0332 555 1001")
+#let supervisor_fax = supervisor.at("fax", default: "-")
 
 #let dept = data.at("department", default: (:))
-#let dept_name = dept.at("name", default: "Bilgisayar Mühendisliği")
-#let dept_faculty = dept.at("faculty", default: "Bilgisayar ve Bilişim Bilimleri Fakültesi")
-#let dept_head = dept.at("headName", default: "Bölüm Başkanı")
-#let dept_title = dept.at("headTitle", default: "Bölüm Başkanı")
+#let dept_name = dept.at("name", default: "-")
+#let dept_faculty = dept.at("faculty", default: "-")
+#let dept_head = dept.at("headName", default: "-")
+#let dept_title = dept.at("headTitle", default: "-")
 
 #let internship = data.at("internship", default: (:))
-#let int_start = internship.at("startDate", default: "2026-07-06")
-#let int_end = internship.at("endDate", default: "2026-08-28")
-#let int_days = internship.at("durationDays", default: internship.at("totalDays", default: 40))
+#let int_start = internship.at("startDate", default: "-")
+#let int_end = internship.at("endDate", default: "-")
+#let int_days = internship.at("durationDays", default: internship.at("totalDays", default: "-"))
 #let is_remote = internship.at("isRemote", default: false)
 
 #let sigs = data.at("signatures", default: (:))
@@ -64,7 +64,7 @@
   ],
   [
     #if "photoFile" in data and data.photoFile != none and data.photoFile != "" [
-      #rect(width: 2cm, height: 2.4cm, inset: 0pt, stroke: 0.5pt + rgb("#cbd5e1"), radius: 2pt, clip: true)[
+      #block(width: 2cm, height: 2.4cm, inset: 0pt, stroke: 0.5pt + rgb("#cbd5e1"), radius: 2pt, clip: true)[
         #std.image(data.photoFile, width: 2cm, height: 2.4cm, fit: "cover")
       ]
     ] else [
@@ -168,7 +168,7 @@
     #v(0.3cm)
     *#student_name* \
     #text(size: 7.5pt)[İmza / Beyan] \
-    #text(size: 6.5pt, fill: gray)[#sigs.at("studentDeclarationTimestamp", default: "BEYAN EDİLDİ")]
+    #text(size: 6.5pt, fill: gray)[#if sigs.at("studentDeclarationTimestamp", default: none) != none [#sigs.at("studentDeclarationTimestamp")] else [-]]
   ],
   [
     #align(left)[#text(size: 7pt)[

@@ -1,4 +1,4 @@
-import type { Provider, Type } from '@nestjs/common'
+import type { InjectionToken, Provider, Type } from '@nestjs/common'
 import { MODULE_METADATA } from '@nestjs/common/constants'
 import { getRepositoryToken } from '@nestjs/typeorm'
 import { ConfigService } from '@nestjs/config'
@@ -6,10 +6,14 @@ import { Test } from '@nestjs/testing'
 import { DataSource } from 'typeorm'
 import { describe, expect, it } from 'vitest'
 import { IAcademicEvaluationQueryRepository } from '../../application/ports/academic-evaluation-query-repository.port'
-import { ACADEMIC_ARCHIVE_WORKBOOK_GENERATOR } from '../../application/ports/academic-archive-workbook-generator.port'
-import { ZIP_ARCHIVE_FACTORY } from '../../application/ports/zip-archive-factory.port'
+import { IAcademicArchiveWorkbookGenerator } from '../../application/ports/academic-archive-workbook-generator.port'
+import { IZipArchiveFactory } from '../../application/ports/zip-archive-factory.port'
 import { IAcademicRepository } from '../../application/ports/academic.repository.port'
 import { IFileStorage } from '../../application/ports/file-storage.port'
+import { CreateManualEvaluationUseCase } from '../../application/use-cases/employer-evaluation/create-manual-evaluation.use-case'
+import { ResendEmployerEvaluationLinkUseCase } from '../../application/use-cases/employer-evaluation/resend-employer-evaluation-link.use-case'
+import { AcademicOverviewQueryUseCase } from '../../application/use-cases/academic/academic-overview-query.use-case'
+import { ReviewInternshipEvaluationUseCase } from '../../application/use-cases/internship/review-internship-evaluation.use-case'
 import { ApplicationDocumentEntity } from '../../infrastructure/database/entities/application-document.entity'
 import { AcademicResourceEntity } from '../../infrastructure/database/entities/academic-resource.entity'
 import { AuditLogEntity } from '../../infrastructure/database/entities/audit-log.entity'
@@ -18,6 +22,7 @@ import { DailyLogEntity } from '../../infrastructure/database/entities/daily-log
 import { DocumentTypeEntity } from '../../infrastructure/database/entities/document-type.entity'
 import { EmployerEvaluationEntity } from '../../infrastructure/database/entities/employer-evaluation.entity'
 import { EmployerTokenEntity } from '../../infrastructure/database/entities/employer-token.entity'
+import { FinalGradeEntity } from '../../infrastructure/database/entities/final-grade.entity'
 import { InternshipEntity } from '../../infrastructure/database/entities/internship.entity'
 import { InternshipStatusHistoryEntity } from '../../infrastructure/database/entities/internship-status-history.entity'
 import { NotificationOutboxEntity } from '../../infrastructure/database/entities/notification-outbox.entity'
@@ -26,6 +31,7 @@ import { UserEntity } from '../../infrastructure/database/entities/user.entity'
 import { TypeOrmAcademicEvaluationQueryRepository } from '../../infrastructure/repositories/typeorm-academic-evaluation-query.repository'
 import { ExcelJsAcademicArchiveWorkbookGenerator } from '../../infrastructure/services/exceljs-academic-archive-workbook-generator'
 import { ArchiverZipArchiveFactory } from '../../infrastructure/services/archiver-zip-archive-factory'
+import { PlatformModule } from '../../infrastructure/platform/platform.module'
 import { AcademicModule } from './academic.module'
 import { AcademicArchiveController } from './academic-archive.controller'
 import { AcademicEvaluationsController } from './academic-evaluations.controller'
@@ -54,7 +60,7 @@ describe('AcademicModule service dependency wiring', () => {
         typeof provider === 'object' &&
         provider !== null &&
         'provide' in provider &&
-        provider.provide === ACADEMIC_ARCHIVE_WORKBOOK_GENERATOR &&
+        provider.provide === IAcademicArchiveWorkbookGenerator &&
         'useClass' in provider,
     ) as { useClass: typeof ExcelJsAcademicArchiveWorkbookGenerator } | undefined
 
@@ -71,7 +77,7 @@ describe('AcademicModule service dependency wiring', () => {
         typeof provider === 'object' &&
         provider !== null &&
         'provide' in provider &&
-        provider.provide === ZIP_ARCHIVE_FACTORY &&
+        provider.provide === IZipArchiveFactory &&
         'useClass' in provider,
     ) as { useClass: typeof ArchiverZipArchiveFactory } | undefined
 
@@ -88,11 +94,12 @@ describe('AcademicModule service dependency wiring', () => {
         typeof provider === 'object' &&
         provider !== null &&
         'provide' in provider &&
-        provider.provide === ACADEMIC_ARCHIVE_WORKBOOK_GENERATOR &&
+        provider.provide === IAcademicArchiveWorkbookGenerator &&
         'useClass' in provider,
     ) as Provider | undefined
     const repository = {
       findArchive: async () => ({ items: [], total: 0, page: 1, limit: 10000, totalPages: 0 }),
+      findArchiveForExport: async () => [],
     }
 
     const testingModule = await Test.createTestingModule({
@@ -115,7 +122,7 @@ describe('AcademicModule service dependency wiring', () => {
     await testingModule.close()
   })
 
-  it('resolves every declared Academic service through Nest DI with port adapters stubbed', async () => {
+  it('resolves every declared Academic service and use case through Nest DI with port adapters stubbed', async () => {
     const declaredProviders = Reflect.getMetadata(
       MODULE_METADATA.PROVIDERS,
       AcademicModule,
@@ -125,21 +132,45 @@ describe('AcademicModule service dependency wiring', () => {
       (provider): provider is Type<unknown> =>
         typeof provider === 'function' && provider.name.endsWith('Service'),
     )
+    const factoryProviders = declaredProviders.filter(
+      (provider): provider is Provider =>
+        typeof provider === 'object' &&
+        provider !== null &&
+        'provide' in provider &&
+        'useFactory' in provider,
+    )
     const portTokens = declaredProviders
       .filter(
-        (provider): provider is { provide: unknown } =>
-          typeof provider === 'object' && provider !== null && 'provide' in provider,
+        (provider): provider is { provide: InjectionToken; useClass: Type<unknown> } =>
+          typeof provider === 'object' &&
+          provider !== null &&
+          'provide' in provider &&
+          'useClass' in provider,
       )
       .map(({ provide }) => ({ provide, useValue: {} }))
 
     const testingModule = await Test.createTestingModule({
-      providers: [...serviceClasses, ...portTokens],
+      imports: [PlatformModule],
+      providers: [
+        ...serviceClasses,
+        ...factoryProviders,
+        ...portTokens,
+        { provide: IFileStorage, useValue: {} },
+        { provide: CreateManualEvaluationUseCase, useValue: {} },
+        { provide: ResendEmployerEvaluationLinkUseCase, useValue: {} },
+      ],
     }).compile()
 
     expect(serviceClasses.length).toBeGreaterThan(0)
     for (const serviceClass of serviceClasses) {
       expect(testingModule.get(serviceClass)).toBeInstanceOf(serviceClass)
     }
+    expect(testingModule.get(AcademicOverviewQueryUseCase)).toBeInstanceOf(
+      AcademicOverviewQueryUseCase,
+    )
+    expect(testingModule.get(ReviewInternshipEvaluationUseCase)).toBeInstanceOf(
+      ReviewInternshipEvaluationUseCase,
+    )
 
     await testingModule.close()
   })
@@ -170,22 +201,10 @@ describe('AcademicModule service dependency wiring', () => {
         AcademicEvaluationQueryService,
         evaluationQueryBinding as unknown as Provider,
         { provide: IFileStorage, useValue: {} },
-        {
-          provide: getRepositoryToken(InternshipEntity),
-          useValue: {},
-        },
-        {
-          provide: getRepositoryToken(DailyLogEntity),
-          useValue: {},
-        },
-        {
-          provide: getRepositoryToken(EmployerEvaluationEntity),
-          useValue: {},
-        },
-        {
-          provide: getRepositoryToken(ApplicationDocumentEntity),
-          useValue: {},
-        },
+        { provide: getRepositoryToken(InternshipEntity), useValue: {} },
+        { provide: getRepositoryToken(DailyLogEntity), useValue: {} },
+        { provide: getRepositoryToken(EmployerEvaluationEntity), useValue: {} },
+        { provide: getRepositoryToken(ApplicationDocumentEntity), useValue: {} },
       ],
     }).compile()
 
@@ -205,7 +224,7 @@ describe('AcademicModule service dependency wiring', () => {
       AcademicModule,
     ) as unknown[]
     const adapterBindings = declaredProviders.filter(
-      (provider): provider is { provide: unknown; useClass: Type<unknown> } =>
+      (provider): provider is { provide: InjectionToken; useClass: Type<unknown> } =>
         typeof provider === 'object' &&
         provider !== null &&
         'provide' in provider &&
@@ -220,6 +239,7 @@ describe('AcademicModule service dependency wiring', () => {
       DocumentTypeEntity,
       EmployerEvaluationEntity,
       EmployerTokenEntity,
+      FinalGradeEntity,
       InternshipEntity,
       InternshipStatusHistoryEntity,
       NotificationOutboxEntity,

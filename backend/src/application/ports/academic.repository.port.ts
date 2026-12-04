@@ -90,4 +90,9 @@ export abstract class IAcademicRepository {
     departmentId: string,
     params: { search?: string; result?: string; termId?: string; page: number; limit: number },
   ): Promise<PaginatedResult<AcademicArchiveListItem>>;
+
+  abstract findArchiveForExport(
+    departmentId: string,
+    params: { search?: string; result?: string; termId?: string; maxRows?: number },
+  ): Promise<AcademicArchiveListItem[]>;
 }

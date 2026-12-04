@@ -13,12 +13,14 @@ import { UpdateAnnouncementUseCase } from '../../application/use-cases/announcem
 import { AnnouncementEntity } from '../../infrastructure/database/entities/announcement.entity'
 import { AnnouncementRepository } from '../../infrastructure/repositories/announcement.repository'
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service'
+import { PlatformModule } from '../../infrastructure/platform/platform.module'
 import { AnnouncementModule } from './announcement.module'
 
 describe('AnnouncementModule provider wiring', () => {
   it('resolves its repository adapter, date provider, and application use cases', async () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, AnnouncementModule) as Provider[]
     const testingModule = await Test.createTestingModule({
+      imports: [PlatformModule],
       providers: [
         ...providers,
         { provide: getRepositoryToken(AnnouncementEntity), useValue: {} },

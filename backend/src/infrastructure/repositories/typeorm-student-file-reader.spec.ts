@@ -1,3 +1,4 @@
+import { IsNull } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { SgkStatus } from '../../domain/enums/sgk-status.enum';
@@ -74,7 +75,9 @@ describe('TypeOrmStudentFileReader', () => {
       order: { changedAt: 'ASC' },
     });
     expect(sgk.findOne).toHaveBeenCalledWith({ where: { internshipId: 'internship-1' } });
-    expect(evaluations.findOne).toHaveBeenCalledWith({ where: { internshipId: 'internship-1' } });
+    expect(evaluations.findOne).toHaveBeenCalledWith({
+      where: { internshipId: 'internship-1', supersededAt: IsNull() },
+    });
     expect(grades.findOne).toHaveBeenCalledWith({ where: { internshipId: 'internship-1' } });
     expect(result).toEqual({
       documents: [{ id: 'document-1' }],

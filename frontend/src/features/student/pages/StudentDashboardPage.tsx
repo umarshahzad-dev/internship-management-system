@@ -1,23 +1,17 @@
-import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { FileDown, PlusCircle, Building2 } from 'lucide-react'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { PipelineTracker } from '../components/PipelineTracker'
 import { DynamicActionBanner } from '../components/DynamicActionBanner'
 import { StudentDashboardUpdates } from '../components/StudentDashboardUpdates'
 import { StudentActiveInternshipCard } from '../components/StudentActiveInternshipCard'
-import type { StudentDashboardData } from '../types'
-import { fetchStudentDashboard } from '../api'
-import { useStudentRequiredDocumentDownload } from '../hooks'
+import { useStudentDashboard, useStudentRequiredDocumentDownload } from '../hooks'
 
 export function StudentDashboardPage() {
   const navigate = useNavigate()
   const downloadRequiredDocument = useStudentRequiredDocumentDownload()
 
-  const { data, isLoading } = useQuery<StudentDashboardData>({
-    queryKey: ['student', 'dashboard'],
-    queryFn: fetchStudentDashboard,
-  })
+  const { data, isLoading } = useStudentDashboard()
 
   const active = data?.activeInternship
   const history = data?.history || []

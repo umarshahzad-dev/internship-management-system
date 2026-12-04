@@ -30,14 +30,14 @@ export class GenerateStajDefteriUseCase {
   ): Promise<Buffer> {
     const internship = await this.internshipRepository.findById(internshipId);
     if (!internship)
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     if (role === 'STUDENT' && internship.studentId !== currentUserId) {
-      throw new DomainException('FORBIDDEN', 'Access denied', 403);
+      throw new DomainException('FORBIDDEN', 'Access denied');
     }
     if (role === 'ACADEMIC') {
       const academic = await this.userRepository.findById(currentUserId);
       if (!academic || academic.departmentId !== internship.departmentId) {
-        throw new DomainException('FORBIDDEN', 'Department access denied', 403);
+        throw new DomainException('FORBIDDEN', 'Department access denied');
       }
     }
     if (
@@ -49,7 +49,6 @@ export class GenerateStajDefteriUseCase {
       throw new DomainException(
         'INVALID_STATE_TRANSITION',
         'Staj Defteri can only be generated after the internship is completed',
-        409,
       );
     }
 
@@ -64,8 +63,22 @@ export class GenerateStajDefteriUseCase {
       throw new DomainException(
         'INTERNAL_ERROR',
         'Data integrity failure',
-        500,
       );
+
+    const tcKimlik = user.tcKimlik?.trim();
+    if (!tcKimlik) {
+      throw new DomainException(
+        'VALIDATION_ERROR',
+        'Student TC Kimlik number is required to generate Staj Defteri',
+      );
+    }
+    const studentNumber = user.studentNumber?.trim();
+    if (!studentNumber) {
+      throw new DomainException(
+        'VALIDATION_ERROR',
+        'Student number is required to generate Staj Defteri',
+      );
+    }
 
     const frontendUrls = await this.config.get<string>(
       'FRONTEND_URLS',
@@ -82,20 +95,24 @@ export class GenerateStajDefteriUseCase {
     const payload = {
       student: {
         name: `${user.firstName} ${user.lastName}`,
-        number: user.studentNumber || 'N/A',
-        tc: user.tcKimlik || '10000000146',
+        number: studentNumber,
+        tc: tcKimlik,
       },
       department: {
         name: department.name,
-        faculty: department.facultyName || 'Mühendislik ve Doğa Bilimleri Fakültesi',
-        headName: department.headFullName || 'Bölüm Başkanı',
-        headTitle: department.headTitle || 'Bölüm Başkanı',
+        faculty: department.facultyName?.trim() || '-',
+        headName: department.headFullName?.trim() || '-',
+        headTitle: department.headTitle?.trim() || '-',
       },
       company: {
         name: company.name,
-        address: company.address || 'Adres belirtilmedi',
-        supervisorName: evaluation?.employerName || 'İş Yeri Amiri',
-        supervisorTitle: 'İş Yeri Amiri',
+        address: company.address?.trim() || '-',
+        supervisorName:
+          evaluation?.employerName?.trim() ||
+          internship.supervisor?.fullName?.trim() ||
+          company.contactPerson?.trim() ||
+          '-',
+        supervisorTitle: internship.supervisor?.title?.trim() || '-',
       },
       internship: {
         startDate: internship.startDate.toISOString().slice(0, 10),

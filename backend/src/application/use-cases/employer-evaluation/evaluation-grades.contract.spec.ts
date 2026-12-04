@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EmployerTokenType } from '../../../domain/enums/employer-token-type.enum';
+import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
 import { CreateManualEvaluationUseCase } from './create-manual-evaluation.use-case';
 import { SubmitDigitalEvaluationUseCase } from './submit-digital-evaluation.use-case';
 
@@ -9,22 +10,44 @@ const now = new Date('2020-01-01T00:00:00Z');
 function setup(mode: 'manual' | 'digital') {
   const evaluation = {
     findByInternship: vi.fn().mockResolvedValue(null),
+    findActiveByInternship: vi.fn().mockResolvedValue(null),
     create: vi.fn().mockImplementation(async (value) => value),
   };
+  const internshipRecord = {
+    id: 'internship',
+    departmentId: 'department',
+    status: InternshipStatus.PENDING_EVALUATION,
+    recordEmployerEvaluation: vi.fn(),
+  };
   const internship = {
-    findById: vi.fn().mockResolvedValue({ id: 'internship', departmentId: 'department', markEmployerLogsApproved: vi.fn() }),
+    findById: vi.fn().mockResolvedValue(internshipRecord),
+    findByIdForUpdate: vi.fn().mockResolvedValue(internshipRecord),
     update: vi.fn(),
   };
-  const storage = { save: vi.fn() };
+  const storage = { save: vi.fn(), delete: vi.fn().mockResolvedValue(undefined) };
   const tokens = {
     findByTokenHash: vi.fn().mockResolvedValue({
       tokenHash: 'fixture-hash', internshipId: 'internship', type: EmployerTokenType.EVALUATION,
       expiresAt: new Date('2021-01-01T00:00:00Z'), isUsed: false, createdAt: now, isExpired: () => false,
     }),
     update: vi.fn(),
+    consumeUnusedForInternship: vi.fn().mockResolvedValue(undefined),
+  };
+  const statusHistory = { create: vi.fn().mockResolvedValue(undefined) };
+  const unitOfWork = {
+    runInTransaction: vi.fn(async (work: (ctx: unknown) => Promise<unknown>) =>
+      work({
+        internships: internship,
+        employerEvaluations: evaluation,
+        employerTokens: tokens,
+        statusHistory,
+        applicationDocuments: { recordScannedSicilFisi: vi.fn() },
+        auditLogs: { create: vi.fn() },
+      }),
+    ),
   };
   const clock = { now: () => now };
-  const manual = new CreateManualEvaluationUseCase(evaluation as never, internship as never, storage as never, clock);
+  const manual = new CreateManualEvaluationUseCase(unitOfWork as never, storage as never, clock);
   const digital = new SubmitDigitalEvaluationUseCase(tokens as never, evaluation as never, internship as never, clock);
   const execute = (grades: Record<string, string>) => mode === 'manual'
     ? manual.execute({ internshipId: 'internship', academicId: 'academic', academicDepartmentId: 'department', employerName: 'Fixture', grades })
@@ -48,7 +71,7 @@ describe.each(['manual', 'digital'] as const)('%s evaluation grade contract', (m
   it.each(criteria)('rejects missing %s before any write', async (missing) => {
     const fixture = setup(mode);
     const input = Object.fromEntries(criteria.filter((key) => key !== missing).map((key) => [key, 'A']));
-    await expect(fixture.execute(input)).rejects.toMatchObject({ code: 'VALIDATION_ERROR', statusCode: 400, message: `Missing grade for ${missing}` });
+    await expect(fixture.execute(input)).rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: `Missing grade for ${missing}` });
     expect(fixture.evaluation.create).not.toHaveBeenCalled();
     expect(fixture.internship.update).not.toHaveBeenCalled();
     expect(fixture.tokens.update).not.toHaveBeenCalled();
@@ -59,7 +82,7 @@ describe.each(['manual', 'digital'] as const)('%s evaluation grade contract', (m
     const { execute, evaluation } = setup(mode);
     const input = Object.fromEntries(criteria.map((key) => [key, 'A']));
     input.attendance = letter;
-    await expect(execute(input)).rejects.toMatchObject({ code: 'VALIDATION_ERROR', statusCode: 400, message: `Invalid grade letter: ${letter}` });
+    await expect(execute(input)).rejects.toMatchObject({ code: 'VALIDATION_ERROR', message: `Invalid grade letter: ${letter}` });
     expect(evaluation.create).not.toHaveBeenCalled();
   });
 

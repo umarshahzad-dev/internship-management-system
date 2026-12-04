@@ -2,11 +2,14 @@ import { MODULE_METADATA } from '@nestjs/common/constants'
 import type { Provider } from '@nestjs/common'
 import { getRepositoryToken } from '@nestjs/typeorm'
 import { Test } from '@nestjs/testing'
+import { DataSource } from 'typeorm'
 import { describe, expect, it } from 'vitest'
 import { IDateProvider } from '../../application/ports/date-provider.port'
 import { IFileStorage } from '../../application/ports/file-storage.port'
 import { IInternshipRepository } from '../../application/ports/internship.repository.port'
 import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port'
+import { IUnitOfWork } from '../../application/ports/unit-of-work.port'
+import { ISgkDocumentUploadPersistence } from '../../application/ports/sgk-document-upload-persistence.port'
 import { ISgkRecordsWorkbookExporter } from '../../application/ports/sgk-records-workbook-exporter.port'
 import { ISgkStatusHistoryRepository } from '../../application/ports/sgk-status-history.repository.port'
 import { ISgkStatusPersistence } from '../../application/ports/sgk-status-persistence.port'
@@ -26,15 +29,19 @@ import { SgkStatusHistoryRepository } from '../../infrastructure/repositories/sg
 import { TypeOrmSgkStatusPersistence } from '../../infrastructure/repositories/typeorm-sgk-status-persistence'
 import { ExcelJsSgkRecordsWorkbookExporter } from '../../infrastructure/services/exceljs-sgk-records-workbook-exporter.service'
 import { LocalFileStorageService } from '../../infrastructure/services/local-file-storage.service'
+import { PlatformModule } from '../../infrastructure/platform/platform.module'
+import { StorageModule } from '../../infrastructure/storage/storage.module'
 import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service'
 import { RolesGuard } from '../user/guards/roles.guard'
 import { SgkModule } from './sgk.module'
 
 describe('SgkModule provider wiring', () => {
   it('resolves SGK adapters, status persistence, export, and use cases', async () => {
+    const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, SgkModule) as unknown[]
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, SgkModule) as Provider[]
     const sgkTrackingRepository = {}
     const testingModule = await Test.createTestingModule({
+      imports: [PlatformModule, StorageModule],
       providers: [
         ...providers.filter((provider) => provider !== RolesGuard),
         { provide: ISgkTrackingRepository, useValue: sgkTrackingRepository },
@@ -43,14 +50,18 @@ describe('SgkModule provider wiring', () => {
         { provide: getRepositoryToken(InternshipStatusHistoryEntity), useValue: {} },
         { provide: IInternshipRepository, useValue: {} },
         { provide: IInternshipStatusHistoryRepository, useValue: {} },
+        { provide: IUnitOfWork, useValue: {} },
+        { provide: DataSource, useValue: {} },
       ],
     }).compile()
 
+    expect(imports).toContain(StorageModule)
     expect(testingModule.get(ISgkTrackingRepository)).toBe(sgkTrackingRepository)
     expect(testingModule.get(ISgkStatusHistoryRepository)).toBeInstanceOf(
       SgkStatusHistoryRepository,
     )
     expect(testingModule.get(ISgkStatusPersistence)).toBeInstanceOf(TypeOrmSgkStatusPersistence)
+    expect(testingModule.get(ISgkDocumentUploadPersistence)).toBeDefined()
     expect(testingModule.get(IFileStorage)).toBeInstanceOf(LocalFileStorageService)
     expect(testingModule.get(IDateProvider)).toBeInstanceOf(SystemDateProvider)
     expect(testingModule.get(ISgkRecordsWorkbookExporter)).toBeInstanceOf(

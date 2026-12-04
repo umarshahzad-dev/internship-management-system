@@ -87,7 +87,7 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
     const result = await useCase.execute(internshipId, studentId);
 
     expect(result.status).toBe(InternshipStatus.PENDING_EVALUATION);
-    expect(result.token).toBe('mock-plain-token-32-chars-long');
+    expect('token' in result).toBe(false);
     expect(result.expiresAt.getTime()).toBe(
       new Date('2026-08-01T10:00:00Z').getTime() + 15 * 24 * 60 * 60 * 1000,
     );
@@ -105,10 +105,7 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
           'http://localhost:5173/employer/evaluate/mock-plain-token-32-chars-long',
       }),
     );
-    expect(mockLogger.log).toHaveBeenCalledWith(
-      'CompleteInternshipUseCase',
-      `Employer evaluation token generated: mock-plain-token-32-chars-long (expires: ${result.expiresAt.toISOString()})`,
-    );
+    expect(mockLogger.log).not.toHaveBeenCalled();
   });
 
   it('rejects a missing internship before generating tokens or writing', async () => {
@@ -116,7 +113,6 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
 
     await expect(useCase.execute(internshipId, studentId)).rejects.toMatchObject({
       code: 'NOT_FOUND',
-      statusCode: 404,
     });
 
     expect(mockDateProvider.now).not.toHaveBeenCalled();
@@ -128,7 +124,6 @@ describe('CompleteInternshipUseCase Unit Test (B1)', () => {
   it('rejects a different student before generating tokens or writing', async () => {
     await expect(useCase.execute(internshipId, 'another-student')).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      statusCode: 403,
     });
 
     expect(mockDateProvider.now).not.toHaveBeenCalled();

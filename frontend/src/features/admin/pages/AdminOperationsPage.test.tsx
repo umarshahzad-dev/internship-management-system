@@ -88,7 +88,7 @@ describe('AdminOperationsPage', () => {
     expect(screen.getByLabelText('Bölüm *')).toBeVisible()
   })
 
-  it('keeps identity and current-user active-status controls locked while editing the signed-in admin', async () => {
+  it('locks email and self-active controls while keeping tcKimlik editable when editing the signed-in admin', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/users') {
         return {
@@ -124,9 +124,10 @@ describe('AdminOperationsPage', () => {
     fireEvent.click(within(selfRow).getByRole('button', { name: 'Düzenle' }))
 
     expect(await screen.findByRole('heading', { name: 'Kaydı düzenle' })).toBeVisible()
+    expect(screen.getByLabelText('E-posta')).toBeDisabled()
     expect(
       screen.getByLabelText('T.C. Kimlik Numarası (İsteğe bağlı)'),
-    ).toBeDisabled()
+    ).toBeEnabled()
     expect(screen.getByLabelText('Aktif kullanıcı')).toBeDisabled()
   })
 
@@ -255,6 +256,7 @@ describe('AdminOperationsPage', () => {
     const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
     const row = await screen.findByRole('row', { name: /Ada Byron/ })
     fireEvent.click(within(row).getByRole('button', { name: 'Düzenle' }))
+    expect(await screen.findByDisplayValue('10000000146')).toBeVisible()
     fireEvent.change(screen.getByLabelText('Ad'), { target: { value: 'Ada Lovelace' } })
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }))
 
@@ -266,6 +268,7 @@ describe('AdminOperationsPage', () => {
         isActive: true,
         studentNumber: null,
         departmentId: 'department-1',
+        tcKimlik: '10000000146',
       }),
     )
     await waitFor(() => expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['users'] }))

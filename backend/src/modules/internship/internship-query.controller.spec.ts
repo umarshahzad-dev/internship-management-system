@@ -50,7 +50,7 @@ describe('InternshipQueryController', () => {
       role: UserRole.ADMIN, userId: 'admin-1', departmentId: 'department-3',
     });
     await expect(controller.list({ ...admin, headers: {} }, undefined, undefined)).rejects.toMatchObject({
-      code: 'VALIDATION_ERROR', statusCode: 400, message: 'X-Department-Id header is required for admin',
+      code: 'VALIDATION_ERROR', message: 'X-Department-Id header is required for admin',
     });
   });
 

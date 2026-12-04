@@ -15,7 +15,7 @@ const internship = {
 };
 
 async function expectForbidden(promise: Promise<unknown>) {
-  await expect(promise).rejects.toMatchObject({ statusCode: 403 });
+  await expect(promise).rejects.toMatchObject({ code: 'FORBIDDEN' });
 }
 
 describe('authorization use-case boundaries', () => {

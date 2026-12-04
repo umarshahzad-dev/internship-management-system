@@ -42,10 +42,11 @@ describe('PublicVerificationMapper', () => {
     expect(result.valid).toBe(true);
     expect(result.university).toBe('Konya Teknik Üniversitesi');
     expect(result.student.name).toBe('M**** D****');
-    expect(result.student.number).toBe('20260042');
+    expect(result.student.number).toBe('2026**42');
     expect(result.internship.company).toBe('Tech Solutions Inc.');
 
     const jsonString = JSON.stringify(result);
+    expect(jsonString).not.toContain('20260042');
     expect(jsonString).not.toContain('12345678901');
     expect(jsonString).not.toContain('TR330006100511123456789001');
     expect(jsonString).not.toContain('192.168.1.100');

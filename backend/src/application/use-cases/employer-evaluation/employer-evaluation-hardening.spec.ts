@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'crypto';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { EmployerTokenType } from '../../../domain/enums/employer-token-type.enum';
+import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
 import { ValidateEmployerTokenUseCase } from './validate-employer-token.use-case';
 import { SubmitDigitalEvaluationUseCase } from './submit-digital-evaluation.use-case';
 
@@ -69,7 +70,8 @@ describe('employer evaluation hardening', () => {
     });
     const internship = {
       id: 'internship-1',
-      markEmployerLogsApproved: vi.fn(),
+      status: InternshipStatus.PENDING_EVALUATION,
+      recordEmployerEvaluation: vi.fn(),
     };
     internshipRepository.findById.mockResolvedValue(internship);
     evaluationRepository.findByInternship.mockResolvedValue(null);
@@ -96,11 +98,11 @@ describe('employer evaluation hardening', () => {
       },
     });
 
-    expect(internship.markEmployerLogsApproved).toHaveBeenCalledWith(now);
+    expect(internship.recordEmployerEvaluation).toHaveBeenCalledWith(now, true);
     expect(internshipRepository.update).toHaveBeenCalledWith(internship);
   });
 
-  it('creates the evaluation before approving logs and consuming the token', async () => {
+  it('creates the evaluation before advancing status and consuming the token', async () => {
     const tokenEntity = {
       tokenHash,
       internshipId: 'internship-1',
@@ -113,7 +115,8 @@ describe('employer evaluation hardening', () => {
     tokenRepository.findByTokenHash.mockResolvedValue(tokenEntity);
     const internship = {
       id: 'internship-1',
-      markEmployerLogsApproved: vi.fn(),
+      status: InternshipStatus.PENDING_EVALUATION,
+      recordEmployerEvaluation: vi.fn(),
     };
     internshipRepository.findById.mockResolvedValue(internship);
     evaluationRepository.findByInternship.mockResolvedValue(null);
@@ -159,7 +162,7 @@ describe('employer evaluation hardening', () => {
         self_improvement: { letter: 'B', score: 4 },
       },
     }));
-    expect(internship.markEmployerLogsApproved).toHaveBeenCalledWith(now);
+    expect(internship.recordEmployerEvaluation).toHaveBeenCalledWith(now, true);
     expect(internshipRepository.update).toHaveBeenCalledWith(internship);
     expect(tokenRepository.update).toHaveBeenCalledWith(expect.objectContaining({
       tokenHash,
@@ -194,7 +197,8 @@ describe('employer evaluation hardening', () => {
     });
     const internship = {
       id: 'internship-1',
-      markEmployerLogsApproved: vi.fn(),
+      status: InternshipStatus.PENDING_EVALUATION,
+      recordEmployerEvaluation: vi.fn(),
     };
     internshipRepository.findById.mockResolvedValue(internship);
     evaluationRepository.findByInternship.mockResolvedValue(null);
@@ -220,12 +224,70 @@ describe('employer evaluation hardening', () => {
       },
     })).rejects.toMatchObject({
       code: 'VALIDATION_ERROR',
-      statusCode: 400,
     });
 
     expect(evaluationRepository.create).not.toHaveBeenCalled();
-    expect(internship.markEmployerLogsApproved).not.toHaveBeenCalled();
+    expect(internship.recordEmployerEvaluation).not.toHaveBeenCalled();
     expect(internshipRepository.update).not.toHaveBeenCalled();
     expect(tokenRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('blocks digital evaluation when internship is not PENDING_EVALUATION and maps 23505 to 409', async () => {
+    tokenRepository.findByTokenHash.mockResolvedValue({
+      tokenHash,
+      internshipId: 'internship-1',
+      type: EmployerTokenType.EVALUATION,
+      expiresAt: new Date('2026-09-09T10:00:00.000Z'),
+      isUsed: false,
+      createdAt: now,
+      isExpired: vi.fn().mockReturnValue(false),
+    });
+    internshipRepository.findById.mockResolvedValue({
+      id: 'internship-1',
+      status: InternshipStatus.ONGOING,
+    });
+
+    const useCase = new SubmitDigitalEvaluationUseCase(
+      tokenRepository,
+      evaluationRepository,
+      internshipRepository,
+      dateProvider,
+    );
+
+    await expect(useCase.execute({
+      plainToken: token,
+      employerName: 'KTUN Employer',
+      grades: {
+        attendance: 'A',
+        effort: 'A',
+        timeliness: 'A',
+        conduct: 'A',
+        teamwork: 'A',
+        ethics: 'A',
+        self_improvement: 'A',
+      },
+    })).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
+
+    internshipRepository.findById.mockResolvedValue({
+      id: 'internship-1',
+      status: InternshipStatus.PENDING_EVALUATION,
+      recordEmployerEvaluation: vi.fn(),
+    });
+    evaluationRepository.findByInternship.mockResolvedValue(null);
+    evaluationRepository.create.mockRejectedValue({ code: '23505' });
+
+    await expect(useCase.execute({
+      plainToken: token,
+      employerName: 'KTUN Employer',
+      grades: {
+        attendance: 'A',
+        effort: 'A',
+        timeliness: 'A',
+        conduct: 'A',
+        teamwork: 'A',
+        ethics: 'A',
+        self_improvement: 'A',
+      },
+    })).rejects.toMatchObject({ code: 'CONFLICT' });
   });
 });

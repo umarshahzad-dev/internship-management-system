@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHash, randomUUID } from 'node:crypto';
+import * as Minio from 'minio';
 import { Client } from 'pg';
 
 const BASE_URL = process.env.API_BASE_URL || 'http://127.0.0.1:3000';
@@ -8,6 +9,10 @@ describe('Employer evaluation daily-log attachment HTTP flow', () => {
   let dbClient: Client;
   let token = '';
   let tokenHash = '';
+  let ownedInternshipId = '';
+  let priorOwnedStatus = '';
+  let ownedStorageKey = '';
+  let minioClient: Minio.Client | null = null;
   let logId = '';
   let foreignLogId = '';
   let noAttachmentLogId = '';
@@ -23,10 +28,10 @@ describe('Employer evaluation daily-log attachment HTTP flow', () => {
     await dbClient.connect();
 
     const internships = await dbClient.query(
-      `SELECT internship.id, internship.student_id, student.email
+      `SELECT internship.id, internship.student_id, internship.status, student.email
        FROM users student
        CROSS JOIN LATERAL (
-         SELECT id, student_id FROM internships
+         SELECT id, student_id, status FROM internships
          WHERE student_id = student.id ORDER BY created_at LIMIT 1
        ) internship
        WHERE student.email IN ('student.c1@example.com', 'student.se1@example.com')
@@ -35,10 +40,16 @@ describe('Employer evaluation daily-log attachment HTTP flow', () => {
     expect(internships.rows).toHaveLength(2);
     const student = await dbClient.query(`SELECT id FROM users WHERE email = 'student.c1@example.com'`);
     expect(student.rows).toHaveLength(1);
-    const ownedInternshipId = internships.rows.find((row) => row.email === 'student.c1@example.com')?.id as string;
+    const ownedRow = internships.rows.find((row) => row.email === 'student.c1@example.com');
+    ownedInternshipId = ownedRow?.id as string;
+    priorOwnedStatus = ownedRow?.status as string;
     const foreignInternshipId = internships.rows.find((row) => row.email === 'student.se1@example.com')?.id as string;
     expect(ownedInternshipId).toBeTruthy();
     expect(foreignInternshipId).toBeTruthy();
+    await dbClient.query(
+      `UPDATE internships SET status = 'PENDING_EVALUATION' WHERE id = $1`,
+      [ownedInternshipId],
+    );
 
     token = `employer-attachment-${randomUUID()}`;
     tokenHash = createHash('sha256').update(token).digest('hex');
@@ -47,10 +58,24 @@ describe('Employer evaluation daily-log attachment HTTP flow', () => {
        VALUES ($1, $2, 'EVALUATION', NOW() + INTERVAL '1 day', false)`,
       [tokenHash, ownedInternshipId],
     );
+    ownedStorageKey = `employer-attachment-test/${randomUUID()}.pdf`;
+    minioClient = new Minio.Client({
+      endPoint: process.env.MINIO_ENDPOINT || '127.0.0.1',
+      port: Number(process.env.MINIO_PORT) || 19010,
+      useSSL: process.env.MINIO_USE_SSL === 'true',
+      accessKey: process.env.MINIO_ACCESS_KEY || 'imas_test_minio',
+      secretKey: process.env.MINIO_SECRET_KEY || 'imas_test_minio_secret',
+    });
+    const bucket = process.env.MINIO_BUCKET || 'imas-test-storage';
+    await minioClient.putObject(
+      bucket,
+      ownedStorageKey,
+      Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'),
+    );
     const ownedLog = await dbClient.query(
       `INSERT INTO daily_logs (internship_id, log_date, content, attachment_storage_key)
        VALUES ($1, '2040-01-01', 'synthetic employer attachment fixture', $2) RETURNING id`,
-      [ownedInternshipId, `employer-attachment-test/${randomUUID()}.pdf`],
+      [ownedInternshipId, ownedStorageKey],
     );
     logId = ownedLog.rows[0].id;
     const foreignLog = await dbClient.query(
@@ -75,7 +100,16 @@ describe('Employer evaluation daily-log attachment HTTP flow', () => {
         [[logId, foreignLogId, noAttachmentLogId].filter(Boolean)],
       );
     }
+    if (minioClient && ownedStorageKey) {
+      await minioClient.removeObject(
+        process.env.MINIO_BUCKET || 'imas-test-storage',
+        ownedStorageKey,
+      ).catch(() => undefined);
+    }
     if (tokenHash) await dbClient.query(`DELETE FROM employer_tokens WHERE token_hash = $1`, [tokenHash]);
+    if (ownedInternshipId && priorOwnedStatus) {
+      await dbClient.query(`UPDATE internships SET status = $1 WHERE id = $2`, [priorOwnedStatus, ownedInternshipId]);
+    }
     await dbClient.end();
   });
 

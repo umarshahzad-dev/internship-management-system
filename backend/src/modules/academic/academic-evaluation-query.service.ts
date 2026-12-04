@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { IAcademicEvaluationQueryRepository } from '../../application/ports/academic-evaluation-query-repository.port';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { IFileStorage } from '../../application/ports/file-storage.port';
+import { detectSafeMimeType } from '../../common/files/validate-upload';
 import { safeDate } from './academic-formatters';
 
 @Injectable()
@@ -15,10 +16,10 @@ export class AcademicEvaluationQueryService {
     const internship = await this.evaluationQueryRepository.findInternshipWithDetails(id);
 
     if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     }
     if (internship.departmentId !== departmentId) {
-      throw new DomainException('FORBIDDEN', 'Access denied to other department records', 403);
+      throw new DomainException('FORBIDDEN', 'Access denied to other department records');
     }
 
     const [logs, evaluation, documents] = await Promise.all([
@@ -81,17 +82,21 @@ export class AcademicEvaluationQueryService {
   async getSicilFisiScan(
     id: string,
     departmentId: string,
-  ): Promise<{ buffer: Buffer; filename: string }> {
+  ): Promise<{ buffer: Buffer; filename: string; mimeType: string }> {
     const evaluation = await this.evaluationQueryRepository.findEvaluation(id);
     if (!evaluation || !evaluation.scannedSicilFisiPath) {
-      throw new DomainException('NOT_FOUND', 'Taranmış sicil fişi bulunamadı', 404);
+      throw new DomainException('NOT_FOUND', 'Taranmış sicil fişi bulunamadı');
     }
     const internship = await this.evaluationQueryRepository.findInternship(id);
     if (internship?.departmentId !== departmentId) {
-      throw new DomainException('FORBIDDEN', 'Access denied to other department records', 403);
+      throw new DomainException('FORBIDDEN', 'Access denied to other department records');
     }
 
     const buffer = await this.fileStorage.get(evaluation.scannedSicilFisiPath);
-    return { buffer, filename: 'sicil-fisi.pdf' };
+    const { mimeType, ext } = detectSafeMimeType(
+      buffer,
+      evaluation.scannedSicilFisiPath,
+    );
+    return { buffer, filename: `sicil-fisi.${ext}`, mimeType };
   }
 }

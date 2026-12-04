@@ -12,7 +12,7 @@ import {
   Panel,
   Pagination,
 } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { useTableUrlState } from '../../shared'
 import { AdminCrudFormModal } from '../components/AdminCrudFormModal'
 import { AdminCrudRecordsTable } from '../components/AdminCrudRecordsTable'
@@ -74,13 +74,21 @@ export function AdminCrudPage({ domain }: { domain: AdminCrudDomain }) {
 
   const rows = query.data?.items ?? EMPTY_ADMIN_CRUD_ROWS
   const totalPages = Math.max(1, Math.ceil((query.data?.total ?? 0) / table.pageSize))
+  const facetCities = query.data?.facets?.cities
+  const facetIndustries = query.data?.facets?.industries
   const cities = useMemo(
-    () => [...new Set(rows.map((row) => String(row.city ?? '')).filter(Boolean))].sort(),
-    [rows],
+    () =>
+      facetCities && facetCities.length > 0
+        ? facetCities
+        : [...new Set(rows.map((row) => String(row.city ?? '')).filter(Boolean))].sort(),
+    [facetCities, rows],
   )
   const industries = useMemo(
-    () => [...new Set(rows.map((row) => String(row.industry ?? '')).filter(Boolean))].sort(),
-    [rows],
+    () =>
+      facetIndustries && facetIndustries.length > 0
+        ? facetIndustries
+        : [...new Set(rows.map((row) => String(row.industry ?? '')).filter(Boolean))].sort(),
+    [facetIndustries, rows],
   )
 
   const companyActions = useAdminCompanyActions({ domain, clearConfirmation: () => setConfirmation(null) })

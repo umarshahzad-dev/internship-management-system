@@ -4,7 +4,7 @@ import { GenerateInternshipCsvUseCase } from '../../application/use-cases/report
 import { GetInternshipSummaryUseCase } from '../../application/use-cases/report/get-internship-summary.use-case';
 import { ExportAdminReportUseCase } from '../../application/use-cases/report/export-admin-report.use-case';
 import { IReportRepository } from '../../application/ports/report.repository.port';
-import { REPORT_WORKBOOK_GENERATOR } from '../../application/ports/report-workbook-generator.port';
+import { IReportWorkbookGenerator } from '../../application/ports/report-workbook-generator.port';
 import { ExcelJsReportWorkbookGenerator } from '../../infrastructure/services/exceljs-report-workbook-generator';
 import { ReportModule } from './report.module';
 
@@ -30,14 +30,14 @@ describe('ReportModule application wiring', () => {
   });
 
   it('binds the workbook port to the ExcelJS adapter', () => {
-    expect(getProvider(REPORT_WORKBOOK_GENERATOR)?.useClass)
+    expect(getProvider(IReportWorkbookGenerator)?.useClass)
       .toBe(ExcelJsReportWorkbookGenerator);
   });
 
   it('constructs report export from the repository and workbook ports', () => {
     const binding = getProvider(ExportAdminReportUseCase);
 
-    expect(binding?.inject).toEqual([IReportRepository, REPORT_WORKBOOK_GENERATOR]);
+    expect(binding?.inject).toEqual([IReportRepository, IReportWorkbookGenerator]);
     expect(binding?.useFactory?.({}, {})).toBeInstanceOf(ExportAdminReportUseCase);
   });
 });

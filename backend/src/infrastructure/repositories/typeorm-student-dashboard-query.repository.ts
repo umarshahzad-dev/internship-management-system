@@ -27,7 +27,7 @@ export class TypeOrmStudentDashboardQueryRepository implements IStudentDashboard
     @InjectRepository(EmployerTokenEntity) private readonly tokens: Repository<EmployerTokenEntity>,
     @InjectRepository(AnnouncementEntity) private readonly announcements: Repository<AnnouncementEntity>,
     @InjectRepository(AcademicCalendarEntity) private readonly calendar: Repository<AcademicCalendarEntity>,
-  ) {}
+  ) { }
 
   findStudent(id: string) {
     return this.users.findOne({ where: { id }, relations: { department: true } });
@@ -50,12 +50,19 @@ export class TypeOrmStudentDashboardQueryRepository implements IStudentDashboard
   }
 
   findEvaluation(internshipId: string) {
-    return this.evaluations.findOne({ where: { internshipId } });
+    return this.evaluations.findOne({ where: { internshipId, supersededAt: IsNull() } });
   }
 
   findLatestRevision(internshipId: string) {
     return this.history.findOne({
       where: { internshipId, toStatus: InternshipStatus.REVISION_REQUESTED },
+      order: { changedAt: 'DESC' },
+    });
+  }
+
+  findLatestStatusTransition(internshipId: string) {
+    return this.history.findOne({
+      where: { internshipId },
       order: { changedAt: 'DESC' },
     });
   }
@@ -79,9 +86,9 @@ export class TypeOrmStudentDashboardQueryRepository implements IStudentDashboard
     return this.announcements.find({
       where: departmentId
         ? [
-            { isActive: true, departmentId },
-            { isActive: true, departmentId: IsNull() },
-          ]
+          { isActive: true, departmentId },
+          { isActive: true, departmentId: IsNull() },
+        ]
         : [{ isActive: true, departmentId: IsNull() }],
       order: { createdAt: 'DESC' },
       take: 5,

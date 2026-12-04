@@ -59,6 +59,41 @@ describe('admin operation payload builders', () => {
       studentNumber: '2026001',
       departmentId: null,
     })
+
+    expect(
+      buildAdminUserUpdatePayload({
+        firstName: 'Ada',
+        lastName: 'Yılmaz',
+        role: 'STUDENT',
+        tcKimlik: ' 12345678910 ',
+        departmentId: 'dept-1',
+      }),
+    ).toEqual({
+      firstName: 'Ada',
+      lastName: 'Yılmaz',
+      role: 'STUDENT',
+      isActive: true,
+      studentNumber: null,
+      departmentId: 'dept-1',
+      tcKimlik: '12345678910',
+    })
+
+    expect(
+      buildAdminUserUpdatePayload({
+        firstName: 'Ada',
+        lastName: 'Yılmaz',
+        role: 'ACADEMIC',
+        tcKimlik: '   ',
+      }),
+    ).toEqual({
+      firstName: 'Ada',
+      lastName: 'Yılmaz',
+      role: 'ACADEMIC',
+      isActive: true,
+      studentNumber: null,
+      departmentId: null,
+      tcKimlik: null,
+    })
   })
 
   it('preserves department trimming and numeric default values', () => {

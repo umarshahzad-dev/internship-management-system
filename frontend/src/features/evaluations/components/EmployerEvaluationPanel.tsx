@@ -6,6 +6,7 @@ import { Select } from '../../../components/ui/Select'
 import { Textarea } from '../../../components/ui/Textarea'
 import { FileUpload } from '../../../components/ui/FileUpload'
 import { requestEmployerEvaluationLink, submitManualEmployerEvaluation } from '../api/employer-evaluation-panel'
+import { normalizeApiError } from '../../../lib/api'
 import { employerEvaluationCriteria } from '../model/evaluation-criteria'
 
 interface Props {
@@ -15,6 +16,16 @@ interface Props {
 
 const letters = ['A', 'B', 'C', 'D', 'E']
 
+function encodeBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer)
+  const chunkSize = 0x8000
+  let binary = ''
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize))
+  }
+  return btoa(binary)
+}
+
 export function EmployerEvaluationPanel({ internshipId, onEvaluationSubmitted }: Props) {
   const [link, setLink] = useState<string | null>(null)
   const [employerName, setEmployerName] = useState('')
@@ -22,26 +33,32 @@ export function EmployerEvaluationPanel({ internshipId, onEvaluationSubmitted }:
   const [comments, setComments] = useState('')
   const [scannedFile, setScannedFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [generatingLink, setGeneratingLink] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
   const complete = employerEvaluationCriteria.every(([key]) => grades[key])
 
   const generateLink = async () => {
     try {
       setError(null)
+      setGeneratingLink(true)
       const data = await requestEmployerEvaluationLink(internshipId)
       setLink(data.link || `${window.location.origin}/employer/evaluate/${data.token || ''}`)
-    } catch (e: any) {
-      setError(e.message)
+    } catch (e: unknown) {
+      setError(normalizeApiError(e).message)
+    } finally {
+      setGeneratingLink(false)
     }
   }
 
   const submitManual = async () => {
     try {
       setError(null)
+      setSubmitting(true)
       let scannedPdfBase64: string | undefined
       if (scannedFile) {
         const buffer = await scannedFile.arrayBuffer()
-        scannedPdfBase64 = btoa(String.fromCharCode(...new Uint8Array(buffer)))
+        scannedPdfBase64 = encodeBufferToBase64(buffer)
       }
       const gradePayload: Record<string, { letter: string }> = {}
       for (const [key] of employerEvaluationCriteria) {
@@ -55,8 +72,10 @@ export function EmployerEvaluationPanel({ internshipId, onEvaluationSubmitted }:
         scannedPdfBase64,
       })
       onEvaluationSubmitted?.()
-    } catch (e: any) {
-      setError(e.message)
+    } catch (e: unknown) {
+      setError(normalizeApiError(e).message)
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -67,7 +86,9 @@ export function EmployerEvaluationPanel({ internshipId, onEvaluationSubmitted }:
       description="Bağlantı oluşturun veya yedi kriterli değerlendirmeyi manuel kaydedin."
     >
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => void generateLink()}>Değerlendirme bağlantısı oluştur</Button>
+        <Button loading={generatingLink} disabled={generatingLink || submitting} onClick={() => void generateLink()}>
+          Değerlendirme bağlantısı oluştur
+        </Button>
         {link ? (
           <a className="self-center text-sm font-semibold text-navy underline" href={link}>
             {link}
@@ -104,7 +125,8 @@ export function EmployerEvaluationPanel({ internshipId, onEvaluationSubmitted }:
       <Button
         className="mt-3"
         variant="outline"
-        disabled={!complete || !employerName.trim()}
+        loading={submitting}
+        disabled={!complete || !employerName.trim() || submitting || generatingLink}
         onClick={() => void submitManual()}
       >
         Manuel değerlendirmeyi kaydet

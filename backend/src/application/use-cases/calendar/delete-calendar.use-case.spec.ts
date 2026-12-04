@@ -25,7 +25,7 @@ describe('DeleteCalendarUseCase', () => {
     };
 
     await expect(new DeleteCalendarUseCase(calendarRepository).execute('missing'))
-      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Calendar not found', 404));
+      .rejects.toMatchObject(new DomainException('NOT_FOUND', 'Calendar not found'));
 
     expect(calendarRepository.delete).not.toHaveBeenCalled();
   });

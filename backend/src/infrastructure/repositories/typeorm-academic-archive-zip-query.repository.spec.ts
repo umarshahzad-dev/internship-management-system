@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { IsNull } from 'typeorm';
 import { TypeOrmAcademicArchiveZipQueryRepository } from './typeorm-academic-archive-zip-query.repository';
 
 function createAdapter() {
@@ -38,12 +39,14 @@ describe('TypeOrmAcademicArchiveZipQueryRepository', () => {
     });
   });
 
-  it('loads an evaluation by internship id', async () => {
+  it('loads only the active non-superseded evaluation by internship id', async () => {
     const { repository, evaluations } = createAdapter();
     const evaluation = { scannedSicilFisiPath: 'evaluation/scan.pdf' };
     evaluations.findOne.mockResolvedValue(evaluation);
 
     await expect(repository.findEvaluation('internship-1')).resolves.toBe(evaluation);
-    expect(evaluations.findOne).toHaveBeenCalledWith({ where: { internshipId: 'internship-1' } });
+    expect(evaluations.findOne).toHaveBeenCalledWith({
+      where: { internshipId: 'internship-1', supersededAt: IsNull() },
+    });
   });
 });

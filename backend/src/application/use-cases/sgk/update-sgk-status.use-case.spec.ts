@@ -83,13 +83,48 @@ describe('UpdateSgkStatusUseCase', () => {
     });
   });
 
+  it('keeps APPROVED_PENDING_SGK when SGK is marked ACTIVE before startDate (D7)', async () => {
+    const futureInternship = new Internship(
+      internshipId,
+      departmentId,
+      'student-1',
+      'company-1',
+      InternshipStatus.APPROVED_PENDING_SGK,
+      new Date('2026-09-20'),
+      new Date('2026-10-20'),
+      {},
+      false,
+      new Date('2026-09-01'),
+      'academic-1',
+      new Date('2026-09-01'),
+      new Date('2026-09-01'),
+    );
+    internshipRepository.findById.mockResolvedValue(futureInternship);
+
+    await expect(
+      useCase.execute({
+        sgkTrackingId: trackingId,
+        newStatus: SgkStatus.ACTIVE,
+        userId,
+        departmentId,
+      }),
+    ).resolves.toMatchObject({ status: SgkStatus.ACTIVE });
+
+    expect(statusPersistence.persistStatusChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        newStatus: SgkStatus.ACTIVE,
+        shouldTransitionInternship: false,
+      }),
+    );
+  });
+
   it('does not persist a cross-department request', async () => {
     await expect(useCase.execute({
       sgkTrackingId: trackingId,
       newStatus: SgkStatus.ACTIVE,
       userId,
       departmentId: 'another-department',
-    })).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+    })).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
     expect(statusPersistence.persistStatusChange).not.toHaveBeenCalled();
   });
@@ -110,7 +145,7 @@ describe('UpdateSgkStatusUseCase', () => {
       newStatus: SgkStatus.PENDING,
       userId,
       departmentId,
-    })).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION', statusCode: 409 });
+    })).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
 
     expect(statusPersistence.persistStatusChange).not.toHaveBeenCalled();
   });
@@ -162,7 +197,7 @@ describe('UpdateSgkStatusUseCase', () => {
       newStatus,
       userId,
       departmentId,
-    })).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION', statusCode: 409 });
+    })).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
     expect(statusPersistence.persistStatusChange).not.toHaveBeenCalled();
   });
 
@@ -173,7 +208,7 @@ describe('UpdateSgkStatusUseCase', () => {
       newStatus: SgkStatus.ACTIVE,
       userId,
       departmentId,
-    })).rejects.toMatchObject({ code: 'NOT_FOUND', statusCode: 404 });
+    })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect(dateProvider.now).not.toHaveBeenCalled();
     expect(statusPersistence.persistStatusChange).not.toHaveBeenCalled();
 
@@ -184,7 +219,7 @@ describe('UpdateSgkStatusUseCase', () => {
       newStatus: SgkStatus.ACTIVE,
       userId,
       departmentId,
-    })).rejects.toMatchObject({ code: 'NOT_FOUND', statusCode: 404 });
+    })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect(statusPersistence.persistStatusChange).not.toHaveBeenCalled();
   });
 

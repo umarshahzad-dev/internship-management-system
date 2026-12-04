@@ -7,7 +7,6 @@ import { AnnouncementController } from './announcement.controller';
 import { AnnouncementRepository } from '../../infrastructure/repositories/announcement.repository';
 import { IAnnouncementRepository } from '../../application/ports/announcement.repository.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
-import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
 import { CreateAnnouncementUseCase } from '../../application/use-cases/announcement/create-announcement.use-case';
 import { UpdateAnnouncementUseCase } from '../../application/use-cases/announcement/update-announcement.use-case';
 import { DeleteAnnouncementUseCase } from '../../application/use-cases/announcement/delete-announcement.use-case';
@@ -18,7 +17,6 @@ import { ListAnnouncementsForUserUseCase } from '../../application/use-cases/ann
   controllers: [AnnouncementController],
   providers: [
     { provide: IAnnouncementRepository, useClass: AnnouncementRepository },
-    { provide: IDateProvider, useClass: SystemDateProvider },
     RolesGuard,
     {
       provide: CreateAnnouncementUseCase,

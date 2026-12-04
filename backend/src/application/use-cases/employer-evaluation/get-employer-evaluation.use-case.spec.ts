@@ -93,7 +93,7 @@ describe('GetEmployerEvaluationUseCase', () => {
       currentUserId: 'student-2',
       currentUserRole: 'STUDENT',
       currentUserDepartmentId: null,
-    })).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+    })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(notOwner.employerEvaluationRepository.findByInternship).not.toHaveBeenCalled();
 
     const notYetGraded = createUseCase({ status: InternshipStatus.PENDING_EVALUATION });
@@ -102,7 +102,7 @@ describe('GetEmployerEvaluationUseCase', () => {
       currentUserId: 'student-1',
       currentUserRole: 'STUDENT',
       currentUserDepartmentId: null,
-    })).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+    })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(notYetGraded.employerEvaluationRepository.findByInternship).not.toHaveBeenCalled();
   });
 
@@ -121,7 +121,7 @@ describe('GetEmployerEvaluationUseCase', () => {
       currentUserId: 'academic-1',
       currentUserRole: 'ACADEMIC',
       currentUserDepartmentId: 'department-1',
-    })).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+    })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(otherDepartment.employerEvaluationRepository.findByInternship).not.toHaveBeenCalled();
 
     const admin = createUseCase();
@@ -130,7 +130,7 @@ describe('GetEmployerEvaluationUseCase', () => {
       currentUserId: 'admin-1',
       currentUserRole: 'ADMIN',
       currentUserDepartmentId: null,
-    })).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+    })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(admin.employerEvaluationRepository.findByInternship).not.toHaveBeenCalled();
   });
 });

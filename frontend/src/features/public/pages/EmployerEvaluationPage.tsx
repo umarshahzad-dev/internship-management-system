@@ -8,7 +8,7 @@ import {
   Badge,
 } from '../../../components/ui'
 import { normalizeApiError } from '../../../lib/api'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { EmployerDailyLogsPanel } from '../components/EmployerDailyLogsPanel'
 import { EmployerEvaluationForm } from '../components/EmployerEvaluationForm'
 import {

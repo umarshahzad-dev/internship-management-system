@@ -15,9 +15,9 @@ export class StudentLogbookQueryService {
 
   async getDailyLogs(internshipId: string, studentId: string) {
     const internship = await this.queryRepository.findInternship(internshipId);
-    if (!internship) throw new DomainException('NOT_FOUND', 'Staj bulunamadı', 404);
+    if (!internship) throw new DomainException('NOT_FOUND', 'Staj bulunamadı');
     if (internship.studentId !== studentId) {
-      throw new DomainException('FORBIDDEN', 'Erişim reddedildi', 403);
+      throw new DomainException('FORBIDDEN', 'Erişim reddedildi');
     }
 
     const holidays = await this.queryRepository.findHolidays(internship.departmentId);

@@ -65,7 +65,7 @@ describe('CreateDailyLogUseCase', () => {
       const dates = { now: vi.fn() };
       await expect(new CreateDailyLogUseCase(repository, internships, dates).execute({
         internshipId: 'internship-1', currentUserId: value.userId, logDate: value.date, content: 'Work',
-      })).rejects.toMatchObject(new DomainException(value.code as never, value.message, value.status));
+      })).rejects.toMatchObject(new DomainException(value.code as never, value.message));
       expect(repository.create).not.toHaveBeenCalled();
       expect(dates.now).not.toHaveBeenCalled();
     }
@@ -86,10 +86,51 @@ describe('CreateDailyLogUseCase', () => {
 
       if ('code' in error) {
         await expect(useCase.execute(input))
-          .rejects.toMatchObject(new DomainException('CONFLICT', 'A log already exists for this date', 409));
+          .rejects.toMatchObject(new DomainException('CONFLICT', 'A log already exists for this date'));
       } else {
         await expect(useCase.execute(input)).rejects.toBe(error);
       }
     }
+  });
+
+  it('rejects future daily-log dates without persisting', async () => {
+    const repository = { create: vi.fn() };
+    const useCase = new CreateDailyLogUseCase(
+      repository as never,
+      { findById: vi.fn().mockResolvedValue(internship()) } as never,
+      { now: vi.fn().mockReturnValue(new Date('2026-06-08T12:00:00.000Z')) } as never,
+    );
+
+    await expect(
+      useCase.execute({
+        internshipId: 'internship-1',
+        currentUserId: 'student-1',
+        logDate: new Date('2026-06-09T00:00:00.000Z'),
+        content: 'Future log attempt',
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(repository.create).not.toHaveBeenCalled();
+  });
+
+  it('blocks creating new daily logs while internship is in logbook revision mode (D4)', async () => {
+    const repository = {
+      create: vi.fn(),
+      isInLogbookRevision: vi.fn().mockResolvedValue(true),
+    };
+    const useCase = new CreateDailyLogUseCase(
+      repository as never,
+      { findById: vi.fn().mockResolvedValue(internship()) } as never,
+      { now: vi.fn() } as never,
+    );
+
+    await expect(
+      useCase.execute({
+        internshipId: 'internship-1',
+        currentUserId: 'student-1',
+        logDate: new Date('2026-06-09T00:00:00.000Z'),
+        content: 'Blocked create',
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
+    expect(repository.create).not.toHaveBeenCalled();
   });
 });

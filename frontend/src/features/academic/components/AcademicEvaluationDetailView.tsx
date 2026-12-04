@@ -76,7 +76,8 @@ export function AcademicEvaluationDetailView({
       ) : null}
 
       <AcademicEvaluationActionBar
-        canFinalize={Boolean(detail?.evaluation)}
+        canFinalize={Boolean(detail?.evaluation && ['EVALUATION', 'GRADED'].includes(detail.internship.status))}
+        canRequestRevision={Boolean(detail && ['PENDING_EVALUATION', 'EVALUATION'].includes(detail.internship.status))}
         onRequestRevision={onRequestRevision}
         onFinalize={onFinalize}
       />

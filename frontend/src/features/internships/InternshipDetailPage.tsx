@@ -8,7 +8,7 @@ import {
 } from '../../components/ui'
 import type { UserRole } from '../auth'
 import { EmployerEvaluationPanel } from '../evaluations'
-import { DocumentTitle } from '../../routes/pages'
+import { DocumentTitle } from '../../components/ui'
 import { InternshipDetailHeader } from './components/InternshipDetailHeader'
 import { InternshipReadOnlyResults } from './components/InternshipReadOnlyResults'
 import { DailyLogPanel } from './components/DailyLogPanel'

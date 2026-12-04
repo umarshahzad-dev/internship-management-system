@@ -1,10 +1,41 @@
-import { api, unwrapPaginated } from '../../../lib/api'
+import { api, unwrapPaginated, unwrapPaginatedResult, type PaginatedPayload } from '../../../lib/api'
 
 export type SgkRow = Record<string, unknown>
+
+export interface SgkListQueryParams {
+  page?: number
+  pageSize?: number
+  search?: string
+  status?: string
+}
 
 export async function fetchSgkRows(): Promise<SgkRow[]> {
   const { data } = await api.get<SgkRow[] | { items: SgkRow[] }>('/sgk')
   return unwrapPaginated(data)
+}
+
+export async function fetchSgkPage<T = SgkRow>(
+  params: SgkListQueryParams = {},
+): Promise<PaginatedPayload<T>> {
+  const queryParams: Record<string, unknown> = {}
+  if (params.page !== undefined) queryParams.page = params.page
+  if (params.pageSize !== undefined) queryParams.pageSize = params.pageSize
+  if (params.search?.trim()) queryParams.search = params.search.trim()
+  if (params.status?.trim()) queryParams.status = params.status.trim()
+
+  const { data } = await api.get<T[] | Partial<PaginatedPayload<T>>>('/sgk', {
+    params: queryParams,
+  })
+  return unwrapPaginatedResult(data)
+}
+
+export function completeSgkProcessing(id: string, file?: File | null) {
+  if (file) {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post(`/sgk/${id}/complete`, formData)
+  }
+  return api.post(`/sgk/${id}/complete`)
 }
 
 export async function fetchAdministrativeSgkQueue<T>(): Promise<T[]> {

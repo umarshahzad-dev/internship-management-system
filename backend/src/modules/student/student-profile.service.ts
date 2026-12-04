@@ -11,7 +11,7 @@ export class StudentProfileService {
 
   async getProfile(studentId: string) {
     const user = await this.userRepository.findByIdWithDepartment(studentId);
-    if (!user) throw new DomainException('NOT_FOUND', 'Kullanıcı bulunamadı', 404);
+    if (!user) throw new DomainException('NOT_FOUND', 'Kullanıcı bulunamadı');
 
     return {
       id: user.id,
@@ -33,7 +33,7 @@ export class StudentProfileService {
 
   async updateProfile(studentId: string, dto: UpdateStudentProfileDto) {
     const user = await this.userRepository.findById(studentId);
-    if (!user) throw new DomainException('NOT_FOUND', 'Kullanıcı bulunamadı', 404);
+    if (!user) throw new DomainException('NOT_FOUND', 'Kullanıcı bulunamadı');
 
     if (dto.phone !== undefined) user.phone = dto.phone;
     if (dto.address !== undefined) user.address = dto.address;

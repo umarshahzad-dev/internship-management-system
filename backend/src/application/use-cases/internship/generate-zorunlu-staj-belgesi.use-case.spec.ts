@@ -3,14 +3,18 @@ import { GenerateZorunluStajBelgesiUseCase } from './generate-zorunlu-staj-belge
 
 const now = new Date('2026-10-12T10:30:00.000Z');
 
-function createUseCase(studentDepartmentId: string | null = 'department-1') {
+function createUseCase(
+  studentDepartmentId: string | null = 'department-1',
+  studentOverrides: Record<string, unknown> = {},
+) {
   const student = {
     id: 'student-1',
     departmentId: studentDepartmentId,
     firstName: 'Ada',
     lastName: 'Lovelace',
     studentNumber: '12345',
-    tcKimlik: '10000000146',
+    tcKimlik: '11111111110',
+    ...studentOverrides,
   };
   const userRepository = { findById: vi.fn().mockResolvedValue(student) };
   const departmentRepository = {
@@ -63,7 +67,7 @@ describe('GenerateZorunluStajBelgesiUseCase', () => {
       student: {
         name: 'Ada Lovelace',
         number: '12345',
-        tc: '10000000146',
+        tc: '11111111110',
         department: 'Computer Engineering',
       },
       companyName: 'Example Company',
@@ -80,14 +84,14 @@ describe('GenerateZorunluStajBelgesiUseCase', () => {
     await expect(useCase.execute('student-1', {
       role: 'ACADEMIC',
       departmentId: 'department-2',
-    })).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+    })).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
     expect(departmentRepository.findById).not.toHaveBeenCalled();
     expect(dateProvider.now).not.toHaveBeenCalled();
     expect(pdfCompiler.compile).not.toHaveBeenCalled();
   });
 
-  it('uses current fallback values when the student has no department', async () => {
+  it('uses neutral fallbacks when the student has no department and rejects missing tcKimlik', async () => {
     const { useCase, departmentRepository, pdfCompiler } = createUseCase(null);
 
     await useCase.execute('student-1');
@@ -95,14 +99,20 @@ describe('GenerateZorunluStajBelgesiUseCase', () => {
     expect(departmentRepository.findById).not.toHaveBeenCalled();
     expect(pdfCompiler.compile).toHaveBeenCalledWith('zorunlu_staj_belgesi.typ', expect.objectContaining({
       department: {
-        name: 'Bölüm',
-        faculty: 'Mühendislik ve Doğa Bilimleri Fakültesi',
-        headName: 'Bölüm Başkanı',
-        headTitle: 'Bölüm Başkanı',
+        name: '-',
+        faculty: '-',
+        headName: '-',
+        headTitle: '-',
       },
-      student: expect.objectContaining({ department: 'Bilgisayar Mühendisliği' }),
+      student: expect.objectContaining({ tc: '11111111110', department: '-' }),
       companyName: '...........................................',
       academicYear: '2026-2027',
     }));
+
+    const missingTc = createUseCase('department-1', { tcKimlik: null });
+    await expect(missingTc.useCase.execute('student-1')).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+    });
+    expect(missingTc.pdfCompiler.compile).not.toHaveBeenCalled();
   });
 });

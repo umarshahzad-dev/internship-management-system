@@ -64,7 +64,7 @@ describe('ManageSystemConfigUseCase', () => {
     const { useCase, repository, maintenanceCache } = createUseCase();
 
     await expect(useCase.updateConfig('MAINTENANCE_MODE', 'true', 'ACADEMIC'))
-      .rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+      .rejects.toMatchObject({ code: 'FORBIDDEN' });
 
     expect(repository.findAll).not.toHaveBeenCalled();
     expect(repository.upsert).not.toHaveBeenCalled();
@@ -84,7 +84,7 @@ describe('ManageSystemConfigUseCase', () => {
     const { useCase, repository } = createUseCase();
 
     await expect(useCase.updateConfig('MAX_INTERNSHIP_DAYS', '10', 'ADMIN'))
-      .rejects.toMatchObject({ code: 'VALIDATION_ERROR', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
 
     expect(repository.upsert).not.toHaveBeenCalled();
   });

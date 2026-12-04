@@ -8,11 +8,12 @@ import { GetFinalGradeUseCase } from '../../application/use-cases/scoring/get-fi
 import { FinalGradeEntity } from '../../infrastructure/database/entities/final-grade.entity';
 import { FinalGradeRepository } from '../../infrastructure/repositories/final-grade.repository';
 import { IFinalGradeRepository } from '../../application/ports/final-grade.repository.port';
+import { IAcademicScoringPersistence } from '../../application/ports/academic-scoring-persistence.port';
+import { TypeOrmAcademicScoringPersistence } from '../../infrastructure/repositories/typeorm-academic-scoring-persistence';
 import { IInternshipRepository } from '../../application/ports/internship.repository.port';
 import { IInternshipStatusHistoryRepository } from '../../application/ports/internship-status-history.repository.port';
 import { IEmployerEvaluationRepository } from '../../application/ports/employer-evaluation.repository.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
-import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
 import { RolesGuard } from '../user/guards/roles.guard';
 
 @Module({
@@ -24,7 +25,7 @@ import { RolesGuard } from '../user/guards/roles.guard';
   controllers: [ScoringController],
   providers: [
     { provide: IFinalGradeRepository, useClass: FinalGradeRepository },
-    { provide: IDateProvider, useClass: SystemDateProvider },
+    { provide: IAcademicScoringPersistence, useClass: TypeOrmAcademicScoringPersistence },
     {
       provide: EnterAcademicScoreUseCase,
       useFactory: (
@@ -33,13 +34,15 @@ import { RolesGuard } from '../user/guards/roles.guard';
         evaluations: IEmployerEvaluationRepository,
         grades: IFinalGradeRepository,
         dates: IDateProvider,
-      ) => new EnterAcademicScoreUseCase(internships, history, evaluations, grades, dates),
+        persistence: IAcademicScoringPersistence,
+      ) => new EnterAcademicScoreUseCase(internships, history, evaluations, grades, dates, persistence),
       inject: [
         IInternshipRepository,
         IInternshipStatusHistoryRepository,
         IEmployerEvaluationRepository,
         IFinalGradeRepository,
         IDateProvider,
+        IAcademicScoringPersistence,
       ],
     },
     {

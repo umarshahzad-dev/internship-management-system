@@ -26,6 +26,7 @@ export function useAcademicEvaluationActions(
 
   const [manualEvalModal, setManualEvalModal] = useState(false)
   const [manualEmployerName, setManualEmployerName] = useState('')
+  const [manualOverrideReason, setManualOverrideReason] = useState('')
   const [manualGrades, setManualGrades] = useState<Record<string, string>>({
     attendance: 'A',
     effort: 'A',
@@ -108,6 +109,7 @@ export function useAcademicEvaluationActions(
         employerName: manualEmployerName.trim(),
         grades: formattedGrades,
         scannedPdfBase64: manualFileBase64 || undefined,
+        ...(manualOverrideReason.trim() ? { overrideReason: manualOverrideReason.trim() } : {}),
       })
     },
     onSuccess: () => {
@@ -116,6 +118,7 @@ export function useAcademicEvaluationActions(
       queryClient.invalidateQueries({ queryKey: ['academic', 'evaluations'] })
       setManualEvalModal(false)
       setManualEmployerName('')
+      setManualOverrideReason('')
       setManualFileBase64(null)
       setManualFileName('')
     },
@@ -157,6 +160,8 @@ export function useAcademicEvaluationActions(
     setManualEvalModal,
     manualEmployerName,
     setManualEmployerName,
+    manualOverrideReason,
+    setManualOverrideReason,
     manualGrades,
     setManualGrades,
     manualFileName,

@@ -51,8 +51,8 @@ describe('DailyLogModule application wiring', () => {
     }>;
     const binding = providers.find((provider) => provider.provide === CreateDailyLogUseCase);
 
-    expect(binding?.inject).toEqual([IDailyLogRepository, IInternshipRepository, IDateProvider]);
-    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(CreateDailyLogUseCase);
+    expect(binding?.inject).toEqual([IDailyLogRepository, IInternshipRepository, IDateProvider, IFileStorage]);
+    expect(binding?.useFactory?.({}, {}, {}, {})).toBeInstanceOf(CreateDailyLogUseCase);
   });
 
   it('constructs the daily log update use case from its existing ports', () => {
@@ -63,8 +63,8 @@ describe('DailyLogModule application wiring', () => {
     }>;
     const binding = providers.find((provider) => provider.provide === UpdateDailyLogUseCase);
 
-    expect(binding?.inject).toEqual([IDailyLogRepository, IInternshipRepository, IDateProvider]);
-    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(UpdateDailyLogUseCase);
+    expect(binding?.inject).toEqual([IDailyLogRepository, IInternshipRepository, IDateProvider, IFileStorage]);
+    expect(binding?.useFactory?.({}, {}, {}, {})).toBeInstanceOf(UpdateDailyLogUseCase);
   });
 
   it('constructs the daily log query from its existing repository ports', () => {
@@ -79,7 +79,7 @@ describe('DailyLogModule application wiring', () => {
     expect(binding?.useFactory?.({}, {})).toBeInstanceOf(ListDailyLogsUseCase);
   });
 
-  it('constructs attachment download from its existing repository and storage ports', () => {
+  it('constructs attachment download from its existing repository, internship, and storage ports', () => {
     const providers = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, DailyLogModule) as Array<{
       provide?: unknown;
       inject?: unknown[];
@@ -87,7 +87,7 @@ describe('DailyLogModule application wiring', () => {
     }>;
     const binding = providers.find((provider) => provider.provide === DownloadDailyLogAttachmentUseCase);
 
-    expect(binding?.inject).toEqual([IDailyLogRepository, IFileStorage]);
-    expect(binding?.useFactory?.({}, {})).toBeInstanceOf(DownloadDailyLogAttachmentUseCase);
+    expect(binding?.inject).toEqual([IDailyLogRepository, IInternshipRepository, IFileStorage]);
+    expect(binding?.useFactory?.({}, {}, {})).toBeInstanceOf(DownloadDailyLogAttachmentUseCase);
   });
 });

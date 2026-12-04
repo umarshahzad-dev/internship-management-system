@@ -14,6 +14,8 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { documentUploadOptions } from '../../common/files/upload-options';
+import { safeDownloadMimeType } from '../../common/files/validate-upload';
 import { Response } from 'express';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
@@ -25,6 +27,7 @@ import { AcademicDocumentTypesService } from './academic-document-types.service'
 import { AcademicResourcesService } from './academic-resources.service';
 import { CreateAcademicDocumentTypeDto } from './dto/create-document-type.dto';
 import { UpdateAcademicDocumentTypeDto } from './dto/update-document-type.dto';
+import { UploadAcademicResourceDto } from './dto/upload-resource.dto';
 import { getAcademicDepartmentId } from './academic-request-context';
 
 @Controller('academic')
@@ -82,22 +85,21 @@ export class AcademicDocumentsController {
 
   @Post('resources')
   @UseGuards(CsrfGuard)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', documentUploadOptions))
   async uploadResource(
     @Req() req: AuthenticatedRequest,
-    @Body('title') title: string,
-    @Body('description') description: string,
+    @Body() dto: UploadAcademicResourceDto,
     @UploadedFile() file: Express.Multer.File,
   ) {
     const departmentId = getAcademicDepartmentId(req);
-    if (!title || title.trim().length < 2) {
-      throw new DomainException('VALIDATION_ERROR', 'Başlık en az 2 karakter olmalıdır', 400);
+    if (!dto.title || dto.title.trim().length < 2) {
+      throw new DomainException('VALIDATION_ERROR', 'Başlık en az 2 karakter olmalıdır');
     }
     return this.academicResourcesService.uploadResource(
       departmentId,
       req.user!.id,
-      title,
-      description,
+      dto.title,
+      dto.description ?? '',
       file,
     );
   }
@@ -124,9 +126,10 @@ export class AcademicDocumentsController {
       await this.academicResourcesService.downloadResource(id, departmentId);
 
     res.set({
-      'Content-Type': mimeType,
+      'Content-Type': safeDownloadMimeType(mimeType),
       'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
       'Content-Length': buffer.length,
+      'X-Content-Type-Options': 'nosniff',
     });
     res.end(buffer);
   }

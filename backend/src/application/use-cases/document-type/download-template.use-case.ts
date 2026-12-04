@@ -8,10 +8,19 @@ export class DownloadTemplateUseCase {
     private readonly fileStorage: IFileStorage,
   ) {}
 
-  async execute(documentTypeId: string): Promise<Buffer> {
+  async execute(documentTypeId: string, departmentId: string): Promise<Buffer> {
     const docType = await this.documentTypeRepository.findById(documentTypeId);
-    if (!docType || !docType.templatePath) {
-      throw new DomainException('NOT_FOUND', 'Template not found', 404);
+    if (!docType) {
+      throw new DomainException('NOT_FOUND', 'Template not found');
+    }
+    if (docType.departmentId != null && docType.departmentId !== departmentId) {
+      throw new DomainException(
+        'FORBIDDEN',
+        'Cannot access template of another department',
+      );
+    }
+    if (!docType.templatePath) {
+      throw new DomainException('NOT_FOUND', 'Template not found');
     }
     return this.fileStorage.get(docType.templatePath);
   }

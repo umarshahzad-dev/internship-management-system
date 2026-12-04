@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Badge, ErrorState, LoadingState, PageHeader, Panel } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import { AdminReportExportConsole } from '../components/AdminReportExportConsole'
 import { AdminHistoricalReportsTable } from '../components/AdminHistoricalReportsTable'
 import { AdminReportSummaryPanel } from '../components/AdminReportSummaryPanel'

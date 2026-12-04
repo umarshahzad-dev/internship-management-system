@@ -1,10 +1,10 @@
 import {
   Column,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
-  Unique,
   UpdateDateColumn,
 } from 'typeorm';
 import { InternshipEntity } from './internship.entity';
@@ -13,7 +13,10 @@ import { EvaluationMethod } from '../../../domain/enums/evaluation-method.enum';
 import { CriterionGrade } from '../../../domain/entities/employer-evaluation.entity';
 
 @Entity('employer_evaluations')
-@Unique('uq_employer_evaluation_internship', ['internshipId'])
+@Index('uq_employer_evaluation_active_internship', ['internshipId'], {
+  unique: true,
+  where: '"superseded_at" IS NULL',
+})
 export class EmployerEvaluationEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -44,11 +47,20 @@ export class EmployerEvaluationEntity {
   @Column({ type: 'text', nullable: true })
   comments: string | null;
 
-  @Column({ name: 'scanned_sicil_fisi_path', length: 500, nullable: true })
+  @Column({ name: 'scanned_sicil_fisi_path', type: 'varchar', length: 500, nullable: true })
   scannedSicilFisiPath: string | null;
 
   @Column({ name: 'submitted_at', type: 'timestamptz', default: () => 'NOW()' })
   submittedAt: Date;
+
+  @Column({ name: 'superseded_at', type: 'timestamptz', nullable: true })
+  supersededAt: Date | null;
+
+  @Column({ name: 'superseded_by', type: 'uuid', nullable: true })
+  supersededBy: string | null;
+
+  @Column({ name: 'superseded_reason', type: 'text', nullable: true })
+  supersededReason: string | null;
 
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;

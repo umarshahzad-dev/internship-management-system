@@ -20,6 +20,18 @@ function createInternship(status = InternshipStatus.DRAFT, locked = false) {
     null,
     new Date('2026-07-01T00:00:00.000Z'),
     new Date('2026-07-02T00:00:00.000Z'),
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    true,
+    ['software'],
+    'Remote backend scope',
+    { fullName: 'Lead Eng', branch: 'R&D', title: 'Lead', email: 'lead@corp.test' },
+    'Draft note',
   );
 }
 
@@ -65,6 +77,11 @@ describe('UpdateDraftInternshipUseCase', () => {
       endDate: internship.endDate,
       gradingData: internship.gradingData,
       locked: false,
+      isRemote: true,
+      scope: ['software'],
+      scopeOtherNote: 'Remote backend scope',
+      supervisor: { fullName: 'Lead Eng', branch: 'R&D', title: 'Lead', email: 'lead@corp.test' },
+      academicNote: 'Draft note',
       createdAt: internship.createdAt,
       updatedAt: now,
     }));
@@ -84,7 +101,7 @@ describe('UpdateDraftInternshipUseCase', () => {
     const { useCase, internshipRepository, dateProvider } = createUseCase(null);
 
     await expect(useCase.execute({ internshipId: 'missing', currentUserId: 'student-1' }))
-      .rejects.toMatchObject({ code: 'NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'NOT_FOUND' });
 
     expect(dateProvider.now).not.toHaveBeenCalled();
     expect(internshipRepository.update).not.toHaveBeenCalled();
@@ -95,7 +112,7 @@ describe('UpdateDraftInternshipUseCase', () => {
     const { useCase, internshipRepository, dateProvider } = createUseCase(internship);
 
     await expect(useCase.execute({ internshipId: internship.id, currentUserId: 'other-student' }))
-      .rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+      .rejects.toMatchObject({ code: 'FORBIDDEN' });
 
     expect(dateProvider.now).not.toHaveBeenCalled();
     expect(internshipRepository.update).not.toHaveBeenCalled();
@@ -106,7 +123,7 @@ describe('UpdateDraftInternshipUseCase', () => {
     const { useCase, internshipRepository, dateProvider } = createUseCase(internship);
 
     await expect(useCase.execute({ internshipId: internship.id, currentUserId: internship.studentId }))
-      .rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
 
     expect(dateProvider.now).not.toHaveBeenCalled();
     expect(internshipRepository.update).not.toHaveBeenCalled();
@@ -117,7 +134,7 @@ describe('UpdateDraftInternshipUseCase', () => {
     const { useCase, internshipRepository, dateProvider } = createUseCase(internship);
 
     await expect(useCase.execute({ internshipId: internship.id, currentUserId: internship.studentId }))
-      .rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
 
     expect(dateProvider.now).not.toHaveBeenCalled();
     expect(internshipRepository.update).not.toHaveBeenCalled();

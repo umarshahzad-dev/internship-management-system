@@ -23,12 +23,27 @@ export class GenerateZorunluStajBelgesiUseCase {
   ): Promise<Buffer> {
     const student = await this.userRepository.findById(studentId);
     if (!student)
-      throw new DomainException('NOT_FOUND', 'Student not found', 404);
+      throw new DomainException('NOT_FOUND', 'Student not found');
     if (requester?.role === 'ACADEMIC' && requester.departmentId !== student.departmentId) {
-      throw new DomainException('FORBIDDEN', 'Department access denied', 403);
+      throw new DomainException('FORBIDDEN', 'Department access denied');
     }
     if (requester && !['STUDENT', 'ACADEMIC', 'ADMIN'].includes(requester.role)) {
-      throw new DomainException('FORBIDDEN', 'Access denied', 403);
+      throw new DomainException('FORBIDDEN', 'Access denied');
+    }
+
+    const tcKimlik = student.tcKimlik?.trim();
+    if (!tcKimlik) {
+      throw new DomainException(
+        'VALIDATION_ERROR',
+        'Student TC Kimlik number is required to generate mandatory internship document',
+      );
+    }
+    const studentNumber = student.studentNumber?.trim();
+    if (!studentNumber) {
+      throw new DomainException(
+        'VALIDATION_ERROR',
+        'Student number is required to generate mandatory internship document',
+      );
     }
 
     const department = student.departmentId
@@ -51,21 +66,21 @@ export class GenerateZorunluStajBelgesiUseCase {
     const qrCodeBase64 = await this.qrCodeService.generateBase64(verificationUrl);
 
     const departmentConfig = {
-      name: department?.name || 'Bölüm',
-      faculty: department?.facultyName || 'Mühendislik ve Doğa Bilimleri Fakültesi',
-      headName: department?.headFullName || 'Bölüm Başkanı',
-      headTitle: department?.headTitle || 'Bölüm Başkanı',
+      name: department?.name?.trim() || '-',
+      faculty: department?.facultyName?.trim() || '-',
+      headName: department?.headFullName?.trim() || '-',
+      headTitle: department?.headTitle?.trim() || '-',
     };
 
     const payload = {
       department: departmentConfig,
       student: {
-        name: `${student.firstName} ${student.lastName}`,
-        number: student.studentNumber || 'N/A',
-        tc: student.tcKimlik || '10000000146',
-        department: department?.name || 'Bilgisayar Mühendisliği',
+        name: `${student.firstName} ${student.lastName}`.trim(),
+        number: studentNumber,
+        tc: tcKimlik,
+        department: department?.name?.trim() || '-',
       },
-      companyName: companyName || '...........................................',
+      companyName: companyName?.trim() || '...........................................',
       academicYear,
       date: now.toLocaleDateString('tr-TR'),
       qrCodeBase64,

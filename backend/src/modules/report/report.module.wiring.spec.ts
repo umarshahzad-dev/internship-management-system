@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing'
 import { DataSource } from 'typeorm'
 import { describe, expect, it } from 'vitest'
 import { IReportRepository } from '../../application/ports/report.repository.port'
-import { REPORT_WORKBOOK_GENERATOR } from '../../application/ports/report-workbook-generator.port'
+import { IReportWorkbookGenerator } from '../../application/ports/report-workbook-generator.port'
 import { GenerateInternshipCsvUseCase } from '../../application/use-cases/report/generate-internship-csv.use-case'
 import { GetInternshipSummaryUseCase } from '../../application/use-cases/report/get-internship-summary.use-case'
 import { ExportAdminReportUseCase } from '../../application/use-cases/report/export-admin-report.use-case'
@@ -24,7 +24,7 @@ describe('ReportModule provider wiring', () => {
     }).compile()
 
     expect(testingModule.get(IReportRepository)).toBeInstanceOf(ReportRepository)
-    expect(testingModule.get(REPORT_WORKBOOK_GENERATOR)).toBeInstanceOf(
+    expect(testingModule.get(IReportWorkbookGenerator)).toBeInstanceOf(
       ExcelJsReportWorkbookGenerator,
     )
     expect(testingModule.get(GenerateInternshipCsvUseCase)).toBeInstanceOf(

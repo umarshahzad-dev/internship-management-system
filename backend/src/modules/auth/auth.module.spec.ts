@@ -112,9 +112,15 @@ describe('AuthModule application wiring', () => {
     await testingModule.close();
   });
 
-  it('resolves ChangePassword from its existing user and password-hasher ports', async () => {
+  it('resolves ChangePassword from its user, password-hasher, session, refresh-token, and date ports', async () => {
     const binding = providers.find((provider) => provider.provide === ChangePasswordUseCase);
-    const dependencies = [IUserRepository, IPasswordHasher];
+    const dependencies = [
+      IUserRepository,
+      IPasswordHasher,
+      ISessionRepository,
+      IRefreshTokenRepository,
+      IDateProvider,
+    ];
     const testingModule = await Test.createTestingModule({
       providers: [
         ...dependencies.map((dependency) => ({ provide: dependency, useValue: {} })),
