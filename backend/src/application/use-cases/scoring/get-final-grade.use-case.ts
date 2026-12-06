@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { IFinalGradeRepository } from '../../ports/final-grade.repository.port';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
@@ -21,7 +20,6 @@ export interface FinalGradeResult {
   calculatedAt: string;
 }
 
-@Injectable()
 export class GetFinalGradeUseCase {
   constructor(
     private readonly finalGradeRepository: IFinalGradeRepository,
@@ -33,7 +31,7 @@ export class GetFinalGradeUseCase {
       input.internshipId,
     );
     if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     }
 
     if (input.currentUserRole === 'STUDENT') {
@@ -41,7 +39,6 @@ export class GetFinalGradeUseCase {
         throw new DomainException(
           'FORBIDDEN',
           'Only owner can view final grade',
-          403,
         );
       }
       if (
@@ -52,7 +49,6 @@ export class GetFinalGradeUseCase {
         throw new DomainException(
           'FORBIDDEN',
           'Final grades are available after grading',
-          403,
         );
       }
     } else if (input.currentUserRole === 'ACADEMIC') {
@@ -63,14 +59,12 @@ export class GetFinalGradeUseCase {
         throw new DomainException(
           'FORBIDDEN',
           'Academic cannot view other departments',
-          403,
         );
       }
     } else {
       throw new DomainException(
         'FORBIDDEN',
         'Admin cannot view final grade',
-        403,
       );
     }
 
@@ -78,7 +72,7 @@ export class GetFinalGradeUseCase {
       input.internshipId,
     );
     if (!grade) {
-      throw new DomainException('NOT_FOUND', 'Final grade not found', 404);
+      throw new DomainException('NOT_FOUND', 'Final grade not found');
     }
 
     return {

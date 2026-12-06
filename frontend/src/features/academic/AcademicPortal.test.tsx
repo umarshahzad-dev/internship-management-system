@@ -1,10 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import { api } from '../../lib/api'
 import { AcademicDashboardPage } from './pages/AcademicDashboardPage'
 import { AcademicApplicationsPage } from './pages/AcademicApplicationsPage'
+import { AcademicEvaluationsPage } from './pages/AcademicEvaluationsPage'
 import { AcademicDocumentTypesPage } from './pages/AcademicDocumentTypesPage'
 import { AcademicResourcesPage } from './pages/AcademicResourcesPage'
 import { AcademicStudentsPage } from './pages/AcademicStudentsPage'
@@ -139,6 +140,155 @@ describe('Academic Portal Frontend Features', () => {
       expect(screen.getByText('Aselsan')).toBeVisible()
       expect(screen.getByText('İncele')).toBeVisible()
     })
+  })
+
+  it('AcademicApplicationsPage preserves the selected application detail content', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/academic/applications') {
+        return {
+          data: {
+            items: [{
+              id: 'app-detail-1',
+              studentNumber: '2026007',
+              studentName: 'Zeynep Kaya',
+              companyName: 'Örnek Teknoloji',
+              startDate: '2026-07-01',
+              endDate: '2026-07-30',
+              submittedAt: '2026-06-15T10:00:00Z',
+              status: 'PENDING_COMMISSION',
+            }],
+            total: 1,
+            page: 1,
+            limit: 15,
+          },
+        } as any
+      }
+      if (url === '/academic/applications/app-detail-1') {
+        return {
+          data: {
+            id: 'app-detail-1',
+            status: 'PENDING_COMMISSION',
+            startDate: '2026-07-01',
+            endDate: '2026-07-30',
+            createdAt: '2026-06-15T10:00:00Z',
+            updatedAt: '2026-06-15T10:00:00Z',
+            student: {
+              id: 'student-1',
+              name: 'Zeynep Kaya',
+              studentNumber: '2026007',
+              email: 'zeynep@example.test',
+            },
+            company: {
+              id: 'company-1',
+              name: 'Örnek Teknoloji',
+              taxNumber: '1234567890',
+              sgkNumber: null,
+              city: 'Konya',
+              contactEmail: null,
+            },
+            documents: [{
+              id: 'document-1',
+              documentTypeId: 'type-1',
+              documentTypeName: 'Kabul Formu',
+              originalFilename: 'kabul-formu.pdf',
+              status: 'APPROVED',
+              versionNumber: 2,
+              rejectionReason: null,
+              downloadUrl: '/api/v1/documents/document-1/download',
+            }],
+            statusHistory: [],
+          },
+        } as any
+      }
+      return { data: {} } as any
+    })
+
+    renderWithProviders(<AcademicApplicationsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: /İncele/ }))
+
+    expect(await screen.findByText('zeynep@example.test')).toBeVisible()
+    expect(screen.getAllByText('Örnek Teknoloji').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('1234567890')).toBeVisible()
+    expect(screen.getByText('Staj Dönemi ve Durumu')).toBeVisible()
+    expect(screen.getAllByText('Komisyon Onayı Bekliyor').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('Kabul Formu')).toBeVisible()
+    expect(screen.getByText('kabul-formu.pdf (v2)')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Onayla' })).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Düzeltme İste' }))
+    expect(screen.getByText('Düzeltme Talep Et')).toBeVisible()
+    expect(screen.getByText(/en az 10 karakter/)).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Düzeltme Gönder' }))
+    expect(screen.getByText('Lütfen en az 10 karakterlik açıklayıcı bir gerekçe giriniz.')).toBeVisible()
+
+    fireEvent.change(screen.getByLabelText('Gerekçe Açıklaması *'), {
+      target: { value: 'Eksik belge bilgisi' },
+    })
+    expect(screen.queryByText('Lütfen en az 10 karakterlik açıklayıcı bir gerekçe giriniz.')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Vazgeç' }))
+    expect(screen.queryByText('Düzeltme Talep Et')).not.toBeInTheDocument()
+  })
+
+  it('AcademicEvaluationsPage preserves document actions and the completion-only Sicil Fişi gate', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/academic/evaluations') {
+        return {
+          data: {
+            items: [{
+              internshipId: 'internship-evaluation-1',
+              studentName: 'Deniz Arslan',
+              studentNumber: '2026010',
+              companyName: 'Örnek Savunma',
+              endDate: '2026-08-30',
+              employerEvaluationStatus: 'PENDING',
+              submittedAt: null,
+            }],
+            total: 1,
+            page: 1,
+            limit: 15,
+          },
+        } as any
+      }
+      if (url === '/academic/evaluations/internship-evaluation-1') {
+        return {
+          data: {
+            internship: {
+              id: 'internship-evaluation-1',
+              startDate: '2026-07-01',
+              endDate: '2026-08-30',
+              totalDays: 40,
+              status: 'PENDING_EVALUATION',
+            },
+            student: { name: 'Deniz Arslan', number: '2026010', department: 'Bilgisayar Mühendisliği' },
+            company: { name: 'Örnek Savunma', supervisorName: 'Ece Demir' },
+            logs: [],
+            evaluation: null,
+            documents: { basvuruFormuUrl: '', stajDefteriUrl: '', sicilFisiUrl: null },
+          },
+        } as any
+      }
+      return { data: {} } as any
+    })
+
+    renderWithProviders(<AcademicEvaluationsPage />)
+    expect(await screen.findByText('Deniz Arslan')).toBeVisible()
+    expect(screen.getByText('2026010')).toBeVisible()
+    expect(screen.getByText('Örnek Savunma')).toBeVisible()
+    expect(screen.getByText('2026-08-30')).toBeVisible()
+    fireEvent.click(await screen.findByRole('button', { name: 'Değerlendir' }))
+
+    expect(await screen.findByText(/Staj Defteri ve Notlandırma: Deniz Arslan/)).toBeVisible()
+    expect(screen.getByText(/Örnek Savunma · 2026-07-01/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Listeye Dön' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Staj Defteri PDF' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Sicil Fişi PDF' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Düzeltme İste' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Kaldı (Başarısız)' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Geçti (Başarılı)' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Listeye Dön' }))
+    expect(await screen.findByText('Deniz Arslan')).toBeVisible()
   })
 
   it('renders AcademicDocumentTypesPage without department selector', async () => {

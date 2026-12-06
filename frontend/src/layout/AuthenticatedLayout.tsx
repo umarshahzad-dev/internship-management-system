@@ -10,21 +10,18 @@ import {
   Users,
   Megaphone,
 } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import type { ReactNode } from 'react'
-import type { UserRole } from '../features/auth/auth.types'
+import { LoadingState } from '../components/ui'
+import { useAuth, type UserRole } from '../features/auth'
 import {
-  canAccessRoute,
-  NAVIGATION_ITEMS,
-  STUDENT_NAVIGATION_ITEMS,
+  getVisibleNavigationItems,
   type NavigationIcon,
-} from '../routes/route-permissions'
+} from '../lib/route-permissions'
 import { MobileNavigation } from './MobileNavigation'
-import { DepartmentSelector } from '../features/admin/components/DepartmentSelector'
-import { NotificationBell } from '../components/NotificationBell'
-import { useAuth } from '../features/auth/auth-context'
-import { api } from '../lib/api'
+import { DepartmentSelector } from '../features/admin'
+import { NotificationBell } from '../features/notifications'
+import { useStudentDashboard } from '../features/student'
 import ktunLogo from '../assets/ktun-icon.png'
 
 const icons: Record<NavigationIcon, ReactNode> = {
@@ -55,36 +52,10 @@ export function AuthenticatedLayout({ role }: AuthenticatedLayoutProps) {
   const navigate = useNavigate()
   const location = useLocation()
   const { logout, user } = useAuth()
-  const [hasActiveInternship, setHasActiveInternship] = useState(false)
+  const { data: studentDashboard } = useStudentDashboard({ enabled: role === 'STUDENT' })
+  const hasActiveInternship = role === 'STUDENT' && Boolean(studentDashboard?.activeInternship)
 
-  useEffect(() => {
-    let isMounted = true
-    if (role === 'STUDENT') {
-      api
-        .get<{ activeInternship: unknown | null }>('/student/dashboard')
-        .then((res) => {
-          if (isMounted) {
-            setHasActiveInternship(Boolean(res.data?.activeInternship))
-          }
-        })
-        .catch(() => {
-          // Keep default if dashboard call fails
-        })
-    }
-    return () => {
-      isMounted = false
-    }
-  }, [role, location.pathname])
-
-  const navigation =
-    role === 'STUDENT'
-      ? STUDENT_NAVIGATION_ITEMS.filter((item) => {
-          if (item.href === '/student/apply' && hasActiveInternship) {
-            return false
-          }
-          return canAccessRoute(item.permission, role)
-        })
-      : NAVIGATION_ITEMS.filter((item) => canAccessRoute(item.permission, role))
+  const navigation = getVisibleNavigationItems(role, hasActiveInternship)
 
   async function handleLogout() {
     try {
@@ -173,7 +144,9 @@ export function AuthenticatedLayout({ role }: AuthenticatedLayoutProps) {
           </div>
         </header>
         <main className="p-4 sm:p-6">
-          <Outlet />
+          <Suspense fallback={<LoadingState />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

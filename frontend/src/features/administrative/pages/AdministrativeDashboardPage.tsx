@@ -1,73 +1,40 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, BriefcaseBusiness, CalendarClock, ShieldAlert } from 'lucide-react'
 import { Button, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Table } from '../../../components/ui'
-import { api, unwrapPaginated } from '../../../lib/api'
-import { DocumentTitle } from '../../../routes/pages'
-import { SgkProcessingModal, type SgkItemContext } from '../components/SgkProcessingModal'
-
-interface SgkRow extends SgkItemContext {
-  documentPath?: string | null
-  internshipStatus?: string
-}
+import { DocumentTitle } from '../../../components/ui'
+import { SgkProcessingModal } from '../components/SgkProcessingModal'
+import { getAdministrativeDashboardSummary } from '../model/dashboard-summary'
+import {
+  useAdministrativeDashboardActions,
+  useAdministrativeDashboardRows,
+  type AdministrativeDashboardRow,
+} from '../hooks'
 
 export function AdministrativeDashboardPage() {
-  const queryClient = useQueryClient()
-  const [selectedRow, setSelectedRow] = useState<SgkRow | null>(null)
-  const [modalOpen, setModalOpen] = useState(false)
+  const { selectedRow, modalOpen, openModal, closeModal, refreshRows } =
+    useAdministrativeDashboardActions()
 
-  const query = useQuery({
-    queryKey: ['sgk', 'administrative', 'dashboard'],
-    queryFn: async () => {
-      const response = await api.get<SgkRow[] | { items: SgkRow[] }>('/sgk', { params: { pageSize: 100 } })
-      return unwrapPaginated(response.data)
-    },
-  })
+  const query = useAdministrativeDashboardRows<AdministrativeDashboardRow>()
 
   const rows = query.data ?? []
-
-  // 1. SGK Bekleyen: pending records awaiting completion
-  const pendingRows = rows.filter((r) => r.status !== 'ACTIVE' || r.internshipStatus === 'APPROVED_PENDING_SGK')
-  const pendingCount = pendingRows.length
-
-  // 2. Aktif Stajlar: ongoing / active records
-  const activeCount = rows.filter((r) => r.internshipStatus === 'ONGOING').length
-
-  // 3. Yaklaşan Bitişler: records where endDate is within the next 14 days
-  const now = new Date()
-  const in14Days = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000)
-  const upcomingEndingCount = rows.filter((r) => {
-    if (!r.endDate) return false
-    const end = new Date(r.endDate)
-    return end >= now && end <= in14Days
-  }).length
-
-  const handleOpenModal = (row: SgkRow) => {
-    setSelectedRow(row)
-    setModalOpen(true)
-  }
-
-  const handleRefresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ['sgk'] })
-    await queryClient.invalidateQueries({ queryKey: ['internships'] })
-  }
+  const { pendingRows, pendingCount, activeCount, upcomingEndingCount } =
+    getAdministrativeDashboardSummary(rows)
 
   const columns = [
     {
       key: 'studentName',
       header: 'ÖĞRENCİ ADI',
-      render: (row: SgkRow) => <span className="font-semibold text-navy">{row.studentName || '—'}</span>,
+      render: (row: AdministrativeDashboardRow) => <span className="font-semibold text-navy">{row.studentName || '—'}</span>,
     },
     {
       key: 'studentNumber',
       header: 'ÖĞRENCİ NUMARASI',
-      render: (row: SgkRow) => <span className="tabular-nums text-gray-700">{row.studentNumber || '—'}</span>,
+      render: (row: AdministrativeDashboardRow) => <span className="tabular-nums text-gray-700">{row.studentNumber || '—'}</span>,
     },
     {
       key: 'dates',
       header: 'STAJ (BAŞLANGIÇ-BİTİŞ)',
-      render: (row: SgkRow) => (
+      render: (row: AdministrativeDashboardRow) => (
         <span className="tabular-nums text-gray-600">
           {row.startDate ? `${row.startDate} — ${row.endDate}` : '—'}
         </span>
@@ -76,16 +43,16 @@ export function AdministrativeDashboardPage() {
     {
       key: 'companyName',
       header: 'FİRMA',
-      render: (row: SgkRow) => <span className="font-medium text-gray-800">{row.companyName || '—'}</span>,
+      render: (row: AdministrativeDashboardRow) => <span className="font-medium text-gray-800">{row.companyName || '—'}</span>,
     },
     {
       key: 'actions',
       header: 'İŞLEMLER',
-      render: (row: SgkRow) => (
+      render: (row: AdministrativeDashboardRow) => (
         <Button
           variant="primary"
           className="text-xs"
-          onClick={() => handleOpenModal(row)}
+          onClick={() => openModal(row)}
         >
           SGK Kaydını Tamamla
         </Button>
@@ -193,8 +160,8 @@ export function AdministrativeDashboardPage() {
       <SgkProcessingModal
         open={modalOpen}
         row={selectedRow}
-        onClose={() => setModalOpen(false)}
-        onSuccess={handleRefresh}
+        onClose={closeModal}
+        onSuccess={refreshRows}
       />
     </>
   )

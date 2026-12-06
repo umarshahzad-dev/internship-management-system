@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { ISgkTrackingRepository } from '../../ports/sgk-tracking.repository.port';
 import { ISgkStatusHistoryRepository } from '../../ports/sgk-status-history.repository.port';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
@@ -14,7 +13,6 @@ export interface SgkHistoryItem {
   changedAt: string;
 }
 
-@Injectable()
 export class GetSgkHistoryUseCase {
   constructor(
     private readonly sgkTrackingRepository: ISgkTrackingRepository,
@@ -28,21 +26,20 @@ export class GetSgkHistoryUseCase {
   ): Promise<SgkHistoryItem[]> {
     const tracking = await this.sgkTrackingRepository.findById(sgkTrackingId);
     if (!tracking) {
-      throw new DomainException('NOT_FOUND', 'SGK tracking not found', 404);
+      throw new DomainException('NOT_FOUND', 'SGK tracking not found');
     }
 
     const internship = await this.internshipRepository.findById(
       tracking.internshipId,
     );
     if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     }
 
     if (internship.departmentId !== academicDepartmentId) {
       throw new DomainException(
         'FORBIDDEN',
         'Academic cannot view SGK history of other departments',
-        403,
       );
     }
 

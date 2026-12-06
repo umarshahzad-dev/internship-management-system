@@ -104,6 +104,9 @@ export interface StudentInternshipDetail {
   hasInvalidDates?: boolean
   academicNote: string | null
   academicFinalizedAt: string | null
+  isLogbookRevision?: boolean
+  logbookRevisionReason?: string | null
+  sgkStatus?: string | null
   company: {
     id: string
     name: string
@@ -190,7 +193,9 @@ export interface StudentResource {
   title: string
   description: string
   filePath: string
-  fileSize: number
+  fileSize?: number | string | null
+  sizeBytes?: number | string | null
+  size?: number | string | null
   createdAt: string
 }
 

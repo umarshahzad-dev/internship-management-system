@@ -5,4 +5,10 @@ export abstract class IEmployerEvaluationRepository {
     internshipId: string,
   ): Promise<EmployerEvaluation | null>;
   abstract create(evaluation: EmployerEvaluation): Promise<EmployerEvaluation>;
+  abstract supersede?(
+    evaluationId: string,
+    academicId: string,
+    reason: string,
+    supersededAt: Date,
+  ): Promise<void>;
 }

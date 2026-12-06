@@ -13,12 +13,22 @@ export class StudentFileController {
   @Get('admin-staff/students/:id/file')
   @Roles(UserRole.ADMINISTRATIVE, UserRole.ADMIN)
   getForAdministrative(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: AuthenticatedRequest) {
-    return this.getStudentFile.execute(id, req.user!.role as UserRole, req.user!.departmentId);
+    return this.getStudentFile.execute(
+      id,
+      req.user!.role as UserRole,
+      req.user!.departmentId,
+      req.user!.id,
+    );
   }
 
   @Get('academic/students/:id/file')
   @Roles(UserRole.ACADEMIC, UserRole.ADMIN)
   getForAcademic(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: AuthenticatedRequest) {
-    return this.getStudentFile.execute(id, req.user!.role as UserRole, req.user!.departmentId);
+    return this.getStudentFile.execute(
+      id,
+      req.user!.role as UserRole,
+      req.user!.departmentId,
+      req.user!.id,
+    );
   }
 }

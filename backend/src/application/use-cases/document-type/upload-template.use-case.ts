@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import * as path from 'path';
 import { IDocumentTypeRepository } from '../../ports/document-type.repository.port';
@@ -6,9 +5,9 @@ import { IFileStorage } from '../../ports/file-storage.port';
 import { IDateProvider } from '../../ports/date-provider.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { DocumentType } from '../../../domain/entities/document-type.entity';
-import { assertMimeType } from '../../../common/files/validate-upload';
+import { assertExtensionMatchesMimeType, assertMimeType } from '../../../common/files/validate-upload';
+import { UploadedFileInput } from '../../types/uploaded-file.input';
 
-@Injectable()
 export class UploadTemplateUseCase {
   constructor(
     private readonly documentTypeRepository: IDocumentTypeRepository,
@@ -18,11 +17,19 @@ export class UploadTemplateUseCase {
 
   async execute(
     documentTypeId: string,
-    file: Express.Multer.File,
+    file: UploadedFileInput,
+    departmentId: string,
   ): Promise<{ templatePath: string }> {
     const existing = await this.documentTypeRepository.findById(documentTypeId);
     if (!existing) {
-      throw new DomainException('NOT_FOUND', 'Document type not found', 404);
+      throw new DomainException('NOT_FOUND', 'Document type not found');
+    }
+
+    if (existing.departmentId !== departmentId) {
+      throw new DomainException(
+        'FORBIDDEN',
+        'Cannot upload template for another department',
+      );
     }
 
     // Validate file extension against allowed types
@@ -32,9 +39,9 @@ export class UploadTemplateUseCase {
       throw new DomainException(
         'FILE_TYPE_NOT_ALLOWED',
         `File type .${ext} is not allowed`,
-        415,
       );
     }
+    assertExtensionMatchesMimeType(file.originalname, file.mimetype);
 
     const filename = `${randomUUID()}.${ext}`;
     const savedPath = await this.fileStorage.save(
@@ -44,19 +51,10 @@ export class UploadTemplateUseCase {
     );
 
     const now = this.dateProvider.now();
-    const updated = new DocumentType(
-      existing.id,
-      existing.departmentId,
-      existing.name,
-      existing.description,
-      existing.isRequired,
-      existing.source,
-      existing.allowedFileTypes,
-      existing.maxFileSize,
-      savedPath,
-      existing.createdAt,
-      now,
-    );
+    const updated = DocumentType.update(existing, {
+      templatePath: savedPath,
+      updatedAt: now,
+    });
 
     await this.documentTypeRepository.update(updated);
 

@@ -1,4 +1,3 @@
-import { Injectable, Optional } from '@nestjs/common';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { IUserRepository } from '../../ports/user.repository.port';
 import { ICompanyRepository } from '../../ports/company.repository.port';
@@ -6,11 +5,23 @@ import { IDepartmentRepository } from '../../ports/department.repository.port';
 import { IPdfCompiler } from '../../ports/pdf-compiler.port';
 import { IConfigProvider } from '../../ports/config-provider.port';
 import { IFileStorage } from '../../ports/file-storage.port';
+import { ILocalFileReader } from '../../ports/local-file-reader.port';
+import { IQrCodeGenerator } from '../../ports/qr-code-generator.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
-import { QrCodeService } from '../../../infrastructure/services/qr-code.service';
 
-@Injectable()
+function countWeekdaysInclusive(start: Date, end: Date): number {
+  const current = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()));
+  const finish = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()));
+  let count = 0;
+  while (current <= finish) {
+    const day = current.getUTCDay();
+    if (day !== 0 && day !== 6) count++;
+    current.setUTCDate(current.getUTCDate() + 1);
+  }
+  return count;
+}
+
 export class GenerateApplicationFormUseCase {
   constructor(
     private readonly internshipRepository: IInternshipRepository,
@@ -19,8 +30,9 @@ export class GenerateApplicationFormUseCase {
     private readonly departmentRepository: IDepartmentRepository,
     private readonly pdfCompiler: IPdfCompiler,
     private readonly config: IConfigProvider,
-    private readonly qrCodeService: QrCodeService,
-    @Optional() private readonly fileStorage?: IFileStorage,
+    private readonly qrCodeService: IQrCodeGenerator,
+    private readonly localFileReader: ILocalFileReader,
+    private readonly fileStorage?: IFileStorage,
   ) {}
 
   async execute(
@@ -31,9 +43,9 @@ export class GenerateApplicationFormUseCase {
   ): Promise<Buffer> {
     const internship = await this.internshipRepository.findById(internshipId);
     if (!internship)
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     if (currentUserRole === 'STUDENT' && internship.studentId !== currentUserId) {
-      throw new DomainException('FORBIDDEN', 'Access denied', 403);
+      throw new DomainException('FORBIDDEN', 'Access denied');
     }
     if (
       internship.status === InternshipStatus.DRAFT ||
@@ -42,7 +54,6 @@ export class GenerateApplicationFormUseCase {
       throw new DomainException(
         'INVALID_STATE',
         'Application form cannot be generated for unsubmitted drafts',
-        409,
       );
     }
 
@@ -52,19 +63,12 @@ export class GenerateApplicationFormUseCase {
       this.departmentRepository.findById(internship.departmentId),
     ]);
     if (!student || !company)
-      throw new DomainException('INTERNAL_ERROR', 'Data integrity failure', 500);
+      throw new DomainException('INTERNAL_ERROR', 'Data integrity failure');
     if (currentUserRole === 'ACADEMIC' || currentUserRole === 'ADMINISTRATIVE') {
       if (currentUserDepartmentId !== internship.departmentId || student.departmentId !== internship.departmentId) {
-        throw new DomainException('FORBIDDEN', 'Department access denied', 403);
+        throw new DomainException('FORBIDDEN', 'Department access denied');
       }
     }
-
-    const frontendUrls = await this.config.get<string>(
-      'FRONTEND_URLS',
-      'http://localhost:5183',
-    );
-    const verificationUrl = `${frontendUrls.split(',')[0].trim()}/verify/${internship.id}`;
-    const qrCodeBase64 = await this.qrCodeService.generateBase64(verificationUrl);
 
     const rawInternship = internship as unknown as {
       isRemote?: boolean;
@@ -74,6 +78,57 @@ export class GenerateApplicationFormUseCase {
       studentDeclarationTimestamp?: Date;
     };
 
+    const tcKimlik = student.tcKimlik?.trim();
+    if (!tcKimlik) {
+      throw new DomainException(
+        'VALIDATION_ERROR',
+        'Student TC Kimlik number is required to generate application form',
+      );
+    }
+    const studentNumber = student.studentNumber?.trim();
+    if (!studentNumber) {
+      throw new DomainException(
+        'VALIDATION_ERROR',
+        'Student number is required to generate application form',
+      );
+    }
+    const supervisorName =
+      rawInternship.supervisor?.fullName?.trim() || company.contactPerson?.trim();
+    if (!supervisorName) {
+      throw new DomainException(
+        'VALIDATION_ERROR',
+        'Supervisor or company contact person is required to generate application form',
+      );
+    }
+    const durationDays =
+      typeof rawInternship.totalWorkingDays === 'number' && rawInternship.totalWorkingDays > 0
+        ? rawInternship.totalWorkingDays
+        : countWeekdaysInclusive(internship.startDate, internship.endDate);
+    if (durationDays <= 0) {
+      throw new DomainException(
+        'VALIDATION_ERROR',
+        'Internship working days must be greater than zero',
+      );
+    }
+
+    const configuredAcademicYear = await this.config.get<string>('ACADEMIC_YEAR');
+    const startYear = internship.startDate.getUTCFullYear();
+    const fallbackAcademicYear =
+      internship.startDate.getUTCMonth() >= 8
+        ? `${startYear}-${startYear + 1}`
+        : `${startYear - 1}-${startYear}`;
+    const academicYear =
+      configuredAcademicYear && /^\d{4}-\d{4}$/.test(configuredAcademicYear.trim())
+        ? configuredAcademicYear.trim()
+        : fallbackAcademicYear;
+
+    const frontendUrls = await this.config.get<string>(
+      'FRONTEND_URLS',
+      'http://localhost:5183',
+    );
+    const verificationUrl = `${frontendUrls.split(',')[0].trim()}/verify/${internship.id}`;
+    const qrCodeBase64 = await this.qrCodeService.generateBase64(verificationUrl);
+
     let photoBase64: string | null = null;
     if (student.profilePhotoPath) {
       try {
@@ -81,8 +136,7 @@ export class GenerateApplicationFormUseCase {
           const buf = await this.fileStorage.get(student.profilePhotoPath);
           photoBase64 = buf.toString('base64');
         } else {
-          const fs = await import('fs/promises');
-          const buf = await fs.readFile(student.profilePhotoPath);
+          const buf = await this.localFileReader.read(student.profilePhotoPath);
           photoBase64 = buf.toString('base64');
         }
       } catch {
@@ -96,54 +150,58 @@ export class GenerateApplicationFormUseCase {
         firstName: student.firstName,
         lastName: student.lastName,
         name: `${student.firstName} ${student.lastName}`.trim(),
-        tcKimlik: student.tcKimlik || '10000000146',
-        studentNumber: student.studentNumber || 'N/A',
+        tcKimlik,
+        studentNumber,
         email: student.email.toValue(),
-        phone: student.phone || '0555 123 4567',
-        address: student.address || 'Selçuklu / Konya',
-        classYear: '3. Sınıf',
-        academicYear: '2026-2027',
+        phone: student.phone?.trim() || '-',
+        address: student.address?.trim() || '-',
+        classYear: '-',
+        academicYear,
       },
       company: {
         name: company.name,
-        address: company.address || 'Konya OSB, 42250 Selçuklu/Konya',
-        industry: company.industry || 'Yazılım ve Bilişim Teknolojileri',
-        taxNumber: company.taxNumber,
-        sgkNumber: company.sgkNumber || 'N/A',
-        phone: company.contactPhone || '0332 555 1000',
-        email: company.contactEmail || 'info@sirket.com',
-        website: company.website || 'www.sirket.com',
+        address: company.address?.trim() || '-',
+        industry: company.industry?.trim() || '-',
+        taxNumber: company.taxNumber || '-',
+        sgkNumber: company.sgkNumber?.trim() || '-',
+        phone: company.contactPhone?.trim() || '-',
+        email: company.contactEmail?.trim() || '-',
+        website: company.website?.trim() || '-',
       },
       supervisor: {
-        name: rawInternship.supervisor?.fullName || company.contactPerson || 'Ahmet Yılmaz',
-        title: rawInternship.supervisor?.title || 'Kıdemli Yazılım Mühendisi',
-        branch: rawInternship.supervisor?.branch || 'Bilgisayar Mühendisliği',
-        email: rawInternship.supervisorEmail || rawInternship.supervisor?.email || company.contactEmail || 'supervisor@sirket.com',
-        phone: company.contactPhone || '0332 555 1000',
-        fax: '0332 555 1001',
-        web: company.website || 'www.sirket.com',
+        name: supervisorName,
+        title: rawInternship.supervisor?.title?.trim() || '-',
+        branch: rawInternship.supervisor?.branch?.trim() || '-',
+        email:
+          rawInternship.supervisorEmail?.trim() ||
+          rawInternship.supervisor?.email?.trim() ||
+          company.contactEmail?.trim() ||
+          '-',
+        phone: company.contactPhone?.trim() || '-',
+        fax: '-',
+        web: company.website?.trim() || '-',
       },
       department: {
-        name: department?.name || 'Bilgisayar Mühendisliği',
-        faculty: department?.facultyName || 'Bilgisayar ve Bilişim Bilimleri Fakültesi',
-        headName: department?.headFullName || 'Bölüm Başkanı',
-        headTitle: department?.headTitle || 'Bölüm Başkanı',
+        name: department?.name?.trim() || '-',
+        faculty: department?.facultyName?.trim() || '-',
+        headName: department?.headFullName?.trim() || '-',
+        headTitle: department?.headTitle?.trim() || '-',
       },
       internship: {
         startDate: internship.startDate.toISOString().slice(0, 10),
         endDate: internship.endDate.toISOString().slice(0, 10),
-        durationDays: rawInternship.totalWorkingDays || 40,
+        durationDays,
         status: internship.status,
         isRemote: Boolean(rawInternship.isRemote),
       },
       signatures: {
-        employerName: rawInternship.supervisor?.fullName || company.contactPerson || 'İş Yeri Yetkilisi',
-        employerTitle: rawInternship.supervisor?.title || 'Yetkili Mühendis',
+        employerName: supervisorName,
+        employerTitle: rawInternship.supervisor?.title?.trim() || '-',
         employerIp: internship.employerApprovalIp || null,
         studentDeclarationTimestamp:
           rawInternship.studentDeclarationTimestamp?.toISOString() ||
           internship.createdAt?.toISOString() ||
-          'BEYAN EDİLDİ',
+          null,
         employerTimestamp:
           internship.employerApprovalTimestamp?.toISOString() || null,
         commissionTimestamp:

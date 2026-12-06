@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { IDailyLogRepository } from '../../ports/daily-log.repository.port';
 import { ValidateEmployerTokenUseCase } from './validate-employer-token.use-case';
 
@@ -10,7 +9,6 @@ export interface EmployerDailyLogItem {
   attachmentUrl?: string | null;
 }
 
-@Injectable()
 export class GetEmployerEvaluationDailyLogsUseCase {
   constructor(
     private readonly validateEmployerTokenUseCase: ValidateEmployerTokenUseCase,

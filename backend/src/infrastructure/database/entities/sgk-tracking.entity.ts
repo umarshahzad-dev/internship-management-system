@@ -28,7 +28,7 @@ export class SgkTrackingEntity {
   @Column({ type: 'enum', enum: SgkStatus, default: SgkStatus.PENDING })
   status: SgkStatus;
 
-  @Column({ name: 'document_path', length: 500, nullable: true })
+  @Column({ name: 'document_path', type: 'varchar', length: 500, nullable: true })
   documentPath: string | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })

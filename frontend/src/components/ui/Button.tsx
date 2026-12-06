@@ -17,7 +17,14 @@ const variantClasses: Record<ButtonVariant, string> = {
   secondary: 'border border-gray-300 bg-white text-navy hover:bg-gray-50',
 }
 
-export function Button({ variant = 'primary', loading = false, disabled, children, className = '', ...props }: ButtonProps) {
+export function Button({
+  variant = 'primary',
+  loading = false,
+  disabled,
+  children,
+  className = '',
+  ...props
+}: ButtonProps) {
   return (
     <button
       type="button"
@@ -26,7 +33,9 @@ export function Button({ variant = 'primary', loading = false, disabled, childre
       aria-busy={loading || undefined}
       className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-navy focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${variantClasses[variant]} ${className}`}
     >
-      {loading ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : null}
+      {loading ? (
+        <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+      ) : null}
       {children}
     </button>
   )

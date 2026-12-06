@@ -17,12 +17,7 @@ import { CompanyEntity } from '../database/entities/company.entity';
 import { EmployerEvaluationEntity } from '../database/entities/employer-evaluation.entity';
 import { InternshipStatus } from '../../domain/enums/internship-status.enum';
 import { UserRole } from '../../domain/value-objects/role.vo';
-
-function safeDate(val: Date | string | null | undefined): string {
-  if (!val) return '';
-  if (val instanceof Date) return val.toISOString().slice(0, 10);
-  return String(val).slice(0, 10);
-}
+import { toDateOnly } from '../../application/mappers/date-only.mapper';
 
 @Injectable()
 export class AcademicRepository implements IAcademicRepository {
@@ -91,7 +86,7 @@ export class AcademicRepository implements IAcademicRepository {
       );
     }
 
-    qb.orderBy('i.createdAt', 'DESC').skip(skip).take(limit);
+    qb.orderBy('i.createdAt', 'DESC').addOrderBy('i.id', 'DESC').skip(skip).take(limit);
 
     const [entities, total] = await qb.getManyAndCount();
 
@@ -100,8 +95,8 @@ export class AcademicRepository implements IAcademicRepository {
       studentNumber: entity.student.studentNumber,
       studentName: `${entity.student.firstName} ${entity.student.lastName}`.trim(),
       companyName: entity.company.name,
-      startDate: safeDate(entity.startDate),
-      endDate: safeDate(entity.endDate),
+      startDate: toDateOnly(entity.startDate),
+      endDate: toDateOnly(entity.endDate),
       submittedAt: entity.createdAt ? (entity.createdAt instanceof Date ? entity.createdAt.toISOString() : String(entity.createdAt)) : null,
       status: entity.status,
     }));
@@ -135,7 +130,7 @@ export class AcademicRepository implements IAcademicRepository {
       });
     }
 
-    qb.orderBy('i.updatedAt', 'DESC').skip(skip).take(limit);
+    qb.orderBy('i.updatedAt', 'DESC').addOrderBy('i.id', 'DESC').skip(skip).take(limit);
 
     const [entities, total] = await qb.getManyAndCount();
 
@@ -145,6 +140,7 @@ export class AcademicRepository implements IAcademicRepository {
       ? await this.evaluationRepository
           .createQueryBuilder('e')
           .where('e.internship_id IN (:...internshipIds)', { internshipIds })
+          .andWhere('e.superseded_at IS NULL')
           .getMany()
       : [];
     const evalMap = new Map(evaluations.map((e) => [e.internshipId, e]));
@@ -164,7 +160,7 @@ export class AcademicRepository implements IAcademicRepository {
         studentName: `${entity.student.firstName} ${entity.student.lastName}`.trim(),
         studentNumber: entity.student.studentNumber,
         companyName: entity.company.name,
-        endDate: safeDate(entity.endDate),
+        endDate: toDateOnly(entity.endDate),
         employerEvaluationStatus,
         submittedAt: entity.updatedAt ? (entity.updatedAt instanceof Date ? entity.updatedAt.toISOString() : String(entity.updatedAt)) : null,
       };
@@ -218,7 +214,7 @@ export class AcademicRepository implements IAcademicRepository {
       }
     }
 
-    qb.orderBy('u.studentNumber', 'ASC').skip(skip).take(limit);
+    qb.orderBy('u.studentNumber', 'ASC').addOrderBy('u.id', 'ASC').skip(skip).take(limit);
 
     const [students, total] = await qb.getManyAndCount();
     const studentIds = students.map((s) => s.id);
@@ -244,7 +240,7 @@ export class AcademicRepository implements IAcademicRepository {
         id: student.id,
         studentNumber: student.studentNumber,
         fullName: `${student.firstName} ${student.lastName}`.trim(),
-        classYear: '3. Sınıf',
+        classYear: '-',
         currentInternshipStatus: intern ? intern.status : null,
         lastInternshipAt: intern?.createdAt ? intern.createdAt.toISOString() : null,
       };
@@ -274,7 +270,7 @@ export class AcademicRepository implements IAcademicRepository {
       });
     }
 
-    qb.orderBy('c.name', 'ASC').skip(skip).take(limit);
+    qb.orderBy('c.name', 'ASC').addOrderBy('c.id', 'ASC').skip(skip).take(limit);
 
     const [companies, total] = await qb.getManyAndCount();
 
@@ -289,14 +285,10 @@ export class AcademicRepository implements IAcademicRepository {
     return { items, total, page, limit };
   }
 
-  async findArchive(
+  private buildArchiveQuery(
     departmentId: string,
-    params: { search?: string; result?: string; termId?: string; page: number; limit: number },
-  ): Promise<PaginatedResult<AcademicArchiveListItem>> {
-    const page = Math.max(1, params.page || 1);
-    const limit = Math.min(100, Math.max(1, params.limit || 20));
-    const skip = (page - 1) * limit;
-
+    params: { search?: string; result?: string; termId?: string },
+  ) {
     const qb = this.internshipRepository
       .createQueryBuilder('i')
       .innerJoinAndSelect('i.student', 's')
@@ -307,10 +299,15 @@ export class AcademicRepository implements IAcademicRepository {
       qb.andWhere('i.status = :status', { status: InternshipStatus.COMPLETED });
     } else if (params.result === 'FAIL') {
       qb.andWhere('i.status = :status', { status: InternshipStatus.REJECTED });
+      qb.andWhere('i.academic_finalized_at IS NOT NULL');
     } else {
-      qb.andWhere('i.status IN (:...statuses)', {
-        statuses: [InternshipStatus.COMPLETED, InternshipStatus.REJECTED],
-      });
+      qb.andWhere(
+        '(i.status = :completedStatus OR (i.status = :rejectedStatus AND i.academic_finalized_at IS NOT NULL))',
+        {
+          completedStatus: InternshipStatus.COMPLETED,
+          rejectedStatus: InternshipStatus.REJECTED,
+        },
+      );
     }
 
     if (params.search && params.search.trim()) {
@@ -325,33 +322,57 @@ export class AcademicRepository implements IAcademicRepository {
       qb.andWhere('i.start_date::text LIKE :term', { term: `%${params.termId.trim()}%` });
     }
 
-    qb.orderBy('i.academic_finalized_at', 'DESC', 'NULLS LAST')
+    return qb
+      .orderBy('i.academic_finalized_at', 'DESC', 'NULLS LAST')
       .addOrderBy('i.updated_at', 'DESC')
-      .skip(skip)
-      .take(limit);
+      .addOrderBy('i.id', 'DESC');
+  }
 
-    const [entities, total] = await qb.getManyAndCount();
-
-    const items: AcademicArchiveListItem[] = entities.map((entity) => {
+  private mapArchiveEntities(entities: InternshipEntity[]): AcademicArchiveListItem[] {
+    return entities.map((entity) => {
       const result = entity.status === InternshipStatus.COMPLETED ? 'PASS' : 'FAIL';
       return {
         id: entity.id,
         studentNumber: entity.student.studentNumber,
         studentName: `${entity.student.firstName} ${entity.student.lastName}`.trim(),
         companyName: entity.company.name,
-        startDate: safeDate(entity.startDate),
-        endDate: safeDate(entity.endDate),
+        startDate: toDateOnly(entity.startDate),
+        endDate: toDateOnly(entity.endDate),
         status: entity.status,
         result,
         finalizedAt: entity.academicFinalizedAt
           ? entity.academicFinalizedAt.toISOString()
           : entity.updatedAt instanceof Date
-          ? entity.updatedAt.toISOString()
-          : null,
+            ? entity.updatedAt.toISOString()
+            : null,
         academicNote: entity.academicNote,
       };
     });
+  }
 
-    return { items, total, page, limit };
+  async findArchive(
+    departmentId: string,
+    params: { search?: string; result?: string; termId?: string; page: number; limit: number },
+  ): Promise<PaginatedResult<AcademicArchiveListItem>> {
+    const page = Math.max(1, params.page || 1);
+    const limit = Math.min(100, Math.max(1, params.limit || 20));
+    const skip = (page - 1) * limit;
+
+    const qb = this.buildArchiveQuery(departmentId, params).skip(skip).take(limit);
+    const [entities, total] = await qb.getManyAndCount();
+
+    return { items: this.mapArchiveEntities(entities), total, page, limit };
+  }
+
+  async findArchiveForExport(
+    departmentId: string,
+    params: { search?: string; result?: string; termId?: string; maxRows?: number },
+  ): Promise<AcademicArchiveListItem[]> {
+    const qb = this.buildArchiveQuery(departmentId, params);
+    if (params.maxRows && params.maxRows > 0) {
+      qb.take(params.maxRows);
+    }
+    const entities = await qb.getMany();
+    return this.mapArchiveEntities(entities);
   }
 }

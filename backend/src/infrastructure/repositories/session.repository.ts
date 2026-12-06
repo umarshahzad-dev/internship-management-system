@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import { Session } from '../../domain/entities/session.entity';
 import { ISessionRepository } from '../../application/ports/session.repository.port';
 import { SessionEntity } from '../database/entities/session.entity';
@@ -39,9 +39,15 @@ export class SessionRepository extends ISessionRepository {
     await this.sessionRepository.update({ id }, { revokedAt });
   }
 
-  async revokeAllForUser(userId: string, revokedAt: Date): Promise<void> {
+  async revokeAllForUser(
+    userId: string,
+    revokedAt: Date,
+    exceptSessionId?: string,
+  ): Promise<void> {
     await this.sessionRepository.update(
-      { userId, revokedAt: IsNull() },
+      exceptSessionId
+        ? { userId, revokedAt: IsNull(), id: Not(exceptSessionId) }
+        : { userId, revokedAt: IsNull() },
       { revokedAt },
     );
   }

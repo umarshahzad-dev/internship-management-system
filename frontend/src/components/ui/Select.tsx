@@ -1,4 +1,9 @@
-import { forwardRef, useId, type ReactNode, type SelectHTMLAttributes } from 'react'
+import {
+  forwardRef,
+  useId,
+  type ReactNode,
+  type SelectHTMLAttributes,
+} from 'react'
 
 export interface SelectOption {
   value: string
@@ -15,7 +20,19 @@ export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
 }
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
-  { label, options, placeholder = 'Seçiniz', error, helperText, id, className = '', name, value, defaultValue, ...props },
+  {
+    label,
+    options,
+    placeholder = 'Seçiniz',
+    error,
+    helperText,
+    id,
+    className = '',
+    name,
+    value,
+    defaultValue,
+    ...props
+  },
   ref,
 ) {
   const generatedId = useId()
@@ -43,13 +60,25 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
           {placeholder}
         </option>
         {options.map((option) => (
-          <option key={option.value} value={option.value} disabled={option.disabled}>
+          <option
+            key={option.value}
+            value={option.value}
+            disabled={option.disabled}
+          >
             {option.label}
           </option>
         ))}
       </select>
-      {error ? <p id={errorId} className="mt-1 text-sm text-red">{error}</p> : null}
-      {!error && helperText ? <p id={helperId} className="mt-1 text-xs text-gray-500">{helperText}</p> : null}
+      {error ? (
+        <p id={errorId} className="mt-1 text-sm text-red">
+          {error}
+        </p>
+      ) : null}
+      {!error && helperText ? (
+        <p id={helperId} className="mt-1 text-xs text-gray-500">
+          {helperText}
+        </p>
+      ) : null}
     </div>
   )
 })

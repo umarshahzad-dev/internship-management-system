@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { DomainException } from '../../common/exceptions/domain.exception';
 
 export interface WorkingDaysResult {
@@ -8,7 +7,6 @@ export interface WorkingDaysResult {
   holidaysCount: number;
 }
 
-@Injectable()
 export class WorkingDaysCalculator {
   /**
    * Calculates strictly Monday through Friday working days between startDate and endDate (inclusive).
@@ -30,7 +28,6 @@ export class WorkingDaysCalculator {
       throw new DomainException(
         'VALIDATION_ERROR',
         'Başlangıç tarihi bitiş tarihinden sonra olamaz',
-        400,
       );
     }
 
@@ -78,14 +75,12 @@ export class WorkingDaysCalculator {
       throw new DomainException(
         'VALIDATION_ERROR',
         `Staj süresi en az ${minRequired} iş günü olmalıdır. Hesaplanan iş günü: ${workingDaysCount}.`,
-        400,
       );
     }
     if (maxRequired && workingDaysCount > maxRequired) {
       throw new DomainException(
         'VALIDATION_ERROR',
         `Staj süresi en fazla ${maxRequired} iş günü olmalıdır. Hesaplanan iş günü: ${workingDaysCount}.`,
-        400,
       );
     }
   }

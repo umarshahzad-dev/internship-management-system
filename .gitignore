@@ -15,6 +15,7 @@ coverage/
 .env.local
 .env.development.local
 .env.test.local
+.env.production
 .env.production.local
 .env.*.local
 backend/.env
@@ -22,6 +23,7 @@ backend/.env.*
 frontend/.env
 frontend/.env.*
 !.env.example
+!.env.production.example
 !backend/.env.example
 !frontend/.env.example
 
@@ -92,4 +94,3 @@ backend/uploads/
 IMAS.postman_collection.json
 IMAS_full_test.ps1
 *ps1
-docs/

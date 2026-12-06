@@ -2,17 +2,17 @@ import {
   CanActivate,
   ExecutionContext,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
 import { ISessionRepository } from '../../../application/ports/session.repository.port';
 import { IUserRepository } from '../../../application/ports/user.repository.port';
 import { IJwtService } from '../../../application/ports/jwt.service.port';
 import { IDateProvider } from '../../../application/ports/date-provider.port';
 import { IConfigProvider } from '../../../application/ports/config-provider.port';
-
-import { Reflector } from '@nestjs/core';
-import { Optional } from '@nestjs/common';
+import { Session } from '../../../domain/entities/session.entity';
 import { IS_PUBLIC_KEY } from '../../../common/decorators/public.decorator';
 
 export interface AuthenticatedRequest extends Request {
@@ -29,6 +29,7 @@ export interface AuthenticatedRequest extends Request {
     userId: string;
     csrfToken: string;
   };
+  authMethod?: 'cookie' | 'bearer';
 }
 
 @Injectable()
@@ -47,7 +48,7 @@ export class AuthGuard implements CanActivate {
     name: string,
   ): string | undefined {
     if (request.cookies && request.cookies[name]) {
-      return request.cookies[name];
+      return request.cookies[name] as string;
     }
     const cookieHeader = request.headers.cookie;
     if (!cookieHeader) return undefined;
@@ -62,11 +63,11 @@ export class AuthGuard implements CanActivate {
     return cookies[name];
   }
 
-  private async validateSession(sessionId: string): Promise<boolean> {
+  private async resolveValidSession(sessionId: string): Promise<Session | null> {
     const now = this.dateProvider.now();
     const session = await this.sessionRepository.findById(sessionId);
     if (!session || session.isRevoked() || session.isExpired(now)) {
-      return false;
+      return null;
     }
 
     const idleTimeoutSeconds = await this.config.get<number>(
@@ -76,7 +77,7 @@ export class AuthGuard implements CanActivate {
     const idleTimeoutMs = idleTimeoutSeconds * 1000;
     const lastActivity = session.lastActivityAt.getTime();
     if (now.getTime() - lastActivity > idleTimeoutMs) {
-      return false;
+      return null;
     }
 
     // Throttle update: only if more than 60 seconds since last activity
@@ -84,7 +85,7 @@ export class AuthGuard implements CanActivate {
       await this.sessionRepository.touch(session.id, now);
     }
 
-    return true;
+    return session;
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -101,18 +102,17 @@ export class AuthGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const sessionCookie = this.getCookieFromRequest(request, 'imas_session');
     if (sessionCookie) {
-      const isValid = await this.validateSession(sessionCookie);
-      if (!isValid) throw new UnauthorizedException('UNAUTHENTICATED');
+      const session = await this.resolveValidSession(sessionCookie);
+      if (!session) throw new UnauthorizedException('UNAUTHENTICATED');
 
-      const session = await this.sessionRepository.findById(sessionCookie);
-      const user = await this.userRepository.findById(session!.userId);
+      const user = await this.userRepository.findById(session.userId);
       if (!user || !user.isActive) {
         throw new UnauthorizedException('UNAUTHENTICATED');
       }
       request.session = {
-        id: session!.id,
-        userId: session!.userId,
-        csrfToken: session!.csrfToken,
+        id: session.id,
+        userId: session.userId,
+        csrfToken: session.csrfToken,
       };
       request.user = {
         id: user.id,
@@ -122,6 +122,7 @@ export class AuthGuard implements CanActivate {
         role: user.role.getValue(),
         departmentId: user.departmentId,
       };
+      request.authMethod = 'cookie';
       return true;
     }
 
@@ -132,18 +133,19 @@ export class AuthGuard implements CanActivate {
       if (!payload || !payload.sessionId) {
         throw new UnauthorizedException('UNAUTHENTICATED');
       }
-      const isValid = await this.validateSession(payload.sessionId);
-      if (!isValid) throw new UnauthorizedException('UNAUTHENTICATED');
+      const session = await this.resolveValidSession(payload.sessionId);
+      if (!session || session.userId !== payload.sub) {
+        throw new UnauthorizedException('UNAUTHENTICATED');
+      }
 
-      const session = await this.sessionRepository.findById(payload.sessionId);
       const user = await this.userRepository.findById(payload.sub);
       if (!user || !user.isActive) {
         throw new UnauthorizedException('UNAUTHENTICATED');
       }
       request.session = {
-        id: session!.id,
-        userId: session!.userId,
-        csrfToken: session!.csrfToken,
+        id: session.id,
+        userId: session.userId,
+        csrfToken: session.csrfToken,
       };
       request.user = {
         id: user.id,
@@ -153,6 +155,7 @@ export class AuthGuard implements CanActivate {
         role: user.role.getValue(),
         departmentId: user.departmentId,
       };
+      request.authMethod = 'bearer';
       return true;
     }
 

@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   OneToOne,
@@ -13,6 +14,7 @@ import { UserSecurityStateEntity } from './user-security-state.entity';
 import { UserRole } from '../../../domain/value-objects/role.vo';
 
 @Entity('users')
+@Index('idx_users_department_role_lastname', ['departmentId', 'role', 'lastName', 'id'])
 export class UserEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -24,7 +26,8 @@ export class UserEntity {
   @JoinColumn({ name: 'department_id' })
   department: DepartmentEntity | null;
 
-  @Column({ length: 255 })
+  @Index('UQ_users_email_lower', { synchronize: false })
+  @Column({ length: 255, unique: true })
   email: string;
 
   @Column({ name: 'password_hash', type: 'text' })
@@ -39,19 +42,19 @@ export class UserEntity {
   @Column({ name: 'last_name', length: 100 })
   lastName: string;
 
-  @Column({ name: 'student_number', length: 20, nullable: true })
+  @Column({ name: 'student_number', type: 'varchar', length: 20, nullable: true })
   studentNumber: string | null;
 
-  @Column({ length: 30, nullable: true })
+  @Column({ type: 'varchar', length: 30, nullable: true })
   phone: string | null;
 
   @Column({ type: 'text', nullable: true })
   address: string | null;
 
-  @Column({ name: 'tc_kimlik', length: 11, nullable: true })
+  @Column({ name: 'tc_kimlik', type: 'varchar', length: 11, nullable: true })
   tcKimlik: string | null;
 
-  @Column({ name: 'profile_photo_path', length: 500, nullable: true })
+  @Column({ name: 'profile_photo_path', type: 'varchar', length: 500, nullable: true })
   profilePhotoPath: string | null;
 
   @Column({ name: 'is_active', default: true })

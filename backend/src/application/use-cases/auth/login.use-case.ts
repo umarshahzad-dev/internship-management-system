@@ -1,5 +1,4 @@
-import { Injectable } from '@nestjs/common';
-import { randomUUID, createHash } from 'crypto';
+import { randomUUID } from 'crypto';
 import { Session } from '../../../domain/entities/session.entity';
 import { RefreshToken } from '../../../domain/entities/refresh-token.entity';
 import { UserSecurityState } from '../../../domain/entities/user-security-state.entity';
@@ -15,6 +14,7 @@ import { IRefreshTokenRepository } from '../../ports/refresh-token.repository.po
 import { IDateProvider } from '../../ports/date-provider.port';
 import { IConfigProvider } from '../../ports/config-provider.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
+import { hashAuthToken } from './hash-auth-token';
 
 export interface LoginInput {
   email: string;
@@ -39,7 +39,6 @@ export interface LoginResult {
   refreshToken?: string;
 }
 
-@Injectable()
 export class LoginUseCase {
   constructor(
     private readonly userRepository: IUserRepository,
@@ -60,7 +59,6 @@ export class LoginUseCase {
       throw new DomainException(
         'INVALID_CREDENTIALS',
         'Invalid email or password',
-        401,
       );
     }
 
@@ -73,7 +71,6 @@ export class LoginUseCase {
       throw new DomainException(
         'ACCOUNT_LOCKED',
         'Account is temporarily locked',
-        423,
       );
     }
 
@@ -103,7 +100,6 @@ export class LoginUseCase {
       throw new DomainException(
         'INVALID_CREDENTIALS',
         'Invalid email or password',
-        401,
       );
     }
 
@@ -164,7 +160,7 @@ export class LoginUseCase {
     });
 
     const refreshTokenPlain = this.tokenGenerator.generateRandomToken(32);
-    const refreshTokenHash = this.hashToken(refreshTokenPlain);
+    const refreshTokenHash = hashAuthToken(refreshTokenPlain);
     const refreshTokenLifetimeSeconds = await this.config.get<number>(
       'auth.refresh_token_lifetime_seconds',
       7 * 24 * 60 * 60,
@@ -191,10 +187,6 @@ export class LoginUseCase {
       accessToken,
       refreshToken: refreshTokenPlain,
     };
-  }
-
-  private hashToken(token: string): string {
-    return createHash('sha256').update(token).digest('hex');
   }
 
   private async createInitialSecurityState(

@@ -11,7 +11,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Response } from 'express';
-import * as path from 'path';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
@@ -20,12 +19,11 @@ import { CreateDailyLogUseCase } from '../../application/use-cases/daily-log/cre
 import { ListDailyLogsUseCase } from '../../application/use-cases/daily-log/list-daily-logs.use-case';
 import { UpdateDailyLogUseCase } from '../../application/use-cases/daily-log/update-daily-log.use-case';
 import { GenerateStajDefteriUseCase } from '../../application/use-cases/daily-log/generate-staj-defteri.use-case';
+import { DownloadDailyLogAttachmentUseCase } from '../../application/use-cases/daily-log/download-daily-log-attachment.use-case';
 import { CreateDailyLogDto } from './dto/create-daily-log.dto';
 import { UpdateDailyLogDto } from './dto/update-daily-log.dto';
 import { UserRole } from '../../domain/value-objects/role.vo';
-import { DomainException } from '../../common/exceptions/domain.exception';
-import { IFileStorage } from '../../application/ports/file-storage.port';
-import { IDailyLogRepository } from '../../application/ports/daily-log.repository.port';
+import { buildDailyLogAttachmentHeaders } from '../../common/http/daily-log-attachment-response';
 
 @Controller()
 @UseGuards(AuthGuard)
@@ -35,8 +33,7 @@ export class DailyLogController {
     private readonly listDailyLogsUseCase: ListDailyLogsUseCase,
     private readonly updateDailyLogUseCase: UpdateDailyLogUseCase,
     private readonly generateStajDefteriUseCase: GenerateStajDefteriUseCase,
-    private readonly dailyLogRepository: IDailyLogRepository,
-    private readonly fileStorage: IFileStorage,
+    private readonly downloadDailyLogAttachmentUseCase: DownloadDailyLogAttachmentUseCase,
   ) {}
 
   @Post('internships/:id/daily-logs')
@@ -91,30 +88,21 @@ export class DailyLogController {
   @UseGuards(RolesGuard)
   async downloadAttachment(
     @Param('id', new ParseUUIDPipe()) logId: string,
+    @Req() req: AuthenticatedRequest,
     @Res() res: Response,
   ) {
-    const log = await this.dailyLogRepository.findById(logId);
-    if (!log || !log.attachmentStorageKey) {
-      throw new DomainException('NOT_FOUND', 'Ek dosya bulunamadı', 404);
-    }
-    const buffer = await this.fileStorage.get(log.attachmentStorageKey);
-    const ext = path.extname(log.attachmentStorageKey).toLowerCase();
-    const mimeTypes: Record<string, string> = {
-      '.pdf': 'application/pdf',
-      '.png': 'image/png',
-      '.jpg': 'image/jpeg',
-      '.jpeg': 'image/jpeg',
-      '.doc': 'application/msword',
-      '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    };
-    const contentType = mimeTypes[ext] || 'application/octet-stream';
-    const filename = `gunluk_ek_${log.logDate.toISOString().slice(0, 10)}${ext || '.pdf'}`;
-    res.set({
-      'Content-Type': contentType,
-      'Content-Disposition': `inline; filename="${encodeURIComponent(filename)}"`,
-      'Content-Length': buffer.length.toString(),
+    const attachment = await this.downloadDailyLogAttachmentUseCase.execute({
+      logId,
+      currentUserId: req.user!.id,
+      currentUserRole: req.user!.role,
+      currentUserDepartmentId: req.user!.departmentId,
     });
-    res.send(buffer);
+    res.set(buildDailyLogAttachmentHeaders(
+      attachment.storageKey,
+      attachment.logDate,
+      attachment.buffer.length,
+    ));
+    res.send(attachment.buffer);
   }
 
   @Get('internships/:id/staj-defteri')

@@ -1,10 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import { RefreshToken } from '../../domain/entities/refresh-token.entity';
-import { IRefreshTokenRepository } from '../../application/ports/refresh-token.repository.port';
+import { Session } from '../../domain/entities/session.entity';
+import {
+  IRefreshTokenRepository,
+  RefreshTokenRotationContext,
+} from '../../application/ports/refresh-token.repository.port';
 import { RefreshTokenEntity } from '../database/entities/refresh-token.entity';
+import { SessionEntity } from '../database/entities/session.entity';
 import { RefreshTokenMapper } from '../mappers/refresh-token.mapper';
+import { SessionMapper } from '../mappers/session.mapper';
 
 @Injectable()
 export class RefreshTokenRepository extends IRefreshTokenRepository {
@@ -37,9 +43,15 @@ export class RefreshTokenRepository extends IRefreshTokenRepository {
     return updated ? RefreshTokenMapper.toDomain(updated) : token;
   }
 
-  async revokeAllForUser(userId: string, revokedAt: Date): Promise<void> {
+  async revokeAllForUser(
+    userId: string,
+    revokedAt: Date,
+    exceptSessionId?: string,
+  ): Promise<void> {
     await this.refreshTokenRepository.update(
-      { userId, revokedAt: IsNull() },
+      exceptSessionId
+        ? { userId, revokedAt: IsNull(), sessionId: Not(exceptSessionId) }
+        : { userId, revokedAt: IsNull() },
       { revokedAt },
     );
   }
@@ -50,5 +62,61 @@ export class RefreshTokenRepository extends IRefreshTokenRepository {
       .delete()
       .where('expires_at < :now', { now })
       .execute();
+  }
+
+  async withLockedToken<T>(
+    tokenHash: string,
+    work: (ctx: RefreshTokenRotationContext) => Promise<T>,
+  ): Promise<T> {
+    return this.refreshTokenRepository.manager.transaction(async (manager) => {
+      const tokenRepo = manager.getRepository(RefreshTokenEntity);
+      const sessionRepo = manager.getRepository(SessionEntity);
+      const entity = await tokenRepo.findOne({
+        where: { tokenHash },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      const ctx: RefreshTokenRotationContext = {
+        existingToken: entity ? RefreshTokenMapper.toDomain(entity) : null,
+        revokeSession: async (sessionId: string, revokedAt: Date) => {
+          await sessionRepo.update({ id: sessionId }, { revokedAt });
+        },
+        revokeAllSessionsForUser: async (userId: string, revokedAt: Date) => {
+          await sessionRepo.update(
+            { userId, revokedAt: IsNull() },
+            { revokedAt },
+          );
+        },
+        revokeAllRefreshTokensForUser: async (
+          userId: string,
+          revokedAt: Date,
+        ) => {
+          await tokenRepo.update(
+            { userId, revokedAt: IsNull() },
+            { revokedAt },
+          );
+        },
+        updateRefreshToken: async (token: RefreshToken) => {
+          const mapped = RefreshTokenMapper.toPersistence(token);
+          await tokenRepo.update({ id: token.id }, mapped);
+          const updated = await tokenRepo.findOne({ where: { id: token.id } });
+          return updated ? RefreshTokenMapper.toDomain(updated) : token;
+        },
+        createSession: async (session: Session) => {
+          const saved = await sessionRepo.save(
+            SessionMapper.toPersistence(session),
+          );
+          return SessionMapper.toDomain(saved);
+        },
+        createRefreshToken: async (token: RefreshToken) => {
+          const saved = await tokenRepo.save(
+            RefreshTokenMapper.toPersistence(token),
+          );
+          return RefreshTokenMapper.toDomain(saved);
+        },
+      };
+
+      return work(ctx);
+    });
   }
 }

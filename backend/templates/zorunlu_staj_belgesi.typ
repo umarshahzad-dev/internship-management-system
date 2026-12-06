@@ -7,16 +7,16 @@
 #set text(size: 10pt)
 #set par(justify: true, leading: 0.9em)
 
-#let student_name = data.student.at("name", default: "Zeynep Yıldız")
-#let student_tc = data.student.at("tc", default: data.student.at("tcKimlik", default: "10000000146"))
-#let student_number = data.student.at("number", default: data.student.at("studentNumber", default: "20260001"))
-#let dept_name = data.department.at("name", default: "Bilgisayar Mühendisliği")
-#let dept_faculty = data.department.at("faculty", default: "Bilgisayar ve Bilişim Bilimleri Fakültesi")
-#let dept_head = data.department.at("headName", default: "Bölüm Başkanı")
-#let dept_title = data.department.at("headTitle", default: "Bölüm Başkanı")
+#let student_name = data.student.at("name", default: "-")
+#let student_tc = data.student.at("tc", default: data.student.at("tcKimlik", default: "-"))
+#let student_number = data.student.at("number", default: data.student.at("studentNumber", default: "-"))
+#let dept_name = data.department.at("name", default: "-")
+#let dept_faculty = data.department.at("faculty", default: "-")
+#let dept_head = data.department.at("headName", default: "-")
+#let dept_title = data.department.at("headTitle", default: "-")
 #let company_name = data.at("companyName", default: "...........................................")
-#let academic_year = data.at("academicYear", default: "2026-2027")
-#let doc_date = data.at("date", default: "13.09.2026")
+#let academic_year = data.at("academicYear", default: "-")
+#let doc_date = data.at("date", default: "-")
 
 // HEADER
 #align(center)[

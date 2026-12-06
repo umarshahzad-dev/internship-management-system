@@ -1,5 +1,24 @@
+import { DomainException } from '../exceptions/domain.exception';
 import { Email } from '../value-objects/email.vo';
 import { Role } from '../value-objects/role.vo';
+
+export interface UserUpdate {
+  departmentId?: string | null;
+  email?: Email;
+  passwordHash?: string;
+  role?: Role;
+  firstName?: string;
+  lastName?: string;
+  studentNumber?: string | null;
+  profilePhotoPath?: string | null;
+  isActive?: boolean;
+  lastLogin?: Date | null;
+  updatedAt?: Date;
+  mustChangePassword?: boolean;
+  tcKimlik?: string | null;
+  phone?: string | null;
+  address?: string | null;
+}
 
 export class User {
   private readonly _id: string;
@@ -39,23 +58,33 @@ export class User {
     phone: string | null = null,
     address: string | null = null,
   ) {
-    if (!id) throw new Error('User id is required');
-    if (!email) throw new Error('Email is required');
-    if (!passwordHash) throw new Error('Password hash is required');
-    if (!role) throw new Error('Role is required');
+    if (!id) throw new DomainException('VALIDATION_ERROR', 'User id is required');
+    if (!email) throw new DomainException('VALIDATION_ERROR', 'Email is required');
+    if (!passwordHash)
+      throw new DomainException('VALIDATION_ERROR', 'Password hash is required');
+    if (!role) throw new DomainException('VALIDATION_ERROR', 'Role is required');
     if (!firstName || firstName.trim().length === 0)
-      throw new Error('First name is required');
+      throw new DomainException('VALIDATION_ERROR', 'First name is required');
     if (!lastName || lastName.trim().length === 0)
-      throw new Error('Last name is required');
+      throw new DomainException('VALIDATION_ERROR', 'Last name is required');
 
     if (role.isStudent() || role.isAcademic()) {
       if (!departmentId)
-        throw new Error(`${role.getValue()} must have a department`);
+        throw new DomainException(
+          'VALIDATION_ERROR',
+          `${role.getValue()} must have a department`,
+        );
       if (role.isStudent() && !studentNumber)
-        throw new Error('Student must have a student number');
+        throw new DomainException(
+          'VALIDATION_ERROR',
+          'Student must have a student number',
+        );
     } else {
       if (studentNumber)
-        throw new Error('Only students can have a student number');
+        throw new DomainException(
+          'VALIDATION_ERROR',
+          'Only students can have a student number',
+        );
     }
 
     this._id = id;
@@ -153,6 +182,32 @@ export class User {
 
   deactivate(): void {
     this._isActive = false;
+  }
+
+  static update(existing: User, changes: UserUpdate): User {
+    return new User(
+      existing.id,
+      changes.departmentId !== undefined ? changes.departmentId : existing.departmentId,
+      changes.email !== undefined ? changes.email : existing.email,
+      changes.passwordHash !== undefined ? changes.passwordHash : existing.passwordHash,
+      changes.role !== undefined ? changes.role : existing.role,
+      changes.firstName !== undefined ? changes.firstName : existing.firstName,
+      changes.lastName !== undefined ? changes.lastName : existing.lastName,
+      changes.studentNumber !== undefined ? changes.studentNumber : existing.studentNumber,
+      changes.profilePhotoPath !== undefined
+        ? changes.profilePhotoPath
+        : (existing.profilePhotoPath ?? null),
+      changes.isActive !== undefined ? changes.isActive : existing.isActive,
+      changes.lastLogin !== undefined ? changes.lastLogin : (existing.lastLogin ?? null),
+      existing.createdAt,
+      changes.updatedAt !== undefined ? changes.updatedAt : existing.updatedAt,
+      changes.mustChangePassword !== undefined
+        ? changes.mustChangePassword
+        : (existing.mustChangePassword ?? false),
+      changes.tcKimlik !== undefined ? changes.tcKimlik : (existing.tcKimlik ?? null),
+      changes.phone !== undefined ? changes.phone : (existing.phone ?? null),
+      changes.address !== undefined ? changes.address : (existing.address ?? null),
+    );
   }
 
   activate(): void {

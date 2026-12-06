@@ -1,35 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { FileText, Download, FolderGit2 } from 'lucide-react'
-import { api } from '../../../lib/api'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
 import type { StudentResource } from '../types'
+import { fetchStudentResources } from '../api'
+import { useStudentResourceDownload } from '../hooks'
 
 export function StudentResourcesPage() {
+  const { handleDownload } = useStudentResourceDownload()
   const { data: resources = [], isLoading } = useQuery<StudentResource[]>({
     queryKey: ['student', 'resources'],
-    queryFn: async () => {
-      const res = await api.get<StudentResource[]>('/student/resources')
-      return res.data
-    },
+    queryFn: fetchStudentResources,
   })
-
-  const handleDownload = async (resource: StudentResource) => {
-    try {
-      const res = await api.get(`/student/resources/${resource.id}/download`, {
-        responseType: 'blob',
-      })
-      const url = window.URL.createObjectURL(new Blob([res.data]))
-      const link = document.createElement('a')
-      link.href = url
-      link.setAttribute('download', `${resource.title}.pdf`)
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.URL.revokeObjectURL(url)
-    } catch {
-      window.open(`/api/v1/student/resources/${resource.id}/download`, '_blank')
-    }
-  }
 
   return (
     <div className="space-y-6">
@@ -74,7 +55,7 @@ export function StudentResourcesPage() {
                     <span className="text-[10px] text-gray-400">
                       {new Date(res.createdAt).toLocaleDateString('tr-TR')} ·{' '}
                       {(() => {
-                        const rawSize = res.fileSize ?? (res as any).sizeBytes ?? (res as any).size
+                        const rawSize = res.fileSize ?? res.sizeBytes ?? res.size
                         const size = rawSize != null ? Number(rawSize) : null
                         return size != null && Number.isFinite(size)
                           ? `${Math.round(size / 1024)} KB`

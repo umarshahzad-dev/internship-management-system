@@ -25,8 +25,6 @@ import { UserSecurityStateRepository } from '../../infrastructure/repositories/u
 import { Argon2PasswordHasherService } from '../../infrastructure/services/argon2-password-hasher.service';
 import { CryptoTokenGeneratorService } from '../../infrastructure/services/crypto-token-generator.service';
 import { JwtServiceAdapter } from '../../infrastructure/services/jwt.service';
-import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
-import { EnvConfigProvider } from '../../infrastructure/services/env-config-provider.service';
 
 // Entities
 import { UserEntity } from '../../infrastructure/database/entities/user.entity';
@@ -48,6 +46,11 @@ import { ITokenGenerator } from '../../application/ports/token-generator.port';
 import { IJwtService } from '../../application/ports/jwt.service.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
 import { IConfigProvider } from '../../application/ports/config-provider.port';
+import { IApplicationLogger } from '../../application/ports/application-logger.port';
+import { IEmailSender } from '../../application/ports/email-sender.port';
+import { NestApplicationLogger } from '../../infrastructure/services/nest-application-logger.service';
+import { IDepartmentNameReader } from '../../application/ports/department-name-reader.port';
+import { TypeOrmDepartmentNameReader } from '../../infrastructure/repositories/typeorm-department-name-reader';
 
 @Module({
   imports: [
@@ -77,15 +80,163 @@ import { IConfigProvider } from '../../application/ports/config-provider.port';
     { provide: IPasswordHasher, useClass: Argon2PasswordHasherService },
     { provide: ITokenGenerator, useClass: CryptoTokenGeneratorService },
     { provide: IJwtService, useClass: JwtServiceAdapter },
-    { provide: IDateProvider, useClass: SystemDateProvider },
-    { provide: IConfigProvider, useClass: EnvConfigProvider },
-    LoginUseCase,
-    RefreshTokenUseCase,
-    LogoutUseCase,
-    GetMeUseCase,
-    PasswordResetRequestUseCase,
-    PasswordResetConfirmUseCase,
-    ChangePasswordUseCase,
+    { provide: IDepartmentNameReader, useClass: TypeOrmDepartmentNameReader },
+    {
+      provide: LoginUseCase,
+      useFactory: (
+        users: IUserRepository,
+        securityStates: IUserSecurityStateRepository,
+        passwordHasher: IPasswordHasher,
+        tokenGenerator: ITokenGenerator,
+        jwtService: IJwtService,
+        sessions: ISessionRepository,
+        refreshTokens: IRefreshTokenRepository,
+        dates: IDateProvider,
+        config: IConfigProvider,
+      ) => new LoginUseCase(
+        users,
+        securityStates,
+        passwordHasher,
+        tokenGenerator,
+        jwtService,
+        sessions,
+        refreshTokens,
+        dates,
+        config,
+      ),
+      inject: [
+        IUserRepository,
+        IUserSecurityStateRepository,
+        IPasswordHasher,
+        ITokenGenerator,
+        IJwtService,
+        ISessionRepository,
+        IRefreshTokenRepository,
+        IDateProvider,
+        IConfigProvider,
+      ],
+    },
+    {
+      provide: RefreshTokenUseCase,
+      useFactory: (
+        refreshTokens: IRefreshTokenRepository,
+        users: IUserRepository,
+        sessions: ISessionRepository,
+        tokenGenerator: ITokenGenerator,
+        jwtService: IJwtService,
+        dates: IDateProvider,
+        config: IConfigProvider,
+      ) => new RefreshTokenUseCase(
+        refreshTokens,
+        users,
+        sessions,
+        tokenGenerator,
+        jwtService,
+        dates,
+        config,
+      ),
+      inject: [
+        IRefreshTokenRepository,
+        IUserRepository,
+        ISessionRepository,
+        ITokenGenerator,
+        IJwtService,
+        IDateProvider,
+        IConfigProvider,
+      ],
+    },
+    {
+      provide: LogoutUseCase,
+      useFactory: (
+        sessions: ISessionRepository,
+        refreshTokens: IRefreshTokenRepository,
+        dates: IDateProvider,
+      ) => new LogoutUseCase(sessions, refreshTokens, dates),
+      inject: [ISessionRepository, IRefreshTokenRepository, IDateProvider],
+    },
+    {
+      provide: GetMeUseCase,
+      useFactory: (users: IUserRepository, departments: IDepartmentNameReader) =>
+        new GetMeUseCase(users, departments),
+      inject: [IUserRepository, IDepartmentNameReader],
+    },
+    { provide: IApplicationLogger, useClass: NestApplicationLogger },
+    {
+      provide: PasswordResetRequestUseCase,
+      useFactory: (
+        users: IUserRepository,
+        resetTokens: IPasswordResetTokenRepository,
+        emailSender: IEmailSender,
+        dates: IDateProvider,
+        config: IConfigProvider,
+        logger: IApplicationLogger,
+      ) => new PasswordResetRequestUseCase(
+        users,
+        resetTokens,
+        emailSender,
+        dates,
+        config,
+        logger,
+      ),
+      inject: [
+        IUserRepository,
+        IPasswordResetTokenRepository,
+        IEmailSender,
+        IDateProvider,
+        IConfigProvider,
+        IApplicationLogger,
+      ],
+    },
+    {
+      provide: PasswordResetConfirmUseCase,
+      useFactory: (
+        resetTokens: IPasswordResetTokenRepository,
+        users: IUserRepository,
+        passwordHasher: IPasswordHasher,
+        sessions: ISessionRepository,
+        refreshTokens: IRefreshTokenRepository,
+        dates: IDateProvider,
+      ) => new PasswordResetConfirmUseCase(
+        resetTokens,
+        users,
+        passwordHasher,
+        sessions,
+        refreshTokens,
+        dates,
+      ),
+      inject: [
+        IPasswordResetTokenRepository,
+        IUserRepository,
+        IPasswordHasher,
+        ISessionRepository,
+        IRefreshTokenRepository,
+        IDateProvider,
+      ],
+    },
+    {
+      provide: ChangePasswordUseCase,
+      useFactory: (
+        users: IUserRepository,
+        passwordHasher: IPasswordHasher,
+        sessions: ISessionRepository,
+        refreshTokens: IRefreshTokenRepository,
+        dates: IDateProvider,
+      ) =>
+        new ChangePasswordUseCase(
+          users,
+          passwordHasher,
+          sessions,
+          refreshTokens,
+          dates,
+        ),
+      inject: [
+        IUserRepository,
+        IPasswordHasher,
+        ISessionRepository,
+        IRefreshTokenRepository,
+        IDateProvider,
+      ],
+    },
     AuthGuard,
     CsrfGuard,
   ],
@@ -100,8 +251,6 @@ import { IConfigProvider } from '../../application/ports/config-provider.port';
     IPasswordHasher,
     ITokenGenerator,
     IJwtService,
-    IDateProvider,
-    IConfigProvider,
   ],
 })
 export class AuthModule {}

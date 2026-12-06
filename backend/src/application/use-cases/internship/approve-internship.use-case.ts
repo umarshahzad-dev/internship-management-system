@@ -1,96 +1,120 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { IInternshipRepository } from '../../ports/internship.repository.port';
-import { IInternshipStatusHistoryRepository } from '../../ports/internship-status-history.repository.port';
-import { IApplicationDocumentRepository } from '../../ports/application-document.repository.port';
-import { IDocumentTypeRepository } from '../../ports/document-type.repository.port';
-import { ISgkTrackingRepository } from '../../ports/sgk-tracking.repository.port';
-import { IDateProvider } from '../../ports/date-provider.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
+import { escapeHtml } from '../../../common/utils/html-escape';
 import { InternshipStatusHistory } from '../../../domain/entities/internship-status-history.entity';
 import { SgkTracking } from '../../../domain/entities/sgk-tracking.entity';
 import { DocumentSource } from '../../../domain/enums/document-source.enum';
+import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
 import { SgkStatus } from '../../../domain/enums/sgk-status.enum';
+import { assertInternshipTransition } from '../../../domain/policies/internship-transitions';
+import { getApplicableRequiredDocumentTypes } from '../../../domain/policies/required-documents.policy';
+import { UserRole } from '../../../domain/value-objects/role.vo';
+import { IDateProvider } from '../../ports/date-provider.port';
+import { IUnitOfWork } from '../../ports/unit-of-work.port';
 
-@Injectable()
 export class ApproveInternshipUseCase {
   constructor(
-    private readonly internshipRepository: IInternshipRepository,
-    private readonly historyRepository: IInternshipStatusHistoryRepository,
-    private readonly applicationDocumentRepository: IApplicationDocumentRepository,
-    private readonly documentTypeRepository: IDocumentTypeRepository,
-    private readonly sgkTrackingRepository: ISgkTrackingRepository,
+    private readonly unitOfWork: IUnitOfWork,
     private readonly dateProvider: IDateProvider,
   ) {}
 
-  async execute(internshipId: string, academicId: string): Promise<void> {
-    const internship = await this.internshipRepository.findById(internshipId);
-    if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
-    }
+  async execute(
+    internshipId: string,
+    academicId: string,
+    academicDepartmentId: string,
+  ): Promise<void> {
+    await this.unitOfWork.runInTransaction(async (uow) => {
+      const internship = await uow.internships.findByIdForUpdate(internshipId);
+      if (!internship) {
+        throw new DomainException('NOT_FOUND', 'Internship not found');
+      }
 
-    const oldStatus = internship.status;
-
-    // 1. Required documents check (Bypass SYSTEM_GENERATED docs as they are created later)
-    const requiredDocTypes = await this.documentTypeRepository.findByDepartment(
-      internship.departmentId,
-    );
-    const acceptedDocs =
-      await this.applicationDocumentRepository.findAcceptedByInternship(
-        internship.id,
-      );
-    const acceptedTypeIds = new Set(
-      acceptedDocs.map((doc) => doc.documentTypeId),
-    );
-
-    for (const requiredType of requiredDocTypes.filter(
-      (dt) => dt.isRequired && dt.source === DocumentSource.EXTERNAL_UPLOAD,
-    )) {
-      if (!acceptedTypeIds.has(requiredType.id)) {
+      if (internship.departmentId !== academicDepartmentId) {
         throw new DomainException(
-          'REQUIRED_DOCUMENTS_MISSING',
-          `Missing accepted document for type: ${requiredType.name}`,
-          409,
+          'FORBIDDEN',
+          'Academic cannot approve internships for other departments',
         );
       }
-    }
 
-    // 2. Advance State (This internally enforces the PENDING_COMMISSION state check)
-    const now = this.dateProvider.now();
-    internship.commissionApprove(academicId, now);
-
-    // 3. Persist State
-    await this.internshipRepository.update(internship);
-
-    // 4. Log History
-    const history = new InternshipStatusHistory(
-      randomUUID(),
-      internship.id,
-      oldStatus,
-      internship.status,
-      null,
-      academicId,
-      now,
-    );
-    await this.historyRepository.create(history);
-
-    // 5. Auto-Queue SGK record for administrative staff
-    // Approval can be retried by the UI or a worker. The database also has a
-    // unique internship_id constraint, but checking here keeps retries
-    // idempotent and avoids turning a successful approval into a 500.
-    const existingSgk = await this.sgkTrackingRepository.findByInternship(
-      internship.id,
-    );
-    if (!existingSgk) {
-      const sgkTracking = new SgkTracking(
-        randomUUID(),
-        internship.id,
-        SgkStatus.PENDING,
-        null,
-        now,
-        now,
+      assertInternshipTransition(
+        internship.status,
+        InternshipStatus.APPROVED_PENDING_SGK,
+        `Cannot approve internship with status ${internship.status}. Expected PENDING_COMMISSION.`,
       );
-      await this.sgkTrackingRepository.create(sgkTracking);
-    }
+
+      const docTypes = await uow.documentTypes.findByDepartment(
+        internship.departmentId,
+      );
+      const applicableRequiredTypes = getApplicableRequiredDocumentTypes(
+        docTypes.filter((doc) => doc.source !== DocumentSource.SYSTEM_GENERATED),
+        internship.isPaidInternship,
+      );
+
+      if (applicableRequiredTypes.length > 0) {
+        const acceptedTypeIds = new Set(
+          await uow.applicationDocuments.findAcceptedDocumentTypeIds(
+            internship.id,
+          ),
+        );
+        for (const requiredType of applicableRequiredTypes) {
+          if (!acceptedTypeIds.has(requiredType.id)) {
+            throw new DomainException(
+              'REQUIRED_DOCUMENTS_MISSING',
+              `Missing accepted document for type: ${requiredType.name}`,
+            );
+          }
+        }
+      }
+
+      const now = this.dateProvider.now();
+      const oldStatus = internship.status;
+      internship.commissionApprove(academicId, now);
+
+      await uow.internships.update(internship);
+
+      await uow.statusHistory.create(
+        new InternshipStatusHistory(
+          randomUUID(),
+          internship.id,
+          oldStatus,
+          internship.status,
+          'Staj Komisyonu tarafından onaylandı',
+          academicId,
+          now,
+        ),
+      );
+
+      await uow.sgkTracking.createIfNotExists(
+        new SgkTracking(
+          randomUUID(),
+          internship.id,
+          SgkStatus.PENDING,
+          null,
+          now,
+          now,
+        ),
+      );
+
+      const [student, adminUsers] = await Promise.all([
+        uow.users.findContactById(internship.studentId),
+        uow.users.findActiveContactsByDepartmentAndRole(
+          internship.departmentId,
+          UserRole.ADMINISTRATIVE,
+        ),
+      ]);
+      const studentDisplayName = student
+        ? `${escapeHtml(student.firstName)} ${escapeHtml(student.lastName)}`
+        : escapeHtml(internship.studentId);
+
+      for (const staff of adminUsers) {
+        await uow.outbox.enqueue({
+          recipientUserId: staff.id,
+          recipientEmail: staff.email,
+          subject: 'Yeni SGK İşlemi Bekleyen Staj',
+          body: `${studentDisplayName} isimli öğrencinin staj başvurusu onaylandı ve SGK işlem kuyruğuna aktarıldı.`,
+          linkRoute: '/admin-dashboard',
+        });
+      }
+    });
   }
 }

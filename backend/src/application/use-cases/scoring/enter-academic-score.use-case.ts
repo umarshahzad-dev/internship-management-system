@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { FinalGrade } from '../../../domain/entities/final-grade.entity';
 import { InternshipStatusHistory } from '../../../domain/entities/internship-status-history.entity';
@@ -7,8 +6,11 @@ import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { IInternshipStatusHistoryRepository } from '../../ports/internship-status-history.repository.port';
 import { IEmployerEvaluationRepository } from '../../ports/employer-evaluation.repository.port';
 import { IFinalGradeRepository } from '../../ports/final-grade.repository.port';
+import { IAcademicScoringPersistence } from '../../ports/academic-scoring-persistence.port';
 import { IDateProvider } from '../../ports/date-provider.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
+import { calculateAcademicScore } from '../../../domain/services/academic-score-calculator';
+import type { AcademicGradingData } from '../../../domain/services/academic-score-calculator';
 
 export interface EnterAcademicScoreInput {
   internshipId: string;
@@ -27,19 +29,6 @@ export interface EnterAcademicScoreResult {
   letterGrade: string;
 }
 
-interface GradingDataConfig {
-  academic_criteria?: {
-    log_quality?: number;
-    report?: number;
-  };
-  weights?: {
-    employer?: number;
-    academic?: number;
-  };
-  letter_grade_scale?: Record<string, [number, number]>;
-}
-
-@Injectable()
 export class EnterAcademicScoreUseCase {
   constructor(
     private readonly internshipRepository: IInternshipRepository,
@@ -47,34 +36,32 @@ export class EnterAcademicScoreUseCase {
     private readonly employerEvaluationRepository: IEmployerEvaluationRepository,
     private readonly finalGradeRepository: IFinalGradeRepository,
     private readonly dateProvider: IDateProvider,
+    private readonly scoringPersistence?: IAcademicScoringPersistence,
   ) {}
 
   async execute(
     input: EnterAcademicScoreInput,
   ): Promise<EnterAcademicScoreResult> {
-    if (input.logQuality < 0 || input.logQuality > 100)
+    if (!Number.isFinite(input.logQuality) || input.logQuality < 0 || input.logQuality > 100)
       throw new DomainException(
         'VALIDATION_ERROR',
         'Log quality must be between 0 and 100',
-        400,
       );
-    if (input.reportQuality < 0 || input.reportQuality > 100)
+    if (!Number.isFinite(input.reportQuality) || input.reportQuality < 0 || input.reportQuality > 100)
       throw new DomainException(
         'VALIDATION_ERROR',
         'Report quality must be between 0 and 100',
-        400,
       );
 
     const internship = await this.internshipRepository.findById(
       input.internshipId,
     );
     if (!internship)
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     if (internship.departmentId !== input.academicDepartmentId)
       throw new DomainException(
         'FORBIDDEN',
         'Academic cannot score other departments',
-        403,
       );
 
     // CRITICAL: Only allow grading when status is EVALUATION
@@ -82,7 +69,6 @@ export class EnterAcademicScoreUseCase {
       throw new DomainException(
         'INVALID_STATE_TRANSITION',
         'Only EVALUATION internships can be graded',
-        409,
       );
     }
 
@@ -95,52 +81,59 @@ export class EnterAcademicScoreUseCase {
       throw new DomainException(
         'EMPLOYER_EVALUATION_MISSING',
         'Employer evaluation is required before academic scoring',
-        409,
       );
 
-    const gradingData = internship.gradingData as GradingDataConfig;
-    let logWeight = 0.7;
-    let reportWeight = 0.3;
-    if (
-      gradingData?.academic_criteria?.log_quality !== undefined &&
-      gradingData?.academic_criteria?.report !== undefined
-    ) {
-      logWeight = gradingData.academic_criteria.log_quality / 100;
-      reportWeight = gradingData.academic_criteria.report / 100;
-    }
-
-    const academicScore =
-      input.logQuality * logWeight + input.reportQuality * reportWeight;
     const employerScore = evaluation.calculateEmployerScore();
-    let employerWeight = 0.4;
-    let academicWeight = 0.6;
-    if (
-      gradingData?.weights?.employer !== undefined &&
-      gradingData?.weights?.academic !== undefined
-    ) {
-      employerWeight = gradingData.weights.employer;
-      academicWeight = gradingData.weights.academic;
-    }
-
-    const finalScore =
-      employerScore * employerWeight + academicScore * academicWeight;
-    const letterGrade = this.determineLetterGrade(
-      finalScore,
-      gradingData?.letter_grade_scale,
+    const score = calculateAcademicScore(
+      input.logQuality,
+      input.reportQuality,
+      employerScore,
+      internship.gradingData as AcademicGradingData,
     );
 
     const now = this.dateProvider.now();
+    const finalGradeId = randomUUID();
+
+    if (this.scoringPersistence) {
+      return this.scoringPersistence.persistScore({
+        internshipId: internship.id,
+        finalGradeId,
+        academicId: input.academicId,
+        employerScore,
+        academicScore: score.academicScore,
+        finalScore: score.finalScore,
+        letterGrade: score.letterGrade,
+        now,
+      });
+    }
+
     const finalGrade = new FinalGrade(
-      randomUUID(),
+      finalGradeId,
       internship.id,
       employerScore,
-      academicScore,
-      finalScore,
-      letterGrade,
+      score.academicScore,
+      score.finalScore,
+      score.letterGrade,
       now,
       now,
     );
-    const saved = await this.finalGradeRepository.create(finalGrade);
+    let saved: FinalGrade;
+    try {
+      saved = await this.finalGradeRepository.create(finalGrade);
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        (error as { code?: string }).code === '23505'
+      ) {
+        throw new DomainException(
+          'CONFLICT',
+          'Final grade already exists for this internship',
+        );
+      }
+      throw error;
+    }
 
     // Securely update status via domain method
     internship.markAsGraded(now);
@@ -165,27 +158,5 @@ export class EnterAcademicScoreUseCase {
       finalScore: saved.finalScore,
       letterGrade: saved.letterGrade,
     };
-  }
-
-  private determineLetterGrade(
-    score: number,
-    scale?: Record<string, [number, number]>,
-  ): string {
-    if (!scale) {
-      scale = {
-        AA: [90, 100],
-        BA: [80, 89],
-        BB: [70, 79],
-        CB: [60, 69],
-        CC: [50, 59],
-        DC: [40, 49],
-        DD: [30, 39],
-        FF: [0, 29],
-      };
-    }
-    for (const [letter, range] of Object.entries(scale)) {
-      if (score >= range[0] && score <= range[1]) return letter;
-    }
-    return 'FF';
   }
 }

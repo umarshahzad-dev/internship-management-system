@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { Company } from '../../../domain/entities/company.entity';
 import { ICompanyRepository } from '../../ports/company.repository.port';
 import { IDateProvider } from '../../ports/date-provider.port';
@@ -32,7 +31,6 @@ export interface UpdateCompanyResult {
   isActive: boolean;
 }
 
-@Injectable()
 export class UpdateCompanyUseCase {
   constructor(
     private readonly companyRepository: ICompanyRepository,
@@ -42,7 +40,7 @@ export class UpdateCompanyUseCase {
   async execute(input: UpdateCompanyInput): Promise<UpdateCompanyResult> {
     const existing = await this.companyRepository.findById(input.companyId);
     if (!existing) {
-      throw new DomainException('NOT_FOUND', 'Company not found', 404);
+      throw new DomainException('NOT_FOUND', 'Company not found');
     }
 
     // If taxNumber changes, ensure it's valid and unique
@@ -51,7 +49,7 @@ export class UpdateCompanyUseCase {
         input.taxNumber,
       );
       if (duplicate) {
-        throw new DomainException('CONFLICT', 'Tax number already exists', 409);
+        throw new DomainException('CONFLICT', 'Tax number already exists');
       }
     }
 

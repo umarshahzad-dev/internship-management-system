@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Holiday } from '../../../domain/entities/holiday.entity';
 import { IHolidayRepository } from '../../ports/holiday.repository.port';
@@ -17,7 +16,6 @@ export interface CreateHolidayResult {
   name: string;
 }
 
-@Injectable()
 export class CreateHolidayUseCase {
   constructor(
     private readonly holidayRepository: IHolidayRepository,

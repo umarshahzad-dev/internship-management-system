@@ -1,9 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import * as Papa from 'papaparse';
 import { Company } from '../../../domain/entities/company.entity';
 import { ICompanyRepository } from '../../ports/company.repository.port';
 import { IDateProvider } from '../../ports/date-provider.port';
+import { ICompanyImportCsvParser } from '../../ports/company-import-csv-parser.port';
 import { VknValidator } from '../../../common/utils/vkn-validator';
 
 export interface ImportResult {
@@ -11,28 +10,22 @@ export interface ImportResult {
   errors: Array<{ row: number; message: string }>;
 }
 
-@Injectable()
 export class ImportCompaniesUseCase {
-  private readonly logger = new Logger(ImportCompaniesUseCase.name);
-
   constructor(
     private readonly companyRepository: ICompanyRepository,
     private readonly dateProvider: IDateProvider,
+    private readonly csvParser: ICompanyImportCsvParser,
   ) {}
 
   async execute(fileBuffer: Buffer): Promise<ImportResult> {
     const csvContent = fileBuffer.toString('utf-8');
-    const parseResult = Papa.parse<Record<string, string>>(csvContent, {
-      header: true,
-      skipEmptyLines: true,
-      transformHeader: (header) => header.trim().toLowerCase(),
-    });
+    const rows = this.csvParser.parse(csvContent);
 
     const errors: Array<{ row: number; message: string }> = [];
     let imported = 0;
 
-    for (let i = 0; i < parseResult.data.length; i++) {
-      const rawRow = parseResult.data[i];
+    for (let i = 0; i < rows.length; i++) {
+      const rawRow = rows[i];
       const rowNumber = i + 2; // header is row 1
 
       try {

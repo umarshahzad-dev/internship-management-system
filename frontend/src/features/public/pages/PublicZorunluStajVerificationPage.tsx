@@ -6,22 +6,11 @@ import {
   GraduationCap,
   Building2,
 } from 'lucide-react'
-import { publicApi, normalizeApiError } from '../../../lib/api'
-import { DocumentTitle } from '../../../routes/pages'
+import { normalizeApiError } from '../../../lib/api'
+import { fetchPublicStudentInternshipVerification } from '../api/verification'
+import { DocumentTitle } from '../../../components/ui'
 import { LoadingState, ErrorState } from '../../../components/ui'
 import ktunLogo from '../../../assets/ktun-icon.png'
-
-interface PublicZorunluStajVerificationResponse {
-  studentId: string
-  studentName: string
-  studentNumber: string | null
-  department: string
-  departmentId: string | null
-  university: string
-  universityName: string
-  faculty: string
-  isValid: boolean
-}
 
 export function PublicZorunluStajVerificationPage() {
   const params = useParams<{ studentId?: string }>()
@@ -29,12 +18,7 @@ export function PublicZorunluStajVerificationPage() {
 
   const query = useQuery({
     queryKey: ['public-zorunlu-staj-verification', studentId],
-    queryFn: async () => {
-      const res = await publicApi.get<PublicZorunluStajVerificationResponse>(
-        `/public/internship/student/${studentId}/verify`,
-      )
-      return res.data
-    },
+    queryFn: () => fetchPublicStudentInternshipVerification(studentId),
     enabled: Boolean(studentId),
     retry: false,
   })

@@ -1,36 +1,13 @@
-import { Injectable } from '@nestjs/common';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { IUserRepository } from '../../ports/user.repository.port';
 import { ICompanyRepository } from '../../ports/company.repository.port';
 import { IDepartmentRepository } from '../../ports/department.repository.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
-import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
-import { PublicVerificationMapper } from '../../../infrastructure/mappers/public-verification.mapper';
+import {
+  PublicVerificationMapper,
+  VerifySignatureResponse,
+} from '../../mappers/public-verification.mapper';
 
-export interface VerifySignatureResponse {
-  valid: boolean;
-  university: string;
-  faculty: string;
-  department: string;
-  student: {
-    name: string;
-    number: string;
-  };
-  internship: {
-    company: string;
-    startDate: string;
-    endDate: string;
-  };
-  audit: {
-    uuid: string;
-    studentDeclarationAt: string | null;
-    employerApprovalAt: string | null;
-    commissionApprovalAt: string | null;
-    finalizationAt: string | null;
-  };
-}
-
-@Injectable()
 export class VerifyInternshipSignatureUseCase {
   constructor(
     private readonly internshipRepository: IInternshipRepository,
@@ -45,7 +22,6 @@ export class VerifyInternshipSignatureUseCase {
       throw new DomainException(
         'NOT_FOUND',
         'Internship record not found',
-        404,
       );
     }
 
@@ -59,7 +35,6 @@ export class VerifyInternshipSignatureUseCase {
       throw new DomainException(
         'INTERNAL_ERROR',
         'Data integrity failure',
-        500,
       );
     }
 

@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, ErrorState, Input, PageHeader, Panel, useToast } from '../../components/ui'
-import { api, normalizeApiError } from '../../lib/api'
+import { normalizeApiError } from '../../lib/api'
 import { useAuth } from './auth-context'
-import { DocumentTitle } from '../../routes/pages'
+import { changePassword } from './auth.service'
+import { DocumentTitle } from '../../components/ui'
 
 export function ChangePasswordPage() {
   const { user, setSessionUser } = useAuth()
@@ -42,10 +43,7 @@ export function ChangePasswordPage() {
     setError(null)
 
     try {
-      await api.post('/auth/change-password', {
-        currentPassword,
-        newPassword,
-      })
+      await changePassword(currentPassword, newPassword)
 
       if (user) {
         setSessionUser({

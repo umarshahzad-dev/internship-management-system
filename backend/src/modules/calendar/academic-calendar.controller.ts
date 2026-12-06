@@ -23,7 +23,6 @@ import { GetNextTermUseCase } from '../../application/use-cases/calendar/get-nex
 import { CreateCalendarDto } from './dto/create-calendar.dto';
 import { UpdateCalendarDto } from './dto/update-calendar.dto';
 import { UserRole } from '../../domain/value-objects/role.vo';
-import { paginate } from '../../common/pagination/paginate';
 
 @Controller('calendars')
 @UseGuards(AuthGuard)
@@ -40,7 +39,7 @@ export class AcademicCalendarController {
   @Roles(UserRole.STUDENT, UserRole.ACADEMIC, UserRole.ADMIN)
   @UseGuards(RolesGuard)
   async list(@Req() req: AuthenticatedRequest, @Query('page') page?: string, @Query('pageSize') pageSize?: string, @Query('search') search?: string, @Query('year') year?: string, @Query('sortDir') sortDir?: string) {
-    return paginate(await this.listCalendarsUseCase.execute({ search, year, sortDir }), page, pageSize);
+    return this.listCalendarsUseCase.executePaginated({ search, year, sortDir, page, pageSize });
   }
 
   @Get('next-term')

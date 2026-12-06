@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { api } from '../../../lib/api'
-import { DocumentTitle } from '../../../routes/pages'
+import { DocumentTitle } from '../../../components/ui'
+import type { AcademicCompanyItem } from '../api/companies'
 import {
   PageHeader,
   Panel,
@@ -12,38 +11,14 @@ import {
   ErrorState,
   LoadingState,
 } from '../../../components/ui'
-
-interface AcademicCompanyItem {
-  id: string
-  name: string
-  taxNumber: string
-  sgkNumber: string | null
-  city: string
-}
+import { useAcademicCompanies } from '../hooks'
 
 export function AcademicCompaniesPage() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const pageSize = 15
 
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['academic', 'companies', search, page],
-    queryFn: async () => {
-      const res = await api.get<{
-        items: AcademicCompanyItem[]
-        total: number
-        page: number
-        limit: number
-      }>('/academic/companies', {
-        params: {
-          search: search.trim() || undefined,
-          page,
-          limit: pageSize,
-        },
-      })
-      return res.data
-    },
-  })
+  const { data, isLoading, isError, refetch } = useAcademicCompanies(search, page, pageSize)
 
   const columns = [
     {

@@ -11,7 +11,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { pdfUploadOptions } from '../../common/files/upload-options';
+import { pdfOrImageUploadOptions } from '../../common/files/upload-options';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
@@ -21,6 +21,7 @@ import { GenerateEvaluationLinkUseCase } from '../../application/use-cases/emplo
 import { CreateManualEvaluationUseCase } from '../../application/use-cases/employer-evaluation/create-manual-evaluation.use-case';
 import { GetEmployerEvaluationUseCase } from '../../application/use-cases/employer-evaluation/get-employer-evaluation.use-case';
 import { DomainException } from '../../common/exceptions/domain.exception';
+import { CreateManualEmployerEvaluationDto } from './dto/create-manual-employer-evaluation.dto';
 
 @Controller()
 @UseGuards(AuthGuard)
@@ -43,7 +44,6 @@ export class EmployerEvaluationController {
       throw new DomainException(
         'FORBIDDEN',
         'Academic must have a department',
-        403,
       );
     }
     return this.generateEvaluationLinkUseCase.execute({
@@ -56,12 +56,10 @@ export class EmployerEvaluationController {
   @Post('internships/:id/employer-evaluation/manual')
   @Roles(UserRole.ACADEMIC)
   @UseGuards(RolesGuard, CsrfGuard)
-  @UseInterceptors(FileInterceptor('scannedSicilFisi', pdfUploadOptions))
+  @UseInterceptors(FileInterceptor('scannedSicilFisi', pdfOrImageUploadOptions))
   async createManual(
     @Param('id', new ParseUUIDPipe()) internshipId: string,
-    @Body('employerName') employerName: string,
-    @Body('grades') gradesJson: string,
-    @Body('comments') comments: string | null,
+    @Body() dto: CreateManualEmployerEvaluationDto,
     @UploadedFile() scannedSicilFisi: Express.Multer.File | undefined,
     @Req() req: AuthenticatedRequest,
   ) {
@@ -70,18 +68,16 @@ export class EmployerEvaluationController {
       throw new DomainException(
         'FORBIDDEN',
         'Academic must have a department',
-        403,
       );
     }
 
     let grades: Record<string, string>;
     try {
-      grades = JSON.parse(gradesJson);
+      grades = JSON.parse(dto.grades);
     } catch {
       throw new DomainException(
         'VALIDATION_ERROR',
         'grades must be valid JSON',
-        400,
       );
     }
 
@@ -89,10 +85,17 @@ export class EmployerEvaluationController {
       internshipId,
       academicId: req.user!.id,
       academicDepartmentId: departmentId,
-      employerName,
+      employerName: dto.employerName,
       grades,
-      comments: comments ?? null,
-      scannedSicilFisi: scannedSicilFisi ?? null,
+      comments: dto.comments ?? null,
+      overrideReason: dto.overrideReason ?? null,
+      scannedSicilFisi: scannedSicilFisi
+        ? {
+            originalname: scannedSicilFisi.originalname,
+            mimetype: scannedSicilFisi.mimetype,
+            buffer: scannedSicilFisi.buffer,
+          }
+        : null,
     });
   }
 

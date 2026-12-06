@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from './Button'
 import { Modal } from './Modal'
 import { Spinner } from './Spinner'
-import { api, normalizeApiError } from '../../lib/api'
+import { normalizeApiError } from '../../lib/api'
 import { downloadBlob } from '../../lib/download-blob'
+import { fetchDocumentPreviewBlob } from '../../lib/api/document-preview'
 
 export interface DocumentPreviewModalProps {
   open: boolean
@@ -26,12 +27,12 @@ export function DocumentPreviewModal({ open, onClose, documentUrl, filename, mim
     setObjectUrl(null)
     setError(null)
     const cleanUrl = documentUrl.replace(/^\/api\/v1/, '')
-    void api.get<Blob>(cleanUrl, { responseType: 'blob' }).then((response) => {
+    void fetchDocumentPreviewBlob(cleanUrl).then((previewBlob) => {
       if (!active) return
       if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
-      const nextObjectUrl = URL.createObjectURL(response.data)
+      const nextObjectUrl = URL.createObjectURL(previewBlob)
       objectUrlRef.current = nextObjectUrl
-      setBlob(response.data)
+      setBlob(previewBlob)
       setObjectUrl(nextObjectUrl)
     }).catch((cause) => {
       if (active) setError(normalizeApiError(cause).message)

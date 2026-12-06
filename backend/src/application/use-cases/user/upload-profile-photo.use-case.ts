@@ -1,12 +1,11 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import * as path from 'path';
 import { IUserRepository } from '../../ports/user.repository.port';
 import { IFileStorage } from '../../ports/file-storage.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
-import { assertMimeType } from '../../../common/files/validate-upload';
+import { assertExtensionMatchesMimeType, assertMimeType } from '../../../common/files/validate-upload';
+import { UploadedFileInput } from '../../types/uploaded-file.input';
 
-@Injectable()
 export class UploadProfilePhotoUseCase {
   constructor(
     private readonly userRepository: IUserRepository,
@@ -15,11 +14,11 @@ export class UploadProfilePhotoUseCase {
 
   async execute(
     userId: string,
-    file: Express.Multer.File,
+    file: UploadedFileInput,
   ): Promise<{ profilePhotoPath: string }> {
     const user = await this.userRepository.findById(userId);
     if (!user) {
-      throw new DomainException('NOT_FOUND', 'User not found', 404);
+      throw new DomainException('NOT_FOUND', 'User not found');
     }
 
     const ext = path.extname(file.originalname).slice(1).toLowerCase();
@@ -28,9 +27,10 @@ export class UploadProfilePhotoUseCase {
       throw new DomainException(
         'FILE_TYPE_NOT_ALLOWED',
         'Only JPG and PNG are allowed',
-        415,
       );
     }
+
+    assertExtensionMatchesMimeType(file.originalname, file.mimetype);
 
     const filename = `${randomUUID()}.${ext}`;
     const savedPath = await this.fileStorage.save(

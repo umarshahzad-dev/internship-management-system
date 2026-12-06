@@ -1,0 +1,115 @@
+import { InternshipStatus } from '../../domain/enums/internship-status.enum';
+import {
+  StudentDashboardHistoryRecord,
+  StudentDashboardHolidayRecord,
+  StudentDashboardInternshipRecord,
+  StudentDashboardTermRecord,
+} from '../../application/ports/student-dashboard-query-repository.port';
+import {
+  mapStudentCalendarHoliday,
+  mapStudentCalendarTerm,
+} from './student-calendar.mapper';
+
+export type StudentDashboardNextAction =
+  | 'UPLOAD_DOCUMENTS'
+  | 'REVISION_REQUIRED'
+  | 'WAIT_FOR_COMMISSION'
+  | 'WAIT_FOR_SGK'
+  | 'LOGBOOK_READY'
+  | 'START_LOGGING'
+  | 'WAIT_FOR_GRADING'
+  | 'WAIT_FOR_EMPLOYER'
+  | 'DONE';
+
+export function getStudentDashboardNextAction(
+  status: InternshipStatus,
+  filledLogsCount: number,
+  workingDaysCount: number,
+  hasEvaluation: boolean,
+): StudentDashboardNextAction {
+  if (status === InternshipStatus.REVISION_REQUESTED) return 'REVISION_REQUIRED';
+  if (status === InternshipStatus.DRAFT) return 'UPLOAD_DOCUMENTS';
+  if (status === InternshipStatus.PENDING_COMMISSION) return 'WAIT_FOR_COMMISSION';
+  if (status === InternshipStatus.APPROVED_PENDING_SGK) return 'WAIT_FOR_SGK';
+  if (status === InternshipStatus.ONGOING) {
+    return filledLogsCount >= workingDaysCount && workingDaysCount > 0
+      ? 'LOGBOOK_READY'
+      : 'START_LOGGING';
+  }
+  if (
+    status === InternshipStatus.PENDING_EVALUATION ||
+    status === InternshipStatus.EVALUATION
+  ) {
+    return hasEvaluation ? 'WAIT_FOR_GRADING' : 'WAIT_FOR_EMPLOYER';
+  }
+  if (status === InternshipStatus.GRADED) return 'WAIT_FOR_GRADING';
+  if (status === InternshipStatus.COMPLETED) return 'DONE';
+  return 'UPLOAD_DOCUMENTS';
+}
+
+export function mapStudentDashboardActiveInternship(
+  internship: StudentDashboardInternshipRecord,
+  workingDaysCount: number,
+  nextAction: StudentDashboardNextAction,
+  revisionNote: string | null,
+  employerEvaluationStatus: 'PENDING' | 'SUBMITTED' | 'EXPIRED' | null,
+  employerTokenExpiresAt: string | null,
+  isLogbookRevision = false,
+  logbookRevisionReason: string | null = null,
+): Record<string, unknown> {
+  return {
+    id: internship.id,
+    status: internship.status,
+    startDate: new Date(internship.startDate).toISOString().slice(0, 10),
+    endDate: new Date(internship.endDate).toISOString().slice(0, 10),
+    totalWorkingDays: workingDaysCount,
+    companyName: internship.company?.name || 'Belirtilmedi',
+    companyIsVerified: Boolean(internship.company?.isVerified),
+    nextAction,
+    revisionNote,
+    isLogbookRevision,
+    logbookRevisionReason,
+    employerEvaluationStatus,
+    employerTokenExpiresAt,
+  };
+}
+
+export function mapStudentDashboardHistory(internships: StudentDashboardHistoryRecord[]) {
+  return internships.map((internship) => {
+    let outcome: string | null = null;
+    if (internship.status === InternshipStatus.COMPLETED) outcome = 'PASS';
+    else if (internship.status === InternshipStatus.REJECTED) outcome = 'FAIL';
+    return {
+      id: internship.id,
+      status: internship.status,
+      companyName: internship.company?.name || 'Belirtilmedi',
+      startDate: new Date(internship.startDate).toISOString().slice(0, 10),
+      endDate: new Date(internship.endDate).toISOString().slice(0, 10),
+      outcome,
+    };
+  });
+}
+
+export function mapStudentDashboardCalendar(
+  terms: StudentDashboardTermRecord[],
+  holidays: StudentDashboardHolidayRecord[],
+  now: Date,
+) {
+  const activeWindow = terms.find((term) => {
+    const start = new Date(term.applicationStart);
+    const end = new Date(term.applicationEnd);
+    return now >= start && now <= end;
+  });
+
+  return {
+    terms: terms.map(mapStudentCalendarTerm),
+    holidays: holidays.map(mapStudentCalendarHoliday),
+    activeWindow: activeWindow
+      ? {
+          termName: activeWindow.termName,
+          applicationStart: new Date(activeWindow.applicationStart).toISOString().slice(0, 10),
+          applicationEnd: new Date(activeWindow.applicationEnd).toISOString().slice(0, 10),
+        }
+      : null,
+  };
+}

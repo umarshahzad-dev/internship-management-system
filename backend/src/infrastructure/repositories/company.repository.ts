@@ -5,6 +5,8 @@ import { Company } from '../../domain/entities/company.entity';
 import {
   ICompanyRepository,
   CompanyFilters,
+  CompanyPageParams,
+  CompanyFacets,
 } from '../../application/ports/company.repository.port';
 import { CompanyEntity } from '../database/entities/company.entity';
 import { CompanyMapper } from '../mappers/company.mapper';
@@ -23,7 +25,7 @@ export class CompanyRepository extends ICompanyRepository {
     return entity ? CompanyMapper.toDomain(entity) : null;
   }
 
-  async findAll(filters?: CompanyFilters): Promise<Company[]> {
+  private buildWhere(filters?: CompanyFilters): FindOptionsWhere<CompanyEntity> {
     const where: FindOptionsWhere<CompanyEntity> = {};
     if (filters?.search) {
       where.name = ILike(`%${filters.search}%`);
@@ -40,12 +42,46 @@ export class CompanyRepository extends ICompanyRepository {
     if (filters?.isVerified !== undefined) {
       where.isVerified = filters.isVerified;
     }
+    return where;
+  }
 
+  async findAll(filters?: CompanyFilters): Promise<Company[]> {
     const entities = await this.companyRepository.find({
-      where,
-      order: { name: 'ASC' },
+      where: this.buildWhere(filters),
+      order: { name: 'ASC', id: 'ASC' },
     });
     return entities.map(CompanyMapper.toDomain);
+  }
+
+  async findPage(
+    params: CompanyPageParams,
+  ): Promise<{ items: Company[]; total: number }> {
+    const [entities, total] = await this.companyRepository.findAndCount({
+      where: this.buildWhere(params),
+      order: { name: 'ASC', id: 'ASC' },
+      skip: params.skip,
+      take: params.take,
+    });
+    return { items: entities.map(CompanyMapper.toDomain), total };
+  }
+
+  async getFacets(filters?: { isActive?: boolean }): Promise<CompanyFacets> {
+    const qb = this.companyRepository
+      .createQueryBuilder('c')
+      .select('c.city', 'city')
+      .addSelect('c.industry', 'industry')
+      .distinct(true);
+    if (filters?.isActive !== undefined) {
+      qb.where('c.is_active = :isActive', { isActive: filters.isActive });
+    }
+    const rows = await qb.getRawMany<{ city: string | null; industry: string | null }>();
+    const cities = [
+      ...new Set(rows.map((r) => r.city).filter((v): v is string => Boolean(v))),
+    ].sort();
+    const industries = [
+      ...new Set(rows.map((r) => r.industry).filter((v): v is string => Boolean(v))),
+    ].sort();
+    return { cities, industries };
   }
 
   async findByTaxNumber(taxNumber: string): Promise<Company | null> {

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { createHash } from 'crypto';
 import { PasswordResetConfirmUseCase } from './password-reset-confirm.use-case';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 
@@ -56,9 +57,13 @@ describe('PasswordResetConfirmUseCase', () => {
 
   it('should throw INVALID_OR_EXPIRED_TOKEN when token not found', async () => {
     passwordResetTokenRepository.findByTokenHash.mockResolvedValue(null);
+    const plainToken = 'invalid';
     await expect(
-      useCase.execute({ token: 'invalid', newPassword: 'NewPass123' }),
+      useCase.execute({ token: plainToken, newPassword: 'NewPass123' }),
     ).rejects.toMatchObject({ code: 'INVALID_OR_EXPIRED_TOKEN' });
+    expect(passwordResetTokenRepository.findByTokenHash).toHaveBeenCalledWith(
+      createHash('sha256').update(plainToken).digest('hex'),
+    );
   });
 
   it('should update password and revoke sessions on valid token', async () => {

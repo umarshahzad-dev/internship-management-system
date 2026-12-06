@@ -7,3 +7,4 @@ export const useAdminAnnouncements = () => useQuery({ queryKey: [...key, 'admin'
 export const useCreateAnnouncement = () => { const qc = useQueryClient(); return useMutation({ mutationFn: announcementApi.create, onSuccess: () => qc.invalidateQueries({ queryKey: key }) }) }
 export const useUpdateAnnouncement = () => { const qc = useQueryClient(); return useMutation({ mutationFn: ({ id, payload }: { id: string; payload: Parameters<typeof announcementApi.update>[1] }) => announcementApi.update(id, payload), onSuccess: () => qc.invalidateQueries({ queryKey: key }) }) }
 export const useDeleteAnnouncement = () => { const qc = useQueryClient(); return useMutation({ mutationFn: announcementApi.remove, onSuccess: () => qc.invalidateQueries({ queryKey: key }) }) }
+export { useAnnouncementForm } from './useAnnouncementForm'

@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Holiday } from '../../domain/entities/holiday.entity';
-import { IHolidayRepository } from '../../application/ports/holiday.repository.port';
+import {
+  HolidayPageParams,
+  IHolidayRepository,
+} from '../../application/ports/holiday.repository.port';
 import { HolidayEntity } from '../database/entities/holiday.entity';
 import { HolidayMapper } from '../mappers/holiday.mapper';
 
@@ -22,7 +25,7 @@ export class HolidayRepository extends IHolidayRepository {
 
   async findAll(): Promise<Holiday[]> {
     const entities = await this.holidayRepository.find({
-      order: { holidayDate: 'ASC' },
+      order: { holidayDate: 'ASC', id: 'ASC' },
     });
     return entities.map(HolidayMapper.toDomain);
   }
@@ -37,8 +40,52 @@ export class HolidayRepository extends IHolidayRepository {
         },
       )
       .orderBy('holiday.holiday_date', 'ASC')
+      .addOrderBy('holiday.id', 'ASC')
       .getMany();
     return entities.map(HolidayMapper.toDomain);
+  }
+
+  async findPage(
+    params: HolidayPageParams,
+  ): Promise<{ items: Holiday[]; total: number }> {
+    const qb = this.holidayRepository.createQueryBuilder('holiday');
+    if (params.departmentId) {
+      qb.andWhere(
+        '(holiday.department_id IS NULL OR holiday.department_id = :departmentId)',
+        { departmentId: params.departmentId },
+      );
+    }
+    const rawSearch = params.search?.trim();
+    if (rawSearch) {
+      const searchLower = `%${rawSearch.toLowerCase()}%`;
+      const searchTr = `%${rawSearch.toLocaleLowerCase('tr-TR')}%`;
+      qb.andWhere(
+        '(LOWER(holiday.name) LIKE :searchLower OR LOWER(holiday.name) LIKE :searchTr OR holiday.name ILIKE :searchRaw)',
+        {
+          searchLower,
+          searchTr,
+          searchRaw: `%${rawSearch}%`,
+        },
+      );
+    }
+    const rawYear = params.year?.trim();
+    if (rawYear) {
+      qb.andWhere("to_char(holiday.holiday_date, 'YYYY-MM-DD') LIKE :yearPrefix", {
+        yearPrefix: `${rawYear}%`,
+      });
+    }
+
+    const orderDirection = params.sortDir === 'asc' ? 'ASC' : 'DESC';
+    qb.orderBy('holiday.holiday_date', orderDirection)
+      .addOrderBy('holiday.id', 'ASC')
+      .skip(params.skip)
+      .take(params.take);
+
+    const [entities, total] = await qb.getManyAndCount();
+    return {
+      items: entities.map(HolidayMapper.toDomain),
+      total,
+    };
   }
 
   async findBetweenDates(
@@ -55,6 +102,7 @@ export class HolidayRepository extends IHolidayRepository {
         { departmentId },
       )
       .orderBy('holiday.holiday_date', 'ASC')
+      .addOrderBy('holiday.id', 'ASC')
       .getMany();
     return entities.map(HolidayMapper.toDomain);
   }

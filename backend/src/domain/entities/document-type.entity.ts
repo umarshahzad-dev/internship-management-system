@@ -1,5 +1,17 @@
 import { DocumentSource } from '../enums/document-source.enum';
 
+export interface DocumentTypeUpdate {
+  name?: string;
+  description?: string | null;
+  isRequired?: boolean;
+  source?: DocumentSource;
+  allowedFileTypes?: string[];
+  maxFileSize?: number;
+  templatePath?: string | null;
+  updatedAt?: Date;
+  displayOrder?: number;
+}
+
 export class DocumentType {
   private readonly _id: string;
   private readonly _departmentId: string;
@@ -88,6 +100,25 @@ export class DocumentType {
   }
   get updatedAt(): Date {
     return this._updatedAt;
+  }
+
+  static update(existing: DocumentType, changes: DocumentTypeUpdate): DocumentType {
+    return new DocumentType(
+      existing.id,
+      existing.departmentId,
+      changes.name !== undefined ? changes.name : existing.name,
+      changes.description !== undefined ? changes.description : (existing.description ?? null),
+      changes.isRequired !== undefined ? changes.isRequired : existing.isRequired,
+      changes.source !== undefined ? changes.source : existing.source,
+      changes.allowedFileTypes !== undefined
+        ? changes.allowedFileTypes
+        : existing.allowedFileTypes,
+      changes.maxFileSize !== undefined ? changes.maxFileSize : existing.maxFileSize,
+      changes.templatePath !== undefined ? changes.templatePath : (existing.templatePath ?? null),
+      existing.createdAt,
+      changes.updatedAt !== undefined ? changes.updatedAt : existing.updatedAt,
+      changes.displayOrder !== undefined ? changes.displayOrder : (existing.displayOrder ?? 0),
+    );
   }
 
   updateSource(source: DocumentSource): void {

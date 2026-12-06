@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { SgkTracking } from '../../../domain/entities/sgk-tracking.entity';
 import { SgkStatus } from '../../../domain/enums/sgk-status.enum';
@@ -20,7 +19,6 @@ export interface CreateSgkRecordResult {
   documentPath: string | null;
 }
 
-@Injectable()
 export class CreateSgkRecordUseCase {
   constructor(
     private readonly sgkTrackingRepository: ISgkTrackingRepository,
@@ -33,14 +31,13 @@ export class CreateSgkRecordUseCase {
       input.internshipId,
     );
     if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     }
 
     if (internship.departmentId !== input.departmentId) {
       throw new DomainException(
         'FORBIDDEN',
         'User cannot manage SGK for other departments',
-        403,
       );
     }
 

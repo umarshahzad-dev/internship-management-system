@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { DocumentType } from '../../../domain/entities/document-type.entity';
 import { IDocumentTypeRepository } from '../../ports/document-type.repository.port';
 import { IDateProvider } from '../../ports/date-provider.port';
@@ -28,7 +27,6 @@ export interface UpdateDocumentTypeResult {
   templatePath: string | null;
 }
 
-@Injectable()
 export class UpdateDocumentTypeUseCase {
   constructor(
     private readonly documentTypeRepository: IDocumentTypeRepository,
@@ -42,32 +40,25 @@ export class UpdateDocumentTypeUseCase {
       input.documentTypeId,
     );
     if (!existing) {
-      throw new DomainException('NOT_FOUND', 'Document type not found', 404);
+      throw new DomainException('NOT_FOUND', 'Document type not found');
     }
     if (existing.departmentId !== input.departmentId) {
       throw new DomainException(
         'FORBIDDEN',
         'Cannot update a document type from another department',
-        403,
       );
     }
 
     const now = this.dateProvider.now();
-    const updated = new DocumentType(
-      existing.id,
-      existing.departmentId,
-      input.name ?? existing.name,
-      input.description !== undefined
-        ? input.description
-        : existing.description,
-      input.isRequired ?? existing.isRequired,
-      input.source !== undefined ? input.source : existing.source,
-      input.allowedFileTypes ?? existing.allowedFileTypes,
-      input.maxFileSize ?? existing.maxFileSize,
-      existing.templatePath,
-      existing.createdAt,
-      now,
-    );
+    const updated = DocumentType.update(existing, {
+      name: input.name,
+      description: input.description,
+      isRequired: input.isRequired,
+      source: input.source,
+      allowedFileTypes: input.allowedFileTypes,
+      maxFileSize: input.maxFileSize,
+      updatedAt: now,
+    });
 
     const saved = await this.documentTypeRepository.update(updated);
     return {

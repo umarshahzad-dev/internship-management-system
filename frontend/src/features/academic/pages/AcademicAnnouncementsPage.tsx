@@ -5,138 +5,41 @@ import {
   DataToolbar,
   EmptyState,
   ErrorState,
-  Input,
   LoadingState,
-  Modal,
   PageHeader,
   Panel,
   Select,
-  Table,
-  Textarea,
-  Badge,
 } from '../../../components/ui'
-import { DocumentTitle } from '../../../routes/pages'
-import { useAuth } from '../../auth/auth-context'
+import { DocumentTitle } from '../../../components/ui'
+import { useAuth } from '../../auth'
 import {
   useAdminAnnouncements,
-  useCreateAnnouncement,
   useDeleteAnnouncement,
-  useUpdateAnnouncement,
-} from '../../announcement/hooks'
-import type { Announcement } from '../../announcement/api/announcement.api'
+} from '../../announcement'
+import { AcademicAnnouncementFormModal } from '../components/AcademicAnnouncementFormModal'
+import { AcademicAnnouncementsTable } from '../components/AcademicAnnouncementsTable'
+import { useAcademicAnnouncementForm } from '../hooks/useAcademicAnnouncementForm'
+import { filterAcademicAnnouncements } from '../model/announcement-filters'
 
 export function AcademicAnnouncementsPage() {
   const auth = useAuth()
   const list = useAdminAnnouncements()
-  const create = useCreateAnnouncement()
-  const update = useUpdateAnnouncement()
   const remove = useDeleteAnnouncement()
 
-  const [modalOpen, setModalOpen] = useState(false)
-  const [editing, setEditing] = useState<Announcement | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
-  const [title, setTitle] = useState('')
-  const [content, setContent] = useState('')
-  const [active, setActive] = useState('true')
   const [search, setSearch] = useState('')
-  const [errors, setErrors] = useState<{ title?: string; content?: string }>({})
+  const [statusFilter, setStatusFilter] = useState('true')
+  const form = useAcademicAnnouncementForm(auth.user?.departmentId)
 
-  const open = (item?: Announcement) => {
-    setModalOpen(true)
-    setEditing(item ?? null)
-    setTitle(item?.title ?? '')
-    setContent(item?.content ?? '')
-    setActive(item?.isActive === false ? 'false' : 'true')
-    setErrors({})
-  }
-
-  const source = Array.isArray(list.data)
-    ? list.data
-    : ((list.data as unknown as { items?: Announcement[] } | undefined)?.items ?? [])
+  const source = list.data ?? []
 
   // Filter for own department and search query
-  const items = source.filter((item) => {
-    const matchesSearch = `${item.title} ${item.content}`
-      .toLocaleLowerCase('tr-TR')
-      .includes(search.toLocaleLowerCase('tr-TR'))
-    const matchesStatus = active === '' || String(item.isActive !== false) === active
-    // Academic sees their department's announcements
-    const matchesDept = !item.departmentId || item.departmentId === auth.user?.departmentId
-    return matchesSearch && matchesStatus && matchesDept
-  })
-
-  const save = async () => {
-    const next = {
-      title: title.trim() ? undefined : 'Başlık alanı zorunludur',
-      content: content.trim() ? undefined : 'İçerik alanı zorunludur',
-    }
-    setErrors(next)
-    if (next.title || next.content) return
-
-    const payload = {
-      title: title.trim(),
-      content: content.trim(),
-      targetRoles: ['STUDENT', 'ACADEMIC', 'ADMINISTRATIVE'],
-      departmentId: auth.user?.departmentId ?? null,
-      expiresAt: null,
-      isActive: active === 'true',
-    }
-
-    if (editing) {
-      await update.mutateAsync({ id: editing.id, payload })
-    } else {
-      await create.mutateAsync(payload)
-    }
-    setEditing(null)
-    setModalOpen(false)
-  }
-
-  const valid = Boolean(title.trim() && content.trim())
-
-  const columns = [
-    {
-      key: 'title',
-      header: 'BAŞLIK',
-      render: (item: Announcement) => (
-        <div>
-          <p className="font-semibold text-gray-900">{item.title}</p>
-          <p className="text-xs text-gray-500 line-clamp-1">{item.content}</p>
-        </div>
-      ),
-    },
-    {
-      key: 'createdAt',
-      header: 'YAYIN TARİHİ',
-      render: (item: Announcement) => (
-        <span className="text-xs text-gray-600 tabular-nums">
-          {item.createdAt ? new Date(item.createdAt).toLocaleDateString('tr-TR') : '—'}
-        </span>
-      ),
-    },
-    {
-      key: 'isActive',
-      header: 'DURUM',
-      render: (item: Announcement) => (
-        <Badge variant={item.isActive !== false ? 'success' : 'neutral'}>
-          {item.isActive !== false ? 'Yayında' : 'Taslak'}
-        </Badge>
-      ),
-    },
-    {
-      key: 'actions',
-      header: 'İŞLEMLER',
-      render: (item: Announcement) => (
-        <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => open(item)}>
-            Düzenle
-          </Button>
-          <Button variant="danger" onClick={() => setDeleting(item.id)}>
-            Sil
-          </Button>
-        </div>
-      ),
-    },
-  ]
+  const items = filterAcademicAnnouncements(
+    source,
+    search,
+    statusFilter,
+    auth.user?.departmentId,
+  )
 
   return (
     <>
@@ -151,7 +54,7 @@ export function AcademicAnnouncementsPage() {
           />
           <Button
             variant="primary"
-            onClick={() => open()}
+            onClick={() => form.open()}
             className="shrink-0"
           >
             Yeni Duyuru Ekle
@@ -168,8 +71,8 @@ export function AcademicAnnouncementsPage() {
             filters={
               <Select
                 label="Durum"
-                value={active}
-                onChange={(e) => setActive(e.target.value)}
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
                 options={[
                   { value: '', label: 'Tümü' },
                   { value: 'true', label: 'Yayında' },
@@ -194,77 +97,31 @@ export function AcademicAnnouncementsPage() {
             />
           ) : (
             <div className="mt-4 space-y-4">
-              <Table columns={columns} data={items} />
+              <AcademicAnnouncementsTable
+                items={items}
+                onEdit={form.open}
+                onDelete={setDeleting}
+              />
             </div>
           )}
         </Panel>
       </div>
 
-      <Modal
-        open={modalOpen}
-        title={editing ? 'Duyuruyu Düzenle' : 'Yeni Duyuru Yayınla'}
-        onClose={() => {
-          setModalOpen(false)
-          setEditing(null)
-          setErrors({})
-        }}
-      >
-        <div className="space-y-4">
-          <Input
-            label="Duyuru Başlığı *"
-            value={title}
-            error={errors.title}
-            onChange={(e) => {
-              setTitle(e.target.value)
-              setErrors({ ...errors, title: undefined })
-            }}
-            placeholder="Örn: 2026 Yaz Stajı Başvuru Evrakları Son Teslim Tarihi"
-          />
-
-          <Textarea
-            label="Duyuru Metni *"
-            rows={4}
-            value={content}
-            error={errors.content}
-            onChange={(e) => {
-              setContent(e.target.value)
-              setErrors({ ...errors, content: undefined })
-            }}
-            placeholder="Duyurunun detaylarını buraya giriniz…"
-          />
-
-          <Select
-            label="Yayın Durumu"
-            value={active}
-            onChange={(e) => setActive(e.target.value)}
-            options={[
-              { value: 'true', label: 'Hemen Yayına Al (Aktif)' },
-              { value: 'false', label: 'Taslak Olarak Kaydet' },
-            ]}
-          />
-
-          <div className="flex justify-end gap-2 border-t pt-3">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setModalOpen(false)
-                setEditing(null)
-                setErrors({})
-              }}
-            >
-              Vazgeç
-            </Button>
-            <Button
-              variant="primary"
-              loading={create.isPending || update.isPending}
-              disabled={!valid || create.isPending || update.isPending}
-              onClick={() => void save()}
-            >
-              Kaydet ve Yayınla
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      <AcademicAnnouncementFormModal
+        open={form.modalOpen}
+        isEditing={Boolean(form.editing)}
+        title={form.title}
+        content={form.content}
+        active={form.active}
+        errors={form.errors}
+        isSaving={form.isSaving}
+        valid={form.valid}
+        onTitleChange={form.changeTitle}
+        onContentChange={form.changeContent}
+        onActiveChange={form.setActive}
+        onClose={form.close}
+        onSave={() => void form.save()}
+      />
 
       <ConfirmDialog
         open={Boolean(deleting)}

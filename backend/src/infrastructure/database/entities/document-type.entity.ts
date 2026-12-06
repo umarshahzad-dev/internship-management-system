@@ -49,7 +49,7 @@ export class DocumentTypeEntity {
   @Column({ name: 'max_file_size', type: 'int', default: 5 })
   maxFileSize: number;
 
-  @Column({ name: 'template_path', length: 500, nullable: true })
+  @Column({ name: 'template_path', type: 'varchar', length: 500, nullable: true })
   templatePath: string | null;
 
   @Column({ name: 'display_order', type: 'int', default: 0 })

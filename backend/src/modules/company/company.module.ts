@@ -11,8 +11,9 @@ import { ImportCompaniesUseCase } from '../../application/use-cases/company/impo
 import { CompanyRepository } from '../../infrastructure/repositories/company.repository';
 import { CompanyEntity } from '../../infrastructure/database/entities/company.entity';
 import { ICompanyRepository } from '../../application/ports/company.repository.port';
+import { ICompanyImportCsvParser } from '../../application/ports/company-import-csv-parser.port';
 import { IDateProvider } from '../../application/ports/date-provider.port';
-import { SystemDateProvider } from '../../infrastructure/services/system-date-provider.service';
+import { PapaParseCompanyImportCsvParser } from '../../infrastructure/services/papaparse-company-import-csv-parser';
 import { RolesGuard } from '../user/guards/roles.guard';
 
 @Module({
@@ -20,13 +21,45 @@ import { RolesGuard } from '../user/guards/roles.guard';
   controllers: [CompanyController],
   providers: [
     { provide: ICompanyRepository, useClass: CompanyRepository },
-    { provide: IDateProvider, useClass: SystemDateProvider },
-    ListCompaniesUseCase,
-    CreateCompanyUseCase,
-    UpdateCompanyUseCase,
-    DeactivateCompanyUseCase,
-    VerifyCompanyUseCase,
-    ImportCompaniesUseCase,
+    { provide: ICompanyImportCsvParser, useClass: PapaParseCompanyImportCsvParser },
+    {
+      provide: ListCompaniesUseCase,
+      useFactory: (repository: ICompanyRepository) => new ListCompaniesUseCase(repository),
+      inject: [ICompanyRepository],
+    },
+    {
+      provide: CreateCompanyUseCase,
+      useFactory: (repository: ICompanyRepository, dates: IDateProvider) =>
+        new CreateCompanyUseCase(repository, dates),
+      inject: [ICompanyRepository, IDateProvider],
+    },
+    {
+      provide: UpdateCompanyUseCase,
+      useFactory: (repository: ICompanyRepository, dates: IDateProvider) =>
+        new UpdateCompanyUseCase(repository, dates),
+      inject: [ICompanyRepository, IDateProvider],
+    },
+    {
+      provide: DeactivateCompanyUseCase,
+      useFactory: (repository: ICompanyRepository, dates: IDateProvider) =>
+        new DeactivateCompanyUseCase(repository, dates),
+      inject: [ICompanyRepository, IDateProvider],
+    },
+    {
+      provide: VerifyCompanyUseCase,
+      useFactory: (repository: ICompanyRepository, dates: IDateProvider) =>
+        new VerifyCompanyUseCase(repository, dates),
+      inject: [ICompanyRepository, IDateProvider],
+    },
+    {
+      provide: ImportCompaniesUseCase,
+      useFactory: (
+        repository: ICompanyRepository,
+        dates: IDateProvider,
+        csvParser: ICompanyImportCsvParser,
+      ) => new ImportCompaniesUseCase(repository, dates, csvParser),
+      inject: [ICompanyRepository, IDateProvider, ICompanyImportCsvParser],
+    },
     RolesGuard,
   ],
   exports: [ICompanyRepository],

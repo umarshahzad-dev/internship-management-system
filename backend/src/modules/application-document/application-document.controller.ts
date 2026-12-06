@@ -11,7 +11,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { documentUploadOptions } from '../../common/files/upload-options';
+import { pdfOrImageUploadOptions } from '../../common/files/upload-options';
 import { AuthGuard, AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { RolesGuard } from '../user/guards/roles.guard';
@@ -37,7 +37,7 @@ export class ApplicationDocumentController {
   @Post('internships/:id/documents')
   @Roles(UserRole.STUDENT)
   @UseGuards(RolesGuard, CsrfGuard)
-  @UseInterceptors(FileInterceptor('file', documentUploadOptions))
+  @UseInterceptors(FileInterceptor('file', pdfOrImageUploadOptions))
   async upload(
     @Param('id', new ParseUUIDPipe()) internshipId: string,
     @Body('documentTypeId', new ParseUUIDPipe()) documentTypeId: string,
@@ -45,13 +45,12 @@ export class ApplicationDocumentController {
     @Req() req: AuthenticatedRequest,
   ) {
     if (!file) {
-      throw new DomainException('VALIDATION_ERROR', 'File is required', 400);
+      throw new DomainException('VALIDATION_ERROR', 'File is required');
     }
     if (!documentTypeId) {
       throw new DomainException(
         'VALIDATION_ERROR',
         'documentTypeId is required',
-        400,
       );
     }
 
@@ -59,7 +58,11 @@ export class ApplicationDocumentController {
       userId: req.user!.id,
       internshipId,
       documentTypeId,
-      file,
+      file: {
+        originalname: file.originalname,
+        mimetype: file.mimetype,
+        buffer: file.buffer,
+      },
     });
   }
 
@@ -90,7 +93,6 @@ export class ApplicationDocumentController {
       throw new DomainException(
         'FORBIDDEN',
         'Academic must have a department',
-        403,
       );
     }
 
@@ -115,7 +117,6 @@ export class ApplicationDocumentController {
       throw new DomainException(
         'FORBIDDEN',
         'Academic must have a department',
-        403,
       );
     }
 

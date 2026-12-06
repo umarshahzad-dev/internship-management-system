@@ -25,7 +25,6 @@ import { UpdateHolidayDto } from './dto/update-holiday.dto';
 import { CalculateWorkingDaysDto } from './dto/calculate-working-days.dto';
 import { UserRole } from '../../domain/value-objects/role.vo';
 import { DomainException } from '../../common/exceptions/domain.exception';
-import { paginate } from '../../common/pagination/paginate';
 
 @Controller('holidays')
 @UseGuards(AuthGuard)
@@ -58,7 +57,13 @@ export class HolidayController {
     @Query('sortDir') sortDir?: string,
   ) {
     const departmentId = this.getDepartmentId(req);
-    return paginate(await this.listHolidaysUseCase.execute(departmentId, { search, year, sortDir }), page, pageSize);
+    return this.listHolidaysUseCase.executePaginated(departmentId, {
+      search,
+      year,
+      sortDir,
+      page,
+      pageSize,
+    });
   }
 
   @Get('merged')
@@ -79,7 +84,7 @@ export class HolidayController {
   ) {
     const departmentId = this.getDepartmentId(req);
     if (!departmentId) {
-      throw new DomainException('FORBIDDEN', 'User has no department', 403);
+      throw new DomainException('FORBIDDEN', 'User has no department');
     }
 
     return this.calculateWorkingDaysUseCase.execute({

@@ -14,6 +14,8 @@ import { DepartmentConfigRepository } from '../../infrastructure/repositories/de
 import { ResolveConfigValueUseCase } from '../../application/use-cases/system-config/resolve-config-value.use-case';
 
 import { BootstrapService } from './bootstrap.service';
+import { IMaintenanceModeCacheInvalidator } from '../../application/ports/maintenance-mode-cache-invalidator.port';
+import { MaintenanceModeCacheInvalidator } from '../../infrastructure/services/maintenance-mode-cache-invalidator.service';
 
 @Global()
 @Module({
@@ -25,8 +27,29 @@ import { BootstrapService } from './bootstrap.service';
   controllers: [SystemConfigController],
   providers: [
     { provide: ISystemConfigRepository, useClass: SystemConfigRepository },
-    ManageSystemConfigUseCase,
-    ResolveConfigValueUseCase,
+    { provide: IMaintenanceModeCacheInvalidator, useClass: MaintenanceModeCacheInvalidator },
+    {
+      provide: ManageSystemConfigUseCase,
+      useFactory: (
+        configs: ISystemConfigRepository,
+        maintenanceCache: IMaintenanceModeCacheInvalidator,
+        resolveConfig: ResolveConfigValueUseCase,
+      ) =>
+        new ManageSystemConfigUseCase(configs, maintenanceCache, () =>
+          resolveConfig.invalidateCache(),
+        ),
+      inject: [
+        ISystemConfigRepository,
+        IMaintenanceModeCacheInvalidator,
+        ResolveConfigValueUseCase,
+      ],
+    },
+    {
+      provide: ResolveConfigValueUseCase,
+      useFactory: (configs: ISystemConfigRepository, overrides: IDepartmentConfigRepository) =>
+        new ResolveConfigValueUseCase(configs, overrides),
+      inject: [ISystemConfigRepository, IDepartmentConfigRepository],
+    },
     { provide: IDepartmentConfigRepository, useClass: DepartmentConfigRepository },
     RolesGuard,
     BootstrapService,

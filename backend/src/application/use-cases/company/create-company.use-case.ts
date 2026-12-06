@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Company } from '../../../domain/entities/company.entity';
 import { ICompanyRepository } from '../../ports/company.repository.port';
@@ -32,7 +31,6 @@ export interface CreateCompanyResult {
   isActive: boolean;
 }
 
-@Injectable()
 export class CreateCompanyUseCase {
   constructor(
     private readonly companyRepository: ICompanyRepository,
@@ -42,7 +40,7 @@ export class CreateCompanyUseCase {
   async execute(input: CreateCompanyInput): Promise<CreateCompanyResult> {
     // Validate VKN
     if (!VknValidator.isValid(input.taxNumber)) {
-      throw new DomainException('VALIDATION_ERROR', 'Invalid tax number', 400);
+      throw new DomainException('VALIDATION_ERROR', 'Invalid tax number');
     }
 
     const existing = await this.companyRepository.findByTaxNumber(
@@ -52,7 +50,6 @@ export class CreateCompanyUseCase {
       throw new DomainException(
         'CONFLICT',
         'Company with this tax number already exists',
-        409,
       );
     }
 

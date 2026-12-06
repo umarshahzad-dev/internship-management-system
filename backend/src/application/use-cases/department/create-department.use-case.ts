@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Department } from '../../../domain/entities/department.entity';
 import { IDepartmentRepository } from '../../ports/department.repository.port';
@@ -21,7 +20,6 @@ export interface CreateDepartmentResult {
   updatedAt: string;
 }
 
-@Injectable()
 export class CreateDepartmentUseCase {
   constructor(
     private readonly departmentRepository: IDepartmentRepository,

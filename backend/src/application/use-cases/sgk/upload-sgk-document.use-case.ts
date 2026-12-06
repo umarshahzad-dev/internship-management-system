@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import * as path from 'path';
 import { SgkTracking } from '../../../domain/entities/sgk-tracking.entity';
@@ -9,14 +8,17 @@ import { ISgkStatusHistoryRepository } from '../../ports/sgk-status-history.repo
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { IFileStorage } from '../../ports/file-storage.port';
 import { IDateProvider } from '../../ports/date-provider.port';
+import { ISgkDocumentUploadPersistence } from '../../ports/sgk-document-upload-persistence.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 import { assertMimeType } from '../../../common/files/validate-upload';
+import { UploadedFileInput } from '../../types/uploaded-file.input';
 
 export interface UploadSgkDocumentInput {
   sgkTrackingId: string;
   userId: string;
   departmentId: string;
-  file: Express.Multer.File;
+  file: UploadedFileInput;
+  activate?: boolean;
 }
 
 export interface UploadSgkDocumentResult {
@@ -26,7 +28,6 @@ export interface UploadSgkDocumentResult {
   documentPath: string;
 }
 
-@Injectable()
 export class UploadSgkDocumentUseCase {
   constructor(
     private readonly sgkTrackingRepository: ISgkTrackingRepository,
@@ -34,7 +35,8 @@ export class UploadSgkDocumentUseCase {
     private readonly internshipRepository: IInternshipRepository,
     private readonly fileStorage: IFileStorage,
     private readonly dateProvider: IDateProvider,
-  ) {}
+    private readonly documentUploadPersistence?: ISgkDocumentUploadPersistence,
+  ) { }
 
   async execute(
     input: UploadSgkDocumentInput,
@@ -43,29 +45,27 @@ export class UploadSgkDocumentUseCase {
       input.sgkTrackingId,
     );
     if (!tracking)
-      throw new DomainException('NOT_FOUND', 'SGK tracking not found', 404);
+      throw new DomainException('NOT_FOUND', 'SGK tracking not found');
 
     const internship = await this.internshipRepository.findById(
       tracking.internshipId,
     );
     if (!internship)
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
 
     if (internship.departmentId !== input.departmentId) {
       throw new DomainException(
         'FORBIDDEN',
         'User cannot manage SGK for other departments',
-        403,
       );
     }
 
     const ext = path.extname(input.file.originalname).slice(1).toLowerCase();
     assertMimeType(input.file, ['application/pdf']);
-    if (!['pdf', 'jpg', 'png'].includes(ext)) {
+    if (ext !== 'pdf') {
       throw new DomainException(
         'FILE_TYPE_NOT_ALLOWED',
         `File type .${ext} is not allowed`,
-        415,
       );
     }
 
@@ -77,31 +77,50 @@ export class UploadSgkDocumentUseCase {
       filename,
     );
 
-    const updatedTracking = new SgkTracking(
-      tracking.id,
-      tracking.internshipId,
-      SgkStatus.SUBMITTED,
-      savedPath,
-      tracking.createdAt,
-      now,
-    );
-    const saved = await this.sgkTrackingRepository.update(updatedTracking);
+    try {
+      if (this.documentUploadPersistence) {
+        return await this.documentUploadPersistence.persistUpload({
+          sgkTrackingId: tracking.id,
+          userId: input.userId,
+          departmentId: input.departmentId,
+          documentPath: savedPath,
+          now,
+          activate: input.activate,
+        });
+      }
 
-    const history = new SgkStatusHistory(
-      randomUUID(),
-      tracking.id,
-      tracking.status,
-      SgkStatus.SUBMITTED,
-      input.userId,
-      now,
-    );
-    await this.historyRepository.create(history);
+      const nextStatus = input.activate ? SgkStatus.ACTIVE : SgkStatus.SUBMITTED;
+      const updatedTracking = new SgkTracking(
+        tracking.id,
+        tracking.internshipId,
+        nextStatus,
+        savedPath,
+        tracking.createdAt,
+        now,
+      );
+      const saved = await this.sgkTrackingRepository.update(updatedTracking);
 
-    return {
-      id: saved.id,
-      internshipId: saved.internshipId,
-      status: saved.status,
-      documentPath: saved.documentPath!,
-    };
+      const history = new SgkStatusHistory(
+        randomUUID(),
+        tracking.id,
+        tracking.status,
+        nextStatus,
+        input.userId,
+        now,
+      );
+      await this.historyRepository.create(history);
+
+      return {
+        id: saved.id,
+        internshipId: saved.internshipId,
+        status: saved.status,
+        documentPath: saved.documentPath!,
+      };
+    } catch (error) {
+      if (typeof this.fileStorage.delete === 'function') {
+        await this.fileStorage.delete(savedPath).catch(() => undefined);
+      }
+      throw error;
+    }
   }
 }

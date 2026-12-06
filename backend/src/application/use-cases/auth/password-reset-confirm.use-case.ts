@@ -1,6 +1,5 @@
-import { Injectable } from '@nestjs/common';
-import { createHash } from 'crypto';
 import { Password } from '../../../domain/value-objects/password.vo';
+import { hashAuthToken } from './hash-auth-token';
 import { IPasswordResetTokenRepository } from '../../ports/password-reset-token.repository.port';
 import { IUserRepository } from '../../ports/user.repository.port';
 import { IPasswordHasher } from '../../ports/password-hasher.port';
@@ -14,7 +13,6 @@ export interface PasswordResetConfirmInput {
   newPassword: string;
 }
 
-@Injectable()
 export class PasswordResetConfirmUseCase {
   constructor(
     private readonly passwordResetTokenRepository: IPasswordResetTokenRepository,
@@ -26,7 +24,7 @@ export class PasswordResetConfirmUseCase {
   ) {}
 
   async execute(input: PasswordResetConfirmInput): Promise<void> {
-    const tokenHash = createHash('sha256').update(input.token).digest('hex');
+    const tokenHash = hashAuthToken(input.token);
     const resetToken =
       await this.passwordResetTokenRepository.findByTokenHash(tokenHash);
     if (
@@ -37,7 +35,6 @@ export class PasswordResetConfirmUseCase {
       throw new DomainException(
         'INVALID_OR_EXPIRED_TOKEN',
         'Invalid or expired token',
-        400,
       );
     }
 
@@ -46,7 +43,6 @@ export class PasswordResetConfirmUseCase {
       throw new DomainException(
         'INVALID_OR_EXPIRED_TOKEN',
         'Invalid or expired token',
-        400,
       );
     }
 

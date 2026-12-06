@@ -1,8 +1,8 @@
-import { Injectable } from '@nestjs/common';
 import { AcademicCalendar } from '../../../domain/entities/academic-calendar.entity';
 import { IAcademicCalendarRepository } from '../../ports/academic-calendar.repository.port';
 import { IDateProvider } from '../../ports/date-provider.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
+import { mapCalendarResult } from '../../mappers/calendar-result.mapper';
 
 export interface UpdateCalendarInput {
   calendarId: string;
@@ -22,7 +22,6 @@ export interface UpdateCalendarResult {
   internshipEnd: string;
 }
 
-@Injectable()
 export class UpdateCalendarUseCase {
   constructor(
     private readonly calendarRepository: IAcademicCalendarRepository,
@@ -32,7 +31,7 @@ export class UpdateCalendarUseCase {
   async execute(input: UpdateCalendarInput): Promise<UpdateCalendarResult> {
     const existing = await this.calendarRepository.findById(input.calendarId);
     if (!existing) {
-      throw new DomainException('NOT_FOUND', 'Calendar not found', 404);
+      throw new DomainException('NOT_FOUND', 'Calendar not found');
     }
 
     const now = this.dateProvider.now();
@@ -48,13 +47,6 @@ export class UpdateCalendarUseCase {
     );
 
     const saved = await this.calendarRepository.update(updated);
-    return {
-      id: saved.id,
-      termName: saved.termName,
-      applicationStart: saved.applicationStart.toISOString().slice(0, 10),
-      applicationEnd: saved.applicationEnd.toISOString().slice(0, 10),
-      internshipStart: saved.internshipStart.toISOString().slice(0, 10),
-      internshipEnd: saved.internshipEnd.toISOString().slice(0, 10),
-    };
+    return mapCalendarResult(saved);
   }
 }

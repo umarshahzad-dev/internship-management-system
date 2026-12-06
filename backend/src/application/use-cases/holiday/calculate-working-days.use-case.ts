@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import { IHolidayRepository } from '../../ports/holiday.repository.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 
@@ -14,7 +13,6 @@ export interface CalculateWorkingDaysResult {
   holidaysEncountered: string[];
 }
 
-@Injectable()
 export class CalculateWorkingDaysUseCase {
   constructor(private readonly holidayRepository: IHolidayRepository) {}
 
@@ -25,7 +23,6 @@ export class CalculateWorkingDaysUseCase {
       throw new DomainException(
         'VALIDATION_ERROR',
         'End date cannot be before start date',
-        400,
       );
     }
 

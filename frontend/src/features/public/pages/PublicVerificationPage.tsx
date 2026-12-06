@@ -7,33 +7,11 @@ import {
   GraduationCap,
   Clock,
 } from 'lucide-react'
-import { publicApi, normalizeApiError } from '../../../lib/api'
-import { DocumentTitle } from '../../../routes/pages'
+import { normalizeApiError } from '../../../lib/api'
+import { fetchPublicInternshipVerification } from '../api/verification'
+import { DocumentTitle } from '../../../components/ui'
 import { LoadingState, ErrorState } from '../../../components/ui'
 import ktunLogo from '../../../assets/ktun-icon.png'
-
-interface PublicVerificationResponse {
-  valid: boolean
-  university: string
-  faculty: string
-  department: string
-  student: {
-    name: string
-    number: string
-  }
-  internship: {
-    company: string
-    startDate: string
-    endDate: string
-  }
-  audit: {
-    uuid: string
-    studentDeclarationAt: string | null
-    employerApprovalAt: string | null
-    commissionApprovalAt: string | null
-    finalizationAt: string | null
-  }
-}
 
 export function PublicVerificationPage() {
   const params = useParams<{ internshipId?: string; id?: string }>()
@@ -41,12 +19,7 @@ export function PublicVerificationPage() {
 
   const query = useQuery({
     queryKey: ['public-verification', internshipId],
-    queryFn: async () => {
-      const res = await publicApi.get<PublicVerificationResponse>(
-        `/public/internship/${internshipId}/verify`,
-      )
-      return res.data
-    },
+    queryFn: () => fetchPublicInternshipVerification(internshipId),
     enabled: Boolean(internshipId),
   })
 
@@ -72,23 +45,12 @@ export function PublicVerificationPage() {
     )
   }
 
-  const raw = query.data as any
-  const isValid = raw.valid ?? raw.isValid ?? false
-  const studentName = raw.student?.name ?? raw.studentName ?? ''
-  const studentNumber = raw.student?.number ?? raw.studentNumber ?? ''
-  const companyName = raw.internship?.company ?? raw.companyName ?? ''
-  const startDate = raw.internship?.startDate ?? raw.startDate ?? ''
-  const endDate = raw.internship?.endDate ?? raw.endDate ?? ''
-  const university = raw.university ?? 'Konya Teknik Üniversitesi'
-  const faculty = raw.faculty ?? 'Mühendislik ve Doğa Bilimleri Fakültesi'
-  const department = raw.department ?? 'Bölüm Başkanlığı'
-  const audit = raw.audit ?? {
-    uuid: raw.internshipId ?? '',
-    studentDeclarationAt: null,
-    employerApprovalAt: raw.employerApprovalTimestamp ?? null,
-    commissionApprovalAt: raw.commissionApprovalTimestamp ?? null,
-    finalizationAt: raw.employerLogsApprovedAt ?? null,
-  }
+  const { valid: isValid, student, internship, university, faculty, department, audit } = query.data
+  const studentName = student.name
+  const studentNumber = student.number
+  const companyName = internship.company
+  const startDate = internship.startDate
+  const endDate = internship.endDate
 
   return (
     <main className="mx-auto max-w-xl p-4 sm:p-6">

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -11,12 +11,12 @@ import { canAccessRoute, ROUTE_PERMISSIONS } from './route-permissions'
 describe('Phase 3 routing acceptance criteria', () => {
   beforeEach(() => window.history.pushState({}, '', '/login'))
 
-  it('uses a dedicated public layout and sets the document title', () => {
+  it('uses a dedicated public layout and sets the document title', async () => {
     window.history.pushState({}, '', '/forgot-password')
     render(<App />)
 
-    expect(screen.getByTestId('public-layout')).toBeVisible()
-    expect(document.title).toBe('Şifre yenileme | KTÜN IMAS')
+    expect(await screen.findByTestId('public-layout')).toBeVisible()
+    await waitFor(() => expect(document.title).toBe('Şifre yenileme | KTÜN IMAS'))
   })
 
   it('opens and closes a keyboard-accessible mobile navigation drawer', async () => {
@@ -75,18 +75,18 @@ describe('Phase 3 routing acceptance criteria', () => {
     expect(screen.getByRole('heading', { name: 'Erişim engellendi (403)' })).toBeVisible()
   })
 
-  it('gives Student users a read-only company directory', () => {
+  it('gives Student users a read-only company directory', async () => {
     window.history.pushState({}, '', '/companies')
     render(<App isAuthenticated role="STUDENT" />)
 
-    expect(screen.getByRole('heading', { name: 'Firmalar' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Firmalar' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Oluştur' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Düzenle' })).not.toBeInTheDocument()
   })
 
-  it('updates document titles for authenticated route changes', () => {
+  it('updates document titles for authenticated route changes', async () => {
     window.history.pushState({}, '', '/dashboard')
     render(<App isAuthenticated role="ACADEMIC" />)
-    expect(document.title).toBe('Akademik çalışma alanı | KTÜN IMAS')
+    await waitFor(() => expect(document.title).toBe('Akademik çalışma alanı | KTÜN IMAS'))
   })
 })

@@ -1,9 +1,8 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { ForbiddenPage } from './pages'
-import type { UserRole } from '../features/auth/auth.types'
+import { useAuth, type UserRole } from '../features/auth'
 import { LoadingState } from '../components/ui/LoadingState'
-import { useAuth } from '../features/auth/auth-context'
 
 export interface AuthGuardProps {
   isAuthenticated: boolean

@@ -1,12 +1,10 @@
-import { Injectable } from '@nestjs/common';
 import {
   IReportRepository,
   InternshipReportFilter,
-  InternshipReportRow,
 } from '../../ports/report.repository.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
+import { escapeCsvCell } from '../../../common/utils/csv-escape';
 
-@Injectable()
 export class GenerateInternshipCsvUseCase {
   constructor(private readonly reportRepository: IReportRepository) {}
 
@@ -18,7 +16,6 @@ export class GenerateInternshipCsvUseCase {
       throw new DomainException(
         'FORBIDDEN',
         'Only administrators can generate reports',
-        403,
       );
     }
 
@@ -54,9 +51,6 @@ export class GenerateInternshipCsvUseCase {
   }
 
   private escapeCsv(value: string): string {
-    if (value.includes(',') || value.includes('"') || value.includes('\n')) {
-      return '"' + value.replace(/"/g, '""') + '"';
-    }
-    return value;
+    return escapeCsvCell(value);
   }
 }

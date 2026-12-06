@@ -1,83 +1,56 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Badge, DataToolbar, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Pagination, Table } from '../../../components/ui'
-import { api, unwrapPaginated } from '../../../lib/api'
-import { DocumentTitle } from '../../../routes/pages'
+import type { TableColumn } from '../../../components/ui/Table'
+import { matchesAnnouncementSearch, type AdministrativeAnnouncement } from '../../announcement'
+import { DocumentTitle } from '../../../components/ui'
+import { useAdministrativeAnnouncements } from '../hooks'
 
-interface AnnouncementItem {
-  id: string
-  title: string
-  content: string
-  departmentId: string | null
-  createdAt: string
-  isActive?: boolean
-}
+const announcementColumns: TableColumn<AdministrativeAnnouncement>[] = [
+  {
+    key: 'title',
+    header: 'BAŞLIK',
+    render: (item) => (
+      <div>
+        <p className="font-semibold text-navy">{item.title}</p>
+        <p className="mt-0.5 line-clamp-1 text-xs text-gray-500">{item.content}</p>
+      </div>
+    ),
+  },
+  {
+    key: 'scope',
+    header: 'KAPSAM',
+    render: (item) => (
+      <Badge variant={item.departmentId ? 'warning' : 'info'}>
+        {item.departmentId ? 'Bölüm Duyurusu' : 'Tüm Üniversite'}
+      </Badge>
+    ),
+  },
+  {
+    key: 'createdAt',
+    header: 'YAYIN TARİHİ',
+    render: (item) => (
+      <span className="tabular-nums text-xs text-gray-600">
+        {item.createdAt ? new Date(item.createdAt).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'}
+      </span>
+    ),
+  },
+]
 
 export function AdministrativeAnnouncementsPage() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const pageSize = 15
 
-  const query = useQuery({
-    queryKey: ['announcements', 'administrative'],
-    queryFn: async () => {
-      const response = await api.get<any>('/announcements')
-      const raw = unwrapPaginated(response.data)
-      return raw.map((item: any) => ({
-        id: item.id || item._id,
-        title: item.title || item._title || '',
-        content: item.content || item._content || '',
-        departmentId: item.departmentId !== undefined ? item.departmentId : (item._departmentId ?? null),
-        createdAt: item.createdAt || item._createdAt || '',
-        isActive: item.isActive ?? item._isActive ?? true,
-      })) as AnnouncementItem[]
-    },
-  })
+  const query = useAdministrativeAnnouncements()
 
   const allItems = query.data ?? []
 
-  const filteredItems = allItems.filter((item) => {
-    const q = search.trim().toLocaleLowerCase('tr-TR')
-    if (!q) return true
-    return (
-      item.title.toLocaleLowerCase('tr-TR').includes(q) ||
-      item.content.toLocaleLowerCase('tr-TR').includes(q)
-    )
-  })
+  const filteredItems = allItems.filter((item) =>
+    matchesAnnouncementSearch(item, search.trim()),
+  )
 
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize))
   const paginatedItems = filteredItems.slice((page - 1) * pageSize, page * pageSize)
-
-  const columns = [
-    {
-      key: 'title',
-      header: 'BAŞLIK',
-      render: (item: AnnouncementItem) => (
-        <div>
-          <p className="font-semibold text-navy">{item.title}</p>
-          <p className="mt-0.5 line-clamp-1 text-xs text-gray-500">{item.content}</p>
-        </div>
-      ),
-    },
-    {
-      key: 'scope',
-      header: 'KAPSAM',
-      render: (item: AnnouncementItem) => (
-        <Badge variant={item.departmentId ? 'warning' : 'info'}>
-          {item.departmentId ? 'Bölüm Duyurusu' : 'Tüm Üniversite'}
-        </Badge>
-      ),
-    },
-    {
-      key: 'createdAt',
-      header: 'YAYIN TARİHİ',
-      render: (item: AnnouncementItem) => (
-        <span className="tabular-nums text-xs text-gray-600">
-          {item.createdAt ? new Date(item.createdAt).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'}
-        </span>
-      ),
-    },
-  ]
 
   return (
     <>
@@ -119,7 +92,7 @@ export function AdministrativeAnnouncementsPage() {
             <div className="mt-4 overflow-x-auto">
               <Table
                 caption="Kurumsal duyurular"
-                columns={columns}
+                columns={announcementColumns}
                 data={paginatedItems}
                 rowKey={(item) => item.id}
               />

@@ -19,31 +19,31 @@ export class CompanyEntity {
   @Column({ name: 'tax_number', length: 10, unique: true })
   taxNumber: string;
 
-  @Column({ name: 'sgk_number', length: 50, nullable: true })
+  @Column({ name: 'sgk_number', type: 'varchar', length: 50, nullable: true })
   sgkNumber: string | null;
 
-  @Column({ length: 50, nullable: true })
+  @Column({ type: 'varchar', length: 50, nullable: true })
   iban: string | null;
 
-  @Column({ length: 100, nullable: true })
+  @Column({ type: 'varchar', length: 100, nullable: true })
   city: string | null;
 
-  @Column({ length: 100, nullable: true })
+  @Column({ type: 'varchar', length: 100, nullable: true })
   industry: string | null;
 
   @Column({ type: 'text', nullable: true })
   address: string | null;
 
-  @Column({ length: 255, nullable: true })
+  @Column({ type: 'varchar', length: 255, nullable: true })
   website: string | null;
 
-  @Column({ name: 'contact_person', length: 100, nullable: true })
+  @Column({ name: 'contact_person', type: 'varchar', length: 100, nullable: true })
   contactPerson: string | null;
 
-  @Column({ name: 'contact_email', length: 255, nullable: true })
+  @Column({ name: 'contact_email', type: 'varchar', length: 255, nullable: true })
   contactEmail: string | null;
 
-  @Column({ name: 'contact_phone', length: 30, nullable: true })
+  @Column({ name: 'contact_phone', type: 'varchar', length: 30, nullable: true })
   contactPhone: string | null;
 
   @Column({ name: 'is_verified', default: false })

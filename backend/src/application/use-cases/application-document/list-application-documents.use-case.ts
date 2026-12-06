@@ -1,9 +1,7 @@
-import { Injectable, Optional } from '@nestjs/common';
 import { IApplicationDocumentRepository } from '../../ports/application-document.repository.port';
 import { IInternshipRepository } from '../../ports/internship.repository.port';
 import { ApplicationDocumentStatus } from '../../../domain/enums/application-document-status.enum';
 import { DomainException } from '../../../common/exceptions/domain.exception';
-import { InternshipStatus } from '../../../domain/enums/internship-status.enum';
 import { IDocumentTypeRepository } from '../../ports/document-type.repository.port';
 
 export interface ListApplicationDocumentsInput {
@@ -27,12 +25,11 @@ export interface ApplicationDocumentListItem {
   documentTypeSource?: string;
 }
 
-@Injectable()
 export class ListApplicationDocumentsUseCase {
   constructor(
     private readonly applicationDocumentRepository: IApplicationDocumentRepository,
     private readonly internshipRepository: IInternshipRepository,
-    @Optional() private readonly documentTypeRepository?: IDocumentTypeRepository,
+    private readonly documentTypeRepository?: IDocumentTypeRepository,
   ) {}
 
   async execute(
@@ -42,7 +39,7 @@ export class ListApplicationDocumentsUseCase {
       input.internshipId,
     );
     if (!internship) {
-      throw new DomainException('NOT_FOUND', 'Internship not found', 404);
+      throw new DomainException('NOT_FOUND', 'Internship not found');
     }
 
     // Authorization
@@ -51,7 +48,6 @@ export class ListApplicationDocumentsUseCase {
         throw new DomainException(
           'FORBIDDEN',
           'Only owner can view documents',
-          403,
         );
       }
     } else if (input.currentUserRole === 'ACADEMIC') {
@@ -62,14 +58,12 @@ export class ListApplicationDocumentsUseCase {
         throw new DomainException(
           'FORBIDDEN',
           'User cannot view documents of other departments',
-          403,
         );
       }
     } else {
       throw new DomainException(
         'FORBIDDEN',
         'Insufficient permissions',
-        403,
       );
     }
 

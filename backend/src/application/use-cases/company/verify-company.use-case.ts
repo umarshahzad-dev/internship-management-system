@@ -1,10 +1,8 @@
-import { Injectable } from '@nestjs/common';
 import { Company } from '../../../domain/entities/company.entity';
 import { ICompanyRepository } from '../../ports/company.repository.port';
 import { IDateProvider } from '../../ports/date-provider.port';
 import { DomainException } from '../../../common/exceptions/domain.exception';
 
-@Injectable()
 export class VerifyCompanyUseCase {
   constructor(
     private readonly companyRepository: ICompanyRepository,
@@ -14,7 +12,7 @@ export class VerifyCompanyUseCase {
   async execute(companyId: string): Promise<void> {
     const existing = await this.companyRepository.findById(companyId);
     if (!existing) {
-      throw new DomainException('NOT_FOUND', 'Company not found', 404);
+      throw new DomainException('NOT_FOUND', 'Company not found');
     }
 
     const now = this.dateProvider.now();
