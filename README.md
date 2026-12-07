@@ -1,42 +1,48 @@
 # KTÜN IMAS
 
-KTÜN Internship Management and Automation System (IMAS) is an internal university portal for managing the complete internship lifecycle—from a student's application and document submission through SGK processing, daily logbook review, employer evaluation, grading, and QR-based verification.
+**KTÜN Internship Management and Automation System (IMAS)** is an institutional web portal for managing the end-to-end university internship lifecycle—from student applications and document verification through SGK insurance processing, daily logbook tracking, employer evaluation, grading, and QR-verified PDF generation.
 
-## Roles
+## User Roles
 
-- **Student (Öğrenci):** maintains profile, creates and submits applications, uploads documents, records daily logs, and views outcomes.
-- **Academic / Internship Commission (Akademisyen):** reviews department applications and documents, requests revisions, evaluates logbooks, and records grades.
-- **Administrative Staff (İdari Personel):** processes department-scoped SGK declarations, uploads evidence, and advances insurance status.
-- **Administrator (Yönetici):** manages users, departments, companies, calendars, holidays, announcements, system configuration, and aggregate reports.
-- **Employer:** uses short-lived public tokens to approve an application and submit an evaluation.
+- **Student:** Maintains profile details, creates and submits internship applications, uploads required documents, records daily logbook entries, and tracks outcomes.
+- **Academic / Internship Commission:** Reviews department-scoped applications and documents, requests revisions, evaluates logbooks, and records final grades.
+- **Administrative Staff:** Processes department-scoped SGK declarations, uploads insurance evidence, and advances insurance status.
+- **Administrator:** Manages users, departments, companies, academic calendars, holidays, announcements, system configuration, and aggregate reports.
+- **Employer:** Approves applications and submits student evaluations via short-lived public links without requiring a portal account.
 
-## Key features
+## Key Features
 
-- Department-scoped internship workflow with an explicit status state machine.
-- Required-document checklist, versioned uploads, daily logbook, SGK tracking, evaluations, and final grades.
-- Admin command-centre dashboard with current-term KPIs, department/status breakdowns, historical exports, and Excel reports.
-- Role-safe company directory and public employer approval/evaluation links.
-- Typst-generated PDF documents with QR verification and digital employer-signature timestamps.
-- HTTP-only browser sessions, CSRF protection, Argon2 password hashing, RBAC, audit logging, and notification outbox processing.
+- **Lifecycle State Machine:** Department-scoped internship workflow covering draft, commission review, revision requests, SGK processing, ongoing tracking, evaluation, and completion.
+- **Document & Logbook Management:** Required-document checklists, versioned file uploads, and business-day-validated daily logbooks.
+- **PDF & QR Verification:** Typst-rendered official forms and letters with university branding, employer-signature timestamps, and QR codes pointing to public verification endpoints.
+- **Administrative Reporting:** Current-term KPIs, department and status breakdowns, and Excel/CSV exports.
+- **Transactional Notifications & Auditing:** Audit trail for critical mutations and a transactional outbox for email delivery.
 
-## Technology stack
+## Tech Stack
 
-- **Backend:** NestJS, TypeScript, TypeORM, PostgreSQL, class-validator, Vitest.
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, React Hook Form, Zod, Vitest.
-- **Infrastructure:** Docker Compose, MinIO-compatible object storage, Mailpit SMTP sink, Typst PDF compiler.
+- **Backend:** NestJS 12, TypeScript, TypeORM, PostgreSQL 16, Argon2, `class-validator`, ExcelJS, Vitest
+- **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS, React Router, TanStack Query, React Hook Form, Zod, Vitest
+- **Infrastructure:** Docker Compose, MinIO (S3-compatible object storage), Mailpit (local SMTP sink), Typst (PDF compiler)
 
-## Architecture overview
+## Architecture
 
-The backend is a modular monolith using hexagonal / clean-architecture boundaries enforced by automated AST dependency tests (`backend/src/architecture/dependency-boundaries.spec.ts` and `frontend/src/architecture/dependency-boundaries.test.ts`). Controllers translate HTTP requests into canonical application use cases in `application/use-cases/`; academic and student portal services delegate write workflows to those use cases while keeping read-only query/export facades thin. Use cases own all business rules and depend only on abstract ports in `application/ports/` (including `IUnitOfWork` for atomic PostgreSQL transactions with `pessimistic_write` locking and `IEmailTransport` for outbox delivery). Cross-cutting infrastructure adapters (`IDateProvider`, `IConfigProvider`, `IApplicationLogger`, `IPdfCompiler`) are provided globally by `PlatformModule`. Domain entities, policies, exceptions (`domain/exceptions/domain.exception.ts`), and value objects are strictly framework-independent. See [docs/architecture.md](docs/architecture.md).
+The backend is structured as a **Modular Monolith** following **Hexagonal Architecture** principles, with dependency boundaries enforced automatically by AST tests (`backend/src/architecture/dependency-boundaries.spec.ts` and `frontend/src/architecture/dependency-boundaries.test.ts`):
 
-## Getting started
+- **Domain (`backend/src/domain/`):** Framework-independent entities, enums, policies, exceptions, and value objects.
+- **Application (`backend/src/application/`):** Canonical use cases and abstract port interfaces (`IUnitOfWork`, `IFileStorage`, `IEmailTransport`, etc.).
+- **Modules (`backend/src/modules/`):** NestJS feature modules and HTTP controllers translating requests into use cases.
+- **Infrastructure (`backend/src/infrastructure/`):** TypeORM repositories, MinIO/local storage adapters, SMTP/outbox workers, and the Typst PDF compiler.
+
+For full architectural details, see [docs/architecture.md](docs/architecture.md).
+
+## Quick Start (Local Development)
 
 ### Prerequisites
 
-- Docker Desktop with Docker Compose v2.
-- Git.
+- Docker Desktop with Docker Compose v2
+- Git
 
-### Quick start
+### Setup & Run
 
 ```bash
 git clone https://github.com/umarshahzad-dev/internship-management-system.git
@@ -47,112 +53,99 @@ cp frontend/.env.example frontend/.env
 docker compose up -d --build
 ```
 
-The development seed runs only when `SEED=true` and `NODE_ENV` is not `production`. Watch the backend logs until `Demo data seeding completed successfully` appears.
+When `SEED=true` and `NODE_ENV` is not `production`, the backend seeds demo departments, users, companies, calendars, holidays, and sample internships on startup. Wait until `Demo data seeding completed successfully.` appears in the backend logs.
 
-### Access URLs
+### Local Service URLs
 
 | Service | URL |
 | --- | --- |
-| Frontend portal | http://localhost:5183 |
+| Frontend Portal | http://localhost:5183 |
 | Backend API | http://localhost:3010/api/v1 |
-| Health check | http://localhost:3010/api/v1/health |
-| Mailpit | http://localhost:8035 |
-| MinIO console | http://localhost:9011 |
+| Health Check | http://localhost:3010/api/v1/health |
+| Mailpit Web UI | http://localhost:8035 |
+| MinIO Console | http://localhost:9011 |
 
-### Demo credentials
+### Demo Credentials
 
-All seeded demo users use the password `Test1234` (development/demo only).
+All seeded demo accounts use the password `Test1234` (for local development and demo use only):
 
 | Role | Email |
 | --- | --- |
 | Administrator | `admin@example.com` |
-| Administrative staff (CS) | `admin_staff@example.com` |
-| Administrative staff (SE) | `admin_staff.se@example.com` |
-| Academic (CS) | `academic@example.com` |
-| Student | `student@example.com` |
+| Administrative Staff (Computer Eng.) | `admin_staff@example.com` |
+| Administrative Staff (Software Eng.) | `admin_staff.se@example.com` |
+| Academic (Computer Eng.) | `academic@example.com` |
+| Student (completed history) | `student@example.com` |
 | Student (ongoing internship) | `student.c2@example.com` |
 
-Never use these credentials outside a local demo environment.
+See [docs/demo-workflow.md](docs/demo-workflow.md) for a guided end-to-end walkthrough.
 
-## Project structure
+## Project Structure
 
 ```text
 backend/
-  src/domain/             framework-independent entities and value objects
-  src/application/        use cases and dependency ports
-  src/modules/            NestJS feature modules and HTTP controllers
-  src/infrastructure/     TypeORM, MinIO, SMTP, Typst, workers, adapters
-  templates/               production Typst templates and branding assets
+  src/domain/               Framework-independent entities, policies, and value objects
+  src/application/          Use cases and abstract port interfaces
+  src/modules/              NestJS feature modules and HTTP controllers
+  src/infrastructure/       TypeORM, MinIO, SMTP/outbox, Typst PDF compiler, and adapters
+  src/architecture/         AST dependency-boundary tests
+  src/seed/                 Idempotent development/demo data seeder
+  templates/                Typst PDF templates and branding assets
 frontend/
-  src/features/           role and domain-oriented pages, hooks, and APIs
-  src/components/         shared UI and feedback components
-  src/layout/              public and authenticated shells
-  src/routes/              routes, guards, and centralized permissions
-docs/                      architecture and end-to-end demo workflow
-docker-compose.yml         local PostgreSQL, MinIO, backend, frontend, Mailpit
+  src/features/             Role- and domain-oriented pages, hooks, and API clients
+  src/components/           Shared UI and feedback components
+  src/layout/               Public and authenticated application shells
+  src/routes/               Routes, guards, and centralized capability map
+  src/architecture/         AST dependency-boundary tests
+docs/
+  architecture.md           System architecture and dependency rules
+  demo-workflow.md          End-to-end demo walkthrough
+  production-operations.md  Production deployment and operations guide
+docker-compose.yml          Local development stack (PostgreSQL, MinIO, Mailpit, backend, frontend)
+docker-compose.prod.yml     Production stack (PostgreSQL, MinIO, backend, frontend)
+.env.example                Root environment template for local development
+.env.production.example     Environment template for production deployment
 ```
 
-## Testing and development workflow
+## Security Overview
 
-Run checks locally or inside the containers:
+- **Authentication & Sessions:** Fail-closed global `AuthGuard` requiring explicit `@Public()` opt-in on public routes, Argon2 password hashing, session-bound HTTP-only cookies, short-lived JWT access tokens, and rotating refresh tokens.
+- **CSRF & Transport Hardening:** `CsrfGuard` protection for cookie-authenticated sessions, Helmet security headers, and rate throttling.
+- **Authorization:** Server-side role-based access control (RBAC) and department-level scoping, mirrored in frontend route guards.
+- **Input & File Validation:** Global DTO whitelisting (`forbidNonWhitelisted`) and magic-byte validation on uploaded files.
+- **Data Protection:** Masked student projections on public verification and employer-token endpoints, plus audit logging for critical state changes.
+
+## Running Tests & Checks
+
+Run the checks inside `backend/` or `frontend/`:
 
 ```bash
-# Backend static checks & DB-free unit suite (includes AST architecture boundaries)
+# Backend static checks & DB-free unit suite (includes AST architecture boundary tests)
 cd backend
 npm run lint
 npx tsc -p tsconfig.build.json --noEmit
 npm run build
 npm run test:unit
 
-# Backend database/API integration suite (requires isolated imas_test DB on port 15442)
+# Backend database/API integration suite (requires a PostgreSQL test instance)
 npm run test:integration
+```
 
-# Frontend static checks, build & unit suite (includes AST architecture boundaries)
+```bash
+# Frontend static checks, build & unit suite (includes AST architecture boundary tests)
 cd frontend
-npx oxlint
-npx tsc -p tsconfig.app.json --noEmit
+npm run lint
 npm run build
 npm test
 ```
 
-- `backend` separates DB-free unit tests (`npm run test:unit`, excluding `src/**/*.integration.spec.ts`) from live PostgreSQL/HTTP integration tests (`npm run test:integration`).
-- In development, Docker Compose mounts enable Vite/Nest watch mode. TypeORM synchronization is enabled outside production; production deployments must run reviewed migrations explicitly (`npm run migration:run`). Set `SEED=true` only for a disposable/demo database.
-- Running PDF generation outside Docker requires the `typst` CLI (`v0.15.1`) on `PATH`; inside Docker, `backend/Dockerfile` and `backend/Dockerfile.prod` install and SHA-256 verify Typst `v0.15.1` automatically.
+## Environment & Production Deployment
 
-## Environment variables
+- **Local Development:** Configured via `.env`, `backend/.env`, and `frontend/.env` (copied from their respective `.env.example` templates).
+- **Production:** Use `.env.production.example` as the template for `.env.production` with `docker-compose.prod.yml`. Production deployments disable seeding (`SEED=false`), enforce strict environment validation, and apply schema changes explicitly via `npm run migration:run`.
 
-Copy the example files and replace `change-me` values for any non-local deployment. Root `.env` and `.env.production` are ignored by `.gitignore`.
+For full deployment, migration, backup, and monitoring instructions, see [docs/production-operations.md](docs/production-operations.md).
 
-| File | Key variables |
-| --- | --- |
-| `.env` | `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `COMPOSE_PROJECT_NAME` |
-| `.env.production` | Copy from `.env.production.example` for `docker-compose.prod.yml` (strict production validation for `JWT_SECRET`, `DB_PASSWORD`, `FRONTEND_URLS`, SMTP, MinIO) |
-| `backend/.env` | database, `JWT_SECRET`, `FRONTEND_URL(S)`, `STORAGE_DRIVER` (`local` or `minio`), MinIO, SMTP, seeding, upload, and test API settings |
-| `frontend/.env` | `VITE_API_URL`, optional `VITE_PUBLIC_API_URL` (note: in `docker-compose.yml` these are also passed via environment; in `docker-compose.prod.yml` they are baked at build time via `args`) |
+## License & Institutional Usage
 
-The complete key list is documented in each `.env.example` / `.env.production.example` file.
-
-## Document engine
-
-Application letters, logbooks, mandatory letters, and personnel forms are rendered by Typst (`v0.15.1`) templates in `backend/templates` via `IPdfCompiler` (provided globally by `PlatformModule`). Generated PDFs can include university branding, employer-signature timestamps, and QR codes that point to masked public verification endpoints. Templates and uploads are stored through `IFileStorage` (`StorageModule` with unified `resolveStorageDriver()` defaulting to `local`).
-
-## Security highlights
-
-- Fail-closed global `AuthGuard` (`APP_GUARD`) requiring explicit `@Public()` on unauthenticated routes.
-- Argon2 password hashing, session-bound HTTP-only cookies, short-lived JWT/refresh tokens with transactional `pessimistic_write` rotation, token reuse detection revoking active sessions, and password-change session revocation.
-- `CsrfGuard` skips CSRF only when `AuthGuard` verified a Bearer token (`request.authMethod === 'bearer'`), blocking cookie + dummy-Bearer bypasses.
-- Global DTO whitelisting (`forbidNonWhitelisted`), magic-byte upload validation, Helmet headers, and graceful shutdown hooks (`app.enableShutdownHooks()`).
-- Server-side RBAC and department scoping; frontend navigation mirrors the same capability map.
-- Audit records for critical mutations and a transactional outbox delivering emails via `IEmailTransport` with hardened SMTP TLS/auth/timeout configuration.
-- Public verification and employer-token responses expose only masked projections (student name and student number are both masked).
-
-## Deferred enterprise roadmap
-
-Intentionally out of scope for the current single-instance release and documented in [docs/architecture.md](docs/architecture.md):
-- Redis-backed distributed `ICacheService` and multi-replica `ThrottlerStorage`.
-- University OIDC / SAML / LDAP identity provider (`IIdentityProvider` + nullable `password_hash`).
-- Alternative RDBMS or PDF engine adapters beyond PostgreSQL and Typst.
-
-## License and usage
-
-This repository is provided for KTÜN educational/institutional demonstration and evaluation. Confirm university ownership, branding, data-protection, and deployment approvals before production use. Add an approved license file before redistributing outside the institution.
+This repository is developed for KTÜN institutional and educational use. Confirm university ownership, branding, data-protection, and deployment approvals before operating in a production environment, and add an approved license file prior to external redistribution.
