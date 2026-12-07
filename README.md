@@ -39,7 +39,7 @@ The backend is a modular monolith using hexagonal / clean-architecture boundarie
 ### Quick start
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/umarshahzad-dev/internship-management-system.git
 cd internship-management-system
 cp .env.example .env
 cp backend/.env.example backend/.env
