@@ -146,6 +146,3 @@ npm test
 
 For full deployment, migration, backup, and monitoring instructions, see [docs/production-operations.md](docs/production-operations.md).
 
-## License & Institutional Usage
-
-This repository is developed for KTÜN institutional and educational use. Confirm university ownership, branding, data-protection, and deployment approvals before operating in a production environment, and add an approved license file prior to external redistribution.
